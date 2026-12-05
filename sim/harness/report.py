@@ -42,7 +42,12 @@ from collections import defaultdict
 from pathlib import Path
 
 from . import HARNESS_VERSION, UPSTREAM_PATTERN
-from .corners import DEFAULT_SUPPLY_TOLERANCE, DEFAULT_TEMPERATURES_C
+from .corners import (
+    DEFAULT_SUPPLY_TOLERANCE,
+    DEFAULT_TEMPERATURES_C,
+    FAMILIES,
+    FULL_MATRIX_BUNDLES,
+)
 from .evidence import BaseExtensions
 from .pdk import Pdk
 from .runner import PointResult
@@ -56,10 +61,6 @@ RECORDS_DIR = "records"
 EVIDENCE_DIR = "corners"
 #: Present in a bundle until its record is written; see reserve_record_id.
 INCOMPLETE_MARKER = "INCOMPLETE"
-
-#: Minimum number of distinct process corners for the matrix to count as
-#: "full" without a written justification.
-MIN_PROCESS_CORNERS = 3
 
 #: Maximum number of absent tuples listed in coverage metadata; the exact
 #: total is always reported separately.
@@ -532,6 +533,12 @@ def reconcile_results(points, results) -> dict:
 def matrix_conformance(tb: Testbench, points) -> dict:
     """Is this run the full PVT matrix, or a subset?
 
+    This block's full matrix is every MOS section with every resistor section
+    (:data:`corners.FULL_MATRIX_BUNDLES`) at each of
+    :data:`corners.DEFAULT_TEMPERATURES_C` and the +/-10 % supplies. A MOS-only
+    sweep is a subset whatever its corner count: it leaves the resistors at
+    typical, and the load resistors set this oscillator's frequency.
+
     A block's evidence convention should require the "corner matrix run"
     field to state the full matrix unless the record states why a subset was
     used; this returns what is missing so the caller can insist on a written
@@ -558,10 +565,12 @@ def matrix_conformance(tb: Testbench, points) -> dict:
         missing.append(
             "supply: missing " + ", ".join(f"{v:.2f} V" for v in sorted(required_supplies - supplies))
         )
-    if len(process) < MIN_PROCESS_CORNERS:
+    bundles = {tuple(p.corner.sections) for p in points}
+    absent = sorted(FULL_MATRIX_BUNDLES - bundles)
+    if absent:
         missing.append(
-            f"process: only {len(process)} corner(s) ({', '.join(sorted(process))}); "
-            f"at least {MIN_PROCESS_CORNERS} expected"
+            "process: missing " + ", ".join("/".join(bundle) for bundle in absent)
+            + " (a full matrix is every MOS section with every resistor section)"
         )
 
     # Tuple coverage: every observed process must appear at every required
@@ -731,28 +740,66 @@ class RecordExists(RuntimeError):
     """Refused to overwrite an existing append-only record."""
 
 
+_SNAPSHOT_BANNER = "* ======================================================================"
+
+
+def _snapshot_block(label: str, source: str, digest: str, body: bytes) -> bytes:
+    """One frozen file of a netlist snapshot: a header naming where it came
+    from and its sha256, then the verbatim bytes."""
+    header = "\n".join(
+        [
+            _SNAPSHOT_BANNER,
+            f"* {label:<21}: {source}",
+            f"* sha256               : {digest}",
+            _SNAPSHOT_BANNER,
+            "",
+        ]
+    )
+    return header.encode("utf-8") + body
+
+
 def write_netlist_snapshot(tb: Testbench, experiment_dir: Path, record_id: str) -> Path:
-    """Freeze the DUT netlist for this record, so a later edit under
-    ``testbench/`` never changes what an existing record refers to."""
+    """Freeze the DUT netlist(s) and the bench fragment for this record, so a
+    later edit under ``testbench/`` or ``design/`` never changes what an
+    existing record refers to.
+
+    Every file a composed deck included ahead of the harness's own lines is
+    written into the one snapshot, in composition order -- each ``dut`` entry
+    first (in manifest order), then the fragment that instantiates it -- each
+    behind a header with its repository path and sha256, the same digests the
+    record's ``testbench`` provenance carries. That keeps one snapshot per
+    record while still pinning everything the record's numbers depend on: a
+    bench that names no ``dut`` snapshots just the fragment, as before.
+    """
     out_dir = experiment_dir / SNAPSHOT_DIR
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"{record_id}.spice"
     if path.exists():
         raise RecordExists(f"{path} already exists; append-only evidence is never rewritten")
-    # One buffer feeds both the header hash and the body, so they cannot
-    # disagree; it is the captured fragment every point was simulated from.
+    # The captured bytes every point was simulated from, never a later read
+    # of the live files; one buffer feeds the whole file.
+    chunks = [
+        "\n".join(
+            [
+                f"* Frozen netlist snapshot for record {record_id}",
+                "* This is a verbatim copy taken at record time. Do not edit.",
+                "",
+            ]
+        ).encode("utf-8")
+    ]
+    chunks += [
+        _snapshot_block("DUT netlist", tb.repo_rel(src), digest, body)
+        for src, digest, body in zip(tb.dut, tb.dut_sha256(), tb.captured_dut(), strict=True)
+    ]
     body = tb.captured_netlist()
-    header = "\n".join(
-        [
-            f"* Frozen netlist snapshot for record {record_id}",
-            f"* sha256     : {hashlib.sha256(body).hexdigest()}",
-            "* This is a verbatim copy taken at record time. Do not edit.",
-            "",
-        ]
+    chunks.append(
+        _snapshot_block(
+            "testbench fragment", tb.repo_rel(tb.netlist), hashlib.sha256(body).hexdigest(), body
+        )
     )
     try:
         with open(path, "xb") as fh:
-            fh.write(header.encode("utf-8") + body)
+            fh.write(b"".join(chunks))
     except FileExistsError as exc:
         raise RecordExists(
             f"{path} already exists; append-only evidence is never rewritten"
@@ -775,33 +822,35 @@ def _coverage_line(record: dict) -> str:
             f"{cov['expected']} combinations absent (e.g. {shown}).")
 
 
-def render_markdown(record: dict) -> str:
-    """Render a built record as a Markdown evidence record.
+def _family_sections(corners: list[dict]) -> dict[str, list[str]]:
+    """``{family: [sections used, in first-seen order]}`` over a record's
+    corners, one entry per device family the corner bundles name
+    (:data:`corners.FAMILIES` order)."""
+    out: dict[str, list[str]] = {}
+    for index, family in enumerate(FAMILIES):
+        for corner in corners:
+            sections = corner.get("sections") or []
+            if index >= len(sections):
+                continue
+            out.setdefault(family, [])
+            if sections[index] not in out[family]:
+                out[family].append(sections[index])
+    return out
 
-    Deliberately plain: a block-specific evidence convention typically wants
-    a more elaborate layout (see gf180-sar-adc's harness/report.py for one
-    example, with a toolchain-drift banner and a rendered sensitivity
-    table). Replace this function once that convention is ratified; the
-    dict :func:`build_record` returns already carries everything it needs.
-    """
-    lines = [
-        f"# {record['record_id']}",
-        "",
-        f"**Status**: {record['status']}",
-        f"**Experiment**: {record['experiment']}",
-        f"**Started (UTC)**: {record['started_utc']}",
-        f"**Wall time**: {record['wall_seconds']}s",
-    ]
-    if record.get("supersedes"):
-        lines.append(f"**Supersedes**: {record['supersedes']}")
-    lines += ["", f"**Claim**: {record['claim'] or '(none stated)'}", ""]
 
-    if record["statistical_convention"]:
-        lines.append(f"- **Statistical convention**: {record['statistical_convention']}")
+def _corner_matrix_lines(record: dict) -> list[str]:
+    """The "Corner matrix run" block: what was swept, in the layout of
+    ``gf180-ldo``'s records (process, temperature, supply, coverage, and the
+    full-matrix verdict with its justification when it is a subset)."""
     grid = record["grid"]
-    lines += [
+    lines = [
         "- **Corner matrix run**:",
-        "  - Process: " + ", ".join(c["name"] for c in grid["corners"]),
+        f"  - Process ({len(grid['corners'])} corner(s)): "
+        + ", ".join(c["name"] for c in grid["corners"]),
+    ]
+    for family, sections in _family_sections(grid["corners"]).items():
+        lines.append(f"  - {family} sections: " + ", ".join(sections))
+    lines += [
         "  - Temperature: " + ", ".join(f"{t:g} C" for t in grid["temperatures_c"]),
         "  - Supply: " + ", ".join(f"{v:.2f} V" for v in grid["supplies_v"]),
         f"  - Requested matrix coverage: {grid['points']} points requested",
@@ -816,19 +865,135 @@ def render_markdown(record: dict) -> str:
         lines.append("  - **Subset of the mandated PVT matrix.** Gaps: "
                      + "; ".join(record["matrix"]["missing"]) + ".")
         lines.append("  - Justification: " + (record["subset_reason"] or "(none given)"))
+    return lines
 
+
+def _input_provenance_lines(record: dict) -> list[str]:
+    """The "Input provenance" block: what was simulated and how it was
+    measured -- every netlist with its sha256, the analysis and measurement
+    commands of the deck, and the model sections each corner selected."""
     tbp = record.get("testbench") or {}
-    if tbp.get("manifest_sha256") or tbp.get("netlist_sha256"):
-        lines += ["", "## Input provenance"]
-        if tbp.get("netlist_provenance"):
-            lines.append(f"- **Netlist provenance**: {tbp['netlist_provenance']}")
-        if tbp.get("manifest_sha256"):
-            lines.append(f"- **Manifest SHA-256**: `{tbp['manifest_sha256']}`")
-        if tbp.get("netlist_sha256"):
-            lines.append(f"- **Netlist fragment SHA-256**: `{tbp['netlist_sha256']}`")
-        if tbp.get("frozen_manifest") and tbp.get("frozen_netlist"):
-            lines.append(f"- **Retained manifest**: `{tbp['frozen_manifest']}`")
-            lines.append(f"- **Retained netlist fragment**: `{tbp['frozen_netlist']}`")
+    lines: list[str] = []
+    if not (tbp.get("manifest_sha256") or tbp.get("netlist_sha256")):
+        return lines
+    lines += ["", "## Input provenance"]
+    if tbp.get("netlist_provenance"):
+        lines.append(f"- **Netlist provenance**: {tbp['netlist_provenance']}")
+    for entry in tbp.get("dut") or []:
+        lines.append(f"- **DUT netlist**: `{entry['path']}` (sha256 `{entry['sha256']}`)")
+    lines.append(f"- **Bench fragment**: `{tbp['netlist']}` "
+                 f"(sha256 `{tbp.get('netlist_sha256')}`)")
+    lines.append(f"- **Manifest sha256**: `{tbp.get('manifest_sha256')}`")
+    if tbp.get("frozen_manifest") and tbp.get("frozen_netlist"):
+        lines.append(f"- **Retained manifest**: `{tbp['frozen_manifest']}`")
+        lines.append(f"- **Retained netlist fragment**: `{tbp['frozen_netlist']}`")
+    if tbp.get("frozen_dut"):
+        lines.append("- **Retained DUT netlist(s)**: "
+                     + ", ".join(f"`{ref}`" for ref in tbp["frozen_dut"]))
+    if tbp.get("analyses"):
+        lines.append("- **Analysis and measurement commands**:")
+        lines += [f"  - `{command}`" for command in tbp["analyses"]]
+    if record.get("measure"):
+        lines.append("- **Measurements**:")
+        lines += [f"  - `{name} = {expr}`" for name, expr in record["measure"].items()]
+    params = tbp.get("params") or {}
+    if params:
+        lines.append("- **Operating conditions** (deck parameters): "
+                     + ", ".join(f"`{key} = {value}`" for key, value in params.items()))
+    lines += ["", "Per-corner model sections used:", ""]
+    for corner in record["grid"]["corners"]:
+        lines.append(f"- `{corner['name']}`: {' '.join(corner['sections'])}")
+    return lines
+
+
+def _limits_text(spec: dict) -> str:
+    return ", ".join(
+        f"{key}={_fmt(spec[key])}"
+        for key in ("min", "max", "max_spread_pct", "min_spread_pct")
+        if key in spec
+    ) or "none"
+
+
+def _point_verdict(point: dict, failures_at: dict[str, list[str]]) -> str:
+    if point["status"] != "ok":
+        return f"ERROR - {point.get('message', point['status'])}"
+    problems = failures_at.get(point["corner_id"], [])
+    return "FAIL - " + "; ".join(problems) if problems else "PASS"
+
+
+def _corner_table_lines(record: dict) -> list[str]:
+    """Every point as a row: its corner, the model section of each device
+    family, temperature, supply, each measurement, and its verdict. This is
+    ``gf180-ldo``'s corner table, with one column per device family so a
+    MOS x resistor run can be read axis by axis."""
+    names = list(record["measure"])
+    families = _family_sections(record["grid"]["corners"])
+    failures_at: dict[str, list[str]] = {}
+    for failure in record["checks"]["failures"]:
+        failures_at.setdefault(failure["at"], []).append(describe_failure(failure))
+    header = ["corner-id", *families, "temp (C)", "supply (V)", *names, "verdict"]
+    lines = ["", "  | " + " | ".join(header) + " |",
+             "  |" + "---|" * len(header)]
+    for point in record.get("points", []):
+        sections = point.get("corner_sections") or []
+        cells = [f"`{point['corner_id']}`"]
+        cells += [sections[list(families).index(family)] if len(sections) > list(families).index(family) else ""
+                  for family in families]
+        cells += [f"{point['temp_c']:g}", f"{point['vdd']:.2f}"]
+        measured = point.get("measurements") or {}
+        cells += [_fmt(measured[name]) if name in measured else "" for name in names]
+        cells.append(_point_verdict(point, failures_at))
+        lines.append("  | " + " | ".join(cells) + " |")
+    return lines
+
+
+def _summary_lines(record: dict) -> list[str]:
+    """The "Summary" table: each measurement's min, max, mean and spread
+    across the completed points, beside the limits it was checked against."""
+    lines = ["", "## Summary", ""]
+    lines += ["| measurement | min | max | mean | spread % | limits |",
+              "|---|---|---|---|---|---|"]
+    for name, stats in record["summary"].items():
+        limits = _limits_text((record["checks"].get("spec") or {}).get(name, {}))
+        if not stats.get("n", 0):
+            lines.append(f"| `{name}` | no successful measurements | | | | {limits} |")
+            continue
+        lines.append(
+            f"| `{name}` | {_fmt(stats['min'])} (`{stats['min_at']}`) "
+            f"| {_fmt(stats['max'])} (`{stats['max_at']}`) "
+            f"| {_fmt(stats['mean'])} | {_fmt(stats['spread_pct'])} | {limits} |"
+        )
+    return lines
+
+
+def render_markdown(record: dict) -> str:
+    """Render a built record as a Markdown evidence record.
+
+    The layout follows ``2AMLogic/gf180-ldo``'s corner records (issue #3):
+    a "Corner matrix run" block, input provenance with every netlist hash and
+    the deck's own analysis and measurement commands, a per-point corner
+    table with a PASS / FAIL / ERROR verdict per row, a summary table with
+    the limits beside the spread, and the environment. The block's own
+    evidence fields (``evidence.render_lines``) render between provenance
+    and result.
+    """
+    grid = record["grid"]
+    lines = [
+        f"# {record['record_id']}",
+        "",
+        f"**Status**: {record['status']}",
+        f"**Experiment**: {record['experiment']}",
+        f"**Started (UTC)**: {record['started_utc']}",
+        f"**Wall time**: {record['wall_seconds']}s",
+    ]
+    if record.get("supersedes"):
+        lines.append(f"**Supersedes**: {record['supersedes']}")
+    lines += ["", f"**Claim**: {record['claim'] or '(none stated)'}", ""]
+
+    if record["statistical_convention"]:
+        lines.append(f"- **Statistical convention**: {record['statistical_convention']}")
+    lines += _corner_matrix_lines(record)
+    lines += _input_provenance_lines(record)
 
     lines += ["", "## Evidence"]
     lines += record.get("_evidence_lines", []) or ["- (no extension fields)"]
@@ -845,13 +1010,13 @@ def render_markdown(record: dict) -> str:
         recon = record.get("reconciliation") or {}
         if bad or recon.get("complete", True):
             lines.append(
-                f"**ERROR** — {len(bad) or total - grid['points_ok']} of {total} simulation "
+                f"**ERROR** - {len(bad) or total - grid['points_ok']} of {total} simulation "
                 "points did not complete successfully; results are incomplete and no "
                 "overall pass is claimed."
             )
         else:
             lines.append(
-                "**ERROR** — supplied results do not match the requested grid; "
+                "**ERROR** - supplied results do not match the requested grid; "
                 "no overall pass is claimed."
             )
         if not recon.get("complete", True):
@@ -867,54 +1032,52 @@ def render_markdown(record: dict) -> str:
                     lines.append(f"- {label} ({recon[key]}): {shown}"
                                  + (f", and {more} more" if more > 0 else ""))
             lines.append("")
-        for point in bad:
-            line = f"- `{point['corner_id']}` {point['status']}"
-            if point.get("message"):
-                line += f": {point['message']}"
-            lines.append(line)
-        lines += ["", "### Limit checks (completed points only)"]
-        if failures:
-            lines += [f"- {describe_failure(f)}" for f in failures]
+        grid_failures = [f for f in failures if f.get("at") in (None, "grid")
+                         or str(f.get("at", "")).startswith("axis:")]
+        lines.append("### Limit checks (completed points only)")
+        if grid_failures:
+            lines += [f"- {describe_failure(f)}" for f in grid_failures]
         else:
-            lines.append("- No limit violations among completed points (not a pass: "
+            lines.append("- No grid-level limit violation among completed points (not a pass: "
                          "unsuccessful points were not evaluated).")
     elif status == "characterized":
         lines.append(
-            "**CHARACTERIZED** — all simulation points completed; values are measured "
+            "**CHARACTERIZED** - all simulation points completed; values are measured "
             "characterization, not verification of a specification (see Summary)."
         )
     elif status == "pass":
-        lines.append("**PASS** — all spec checks satisfied.")
+        lines.append("**PASS** - all spec checks satisfied.")
     else:
         lines.append("**FAIL**")
-        for failure in failures:
+        at_points = {p["corner_id"] for p in record.get("points", [])}
+        grid_failures = [f for f in failures if f.get("at") not in at_points]
+        n_failing = len({f["at"] for f in failures if f.get("at") in at_points})
+        if n_failing:
+            lines.append(f"- {n_failing} of {len(record.get('points', []))} points violate "
+                         "a limit; each is marked FAIL in the corner table below.")
+        for failure in grid_failures:
             lines.append(f"- {describe_failure(failure)}")
+
+    lines += _corner_table_lines(record)
 
     if record.get("evidence_dir"):
         lines += [
             "",
             "## Raw evidence",
-            f"Per-point raw simulator logs and composed decks, relative to "
-            f"`sim/{record['experiment']}/`: `{record['evidence_dir']}/`",
+            f"Per-point raw simulator logs, relative to `sim/{record['experiment']}/`: "
+            f"`{record['evidence_dir']}/`. Each log's composed deck sits beside it but is "
+            "not committed -- it names absolute paths of the host that ran it -- and is "
+            "regenerated from the committed frozen inputs by `harness.runner.compose_deck`.",
             "",
         ]
         for point in record.get("points", []):
             line = (f"- `{point['corner_id']}` {point['status']}: "
                     f"log `{point['log']}`, deck `{point['deck']}`")
             if point.get("message"):
-                line += f" — {point['message']}"
+                line += f" - {point['message']}"
             lines.append(line)
 
-    lines += ["", "## Summary"]
-    for name, stats in record["summary"].items():
-        if stats.get("n", 0) == 0:
-            lines.append(f"- `{name}`: no successful measurements")
-            continue
-        lines.append(
-            f"- `{name}`: min {_fmt(stats['min'])} (@{stats['min_at']}), "
-            f"max {_fmt(stats['max'])} (@{stats['max_at']}), "
-            f"mean {_fmt(stats['mean'])}, spread {_fmt(stats['spread_pct'])}%"
-        )
+    lines += _summary_lines(record)
 
     env = record["environment"]
     lines += [

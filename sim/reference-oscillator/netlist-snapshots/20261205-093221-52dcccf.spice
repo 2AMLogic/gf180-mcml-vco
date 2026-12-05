@@ -1,0 +1,55 @@
+* Frozen netlist snapshot for record 20261205-093221-52dcccf
+* This is a verbatim copy taken at record time. Do not edit.
+* ======================================================================
+* DUT netlist          : sim/reference-oscillator/testbench/reference_oscillator.spice
+* sha256               : 80151199dab2d7f38d9708ed9600a63fe2d0c90b572d000bc1a125d7afaf6784
+* ======================================================================
+* Reference oscillator: an ideal differential source of known frequency and
+* amplitude, with a start-up envelope. This is the known-frequency source the
+* harness's zero-crossing measurement is exercised on (issue #3), and the
+* `dut` of sim/reference-oscillator/testbench/tb.json: the harness composes it
+* ahead of the bench fragment exactly as it composes a design/netlist export,
+* so the self-test runs the whole oscillator-bench path against a DUT whose
+* answer is known in closed form.
+*
+*   v(out_p) - v(out_n) = 2 * amp * (1 - exp(-t / tau)) * sin(2 * pi * f0 * t)
+*
+*   f0  = 2.578125 GHz  the centre of the draft target (2.578125 GHz + 500 ppm)
+*   amp = 0.2 V         half the differential swing: 0.4 V peak to peak
+*   vcm = 1.5 V         common mode
+*   tau = 0.5 ns        start-up time constant
+*
+* The envelope is the point of the start-up: it reaches 1 - 2e-9 by t = 10 ns,
+* so a window at 10 ns measures the sustained amplitude, while one inside the
+* first nanosecond (0.2 ns to 1 ns) reads about 0.31 V instead of 0.4 V.
+*
+* It is ideal on purpose. Nothing in it depends on a model corner, a supply or
+* a temperature, so every point of a run must return the same frequency and
+* amplitude; a deviation is the measurement, the deck or the simulator, never
+* the circuit. This file is a test fixture, not a design netlist.
+.subckt reference_oscillator out_p out_n
+.param f0=2.578125g
+.param amp=0.2
+.param vcm=1.5
+.param tau=0.5n
+Bp out_p 0 V = {vcm + amp*(1-exp(-time/tau))*sin(6.283185307179586*f0*time)}
+Bn out_n 0 V = {vcm - amp*(1-exp(-time/tau))*sin(6.283185307179586*f0*time)}
+.ends reference_oscillator
+* ======================================================================
+* testbench fragment   : sim/reference-oscillator/testbench/tb_reference_oscillator.spice
+* sha256               : 9fdfabf8ca8dcb4c1aa3fe5f1d9b7817fb61a565494e541bd5846a7aefb1478a
+* ======================================================================
+* Bench for the reference oscillator (sim/reference-oscillator).
+*
+* A sim/harness netlist FRAGMENT: the DUT -- reference_oscillator.spice -- is
+* composed ahead of this file by the manifest's `dut` key; this fragment only
+* supplies and instantiates it, and the harness owns the models, corner
+* libraries, temperature, analysis and measurement block.
+*
+* From the harness: vdd_val, vdd_nom, temp_c.
+*
+* The supply is the bench's, not the reference's: an ideal source does not
+* draw from it. It is here because every bench in this repo has one, and so
+* the deck exercises the harness's supply parameter at every point.
+vdd vdd 0 dc 'vdd_val'
+xosc out_p out_n reference_oscillator

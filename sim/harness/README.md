@@ -14,19 +14,29 @@ this package was distilled from — but this package *is* the generic core
 already extracted from that reading. Extend it in place per block; don't
 re-derive it.
 
+**This block's extensions are in place** (gf180-mcml-vco, issue #3), each
+through the extension point the core documents: the resistor family crossed
+with the MOS corners (`corners.py`), the oscillator measurement and the
+`derive` hook it is generated through (`oscillator.py`, `testbench.py`), the
+validated evidence fields every oscillator record carries (`evidence.py`),
+the `dut` key and the corner-reporting record layout (`testbench.py`,
+`runner.py`, `report.py`), and the `corner` command (`cli.py`). What a user
+sees of all this is in [`../README.md`](../README.md).
+
 ## What's here
 
 | Module | Generic core covers |
 |---|---|
 | `pdk.py` | PDK discovery: env var / `PDK_ROOT` / `sim/pdk.local.json` / `sim/pdk.json` / built-in search-root resolution order. PDK name, variant scheme, and model-file paths come from `sim/pdk.json` (block-authored config, not part of this package) rather than being hardcoded. |
-| `corners.py` | The classic five MOS process corners (`tt`/`ff`/`ss`/`fs`/`sf`) as the default corner set, plus the PVT-grid arithmetic (`Corner`, `PvtPoint`, `build_grid`, `supply_points`, `resolve_corners`) and the `sabotage()` negative control. |
+| `corners.py` | The block's corner matrix: the classic five MOS corners, each a bundle of a MOS section (`typical`/`ff`/`ss`/`fs`/`sf` — note the spelling) and a resistor section (`res_typical`/`res_ff`/`res_ss`), the resistor-only corners `res_min`/`res_max` and the fifteen-combination set `mos_x_res` (`FULL_MATRIX_BUNDLES`). Plus the PVT-grid arithmetic (`Corner`, `PvtPoint`, `build_grid`, `supply_points`, `resolve_corners`), the `sabotage()` negative control and `missing_sections()` (the pre-run check of a corner's sections against the library). |
 | `toolchain.py` | Toolchain pin/drift checking against `sim/toolchain.json` (PDK version, ngspice floor, Python floor). Fully generic already — no block-specific content. |
-| `testbench.py` | The `tb.json` manifest schema: netlist-fragment discipline (forbidden directives and reserved PVT parameter names the harness owns), `checks` validation, `netlist_provenance` semantics. Fully generic already. |
-| `runner.py` | `compose_deck()` — assembles one complete ngspice deck from a testbench fragment, the resolved PDK's models, and one PVT point's corner sections. `run_point()` / `run_grid()` execute it and parse measurements. |
-| `evidence.py` | `BaseExtensions` — an open, unstructured evidence-record extension slot (`extra` dict + `notes`), so a fresh block has a working evidence path before it has ratified its own schema. |
-| `report.py` | Record-id minting (`<YYYYMMDD>-<HHMMSS>-<short-sha>`) and exclusive reservation of the record's `corners/<record-id>/` evidence bundle (raw per-point logs and composed decks, `INCOMPLETE` until the record is written), grid summaries, per-axis sensitivity, spec-check evaluation, and an append-only Markdown writer. |
+| `oscillator.py` | **Block-specific.** The averaged zero-crossing frequency and the sustained differential amplitude, generated from one `oscillator` manifest block: the deck's `meas` lines, the named measurements (`<o>_freq`, `<o>_vdiff_amp`, `<o>_t_first`, `<o>_t_last`) and the evidence fields. Its module docstring is the method definition, with the accuracy measured on ngspice-47 and the time step a bench should take. |
+| `testbench.py` | The `tb.json` manifest schema: netlist-fragment discipline (forbidden directives and reserved PVT parameter names the harness owns), `checks` validation, `netlist_provenance` semantics. Two generic additions made for this block: the `dut` key (netlist files composed ahead of the fragment, frozen and snapshotted with it, held to the fragment's discipline) and the `derive` hook of `load()` (a block generates deck lines and measurements from one declaration; the core validates what it adds). |
+| `runner.py` | `compose_deck()` — assembles one complete ngspice deck from a testbench fragment, the resolved PDK's models, and one PVT point's corner sections, with the `dut` netlists included ahead of the fragment. `run_point()` / `run_grid()` execute it and parse measurements. |
+| `evidence.py` | `BaseExtensions` — an open, unstructured evidence-record extension slot (`extra` dict + `notes`) — and this block's `OscillatorExtensions` subclass, whose named, all-or-nothing fields state every oscillator record's measurement window, averaged cycles, maximum time step and differential outputs. |
+| `report.py` | Record-id minting (`<YYYYMMDD>-<HHMMSS>-<short-sha>`) and exclusive reservation of the record's `corners/<record-id>/` evidence bundle (raw per-point logs and composed decks, `INCOMPLETE` until the record is written), grid summaries, per-axis sensitivity, spec-check evaluation, and an append-only Markdown writer. `matrix_conformance` demands all fifteen MOS x resistor bundles; `render_markdown` is the `gf180-ldo` corner-reporting layout (corner matrix block, input provenance with every netlist hash and the deck's own commands, a per-point corner table with a verdict per row, a summary table with the limits beside the spread). |
 | `strict_json.py` | The `object_pairs_hook` both file loaders (`tb.json`, `toolchain.json`) decode through, refusing an object that declares the same key twice — the stdlib decoder would otherwise silently keep only the last value. Fully generic already — no block-specific content. |
-| `cli.py` | `list` / `run` / `selftest` subcommands wiring the above together. |
+| `cli.py` | `list` / `run` / `corner` / `selftest` subcommands wiring the above together, with the block loader (`oscillator` key and its `derive` hook) and the pre-run check of corner sections against the library. |
 
 Every module's docstring opens with a `GENERIC CORE` paragraph (what it is
 safe to use unmodified) and, where one exists, an `EXTENSION POINT`
@@ -48,6 +58,10 @@ This core deliberately does not know:
   CDAC) or a resistor/BJT-dominated one (e.g. a bandgap) needs corners this
   core does not define. Call `corners.register_corner()` /
   `register_corner_set()` to add them without editing the built-in set.
+  *Taken here:* the resistor family is a second `FAMILIES` entry and the
+  built-in corners' `sections` were edited to two-entry bundles, the one
+  PDK-specific edit the docstring allows, because the five built-ins had to
+  carry a resistor section too.
 - **Block-specific evidence-schema fields.** Once a block has ratified its
   own evidence convention (which fields every record must carry — FFT
   metadata, linearity methodology, Monte Carlo convention, whatever this
@@ -56,19 +70,23 @@ This core deliberately does not know:
   everything through the generic `extra` bag. See
   `2AMLogic/gf180-sar-adc`'s `sim/harness/evidence.py` for a worked example:
   five named extension groups, each with its own required-field and
-  allowed-value validation.
+  allowed-value validation. *Taken here:* `evidence.OscillatorExtensions`.
 - **Block-specific netlist injection ahead of the testbench.** A block
   needing PDK-variant-bound subckt aliases (the SAR-ADC reference's MIM
   capacitor wrapper is the worked example) passes an `extra_subckts`
   callable to `runner.compose_deck()` / `run_point()` / `run_grid()` rather
-  than editing `compose_deck()` itself.
+  than editing `compose_deck()` itself. A committed DUT netlist needs no
+  callable: name it under the manifest's `dut` key (the oscillator-bench
+  pattern, after `gf180-pll`) and `compose_deck()` includes it ahead of the
+  fragment.
 - **A rendered Markdown record layout beyond the plain one in
   `report.render_markdown()`.** `report.build_record()` already returns
   everything a richer renderer needs (grid, summary, sensitivity,
   evidence, environment, and a `reconciliation` block comparing the
   requested PVT points with the supplied results); replace only the rendering function once a
   block's evidence convention wants a specific layout (a toolchain-drift
-  banner, a rendered per-axis sensitivity table, etc.).
+  banner, a rendered per-axis sensitivity table, etc.). *Taken here:* the
+  `gf180-ldo` layout, in place in `render_markdown()`.
 
 ## Result reconciliation
 
@@ -128,6 +146,24 @@ stderr and exits 1. A recorded run still writes its error record first.
   the duplicate key (see `strict_json.py`); the decoder would otherwise
   silently keep only the last value.
 
+  Two of those keys compose netlist or deck lines for a bench, so that a
+  testbench never carries a copy of a circuit or of a measurement:
+
+  - `dut` — a non-empty array of repository-relative netlist files, included
+    in order after the models and ahead of the fragment. Each must be
+    self-contained and follows the fragment's own discipline (no `.include`,
+    `.lib`, `.temp`, `.control`, `.end`, no top-level `.param` on a reserved
+    PVT name). A recorded run freezes them beside the manifest and fragment
+    and snapshots them with the fragment, each behind its sha256.
+  - `oscillator` (this block's key, accepted by `cli.load`) — the
+    measurement declaration `{"t_start", "t_stop", "cycles", "outputs":
+    {"<name>": [positive node, negative node]}}`. From it `oscillator.derive`
+    adds the deck's `meas` lines, the measurements and the evidence fields;
+    the manifest's own `measure` may be empty or absent and must not
+    redefine a generated name. The `analyses` must hold exactly one
+    four-operand `tran` line (`tran <tstep> <tstop> <tstart> <tmax>`) and
+    the window must lie inside it. See `oscillator.py`.
+
   `analyses` (default `["op"]` when omitted) must be a non-empty array and
   `options` (default none) an array, each of non-blank strings; a bare
   string, object, `null`, non-string or blank entry is rejected at load,
@@ -173,8 +209,13 @@ From `sim/`:
 ```
 python3 -m harness.cli list
 python3 -m harness.cli run <experiment-slug> --corners mos
+python3 -m harness.cli corner <experiment-slug> <corner>
 python3 -m harness.cli selftest <experiment-slug>
 ```
+
+`corner` runs one named process corner at every temperature and supply of
+the manifest and appends the evidence record, writing the record's
+justification for it; it is `run` with the corner fixed.
 
 ### Which corners a run uses
 
@@ -219,9 +260,11 @@ selection error) than it did before.
 
 ### Recording a subset of the PVT matrix
 
-The mandated matrix is at least three process corners at -40/27/125 C and
-nominal supply +/-10 %, with every process/temperature/supply tuple present
-(`report.matrix_conformance`). A **recorded** `run` whose selected points
+The mandated matrix is every MOS section with every resistor section
+(`corners.FULL_MATRIX_BUNDLES`, fifteen corners) at -40/25/125 C and nominal
+supply +/-10 %, with every process/temperature/supply tuple present
+(`report.matrix_conformance`). The five MOS corners alone are a subset: they
+leave the resistors at typical. A **recorded** `run` whose selected points
 fall short of that is refused — one-line `error:` naming the gaps, exit 2 —
 unless it carries a nonblank justification:
 
