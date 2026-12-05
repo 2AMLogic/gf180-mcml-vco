@@ -1,0 +1,22 @@
+# Work Log
+
+Chronological record of merged PRs and closed issues, maintained by the Guide role.
+
+<!-- Maintained automatically by the Guide triage agent. Entries are appended from the forge's merged-PR and closed-issue history. -->
+
+## Archives
+
+None yet.
+
+## Entries
+
+### 2026-12-05
+
+- **PR #15**: feat(sim): add whole-transient device-stress benches and 3.63 V corner evidence
+- **PR #14**: docs(spec): propose the target spec with per-row decision records
+- **PR #13**: feat(sim): resistor-corner matrix and zero-crossing oscillator benches
+- **PR #12**: feat: export upstream VCO netlists for ngspice with a staleness check
+- **PR #1**: chore: install Repo Skills v0.27.9
+- **Issue #9** (closed): Device-stress check on every node, transients included
+- **Issue #3** (closed): Harness bootstrap: oscillator benches and the resistor-corner matrix
+- **Issue #4** (closed): Export an ngspice netlist of the upstream schematic, reproducibly
