@@ -27,9 +27,9 @@ finger (``nf`` = 1, 2, 4, 8, 16):
     directly. Needs Xyce; the other parts need only ngspice and the PDK.
 
 ``startup``
-    The differential output's amplitude in each 10 ns of a 100 ns run at the
-    lowest tail currents of the sweep, and the frequency averaged from 20 ns
-    (the upstream's window start) and from 50 ns. With the upstream's kick
+    The differential output's amplitude in each 10 ns of the run at the
+    lowest tail currents of the sweep, and the frequency averaged from 10 ns
+    and from 20 ns (the upstream's window start). With the upstream's kick
     the envelope is settled within the first 10 ns at every current, so the
     upstream's window start is after start-up everywhere in the sweep.
 
@@ -49,6 +49,7 @@ here opens with a comment.
 from __future__ import annotations
 
 import dataclasses
+import json
 import re
 import shutil
 import subprocess
@@ -61,7 +62,7 @@ SIM_DIR = HERE.parents[1]
 REPO_ROOT = SIM_DIR.parent
 sys.path.insert(0, str(SIM_DIR))
 
-from harness import cli, corners, runner  # noqa: E402
+from harness import cli, corners, oscillator, runner  # noqa: E402
 from harness.pdk import find_pdk  # noqa: E402
 
 BENCH = "upstream-typical-point"
@@ -146,29 +147,32 @@ def xyce_deck(tran: str, tails: tuple[str, ...], codes: tuple[int, ...], pdk_roo
 
 def startup_probes(deck: str) -> str:
     """A composed deck of this bench with its control block extended by, for
-    each 10 ns of the 100 ns run, the amplitude of the differential output,
-    and by the 50-period frequency averaged from 20 ns and from 50 ns. The
-    harness's own measurements stay in place after them.
+    each 10 ns of its run, the amplitude of the differential output, and by
+    the 50-period frequency averaged from 10 ns and from 20 ns (the
+    upstream's window start). The harness's own measurements stay in place
+    after them.
     """
     anchor = "  let h_clk_diff = v(clk_0) - v(clk_2)\n"
-    if anchor not in deck or "  tran " not in deck:
+    tran = re.search(r"(?m)^  tran \S+ (\S+) ", deck)
+    if anchor not in deck or tran is None:
         raise ValueError("not a composed deck of this bench")
+    windows = int(oscillator.parse_time(tran.group(1), "tran tstop", Path("deck")) / 1e-8)
     lines = []
-    for i in range(10):
+    for i in range(windows):
         low, high = i * 10, (i + 1) * 10
         lines += [
             f"  meas tran p_amp{i}_hi max h_clk_diff from={low}n to={high}n",
             f"  meas tran p_amp{i}_lo min h_clk_diff from={low}n to={high}n",
             f"  let m_amp{i} = (p_amp{i}_hi - p_amp{i}_lo)/2",
         ]
-    for start in (20, 50):
+    for start in (10, 20):
         lines += [
             f"  meas tran p_span{start} trig h_clk_diff val=0 rise=1 td={start}n "
             f"targ h_clk_diff val=0 rise=51 td={start}n",
             f"  let m_freq{start} = 50/p_span{start}",
             f"  print m_freq{start}",
         ]
-    lines += [f"  print m_amp{i}" for i in range(10)]
+    lines += [f"  print m_amp{i}" for i in range(windows)]
     head, rest = deck.split(anchor, 1)
     return head + anchor + "\n".join(lines) + "\n" + rest
 
@@ -305,8 +309,8 @@ def xyce() -> None:
 
 
 def startup() -> None:
-    """Amplitude per 10 ns window, and the frequency from 20 ns and from
-    50 ns, at the lowest tail currents of the sweep."""
+    """Amplitude per 10 ns window, and the frequency from 10 ns and from
+    20 ns, at the lowest tail currents of the sweep."""
     tb = cli.load(BENCH)
     pdk = find_pdk(SIM_DIR)
     axes = {axis.name: axis for axis in tb.sweep}
@@ -314,19 +318,22 @@ def startup() -> None:
                 if value.label in ("64u", "80.63495u", "101.5937u")]
     points = corners.expand_sweep(corners.build_grid(corners.resolve_corners(["tt"]), [25.0], [3.3]),
                                   [axes["load_code"].values, currents])
+    windows = int(oscillator.parse_oscillator(
+        {"analyses": tb.analyses[:1], "oscillator": {
+            key: value for key, value in json.loads(
+                (SIM_DIR / BENCH / "testbench" / "tb.json").read_text())["oscillator"].items()
+            if key != "window"}},
+        Path("tb.json")).tran.tstop / 1e-8)
     with tempfile.TemporaryDirectory() as tmp:
         for point in points:
             deck = Path(tmp) / "startup.spice"
             deck.write_text(startup_probes(runner.compose_deck(tb, pdk, point, num_threads=1)))
             found = runner.parse_measurements(_run(["ngspice", "-b", str(deck)], Path(tmp)))
-            amplitudes = "  ".join(f"{found.get(f'amp{i}', float('nan')):.4f}" for i in range(10))
-            from20 = found.get("freq20", float("nan"))
-            from50 = found.get("freq50", float("nan"))
+            amplitudes = "  ".join(f"{found.get(f'amp{i}', float('nan')):.4f}" for i in range(windows))
             print(f"load code {point.sweep[0].label}, tail {point.sweep[1].label}: "
                   f"amplitude (V) per 10 ns from 0 ns: {amplitudes}")
-            print(f"    frequency from 20 ns: {from20 / 1e9:.4f} GHz"
-                  + (f", from 50 ns: {from50 / 1e9:.4f} GHz" if from50 == from50 else
-                     ", from 50 ns: no 50 crossings by 100 ns"))
+            print(f"    frequency from 10 ns: {found.get('freq10', float('nan')) / 1e9:.4f} GHz, "
+                  f"from 20 ns: {found.get('freq20', float('nan')) / 1e9:.4f} GHz")
 
 
 PARTS = {"devices": devices, "fingers": fingers, "xyce": xyce, "startup": startup}

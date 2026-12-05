@@ -280,12 +280,18 @@ class DiagnosticTests(unittest.TestCase):
         first = lines.index("  let h_clk_diff = v(clk_0) - v(clk_2)") + 1
         self.assertEqual(lines[first], "  meas tran p_amp0_hi max h_clk_diff from=0n to=10n")
         self.assertIn("  meas tran p_amp9_lo min h_clk_diff from=90n to=100n", lines[first:first + 30])
+        self.assertIn("  meas tran p_span10 trig h_clk_diff val=0 rise=1 td=10n "
+                      "targ h_clk_diff val=0 rise=51 td=10n", lines[first:first + 40])
         self.assertIn("  meas tran p_span20 trig h_clk_diff val=0 rise=1 td=20n "
                       "targ h_clk_diff val=0 rise=51 td=20n", lines[first:first + 40])
-        self.assertIn("  let m_freq50 = 50/p_span50", lines[first:first + 40])
+        self.assertNotIn("  let m_freq50 = 50/p_span50", probed)
         # the harness's own lines follow the probes, and the block still closes
         self.assertLess(lines.index("  let m_amp9 = (p_amp9_hi - p_amp9_lo)/2"), lines.index("  meas tran h_clk_span"))
         self.assertEqual(lines[-3:], ["  meas tran h_clk_span", "  print m_clk_freq", ".endc"])
+        # the windows follow the deck's own run length
+        short = gap.startup_probes(deck.replace("tran 4.166666666p 100n 0", "tran 4.166666666p 60n 0"))
+        self.assertIn("  meas tran p_amp5_lo min h_clk_diff from=50n to=60n", short.splitlines())
+        self.assertNotIn("p_amp6", short)
         with self.assertRaisesRegex(ValueError, "not a composed deck of this bench"):
             gap.startup_probes(".control\ntran 4.166666666p 100n 0 4.166666666p\n.endc\n")
 

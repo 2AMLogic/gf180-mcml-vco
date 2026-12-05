@@ -111,7 +111,11 @@ without `--subset-reason`, or written by `corner` with its own justification.
 | [`upstream-typical-point`](upstream-typical-point/README.md) | the exported schematic netlist with the switched PMOS load fingers, at tt, typical resistors, 25 °C, 3.3 V | The first bench of the real oscillator (issue #5): load codes 0 and 1 over thirteen tail currents, a characterization record that is compared with the upstream author's Xyce figures. |
 
 `reference-oscillator` and `corner-probe` are harness self-tests, not design
-results. The device-stress benches are schematic-level checks of the exported
+results. `upstream-typical-point` is the first frequency characterization of
+the oscillator (issue #5): one corner, load code against tail current, with
+the stress check at every point, compared in
+[its README](upstream-typical-point/README.md) with the upstream author's
+Xyce figures. The device-stress benches are schematic-level checks of the exported
 upstream netlists at the highest supply (`3.63 V`) and chosen bounding tail
 currents (1.0 mA and 1.5 mA programmed; not measured peak-frequency points, which are a result of #6); every future maximum-frequency bench (#6, #8) must either carry its
 own `stress` block or cite a passing stress record at the same operating point
