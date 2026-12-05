@@ -1,0 +1,78 @@
+{
+  "name": "device-stress-supply-load",
+  "description": "Whole-transient device-stress check (start-up and kick pulse included, t = 0 to 30 ns, tmax = 2.0 ps) on every device of design/netlist/vco_core_supply_load.spice plus the two testbench bias mirrors (26 devices total: 18 nfet_03v3, 8 ppolyf_u_1k). Evaluated at the highest supply in row 1's range (3.63 V) and programmed tail current 1.5 mA (a chosen bounding point, not a measured peak: the peak-frequency tail current at each corner on the supply-load variant is a result of #6, not yet measured; upstream's only figure is the ~0.8 mA typical-corner peak in DR-004).",
+  "claim": "Every device in vco_core_supply_load (1.5 mA programmed tail current, 3.63 V supply) and its bias mirrors stays within its GF180MCU PDK operating ratings over the full transient including start-up and the kick pulse: |Vds|, |Vgs|, |Vgd|, |Vdb| <= 3.63 V and Vdb_fwd <= 0 V for nfet_03v3; |Vres|, |Vsub| <= 3.63 V and |Ires| <= 1.0 mA (HRES.11, 1 mA/um at W = 1 um) for ppolyf_u_1k.",
+  "netlist_provenance": "schematic (exported from upstream/xschem by design/export_netlist.py, supply-load variant matching the upstream layout description, pre-layout)",
+  "dut": [
+    "design/netlist/vco_core_supply_load.spice"
+  ],
+  "netlist": "tb_device_stress_supply_load.spice",
+  "nominal_supply_v": 3.63,
+  "supply_tolerance": 0.0,
+  "temperatures_c": [
+    -40,
+    25,
+    125
+  ],
+  "corners": [
+    "ff_res_min",
+    "ff_res_max",
+    "ss_res_min",
+    "ss_res_max",
+    "tt"
+  ],
+  "params": {
+    "itail": "1500u"
+  },
+  "options": [
+    "savecurrents"
+  ],
+  "analyses": [
+    "tran 2p 30n 0 2p"
+  ],
+  "oscillator": {
+    "t_start": "10n",
+    "t_stop": "30n",
+    "cycles": 50,
+    "outputs": {
+      "clk02": [
+        "clk_0",
+        "clk_2"
+      ]
+    }
+  },
+  "measure": {
+    "i_tail_x1": "vecmax(abs(@m.xvco.x1.xm5.m0[id]))",
+    "i_tail_x2": "vecmax(abs(@m.xvco.x2.xm5.m0[id]))"
+  },
+  "stress": {
+    "devices": [
+      {"name": "x1_xm1", "model": "nfet_03v3", "role": "stage 1 forward pair (in_p)", "terminals": ["xvco.stage1_out_n", "xvco.stage2_out_n", "xvco.x1.net1", "0"]},
+      {"name": "x1_xm2", "model": "nfet_03v3", "role": "stage 1 forward pair (in_n)", "terminals": ["xvco.stage1_out_p", "xvco.stage2_out_p", "xvco.x1.net1", "0"]},
+      {"name": "x1_xm3", "model": "nfet_03v3", "role": "stage 1 cross-coupled pair (out_p gate)", "terminals": ["xvco.stage1_out_n", "xvco.stage1_out_p", "xvco.x1.net1", "0"]},
+      {"name": "x1_xm4", "model": "nfet_03v3", "role": "stage 1 cross-coupled pair (out_n gate)", "terminals": ["xvco.stage1_out_p", "xvco.stage1_out_n", "xvco.x1.net1", "0"]},
+      {"name": "x1_xm5", "model": "nfet_03v3", "role": "stage 1 loop tail current source", "terminals": ["xvco.x1.net1", "tail_bias", "0", "0"]},
+      {"name": "x1_xm6", "model": "nfet_03v3", "role": "stage 1 take-off pair (out_p gate)", "terminals": ["clk_2", "xvco.stage1_out_p", "xvco.x1.net2", "0"]},
+      {"name": "x1_xm7", "model": "nfet_03v3", "role": "stage 1 take-off pair (out_n gate)", "terminals": ["clk_0", "xvco.stage1_out_n", "xvco.x1.net2", "0"]},
+      {"name": "x1_xm8", "model": "nfet_03v3", "role": "stage 1 take-off tail current source", "terminals": ["xvco.x1.net2", "takeoff_tail_bias", "0", "0"]},
+      {"name": "x1_xr1", "model": "ppolyf_u_1k", "role": "stage 1 loop load (out_n)", "terminals": ["xvco.stage1_out_n", "vdd", "0"], "width_um": 1.0, "current_vector": "@r.xvco.x1.xr1.rt1[i]"},
+      {"name": "x1_xr2", "model": "ppolyf_u_1k", "role": "stage 1 loop load (out_p)", "terminals": ["xvco.stage1_out_p", "vdd", "0"], "width_um": 1.0, "current_vector": "@r.xvco.x1.xr2.rt1[i]"},
+      {"name": "x1_xr3", "model": "ppolyf_u_1k", "role": "stage 1 take-off load (clk_2)", "terminals": ["clk_2", "vdd", "0"], "width_um": 1.0, "current_vector": "@r.xvco.x1.xr3.rt1[i]"},
+      {"name": "x1_xr4", "model": "ppolyf_u_1k", "role": "stage 1 take-off load (clk_0)", "terminals": ["clk_0", "vdd", "0"], "width_um": 1.0, "current_vector": "@r.xvco.x1.xr4.rt1[i]"},
+      {"name": "x2_xm1", "model": "nfet_03v3", "role": "stage 2 forward pair (in_p)", "terminals": ["xvco.stage2_out_n", "xvco.stage1_out_p", "xvco.x2.net1", "0"]},
+      {"name": "x2_xm2", "model": "nfet_03v3", "role": "stage 2 forward pair (in_n)", "terminals": ["xvco.stage2_out_p", "xvco.stage1_out_n", "xvco.x2.net1", "0"]},
+      {"name": "x2_xm3", "model": "nfet_03v3", "role": "stage 2 cross-coupled pair (out_p gate)", "terminals": ["xvco.stage2_out_n", "xvco.stage2_out_p", "xvco.x2.net1", "0"]},
+      {"name": "x2_xm4", "model": "nfet_03v3", "role": "stage 2 cross-coupled pair (out_n gate)", "terminals": ["xvco.stage2_out_p", "xvco.stage2_out_n", "xvco.x2.net1", "0"]},
+      {"name": "x2_xm5", "model": "nfet_03v3", "role": "stage 2 loop tail current source", "terminals": ["xvco.x2.net1", "tail_bias", "0", "0"]},
+      {"name": "x2_xm6", "model": "nfet_03v3", "role": "stage 2 take-off pair (out_p gate)", "terminals": ["clk_3", "xvco.stage2_out_p", "xvco.x2.net2", "0"]},
+      {"name": "x2_xm7", "model": "nfet_03v3", "role": "stage 2 take-off pair (out_n gate)", "terminals": ["clk_1", "xvco.stage2_out_n", "xvco.x2.net2", "0"]},
+      {"name": "x2_xm8", "model": "nfet_03v3", "role": "stage 2 take-off tail current source", "terminals": ["xvco.x2.net2", "takeoff_tail_bias", "0", "0"]},
+      {"name": "x2_xr1", "model": "ppolyf_u_1k", "role": "stage 2 loop load (out_n)", "terminals": ["xvco.stage2_out_n", "vdd", "0"], "width_um": 1.0, "current_vector": "@r.xvco.x2.xr1.rt1[i]"},
+      {"name": "x2_xr2", "model": "ppolyf_u_1k", "role": "stage 2 loop load (out_p)", "terminals": ["xvco.stage2_out_p", "vdd", "0"], "width_um": 1.0, "current_vector": "@r.xvco.x2.xr2.rt1[i]"},
+      {"name": "x2_xr3", "model": "ppolyf_u_1k", "role": "stage 2 take-off load (clk_3)", "terminals": ["clk_3", "vdd", "0"], "width_um": 1.0, "current_vector": "@r.xvco.x2.xr3.rt1[i]"},
+      {"name": "x2_xr4", "model": "ppolyf_u_1k", "role": "stage 2 take-off load (clk_1)", "terminals": ["clk_1", "vdd", "0"], "width_um": 1.0, "current_vector": "@r.xvco.x2.xr4.rt1[i]"},
+      {"name": "xm_tail", "model": "nfet_03v3", "role": "testbench loop tail bias mirror (diode)", "terminals": ["tail_bias", "tail_bias", "0", "0"]},
+      {"name": "xm_takeoff_tail", "model": "nfet_03v3", "role": "testbench take-off tail bias mirror (diode)", "terminals": ["takeoff_tail_bias", "takeoff_tail_bias", "0", "0"]}
+    ]
+  }
+}

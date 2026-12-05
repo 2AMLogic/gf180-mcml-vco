@@ -20,6 +20,7 @@ exists.
 
 from __future__ import annotations
 
+import json
 import math
 import os
 import re
@@ -100,6 +101,9 @@ def compose_deck(
     point: PvtPoint,
     num_threads: int = 0,
     extra_subckts: ExtraSubckts | None = None,
+    *,
+    portable_pdk: bool = False,
+    staged_inputs: bool = False,
 ) -> str:
     """Build the complete, self-contained ngspice deck for one PVT point.
 
@@ -113,6 +117,12 @@ def compose_deck(
     contended host.
 
     ``extra_subckts`` -- see the module docstring's EXTENSION POINT.
+
+    ``portable_pdk`` emits ``$PDK_ROOT/<variant>/<rel>`` for the PDK includes
+    and ``.lib`` lines so an off-host ``klt sim`` deck runner expands them
+    against its own PDK tree. ``staged_inputs`` emits bare basenames for the
+    DUT files and bench fragment, resolved against the deck's directory when
+    staged beside the deck.
 
     Composition refuses competing definitions of the harness-owned PVT
     parameters from either side: a ``params`` collision or a fragment
@@ -141,16 +151,23 @@ def compose_deck(
         lines.append(f".param {key}={value}")
 
     lines += ["", f"* ---- {pdk.name} models -----------------------------------------------"]
-    if pdk.design_include is not None:
-        lines.append(f'.include "{absolute_path(pdk.design_include)}"')
+    if portable_pdk:
+        design_ref = f"$PDK_ROOT/{pdk.variant}/{pdk.design_include_rel}" if pdk.design_include is not None else None
+        model_ref = f"$PDK_ROOT/{pdk.variant}/{pdk.model_lib_rel}"
+    else:
+        design_ref = str(absolute_path(pdk.design_include)) if pdk.design_include is not None else None
+        model_ref = str(absolute_path(pdk.model_lib))
+    if design_ref is not None:
+        lines.append(f'.include "{design_ref}"')
     for section in point.corner.sections:
-        lines.append(f'.lib "{absolute_path(pdk.model_lib)}" {section}')
+        lines.append(f'.lib "{model_ref}" {section}')
 
     # The DUT netlists, then any block wrappers, then the fragment that
     # instantiates and stimulates them -- the order a bench is authored in,
     # and the one a retained deck reads in.
     for dut_path in tb.dut_paths:
-        lines.append(f'.include "{absolute_path(dut_path)}"')
+        dut_ref = dut_path.name if staged_inputs else str(absolute_path(dut_path))
+        lines.append(f'.include "{dut_ref}"')
 
     if extra_subckts is not None:
         lines += ["", *extra_subckts(pdk)]
@@ -162,10 +179,11 @@ def compose_deck(
     for option in tb.options:
         lines.append(f".options {option}")
 
+    frag_ref = tb.include_path.name if staged_inputs else str(absolute_path(tb.include_path))
     lines += [
         "",
         "* ---- testbench ------------------------------------------------------",
-        f'.include "{absolute_path(tb.include_path)}"',
+        f'.include "{frag_ref}"',
         "",
         "* ---- measurement ----------------------------------------------------",
         ".control",
@@ -329,7 +347,18 @@ def run_point(
         )
     elapsed = time.monotonic() - started
     log_path.write_text(output)
+    return _evaluate_output(tb, point, output, returncode, elapsed, refs)
 
+
+def _evaluate_output(
+    tb: Testbench,
+    point: PvtPoint,
+    output: str,
+    returncode: int | None,
+    elapsed: float,
+    refs: dict,
+) -> PointResult:
+    """Parse measurements and classify pass/failed for one completed deck run."""
     measurements = parse_measurements(output)
     missing = [name for name in tb.measure if name not in measurements]
     first_error = next(
@@ -352,6 +381,8 @@ def run_point(
             message = f"ngspice exit {returncode}"
             if missing:
                 message += ", measurements missing: " + ", ".join(missing)
+        elif missing:
+            message = "measurements missing: " + ", ".join(missing)
         else:
             message = f"ngspice exit {returncode}, no measurements parsed"
         if nonfinite and not (first_error or bad_exit):
@@ -377,6 +408,165 @@ def run_point(
         seconds=elapsed,
         **refs,
     )
+
+
+class BatchRunError(RuntimeError):
+    """The ``klt sim --backend batch`` submission could not complete."""
+
+
+def run_grid_batch(
+    tb: Testbench,
+    pdk: Pdk,
+    points: list[PvtPoint],
+    workdir: Path,
+    timeout_s: int = DEFAULT_TIMEOUT_S,
+    log_dir: Path | None = None,
+    num_threads: int = 0,
+    extra_subckts: ExtraSubckts | None = None,
+    capacity_wait_s: int = 600,
+    max_workers: int = 4,
+    runner_version_check: str = "warn",
+) -> list[PointResult]:
+    """Run every PVT point off-host via ``klt sim`` ``decks`` mode on the Spot
+    batch fleet, writing each unit's raw log into ``log_dir`` and parsing the
+    same measurements as :func:`run_point`."""
+    check_unique_artifact_ids(points)
+    klt_exe = shutil.which("klt")
+    if not klt_exe:
+        raise BatchRunError("klt not found on PATH; cannot run --backend batch")
+
+    workdir = absolute_path(workdir)
+    log_dir = workdir if log_dir is None else absolute_path(log_dir)
+    workdir.mkdir(parents=True, exist_ok=True)
+    log_dir.mkdir(parents=True, exist_ok=True)
+
+    decks_dir = workdir / "batch_decks"
+    decks_dir.mkdir(parents=True, exist_ok=True)
+    for dut_path in tb.dut_paths:
+        shutil.copy2(absolute_path(dut_path), decks_dir / dut_path.name)
+    shutil.copy2(absolute_path(tb.include_path), decks_dir / tb.include_path.name)
+
+    deck_entries: list[dict] = []
+    refs_by_id: dict[str, dict] = {}
+    for point in points:
+        deck_text = compose_deck(
+            tb, pdk, point, num_threads=num_threads, extra_subckts=extra_subckts,
+            portable_pdk=True, staged_inputs=True,
+        )
+        deck_path = decks_dir / f"{point.corner_id}.spice"
+        deck_path.write_text(deck_text)
+        kept_deck = deck_path
+        if log_dir != workdir:
+            kept_deck = log_dir / deck_path.name
+            kept_deck.write_text(deck_text)
+        log_path = log_dir / f"{point.corner_id}.log"
+        refs_by_id[point.corner_id] = {
+            "deck": kept_deck.name,
+            "log": log_path.name,
+            "deck_path": kept_deck,
+            "log_path": log_path,
+        }
+        deck_entries.append({
+            "id": point.corner_id,
+            "deck": str(deck_path),
+            "timeout_s": timeout_s,
+        })
+
+    request = {
+        "backend": "batch",
+        "models": {"pdk": pdk.variant},
+        "decks": deck_entries,
+        "options": {"max_workers": max_workers, "timeout_s": timeout_s},
+        "batch": {
+            "capacity_wait_s": capacity_wait_s,
+            "runner_version_check": runner_version_check,
+        },
+    }
+    req_path = workdir / "klt_batch_request.json"
+    req_path.write_text(json.dumps(request, indent=2) + "\n")
+    outdir = workdir / "klt_batch_out"
+    report_path = workdir / "klt_batch_report.json"
+
+    proc = subprocess.run(
+        [
+            klt_exe, "sim", str(req_path),
+            "--backend", "batch",
+            "--wait-for-capacity", str(capacity_wait_s),
+            "-o", str(outdir),
+            "--report-out", str(report_path),
+            "--format", "json",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if not report_path.exists():
+        detail = (proc.stderr or proc.stdout).strip()
+        raise BatchRunError(
+            f"klt sim batch failed without writing a report (exit {proc.returncode}): {detail}"
+        )
+
+    rep = json.loads(report_path.read_text())
+    worker_pdk = (
+        ((rep.get("environment") or {}).get("remote") or {})
+        .get("worker_environment", {})
+        .get("pdk", {})
+    )
+    worker_stamp = (worker_pdk or {}).get("stamp_text")
+    if worker_stamp and pdk.version and worker_stamp.strip() != pdk.version.strip():
+        raise BatchRunError(
+            f"batch worker PDK revision {worker_stamp!r} does not match pinned "
+            f"local PDK revision {pdk.version!r}"
+        )
+
+    units_by_id = {u["id"]: u for u in rep.get("units", [])}
+    results: list[PointResult] = []
+    for point in points:
+        refs = refs_by_id[point.corner_id]
+        log_path: Path = refs["log_path"]
+        unit = units_by_id.get(point.corner_id)
+        if unit is None:
+            log_path.write_text("ERROR: unit absent from klt sim batch report\n")
+            results.append(
+                PointResult(
+                    point=point,
+                    status="error",
+                    **refs,
+                    message="unit absent from klt sim batch report",
+                )
+            )
+            continue
+        stdout_text = ""
+        stderr_text = ""
+        if unit.get("stdout") and (outdir / unit["stdout"]).exists():
+            stdout_text = (outdir / unit["stdout"]).read_text(errors="replace")
+        if unit.get("stderr") and (outdir / unit["stderr"]).exists():
+            stderr_text = (outdir / unit["stderr"]).read_text(errors="replace")
+        combined = stdout_text + ("\n" if stdout_text and not stdout_text.endswith("\n") else "") + stderr_text
+        if unit.get("timed_out"):
+            log_path.write_text(combined + f"TIMEOUT after {timeout_s}s\n")
+            results.append(
+                PointResult(
+                    point=point,
+                    status="error",
+                    seconds=float(unit.get("duration_s") or 0.0),
+                    **refs,
+                    message=f"ngspice timed out after {timeout_s}s",
+                )
+            )
+            continue
+        log_path.write_text(combined)
+        results.append(
+            _evaluate_output(
+                tb,
+                point,
+                combined,
+                unit.get("exit_code"),
+                float(unit.get("duration_s") or 0.0),
+                refs,
+            )
+        )
+    return results
 
 
 def run_grid(

@@ -1,0 +1,98 @@
+{
+  "name": "device-stress-pfet-fingers",
+  "description": "Whole-transient device-stress check (start-up and kick pulse included, t = 0 to 30 ns, tmax = 2.5 ps) on every device of design/netlist/vco_core_pfet_fingers.spice plus the two testbench bias mirrors (46 devices total: 18 nfet_03v3, 20 pfet_03v3, 8 ppolyf_u_1k). Evaluated at the highest supply in row 1's range (3.63 V), load code 0 (all five PMOS fingers on: the lowest total load resistance, hence the worst case for switched-PMOS |Vgs| = VDD; which code gives the top frequency is a result of #6, not yet measured), and programmed tail current 1.0 mA (a chosen bounding point above the ~0.8 mA peak of the upstream typical-corner sweep, see DR-004; the peak-frequency tail current at each corner is a result of #6, not yet measured).",
+  "claim": "Every device in vco_core_pfet_fingers (code 0, 1.0 mA programmed tail current, 3.63 V supply) and its bias mirrors stays within its GF180MCU PDK operating ratings over the full transient including start-up and the kick pulse: |Vds|, |Vgs|, |Vgd|, |Vdb| <= 3.63 V and Vdb_fwd <= 0 V for nfet_03v3 and pfet_03v3; |Vres|, |Vsub| <= 3.63 V and |Ires| <= 1.0 mA (HRES.11, 1 mA/um at W = 1 um) for ppolyf_u_1k.",
+  "netlist_provenance": "schematic (exported from upstream/xschem by design/export_netlist.py, pre-layout)",
+  "dut": [
+    "design/netlist/vco_core_pfet_fingers.spice"
+  ],
+  "netlist": "tb_device_stress_pfet_fingers.spice",
+  "nominal_supply_v": 3.63,
+  "supply_tolerance": 0.0,
+  "temperatures_c": [
+    -40,
+    25,
+    125
+  ],
+  "corners": [
+    "ff_res_min",
+    "ff_res_max",
+    "ss_res_min",
+    "ss_res_max",
+    "tt"
+  ],
+  "params": {
+    "itail": "1000u"
+  },
+  "options": [
+    "savecurrents"
+  ],
+  "analyses": [
+    "tran 2.5p 30n 0 2.5p"
+  ],
+  "oscillator": {
+    "t_start": "10n",
+    "t_stop": "30n",
+    "cycles": 30,
+    "outputs": {
+      "clk02": [
+        "clk_0",
+        "clk_2"
+      ]
+    }
+  },
+  "measure": {
+    "i_tail_x1": "vecmax(abs(@m.xvco.x1.xm5.m0[id]))",
+    "i_tail_x2": "vecmax(abs(@m.xvco.x2.xm5.m0[id]))"
+  },
+  "stress": {
+    "devices": [
+      {"name": "x1_xm1", "model": "nfet_03v3", "role": "stage 1 forward pair (in_p)", "terminals": ["xvco.stage1_out_n", "xvco.stage2_out_n", "xvco.x1.net1", "0"]},
+      {"name": "x1_xm2", "model": "nfet_03v3", "role": "stage 1 forward pair (in_n)", "terminals": ["xvco.stage1_out_p", "xvco.stage2_out_p", "xvco.x1.net1", "0"]},
+      {"name": "x1_xm3", "model": "nfet_03v3", "role": "stage 1 cross-coupled pair (out_p gate)", "terminals": ["xvco.stage1_out_n", "xvco.stage1_out_p", "xvco.x1.net1", "0"]},
+      {"name": "x1_xm4", "model": "nfet_03v3", "role": "stage 1 cross-coupled pair (out_n gate)", "terminals": ["xvco.stage1_out_p", "xvco.stage1_out_n", "xvco.x1.net1", "0"]},
+      {"name": "x1_xm5", "model": "nfet_03v3", "role": "stage 1 loop tail current source", "terminals": ["xvco.x1.net1", "tail_bias", "0", "0"]},
+      {"name": "x1_xm6", "model": "nfet_03v3", "role": "stage 1 take-off pair (out_p gate)", "terminals": ["clk_2", "xvco.stage1_out_p", "xvco.x1.net2", "0"]},
+      {"name": "x1_xm7", "model": "nfet_03v3", "role": "stage 1 take-off pair (out_n gate)", "terminals": ["clk_0", "xvco.stage1_out_n", "xvco.x1.net2", "0"]},
+      {"name": "x1_xm8", "model": "nfet_03v3", "role": "stage 1 take-off tail current source", "terminals": ["xvco.x1.net2", "takeoff_tail_bias", "0", "0"]},
+      {"name": "x1_xm9", "model": "pfet_03v3", "role": "stage 1 switched finger out_n bit 0 (1x)", "terminals": ["xvco.x1.net3", "xvco.x1.net8", "vdd", "vdd"]},
+      {"name": "x1_xm10", "model": "pfet_03v3", "role": "stage 1 switched finger out_n bit 1 (2x)", "terminals": ["xvco.x1.net3", "xvco.x1.net9", "vdd", "vdd"]},
+      {"name": "x1_xm11", "model": "pfet_03v3", "role": "stage 1 switched finger out_n bit 2 (4x)", "terminals": ["xvco.x1.net3", "xvco.x1.net5", "vdd", "vdd"]},
+      {"name": "x1_xm12", "model": "pfet_03v3", "role": "stage 1 switched finger out_n bit 3 (8x)", "terminals": ["xvco.x1.net3", "xvco.x1.net6", "vdd", "vdd"]},
+      {"name": "x1_xm13", "model": "pfet_03v3", "role": "stage 1 switched finger out_n bit 4 (16x)", "terminals": ["xvco.x1.net3", "xvco.x1.net7", "vdd", "vdd"]},
+      {"name": "x1_xm14", "model": "pfet_03v3", "role": "stage 1 switched finger out_p bit 0 (1x)", "terminals": ["xvco.x1.net4", "xvco.x1.net8", "vdd", "vdd"]},
+      {"name": "x1_xm15", "model": "pfet_03v3", "role": "stage 1 switched finger out_p bit 1 (2x)", "terminals": ["xvco.x1.net4", "xvco.x1.net9", "vdd", "vdd"]},
+      {"name": "x1_xm16", "model": "pfet_03v3", "role": "stage 1 switched finger out_p bit 2 (4x)", "terminals": ["xvco.x1.net4", "xvco.x1.net5", "vdd", "vdd"]},
+      {"name": "x1_xm17", "model": "pfet_03v3", "role": "stage 1 switched finger out_p bit 3 (8x)", "terminals": ["xvco.x1.net4", "xvco.x1.net6", "vdd", "vdd"]},
+      {"name": "x1_xm18", "model": "pfet_03v3", "role": "stage 1 switched finger out_p bit 4 (16x)", "terminals": ["xvco.x1.net4", "xvco.x1.net7", "vdd", "vdd"]},
+      {"name": "x1_xr1", "model": "ppolyf_u_1k", "role": "stage 1 loop load (out_n)", "terminals": ["xvco.stage1_out_n", "xvco.x1.net3", "0"], "width_um": 1.0, "current_vector": "@r.xvco.x1.xr1.rt1[i]"},
+      {"name": "x1_xr2", "model": "ppolyf_u_1k", "role": "stage 1 loop load (out_p)", "terminals": ["xvco.stage1_out_p", "xvco.x1.net4", "0"], "width_um": 1.0, "current_vector": "@r.xvco.x1.xr2.rt1[i]"},
+      {"name": "x1_xr3", "model": "ppolyf_u_1k", "role": "stage 1 take-off load (clk_2)", "terminals": ["clk_2", "vdd", "0"], "width_um": 1.0, "current_vector": "@r.xvco.x1.xr3.rt1[i]"},
+      {"name": "x1_xr4", "model": "ppolyf_u_1k", "role": "stage 1 take-off load (clk_0)", "terminals": ["clk_0", "vdd", "0"], "width_um": 1.0, "current_vector": "@r.xvco.x1.xr4.rt1[i]"},
+      {"name": "x2_xm1", "model": "nfet_03v3", "role": "stage 2 forward pair (in_p)", "terminals": ["xvco.stage2_out_n", "xvco.stage1_out_p", "xvco.x2.net1", "0"]},
+      {"name": "x2_xm2", "model": "nfet_03v3", "role": "stage 2 forward pair (in_n)", "terminals": ["xvco.stage2_out_p", "xvco.stage1_out_n", "xvco.x2.net1", "0"]},
+      {"name": "x2_xm3", "model": "nfet_03v3", "role": "stage 2 cross-coupled pair (out_p gate)", "terminals": ["xvco.stage2_out_n", "xvco.stage2_out_p", "xvco.x2.net1", "0"]},
+      {"name": "x2_xm4", "model": "nfet_03v3", "role": "stage 2 cross-coupled pair (out_n gate)", "terminals": ["xvco.stage2_out_p", "xvco.stage2_out_n", "xvco.x2.net1", "0"]},
+      {"name": "x2_xm5", "model": "nfet_03v3", "role": "stage 2 loop tail current source", "terminals": ["xvco.x2.net1", "tail_bias", "0", "0"]},
+      {"name": "x2_xm6", "model": "nfet_03v3", "role": "stage 2 take-off pair (out_p gate)", "terminals": ["clk_3", "xvco.stage2_out_p", "xvco.x2.net2", "0"]},
+      {"name": "x2_xm7", "model": "nfet_03v3", "role": "stage 2 take-off pair (out_n gate)", "terminals": ["clk_1", "xvco.stage2_out_n", "xvco.x2.net2", "0"]},
+      {"name": "x2_xm8", "model": "nfet_03v3", "role": "stage 2 take-off tail current source", "terminals": ["xvco.x2.net2", "takeoff_tail_bias", "0", "0"]},
+      {"name": "x2_xm9", "model": "pfet_03v3", "role": "stage 2 switched finger out_n bit 0 (1x)", "terminals": ["xvco.x2.net3", "xvco.x2.net8", "vdd", "vdd"]},
+      {"name": "x2_xm10", "model": "pfet_03v3", "role": "stage 2 switched finger out_n bit 1 (2x)", "terminals": ["xvco.x2.net3", "xvco.x2.net9", "vdd", "vdd"]},
+      {"name": "x2_xm11", "model": "pfet_03v3", "role": "stage 2 switched finger out_n bit 2 (4x)", "terminals": ["xvco.x2.net3", "xvco.x2.net5", "vdd", "vdd"]},
+      {"name": "x2_xm12", "model": "pfet_03v3", "role": "stage 2 switched finger out_n bit 3 (8x)", "terminals": ["xvco.x2.net3", "xvco.x2.net6", "vdd", "vdd"]},
+      {"name": "x2_xm13", "model": "pfet_03v3", "role": "stage 2 switched finger out_n bit 4 (16x)", "terminals": ["xvco.x2.net3", "xvco.x2.net7", "vdd", "vdd"]},
+      {"name": "x2_xm14", "model": "pfet_03v3", "role": "stage 2 switched finger out_p bit 0 (1x)", "terminals": ["xvco.x2.net4", "xvco.x2.net8", "vdd", "vdd"]},
+      {"name": "x2_xm15", "model": "pfet_03v3", "role": "stage 2 switched finger out_p bit 1 (2x)", "terminals": ["xvco.x2.net4", "xvco.x2.net9", "vdd", "vdd"]},
+      {"name": "x2_xm16", "model": "pfet_03v3", "role": "stage 2 switched finger out_p bit 2 (4x)", "terminals": ["xvco.x2.net4", "xvco.x2.net5", "vdd", "vdd"]},
+      {"name": "x2_xm17", "model": "pfet_03v3", "role": "stage 2 switched finger out_p bit 3 (8x)", "terminals": ["xvco.x2.net4", "xvco.x2.net6", "vdd", "vdd"]},
+      {"name": "x2_xm18", "model": "pfet_03v3", "role": "stage 2 switched finger out_p bit 4 (16x)", "terminals": ["xvco.x2.net4", "xvco.x2.net7", "vdd", "vdd"]},
+      {"name": "x2_xr1", "model": "ppolyf_u_1k", "role": "stage 2 loop load (out_n)", "terminals": ["xvco.stage2_out_n", "xvco.x2.net3", "0"], "width_um": 1.0, "current_vector": "@r.xvco.x2.xr1.rt1[i]"},
+      {"name": "x2_xr2", "model": "ppolyf_u_1k", "role": "stage 2 loop load (out_p)", "terminals": ["xvco.stage2_out_p", "xvco.x2.net4", "0"], "width_um": 1.0, "current_vector": "@r.xvco.x2.xr2.rt1[i]"},
+      {"name": "x2_xr3", "model": "ppolyf_u_1k", "role": "stage 2 take-off load (clk_3)", "terminals": ["clk_3", "vdd", "0"], "width_um": 1.0, "current_vector": "@r.xvco.x2.xr3.rt1[i]"},
+      {"name": "x2_xr4", "model": "ppolyf_u_1k", "role": "stage 2 take-off load (clk_1)", "terminals": ["clk_1", "vdd", "0"], "width_um": 1.0, "current_vector": "@r.xvco.x2.xr4.rt1[i]"},
+      {"name": "xm_tail", "model": "nfet_03v3", "role": "testbench loop tail bias mirror (diode)", "terminals": ["tail_bias", "tail_bias", "0", "0"]},
+      {"name": "xm_takeoff_tail", "model": "nfet_03v3", "role": "testbench take-off tail bias mirror (diode)", "terminals": ["takeoff_tail_bias", "takeoff_tail_bias", "0", "0"]}
+    ]
+  }
+}
