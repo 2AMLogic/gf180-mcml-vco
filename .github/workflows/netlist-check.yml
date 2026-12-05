@@ -1,12 +1,16 @@
 name: Netlist check
 
 # The committed netlists under design/netlist/ must be what
-# design/export_netlist.py derives from upstream/xschem. This workflow needs
-# no PDK, xschem or klt, so it runs on every change:
+# design/export_netlist.py derives from upstream/xschem, and the harness in
+# sim/ that writes the evidence records must pass its tests. This workflow
+# needs no PDK, xschem, ngspice or klt, so it runs on every change:
 #
 #   - design/tests: the export's unit tests, run against a committed copy of
 #     the raw xschem export, plus checks of the committed netlists and of the
 #     tables in design/README.md
+#   - sim/tests: the harness's unit tests, by the command sim/README.md
+#     documents. The integration tests need the pinned PDK and ngspice, so
+#     on this runner they are skipped, and no CI job runs them
 #   - design/export_netlist.py --check --offline: each netlist header records
 #     the sha256 of its inputs and of its own body; the check compares them
 #     with the files on disk and fails on a stale, edited or missing netlist
@@ -43,6 +47,9 @@ jobs:
 
       - name: Unit tests
         run: python3 -m unittest discover -s design/tests -v
+
+      - name: sim/tests unit tests
+        run: python3 -m unittest discover -s sim/tests -t sim/tests -v
 
       - name: design/export_netlist.py --check --offline
         run: python3 design/export_netlist.py --check --offline
