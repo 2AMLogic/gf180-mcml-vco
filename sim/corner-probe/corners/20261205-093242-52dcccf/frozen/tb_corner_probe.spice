@@ -1,0 +1,28 @@
+* Process-corner probe (sim/corner-probe).
+*
+* A sim/harness netlist FRAGMENT: no DUT, no `dut` key -- the harness composes
+* the models and corner libraries ahead of it and owns the analysis and
+* measurement block.
+*
+* One diode-connected NMOS and one poly-poly resistor, each driven by a fixed
+* current:
+*
+*   v(d)  gate-source voltage of a square-law diode at i_probe -- set by the
+*         MOS section (Vth, mobility), so it moves with the transistor corner
+*   v(r)  i_probe times ten squares of ppolyf_u_1k -- set by rsh_ppolyf_u_1k,
+*         so it moves with the resistor corner (800 / 1000 / 1200 ohm per
+*         square at res_ff / res_typical / res_ss)
+*
+* Nothing else in the deck moves either voltage. That is what makes this the
+* bench for the harness's negative control: `harness.cli selftest
+* corner-probe` runs it normally and once with every corner forced to typical
+* (corners.sabotage) and fails unless the sabotaged process sensitivity
+* collapses. With `--corners res` the same test isolates the resistor axis,
+* which a MOS-only bench cannot show.
+*
+* From the harness: vdd_val, vdd_nom, temp_c (neither device uses the supply).
+.param i_probe=10u
+XM1 d d 0 0 nfet_03v3 w=10u l=1u
+Imos 0 d dc 'i_probe'
+XR1 r 0 0 ppolyf_u_1k r_length=10u r_width=1u
+Ires 0 r dc 'i_probe'
