@@ -70,12 +70,12 @@ result. Where the agents hit friction with the open-source tooling — most ofte
 filed as a public issue against the tool itself, so the fix benefits everyone
 using gf180mcu, not just this repo.
 
-## Target specification (DRAFT — engineering to ratify, see issue #1)
+## Target specification (DRAFT — engineering to ratify, see issue #2)
 
 | Parameter | Target | Stretch |
 |---|---|---|
 | Process, devices | gf180mcuD; `nfet_03v3`, `pfet_03v3`, `ppolyf_u_1k` | — |
-| Supply | 3.3 V nominal; the lower bound is set from corner evidence (issue #1) | operation down to 2.97 V |
+| Supply | 3.3 V nominal; the lower bound is set from corner evidence (issue #2) | operation down to 2.97 V |
 | Temperature | −40 °C to 125 °C | — |
 | Top oscillation frequency | ≥ 2.5794 GHz (2.578125 GHz + 500 ppm) at every transistor, resistor and temperature corner, extracted netlist | same with ≥ 10 % margin |
 | Tuning | continuous from the top frequency downward: adjacent coarse codes overlap in their tail-current range at every corner | continuous down to 1.25 GHz |
@@ -84,7 +84,7 @@ using gf180mcu, not just this repo.
 | Device stress | every node inside its device's rated Vds/Vgs/Vdb, transients included | — |
 | Area | reported as measured; no ceiling set (upstream core is 26.87 × 121.15 µm) | — |
 
-Issue #1 takes this target spec through review. A separate EE reviewer and a
+Issue #2 takes this target spec through review. A separate EE reviewer and a
 separate market reviewer, neither the author of the PR or of the design, read centrally pinned
 instructions and record their reviews against the PR's current head; the
 operator then ratifies, and the `2am/ratification` status turns green. The
