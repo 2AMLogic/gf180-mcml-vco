@@ -43,9 +43,9 @@ def diagnostic():
 
 
 def toolchain_ready() -> bool:
+    from harness import toolchain as toolchain_mod
     from harness.pdk import PdkConfigError, PdkNotFound, find_pdk
     from harness.runner import NgspiceMissing, ngspice_version
-    from harness import toolchain as toolchain_mod
 
     try:
         ngspice = ngspice_version()
@@ -126,11 +126,11 @@ class LoadCodeTests(unittest.TestCase):
 
     def test_a_bit_holds_its_fingers_on_at_0_and_off_at_1(self):
         dut = DUT.read_text()
-        drives = re.findall(r"^(E\d) (\S+) VSS VDD VSS 'vco_load_pfet_bit_(\d)'$", dut, re.M)
+        drives = re.findall(r"^(E\d) (\S+) VSS VDD VSS 'vco_load_pfet_bit_(\d)'$", dut, re.MULTILINE)
         self.assertEqual(len(drives), 5)
         gates = {gate: (name, int(bit)) for name, gate, bit in drives}
         fingers = re.findall(r"^(XM\d+) \S+ (\S+) VDD VDD pfet_03v3 L='vco_load_pfet_l' "
-                             r"W='vco_load_pfet_w \* \(vco_load_pfet_scale_base\*\*(\d)\)'", dut, re.M)
+                             r"W='vco_load_pfet_w \* \(vco_load_pfet_scale_base\*\*(\d)\)'", dut, re.MULTILINE)
         self.assertEqual(len(fingers), 10)
         for name, gate, exponent in fingers:
             with self.subTest(device=name):
@@ -173,7 +173,7 @@ class LoadCodeTests(unittest.TestCase):
 
     def test_the_fragment_passes_every_bit_and_names_its_own_tail_current(self):
         fragment = FRAGMENT.read_text()
-        instance = re.search(r"^XVCO (\S+ )+vco_core_ring_pfet_fingers(.*)$", fragment, re.M)
+        instance = re.search(r"^XVCO (\S+ )+vco_core_ring_pfet_fingers(.*)$", fragment, re.MULTILINE)
         self.assertEqual(instance.group(2).split(),
                          [f"vco_load_pfet_bit_{k}={{vco_load_pfet_bit_{k}}}" for k in range(5)])
         self.assertIn("I0 0 tail_bias 'tail_current'\n", fragment)

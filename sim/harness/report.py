@@ -1544,12 +1544,16 @@ def render_comparison(comparison: dict) -> str:
     lines = [
         f"# Records `{first}` and `{second}` compared",
         "",
-        f"{comparison['matched']} point(s) matched by artifact id; "
-        f"{len(comparison['only_first'])} only in `{first}`, "
-        f"{len(comparison['only_second'])} only in `{second}`.",
+        (
+            f"{comparison['matched']} point(s) matched by artifact id; "
+            f"{len(comparison['only_first'])} only in `{first}`, "
+            f"{len(comparison['only_second'])} only in `{second}`."
+        ),
         "",
-        "Change is `(second - first) / |first| x 100 %`, read from each record's committed "
-        "raw logs.",
+        (
+            "Change is `(second - first) / |first| x 100 %`, read from each record's committed "
+            "raw logs."
+        ),
         "",
         "| measurement | matched points | largest abs. change | at |",
         "|---|---|---|---|",

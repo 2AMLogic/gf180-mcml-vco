@@ -167,8 +167,10 @@ def startup_probes(deck: str) -> str:
         ]
     for start in (10, 20):
         lines += [
-            f"  meas tran p_span{start} trig h_clk_diff val=0 rise=1 td={start}n "
-            f"targ h_clk_diff val=0 rise=51 td={start}n",
+            (
+                f"  meas tran p_span{start} trig h_clk_diff val=0 rise=1 td={start}n "
+                f"targ h_clk_diff val=0 rise=51 td={start}n"
+            ),
             f"  let m_freq{start} = 50/p_span{start}",
             f"  print m_freq{start}",
         ]
@@ -187,7 +189,7 @@ def _xyce_measures(log: str) -> list[dict[str, float]]:
     found = []
     for block in log.split("Measure Functions")[1:]:
         values = {name: float(value) for name, value in
-                  re.findall(r"^(\w+) =\s+([-+0-9.eE]+)", block, re.M)}
+                  re.findall(r"^(\w+) =\s+([-+0-9.eE]+)", block, re.MULTILINE)}
         if values:
             found.append(values)
     return found
@@ -230,9 +232,9 @@ def devices() -> None:
     print(f"{'one device at DC, 25 C':40s}{'ngspice model':>15s}{'ngspice Id':>13s}{('Xyce Id' if XYCE else ''):>13s}")
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
-        for label, model, w, l, nf, parallel, vg, vs, vd, vb in DEVICES:
+        for label, model, w, length, nf, parallel, vg, vs, vd, vb in DEVICES:
             cards = (f"Vs s 0 {vs}\nVg g 0 {vg}\nVb b 0 {vb}\nVd d 0 {vd}\n"
-                     f"XDUT d g s b {model} W={w} L={l} nf={nf} {geom(w, nf, parallel)}\n")
+                     f"XDUT d g s b {model} W={w} L={length} nf={nf} {geom(w, nf, parallel)}\n")
             ng = tmp / "device.ngspice"
             ng.write_text("\n".join([
                 "* device probe",
@@ -254,7 +256,7 @@ def devices() -> None:
                     f".lib {pdk.path}/libs.tech/xyce/sm141064.xyce typical",
                     ".options temp=25", cards,
                     f".DC Vd {vd} {vd} 1", f".MEASURE DC id FIND I(VD) AT={vd}", ".end", ""]))
-                found = re.search(r"^ID =\s+(-?[-+0-9.eE]+)", _run([XYCE, str(xy)], tmp), re.M)
+                found = re.search(r"^ID =\s+(-?[-+0-9.eE]+)", _run([XYCE, str(xy)], tmp), re.MULTILINE)
                 xy_id = abs(float(found.group(1))) if found else float("nan")
             print(f"{label:40s}{(binned.group(1) if binned else '?'):>15s}{ng_id * 1e6:10.4f} uA"
                   f"{(f'{xy_id * 1e6:10.4f} uA' if XYCE else ''):>13s}")

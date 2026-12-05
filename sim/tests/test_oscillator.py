@@ -321,7 +321,7 @@ class TimestepScaleTests(ExperimentFixture):
     def test_the_file_on_disk_still_states_the_unscaled_step(self):
         """The hash and the frozen copy are of the manifest as written; the
         note is what tells a reader which step that was."""
-        tb = self.load_scaled(0.5)
+        self.load_scaled(0.5)
         self.assertNotIn("500f", (self.tb_dir / "tb.json").read_text())
         self.assertIn('"tran 1p 40n 0 1p"', (self.tb_dir / "tb.json").read_text())
 

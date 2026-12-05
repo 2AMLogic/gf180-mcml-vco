@@ -586,8 +586,10 @@ def derive(manifest: dict, path: Path, tmax_scale: float | None = None) -> None:
             notes = evidence.get("notes") or []
             fields["notes"] = [
                 *(notes if isinstance(notes, list) else [notes]),
-                f"maximum time step scaled by {tmax_scale:g} (--tmax-scale, the time-step "
-                f"check): the manifest's 'tran' line states {human_time(stated.tmax)}, "
-                f"this run's decks used {human_time(osc.tran.tmax)}",
+                (
+                    f"maximum time step scaled by {tmax_scale:g} (--tmax-scale, the time-step "
+                    f"check): the manifest's 'tran' line states {human_time(stated.tmax)}, "
+                    f"this run's decks used {human_time(osc.tran.tmax)}"
+                ),
             ]
         manifest["evidence"] = {**evidence, **fields}

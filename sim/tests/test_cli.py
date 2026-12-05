@@ -330,13 +330,16 @@ class CornerProbeIntegrationTests(unittest.TestCase):
         self.assertIn("v_poly_res min_spread_pct_by_axis on the process axis", err)
 
 
+#: Two frequencies of an ideal source, in GHz spelled for ngspice: the levels
+#: the swept-bench integration test sweeps.
+SWEPT_LEVELS = {"2g": 2.0e9, "2.5g": 2.5e9}
+
+
 @REQUIRES_TOOLS
 class SweptBenchIntegrationTests(unittest.TestCase):
     """A swept bench end to end (issue #5): two levels of a design parameter,
     each read at its own value; the same bench at half the maximum step; and
     the two records compared point by point."""
-
-    LEVELS = {"2g": 2.0e9, "2.5g": 2.5e9}
 
     def test_each_level_reads_its_own_value_and_the_step_does_not_move_it(self):
         hold = Path(tempfile.mkdtemp(prefix="_test-", dir=SIM_DIR))
@@ -360,7 +363,7 @@ class SweptBenchIntegrationTests(unittest.TestCase):
                 "analyses": ["tran 5p 40n 0 5p"],
                 "oscillator": {"t_start": "10n", "t_stop": "30n", "cycles": 50,
                                "outputs": {"osc": ["out_p", "out_n"]}},
-                "sweep": [{"name": "f_sweep", "values": list(self.LEVELS)}],
+                "sweep": [{"name": "f_sweep", "values": list(SWEPT_LEVELS)}],
                 "checks": {"osc_freq": {"min": 1.9e9, "max": 2.6e9}},
             }))
             with tempfile.TemporaryDirectory() as work:
@@ -379,7 +382,7 @@ class SweptBenchIntegrationTests(unittest.TestCase):
                 self.assertNotIn("2.5p", Path(first).read_text())
                 self.assertIn("- **Maximum time step**: 2.5 ps (tran tmax)", Path(second).read_text())
                 self.assertIn("scaled by 0.5", Path(second).read_text())
-                for label, expected in self.LEVELS.items():
+                for label, expected in SWEPT_LEVELS.items():
                     self.assertFrequency(first, label, expected)
                     self.assertFrequency(second, label, expected)
                 code, out, err = run_cli("compare", str(tb_dir), Path(first).stem, Path(second).stem)

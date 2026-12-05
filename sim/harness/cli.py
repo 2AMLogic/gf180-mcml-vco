@@ -387,8 +387,6 @@ def cmd_run(args: argparse.Namespace) -> int:
         corners = sabotage(corners)
         args.no_write = True  # a sabotaged run must never enter the evidence tree
 
-    temperatures = tb.temperatures_c
-    supplies = supply_points(tb.nominal_supply_v, tb.supply_tolerance)
     points = _grid(tb, corners)
     try:  # before any record/bundle is reserved or worker launched
         check_unique_artifact_ids(points)
