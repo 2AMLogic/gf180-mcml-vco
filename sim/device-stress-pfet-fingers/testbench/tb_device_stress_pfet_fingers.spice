@@ -9,8 +9,9 @@
 * Bias mirrors (XM_tail, XM_takeoff_tail), kick pulse (I2) and 1 GOhm DC
 * reference resistors (R1..R4) reproduce the upstream testbench conditions
 * (design/README.md). Load code 0 (all five bits 0) turns every PMOS finger on:
-* the fastest coarse code and the worst-case PMOS gate-to-source voltage
-* (|Vgs| = vdd_val).
+* the lowest total load resistance and the worst-case PMOS gate-to-source
+* voltage (|Vgs| = vdd_val). Which code gives the top frequency is a result
+* of #6, not assumed here.
 V1 vdd 0 dc 'vdd_val'
 
 XM_tail tail_bias tail_bias 0 0 nfet_03v3 L='vco_tail_l' W='vco_fwd_w * (1 + vco_pf_ratio) * vco_tail_ratio' nf='vco_tail_fingers' ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1

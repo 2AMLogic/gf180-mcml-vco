@@ -78,8 +78,8 @@ without `--subset-reason`, or written by `corner` with its own justification.
 
 `reference-oscillator` and `corner-probe` are harness self-tests, not design
 results. The device-stress benches are schematic-level checks of the exported
-upstream netlists at the highest supply (`3.63 V`) and peak-frequency tail
-currents; every future maximum-frequency bench (#6, #8) must either carry its
+upstream netlists at the highest supply (`3.63 V`) and chosen bounding tail
+currents (1.0 mA and 1.5 mA programmed; not measured peak-frequency points, which are a result of #6); every future maximum-frequency bench (#6, #8) must either carry its
 own `stress` block or cite a passing stress record at the same operating point
 via `evidence.stress_record` (DR-008).
 
