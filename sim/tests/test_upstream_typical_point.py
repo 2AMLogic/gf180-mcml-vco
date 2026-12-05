@@ -239,6 +239,25 @@ class DiagnosticTests(unittest.TestCase):
         self.assertNotIn(".MEASURE TRAN tc_", plain)
         self.assertNotRegex(plain, r"(?m)^\.STEP OCT")  # only the commented one remains
 
+    def test_startup_probes_extend_a_composed_deck_and_keep_its_own_measurements(self):
+        gap = diagnostic()
+        differencing = "  let h_clk_diff = v(clk_0) - v(clk_2)\n"
+        deck = ("x\n.control\n  tran 4.166666666p 100n 0 4.166666666p\n" + differencing
+                + "  meas tran h_clk_span\n  print m_clk_freq\n.endc\n")
+        probed = gap.startup_probes(deck)
+        lines = probed.splitlines()
+        first = lines.index("  let h_clk_diff = v(clk_0) - v(clk_2)") + 1
+        self.assertEqual(lines[first], "  meas tran p_amp0_hi max h_clk_diff from=0n to=10n")
+        self.assertIn("  meas tran p_amp9_lo min h_clk_diff from=90n to=100n", lines[first:first + 30])
+        self.assertIn("  meas tran p_span20 trig h_clk_diff val=0 rise=1 td=20n "
+                      "targ h_clk_diff val=0 rise=51 td=20n", lines[first:first + 40])
+        self.assertIn("  let m_freq50 = 50/p_span50", lines[first:first + 40])
+        # the harness's own lines follow the probes, and the block still closes
+        self.assertLess(lines.index("  let m_amp9 = (p_amp9_hi - p_amp9_lo)/2"), lines.index("  meas tran h_clk_span"))
+        self.assertEqual(lines[-3:], ["  meas tran h_clk_span", "  print m_clk_freq", ".endc"])
+        with self.assertRaisesRegex(ValueError, "not a composed deck of this bench"):
+            gap.startup_probes(".control\ntran 4.166666666p 100n 0 4.166666666p\n.endc\n")
+
 
 if __name__ == "__main__":
     unittest.main()

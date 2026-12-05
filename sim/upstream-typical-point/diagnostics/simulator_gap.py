@@ -10,9 +10,10 @@ finger (``nf`` = 1, 2, 4, 8, 16):
 
 ``devices``
     One ``pfet_03v3`` at DC, in ngspice and in Xyce: the netlist's finger
-    geometries beside the same-width single-finger device. The two
-    simulators agree to 0.02 % on every single-finger device and part by a
-    factor of two on the eight- and sixteen-finger ones.
+    geometries beside the same-width single-finger device, and two of the
+    ring's NMOS devices. The two simulators agree to 0.02 % on every
+    single-finger PMOS and to 1 % on the NMOS, and part by a factor of two
+    on the eight- and sixteen-finger PMOS.
 
 ``fingers``
     The oscillator in ngspice twice: as exported, and with the ten fingers
@@ -23,7 +24,14 @@ finger (``nf`` = 1, 2, 4, 8, 16):
     The upstream author's own deck (``design/tests/data/vco_core_tb.raw.spice``,
     the raw xschem export) in Xyce at the comparison points: as written, and
     at 25 C with a 1 ps maximum step and the waveform's crossings timed
-    directly. Needs Xyce; the other two need only ngspice and the PDK.
+    directly. Needs Xyce; the other parts need only ngspice and the PDK.
+
+``startup``
+    The differential output's amplitude in each 10 ns of a 100 ns run at the
+    lowest tail currents of the sweep, and the frequency averaged from 20 ns
+    (the upstream's window) and from 50 ns (this bench's). At 64 uA the
+    envelope is still growing at 20 ns, which is why the bench's window
+    opens at 50 ns.
 
 A diagnostic, not evidence of the block: nothing here writes a record. The
 results of each part, with the tool versions they were taken on, are in
@@ -32,6 +40,7 @@ results of each part, with the tool versions they were taken on, are in
     python3 upstream-typical-point/diagnostics/simulator_gap.py devices
     python3 upstream-typical-point/diagnostics/simulator_gap.py fingers
     python3 upstream-typical-point/diagnostics/simulator_gap.py xyce
+    python3 upstream-typical-point/diagnostics/simulator_gap.py startup
 
 Xyce reads the first line of a netlist as its title, so every Xyce deck
 here opens with a comment.
@@ -64,10 +73,6 @@ XYCE = shutil.which("Xyce")
 #: currents the issue names ("about 0.1 mA", "about 0.8 mA") and the middle
 #: of the sweep.
 COMPARISON_TAILS = ("101.5937u", "256u", "812.7493u")
-
-#: The five switched fingers of one side, as the netlist draws them: the
-#: scale exponent k of W = 0.22 u x 2^k, which is also log2(nf).
-FINGER_K = (0, 1, 2, 3, 4)
 
 _FINGER_LINE = re.compile(
     r"XM(?P<n>\d+) (?P<nodes>\S+ \S+ VDD VDD) pfet_03v3 L='vco_load_pfet_l' "
@@ -139,6 +144,35 @@ def xyce_deck(tran: str, tails: tuple[str, ...], codes: tuple[int, ...], pdk_roo
     return "\n".join(["* upstream testbench, issue #5 diagnostic", *lines[:end], *extra, lines[end]]) + "\n"
 
 
+def startup_probes(deck: str) -> str:
+    """A composed deck of this bench with its control block extended by, for
+    each 10 ns of the 100 ns run, the amplitude of the differential output,
+    and by the 50-period frequency averaged from 20 ns and from 50 ns. The
+    harness's own measurements stay in place after them.
+    """
+    anchor = "  let h_clk_diff = v(clk_0) - v(clk_2)\n"
+    if anchor not in deck or "  tran " not in deck:
+        raise ValueError("not a composed deck of this bench")
+    lines = []
+    for i in range(10):
+        low, high = i * 10, (i + 1) * 10
+        lines += [
+            f"  meas tran p_amp{i}_hi max h_clk_diff from={low}n to={high}n",
+            f"  meas tran p_amp{i}_lo min h_clk_diff from={low}n to={high}n",
+            f"  let m_amp{i} = (p_amp{i}_hi - p_amp{i}_lo)/2",
+        ]
+    for start in (20, 50):
+        lines += [
+            f"  meas tran p_span{start} trig h_clk_diff val=0 rise=1 td={start}n "
+            f"targ h_clk_diff val=0 rise=51 td={start}n",
+            f"  let m_freq{start} = 50/p_span{start}",
+            f"  print m_freq{start}",
+        ]
+    lines += [f"  print m_amp{i}" for i in range(10)]
+    head, rest = deck.split(anchor, 1)
+    return head + anchor + "\n".join(lines) + "\n" + rest
+
+
 def _run(argv: list[str], cwd: Path) -> str:
     return subprocess.run(argv, cwd=cwd, capture_output=True, text=True, check=False).stdout
 
@@ -155,50 +189,71 @@ def _xyce_measures(log: str) -> list[dict[str, float]]:
     return found
 
 
+#: One device at DC: (label, model, W, L, nf, parallel, Vg, Vs, Vd, Vb). The
+#: PMOS rows are the netlist's switched load fingers, each beside the
+#: same-width single-finger device, gate at VSS and source at VDD (the finger
+#: on), drain 0.35 V below the supply -- inside the range the VCO's fingers
+#: see -- and sixteen of the lightest fingers in parallel. The NMOS rows are a
+#: loop-pair device and a tail device at their bias voltages.
+DEVICES = (
+    ("pfet W = 0.22 um, L = 0.70 um, nf = 1", "pfet_03v3", "0.22u", "0.7u", 1, 1, "0", "3.3", "2.95", "3.3"),
+    ("16 x pfet W = 0.22 um, L = 0.70 um, in parallel", "pfet_03v3", "0.22u", "0.7u", 1, 16,
+     "0", "3.3", "2.95", "3.3"),
+    ("pfet W = 0.44 um, L = 0.70 um, nf = 2", "pfet_03v3", "0.44u", "0.7u", 2, 1, "0", "3.3", "2.95", "3.3"),
+    ("pfet W = 0.44 um, L = 0.70 um, nf = 1", "pfet_03v3", "0.44u", "0.7u", 1, 1, "0", "3.3", "2.95", "3.3"),
+    ("pfet W = 0.88 um, L = 0.70 um, nf = 4", "pfet_03v3", "0.88u", "0.7u", 4, 1, "0", "3.3", "2.95", "3.3"),
+    ("pfet W = 0.88 um, L = 0.70 um, nf = 1", "pfet_03v3", "0.88u", "0.7u", 1, 1, "0", "3.3", "2.95", "3.3"),
+    ("pfet W = 1.76 um, L = 0.70 um, nf = 8", "pfet_03v3", "1.76u", "0.7u", 8, 1, "0", "3.3", "2.95", "3.3"),
+    ("pfet W = 1.76 um, L = 0.70 um, nf = 1", "pfet_03v3", "1.76u", "0.7u", 1, 1, "0", "3.3", "2.95", "3.3"),
+    ("pfet W = 3.52 um, L = 0.70 um, nf = 16", "pfet_03v3", "3.52u", "0.7u", 16, 1, "0", "3.3", "2.95", "3.3"),
+    ("pfet W = 3.52 um, L = 0.70 um, nf = 1", "pfet_03v3", "3.52u", "0.7u", 1, 1, "0", "3.3", "2.95", "3.3"),
+    ("nfet W = 6 um, L = 0.28 um, nf = 2", "nfet_03v3", "6u", "0.28u", 2, 1, "1.2", "0", "0.8", "0"),
+    ("nfet W = 50 um, L = 1.00 um, nf = 6", "nfet_03v3", "50u", "1u", 6, 1, "0.935", "0", "1.36", "0"),
+)
+
+
 def devices() -> None:
-    """One pfet_03v3 at DC in both simulators: each finger geometry beside
-    the same-width single-finger device."""
-    def geom(w: str, nf: int) -> str:
-        # the area and perimeter cards the upstream netlist gives a finger
+    """One device at DC in both simulators, at 25 C, with the model card
+    ngspice binned each device into (its ``show`` names it; Xyce is not
+    asked)."""
+    def geom(w: str, nf: int, parallel: int) -> str:
+        # the area and perimeter cards the upstream netlist gives its devices
         return (f"ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' "
                 f"pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' "
-                f"nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1")
+                f"nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m={parallel}")
 
     pdk = find_pdk(SIM_DIR)
-    # Gate at VSS, source and bulk at VDD (3.3 V): the finger on. Drain 0.35 V
-    # below the supply, inside the range the VCO's fingers see.
-    bias = "Vs s 0 3.3\nVg g 0 0\nVb b 0 3.3\nVd d 0 2.95\n"
-    print(f"{'pfet_03v3, L = 0.7 um, Vsg = 3.3 V, Vsd = 0.35 V, 25 C':52s}"
-          f"{'ngspice Id':>12s}{('Xyce Id' if XYCE else ''):>12s}")
+    print(f"{'one device at DC, 25 C':40s}{'ngspice model':>15s}{'ngspice Id':>13s}{('Xyce Id' if XYCE else ''):>13s}")
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
-        for k in FINGER_K:
-            w, nf = f"{0.22 * 2 ** k:g}u", 2 ** k
-            rows = [(f"W = {0.22 * 2 ** k:g} um, nf = {nf}", nf)]
-            if nf != 1:  # the lightest finger already is a single-finger device
-                rows.append((f"W = {0.22 * 2 ** k:g} um, nf = 1", 1))
-            for label, fingers in rows:
-                cards = bias + f"XDUT d g s b pfet_03v3 W={w} L=0.7u nf={fingers} {geom(w, fingers)}\n"
-                ng = tmp / "device.ngspice"
-                ng.write_text("\n".join([
+        for label, model, w, l, nf, parallel, vg, vs, vd, vb in DEVICES:
+            cards = (f"Vs s 0 {vs}\nVg g 0 {vg}\nVb b 0 {vb}\nVd d 0 {vd}\n"
+                     f"XDUT d g s b {model} W={w} L={l} nf={nf} {geom(w, nf, parallel)}\n")
+            ng = tmp / "device.ngspice"
+            ng.write_text("\n".join([
+                "* device probe",
+                f'.include "{pdk.design_include}"',
+                f'.lib "{pdk.model_lib}" typical',
+                ".temp 25", cards, ".control", "op", "print i(vd)", "show m.xdut.m0", ".endc",
+                ".end", ""]))
+            log = _run(["ngspice", "-b", str(ng)], tmp)
+            found = re.search(r"i\(vd\)\s*=\s*(-?[-+0-9.eE]+)", log)
+            ng_id = abs(float(found.group(1))) if found else float("nan")
+            # the model card ngspice binned the device into
+            binned = re.search(r"(?m)^\s+model\s+(\S+)", log)
+            xy_id = float("nan")
+            if XYCE:
+                xy = tmp / "device.xyce"
+                xy.write_text("\n".join([
                     "* device probe",
-                    f'.include "{pdk.design_include}"',
-                    f'.lib "{pdk.model_lib}" typical',
-                    ".temp 25", cards, ".control", "op", "print i(vd)", ".endc", ".end", ""]))
-                found = re.search(r"i\(vd\)\s*=\s*(-?[-+0-9.eE]+)", _run(["ngspice", "-b", str(ng)], tmp))
-                ng_id = abs(float(found.group(1))) if found else float("nan")
-                xy_id = float("nan")
-                if XYCE:
-                    xy = tmp / "device.xyce"
-                    xy.write_text("\n".join([
-                        "* device probe",
-                        f".include {pdk.path}/libs.tech/xyce/design.xyce",
-                        f".lib {pdk.path}/libs.tech/xyce/sm141064.xyce typical",
-                        ".options temp=25", cards,
-                        ".DC Vd 2.95 2.95 1", ".MEASURE DC id FIND I(VD) AT=2.95", ".end", ""]))
-                    found = re.search(r"^ID =\s+(-?[-+0-9.eE]+)", _run([XYCE, str(xy)], tmp), re.M)
-                    xy_id = abs(float(found.group(1))) if found else float("nan")
-                print(f"{label:52s}{ng_id * 1e6:9.4f} uA{(f'{xy_id * 1e6:9.4f} uA' if XYCE else ''):>12s}")
+                    f".include {pdk.path}/libs.tech/xyce/design.xyce",
+                    f".lib {pdk.path}/libs.tech/xyce/sm141064.xyce typical",
+                    ".options temp=25", cards,
+                    f".DC Vd {vd} {vd} 1", f".MEASURE DC id FIND I(VD) AT={vd}", ".end", ""]))
+                found = re.search(r"^ID =\s+(-?[-+0-9.eE]+)", _run([XYCE, str(xy)], tmp), re.M)
+                xy_id = abs(float(found.group(1))) if found else float("nan")
+            print(f"{label:40s}{(binned.group(1) if binned else '?'):>15s}{ng_id * 1e6:10.4f} uA"
+                  f"{(f'{xy_id * 1e6:10.4f} uA' if XYCE else ''):>13s}")
 
 
 def fingers() -> None:
@@ -249,7 +304,32 @@ def xyce() -> None:
                 print(line)
 
 
-PARTS = {"devices": devices, "fingers": fingers, "xyce": xyce}
+def startup() -> None:
+    """Amplitude per 10 ns window, and the frequency from 20 ns and from
+    50 ns, at the lowest tail currents of the sweep."""
+    tb = cli.load(BENCH)
+    pdk = find_pdk(SIM_DIR)
+    axes = {axis.name: axis for axis in tb.sweep}
+    currents = [value for value in axes["tail_current"].values
+                if value.label in ("64u", "80.63495u", "101.5937u")]
+    points = corners.expand_sweep(corners.build_grid(corners.resolve_corners(["tt"]), [25.0], [3.3]),
+                                  [axes["load_code"].values, currents])
+    with tempfile.TemporaryDirectory() as tmp:
+        for point in points:
+            deck = Path(tmp) / "startup.spice"
+            deck.write_text(startup_probes(runner.compose_deck(tb, pdk, point, num_threads=1)))
+            found = runner.parse_measurements(_run(["ngspice", "-b", str(deck)], Path(tmp)))
+            amplitudes = "  ".join(f"{found.get(f'amp{i}', float('nan')):.4f}" for i in range(10))
+            from20 = found.get("freq20", float("nan"))
+            from50 = found.get("freq50", float("nan"))
+            print(f"load code {point.sweep[0].label}, tail {point.sweep[1].label}: "
+                  f"amplitude (V) per 10 ns from 0 ns: {amplitudes}")
+            print(f"    frequency from 20 ns: {from20 / 1e9:.4f} GHz"
+                  + (f", from 50 ns: {from50 / 1e9:.4f} GHz" if from50 == from50 else
+                     ", from 50 ns: no 50 crossings by 100 ns"))
+
+
+PARTS = {"devices": devices, "fingers": fingers, "xyce": xyce, "startup": startup}
 
 if __name__ == "__main__":
     if len(sys.argv) != 2 or sys.argv[1] not in PARTS:
