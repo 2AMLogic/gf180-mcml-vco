@@ -245,6 +245,11 @@ class StressEvidenceAndRenderingTests(ExperimentFixture):
         self.assertIn("2.3", md)
         self.assertIn("3.63", md)
         self.assertIn("| PASS |", md)
+        # No unescaped pipes breaking Markdown table cells in Device ratings table
+        for line in md.splitlines():
+            if line.startswith("| `nfet_03v3` |"):
+                self.assertIn("\\|Vds\\|", line)
+                self.assertNotIn(" |Vds|", line)
 
     def test_renders_failing_device_when_rating_exceeded(self):
         tb = self.load(stress_manifest())

@@ -900,7 +900,9 @@ def _stress_ratings_lines(devices: list[dict]) -> list[str]:
         rating = PDK_RATINGS.get(model)
         if rating is None:
             continue
-        lines.append(f"| `{model}` | {rating.summary} | {rating.breakdown_note} |")
+        summary_md = rating.summary.replace("|", "\\|")
+        note_md = rating.breakdown_note.replace("|", "\\|")
+        lines.append(f"| `{model}` | {summary_md} | {note_md} |")
     lines += ["", "Sources:", ""]
     seen_urls: set[tuple[str, str]] = set()
     for model in models:
