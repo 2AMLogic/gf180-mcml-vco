@@ -1,0 +1,109 @@
+name: Netlist re-export
+
+# Re-derives design/netlist/*.spice from upstream/xschem on a real toolchain
+# and fails unless the committed files reproduce byte for byte:
+#
+#     design/export_netlist.py --check --require-tools
+#
+# That needs xschem, klt and a gf180mcuD install, so it does not run on every
+# change (netlist-check.yml covers that). It runs when a pull request or a
+# push to main touches the export's inputs, once a week to catch a tool or PDK
+# that moved underneath the committed files, and on request.
+#
+# The committed netlists were exported with the same three pins as below and
+# reproduce under them; see "Provenance of the committed netlists" in
+# design/README.md.
+
+on:
+  pull_request:
+    paths:
+      - "upstream/xschem/**"
+      - "design/export_netlist.py"
+      - "design/xschemrc"
+      - "design/netlist/**"
+      - ".github/workflows/netlist-reexport.yml"
+  push:
+    branches: [main]
+    paths:
+      - "upstream/xschem/**"
+      - "design/export_netlist.py"
+      - "design/xschemrc"
+      - "design/netlist/**"
+      - ".github/workflows/netlist-reexport.yml"
+  schedule:
+    # Weekly, off the hour, to notice tool or PDK drift on the runner image.
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Supersede stale runs on the same ref; never cancel a run on main.
+concurrency:
+  group: netlist-reexport-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # The open_pdks revision the committed netlists were exported against.
+  GF180_PDK_REVISION: f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7
+  # The PDK installer, pinned so a release cannot change the store layout.
+  CIEL_VERSION: "3.3.0"
+  # The klt release that provides `klt netlist`. This is its own pin: the klt
+  # commit in layout/toolchain.json is a build for the layout flow.
+  KLT_VERSION: "0.10.0"
+  # The xschem release the committed netlists were exported with. Ubuntu's apt
+  # package is older, so it is built from source.
+  XSCHEM_VERSION: "3.4.7"
+
+jobs:
+  netlist-reexport:
+    name: netlist re-export (xschem + gf180mcuD)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Cache the gf180mcuD install
+        id: pdk
+        uses: actions/cache@v6
+        with:
+          path: ~/.ciel
+          key: ciel-gf180mcu-${{ env.GF180_PDK_REVISION }}
+
+      - name: Install the gf180mcuD PDK (ciel)
+        if: steps.pdk.outputs.cache-hit != 'true'
+        run: |
+          python3 -m pip install --disable-pip-version-check "ciel==${CIEL_VERSION}"
+          ciel enable --pdk gf180mcu "${GF180_PDK_REVISION}"
+          test -d "$HOME/.ciel/gf180mcuD/libs.tech/xschem"
+
+      - name: Build and install xschem from source
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libcairo2-dev libx11-dev \
+            libxpm-dev tcl8.6-dev tk8.6-dev
+          curl -sL "https://github.com/StefanSchippers/xschem/archive/refs/tags/${XSCHEM_VERSION}.tar.gz" \
+            -o "/tmp/xschem-${XSCHEM_VERSION}.tar.gz"
+          tar xzf "/tmp/xschem-${XSCHEM_VERSION}.tar.gz" -C /tmp
+          (cd "/tmp/xschem-${XSCHEM_VERSION}" && ./configure && make -j"$(nproc)" && sudo make install)
+          xschem --version | grep -q "XSCHEM V${XSCHEM_VERSION}" || {
+            echo "expected xschem ${XSCHEM_VERSION}, got:" >&2
+            xschem --version >&2
+            exit 1
+          }
+
+      - name: Install klt
+        run: python3 -m pip install --disable-pip-version-check "klayout-tools==${KLT_VERSION}"
+
+      # PDK_ROOT is set explicitly so the export reads the install above and
+      # not whatever `klt pdk find` would search first. The check re-exports
+      # into a temporary directory and compares with the committed files byte
+      # for byte; the runner's checkout and PDK paths differ from the ones the
+      # committed files were first exported on, so passing here also shows the
+      # export does not depend on either.
+      - name: design/export_netlist.py --check --require-tools
+        run: PDK_ROOT="$HOME/.ciel" python3 design/export_netlist.py --check --require-tools

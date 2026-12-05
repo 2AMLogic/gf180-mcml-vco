@@ -1,0 +1,183 @@
+** klt-netlist-inputs: {"pdk_variant": "gf180mcuD", "rcfile": "xschemrc", "xschem_version": "3.4.7"}
+** sch_path: <checkout>/upstream/xschem/vco_core_tb.sch
+**.subckt vco_core_tb
+x1 0 VDD net4 net3 net1 net2 clk_2 clk_0 tail_bias takeoff_tail_bias vco_core_segment
+XM1 tail_bias tail_bias 0 0 nfet_03v3 L='vco_tail_l' W='vco_fwd_w * (1 + vco_pf_ratio) * vco_tail_ratio' nf='vco_tail_fingers' ad='int((nf+1)/2) * W/nf * 0.18u'
++ as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W'
++ sa=0 sb=0 sd=0 m=1
+x2 0 VDD net1 net2 net3 net4 clk_3 clk_1 tail_bias takeoff_tail_bias vco_core_segment
+XM2 takeoff_tail_bias takeoff_tail_bias 0 0 nfet_03v3 L='vco_takeoff_tail_l' W='vco_fwd_w * (1 + vco_pf_ratio) * vco_tail_ratio * vco_takeoff_ratio'
++ nf='vco_takeoff_tail_fingers' ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+V1 VDD 0 3.3
+I0 0 tail_bias 'vco_tail_current'
+I1 0 takeoff_tail_bias 'vco_tail_current * vco_takeoff_ratio * vco_takeoff_tail_adjust'
+I2 net1 net2 PULSE(0 5u 1n 20p 20p 80p 0 1)
+R1 net3 0 1G m=1
+R2 net4 0 1G m=1
+R3 net2 0 1G m=1
+R4 net1 0 1G m=1
+V4 pfet_size_3 0 {vco_load_pfet_w * (vco_load_pfet_scale_base^3)}
+R5 0 pfet_size_3 1 m=1
+**** begin user architecture code
+
+**.include <pdk>/gf180mcuD/libs.tech/ngspice/design.ngspice
+**.lib <pdk>/gf180mcuD/libs.tech/ngspice/sm141064.ngspice typical
+**.lib <pdk>/gf180mcuD/libs.tech/ngspice/sm141064.ngspice res_typical
+
+* Xyce-only:
+.include <pdk>/gf180mcuD/libs.tech/xyce/design.xyce
+.lib <pdk>/gf180mcuD/libs.tech/xyce/sm141064.xyce typical
+.lib <pdk>/gf180mcuD/libs.tech/xyce/sm141064.xyce res_typical
+
+
+.option savecurrents
+
+.param vco_fwd_w=6u
+.param vco_pf_S=1.5
+.param vco_pf_ratio='1/vco_pf_S'
+.param vco_fwd_fingers=2
+.param vco_pf_fingers=1
+.param vco_tail_fingers=6
+.param vco_takeoff_tail_fingers=1
+.param vco_takeoff_ratio=0.1
+.param vco_takeoff_fingers=1
+.param vco_tail_ratio=5
+.param vco_tail_l=1u
+.param vco_takeoff_tail_ratio=5
+.param vco_takeoff_tail_l=1u
+.param vco_load_w=1u
+.param vco_load_r=4k
+.param vco_load_l='vco_load_r/1000 * vco_load_w'
+.param vco_load_pfet_w=0.22u
+.param vco_load_pfet_l=0.7u
+.param vco_load_pfet_scale_base=2.0
+.param vco_takeoff_load_adjust=1
+.param vco_takeoff_load_w=1u
+.param vco_takeoff_load_r='(vco_load_r / vco_takeoff_ratio) * vco_takeoff_load_adjust'
+.param vco_takeoff_load_l='vco_takeoff_load_r/1000 * vco_takeoff_load_w'
+.param vco_takeoff_tail_adjust=1
+.param vco_tail_current=128u
+
+.param vco_load_pfet_code='30'
+.param vco_load_pfet_bit_0='vco_load_pfet_code % 2'
+.param vco_load_pfet_bit_1='int(vco_load_pfet_code / 2) % 2'
+.param vco_load_pfet_bit_2='int(vco_load_pfet_code / 4) % 2'
+.param vco_load_pfet_bit_3='int(vco_load_pfet_code / 8) % 2'
+.param vco_load_pfet_bit_4='int(vco_load_pfet_code / 16) % 2'
+
+*.print {vco_load_pfet_w * (vco_load_pfet_scale_base**4)}
+* PSS analysis unavailable in the normally distributed/available ngspice version/build, at least for now, so don't use it!
+*.pss gfreq tstab oscnob psspoints harms sciter=50 steadycoeff=1e-3 <uic>
+*.param harms=20
+*.pss 1G 5n clk_0 5*harms 20
+* looks like params there might not work? Let's expand manually:
+*.pss 1G 5n clk_0 100 20
+
+
+*Xyce-only:
+.TRAN 100p 50n
+.MEASURE TRAN output_freq FREQ V(clk_0, clk_2) TD=20n
+.MEASURE TRAN vco_load_pfet_code EQN{vco_load_pfet_code}
+.MEASURE TRAN vco_tail_current EQN{vco_tail_current}
+*.PRINT TRAN FORMAT=raw file=vco_core_tb.raw v(*) i(*)
+
+* First we test a very condensed run, before we put the effort in for the full large one.
+*.STEP OCT vco_tail_current 64u 256u 3
+*.STEP vco_load_pfet_code 1 10 3
+
+.STEP OCT vco_tail_current 4u 1024u 3
+.STEP vco_load_pfet_code 1 31 1
+
+**.control
+**save all
+*save sub
+*save internals
+*show
+*op
+*run
+**tran 5p 50n
+**plot v(clk_0) v(clk_1) v(clk_2) v(clk_3)
+**plot net1 net2 net3 net4 x1.net1
+**write vco_core_tb.raw all
+**.endc
+
+**** end user architecture code
+**.ends
+
+* expanding   symbol:  vco_core_segment.sym # of pins=10
+** sym_path: <checkout>/upstream/xschem/vco_core_segment.sym
+** sch_path: <checkout>/upstream/xschem/vco_core_segment.sch
+.subckt vco_core_segment VSS VDD out_n out_p in_p in_n takeoff_out_n takeoff_out_p tail_bias takeoff_tail_bias
+*.ipin VSS
+*.ipin VDD
+*.opin out_n
+*.opin out_p
+*.ipin in_p
+*.ipin in_n
+*.opin takeoff_out_n
+*.opin takeoff_out_p
+*.ipin tail_bias
+*.ipin takeoff_tail_bias
+XM1 out_n in_p net1 VSS nfet_03v3 L=0.28u W='vco_fwd_w' nf='vco_fwd_fingers' ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u'
++ pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XM3 out_n out_p net1 VSS nfet_03v3 L=0.28u W='vco_fwd_w * vco_pf_ratio' nf='vco_pf_fingers' ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u'
++ pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XM4 out_p out_n net1 VSS nfet_03v3 L=0.28u W='vco_fwd_w * vco_pf_ratio' nf='vco_pf_fingers' ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u'
++ pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XM5 net1 tail_bias VSS VSS nfet_03v3 L='vco_tail_l' W='vco_fwd_w * (1 + vco_pf_ratio) * vco_tail_ratio' nf='vco_tail_fingers' ad='int((nf+1)/2) * W/nf * 0.18u'
++ as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W'
++ sa=0 sb=0 sd=0 m=1
+XM2 out_p in_n net1 VSS nfet_03v3 L=0.28u W='vco_fwd_w' nf='vco_fwd_fingers' ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u'
++ pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XR1 out_n net3 VSS ppolyf_u_1k r_width='vco_load_w' r_length='vco_load_l' m=1
+XR2 out_p net4 VSS ppolyf_u_1k r_width='vco_load_w' r_length='vco_load_l' m=1
+XM6 takeoff_out_n out_p net2 VSS nfet_03v3 L=0.28u W='vco_fwd_w * vco_takeoff_ratio' nf='vco_takeoff_fingers' ad='int((nf+1)/2) * W/nf * 0.18u'
++ as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W'
++ sa=0 sb=0 sd=0 m=1
+XM7 takeoff_out_p out_n net2 VSS nfet_03v3 L=0.28u W='vco_fwd_w * vco_takeoff_ratio' nf='vco_takeoff_fingers' ad='int((nf+1)/2) * W/nf * 0.18u'
++ as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W'
++ sa=0 sb=0 sd=0 m=1
+XM8 net2 takeoff_tail_bias VSS VSS nfet_03v3 L='vco_takeoff_tail_l' W='vco_fwd_w * (1 + vco_pf_ratio) * vco_tail_ratio * vco_takeoff_ratio'
++ nf='vco_takeoff_tail_fingers' ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)'
++ ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XR3 takeoff_out_n VDD VSS ppolyf_u_1k r_width='vco_takeoff_load_w' r_length='vco_takeoff_load_l' m=1
+XR4 takeoff_out_p VDD VSS ppolyf_u_1k r_width='vco_takeoff_load_w' r_length='vco_takeoff_load_l' m=1
+XM9 net3 net8 VDD VDD pfet_03v3 L='vco_load_pfet_l' W='vco_load_pfet_w * (vco_load_pfet_scale_base**0)' nf='int(vco_load_pfet_scale_base**0)'
++ ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)'
++ nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XM10 net3 net9 VDD VDD pfet_03v3 L='vco_load_pfet_l' W='vco_load_pfet_w * (vco_load_pfet_scale_base**1)' nf='int(vco_load_pfet_scale_base**1)'
++ ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)'
++ nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XM11 net3 net5 VDD VDD pfet_03v3 L='vco_load_pfet_l' W='vco_load_pfet_w * (vco_load_pfet_scale_base**2)' nf='int(vco_load_pfet_scale_base**2)'
++ ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)'
++ nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XM12 net3 net6 VDD VDD pfet_03v3 L='vco_load_pfet_l' W='vco_load_pfet_w * (vco_load_pfet_scale_base**3)' nf='int(vco_load_pfet_scale_base**3)'
++ ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)'
++ nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XM13 net3 net7 VDD VDD pfet_03v3 L='vco_load_pfet_l' W='vco_load_pfet_w * (vco_load_pfet_scale_base**4)' nf='int(vco_load_pfet_scale_base**4)'
++ ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)'
++ nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XM14 net4 net8 VDD VDD pfet_03v3 L='vco_load_pfet_l' W='vco_load_pfet_w * (vco_load_pfet_scale_base**0)' nf='int(vco_load_pfet_scale_base**0)'
++ ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)'
++ nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XM15 net4 net9 VDD VDD pfet_03v3 L='vco_load_pfet_l' W='vco_load_pfet_w * (vco_load_pfet_scale_base**1)' nf='int(vco_load_pfet_scale_base**1)'
++ ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)'
++ nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XM16 net4 net5 VDD VDD pfet_03v3 L='vco_load_pfet_l' W='vco_load_pfet_w * (vco_load_pfet_scale_base**2)' nf='int(vco_load_pfet_scale_base**2)'
++ ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)'
++ nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XM17 net4 net6 VDD VDD pfet_03v3 L='vco_load_pfet_l' W='vco_load_pfet_w * (vco_load_pfet_scale_base**3)' nf='int(vco_load_pfet_scale_base**3)'
++ ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)'
++ nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+XM18 net4 net7 VDD VDD pfet_03v3 L='vco_load_pfet_l' W='vco_load_pfet_w * (vco_load_pfet_scale_base**4)' nf='int(vco_load_pfet_scale_base**4)'
++ ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)'
++ nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+E1 net8 VSS VDD VSS 'vco_load_pfet_bit_0'
+E2 net9 VSS VDD VSS 'vco_load_pfet_bit_1'
+E3 net5 VSS VDD VSS 'vco_load_pfet_bit_2'
+E4 net6 VSS VDD VSS 'vco_load_pfet_bit_3'
+E5 net7 VSS VDD VSS 'vco_load_pfet_bit_4'
+.ends
+
+.end
