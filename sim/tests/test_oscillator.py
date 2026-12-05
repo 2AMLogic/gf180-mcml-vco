@@ -220,6 +220,134 @@ class DeriveTests(ExperimentFixture):
         self.assertEqual(tb.evidence.render_lines(), [])
 
 
+class WindowMeasurementTests(ExperimentFixture):
+    """The ``window`` map: further ``meas`` commands over the block's window."""
+
+    def test_each_entry_becomes_one_meas_over_the_blocks_window_and_a_measurement(self):
+        window = {"tail_current_1": "avg @m.xvco.x1.xm5.m0[id]", "rail_min": "min v(xvco.x1.net1)"}
+        tb = self.load(oscillator_manifest(
+            analyses=["tran 1p 80n 0 1p"],
+            oscillator={"t_start": "2.5e-8", "t_stop": "60n", "cycles": 50,
+                        "outputs": {"osc": ["p", "n"]}, "window": window}))
+        self.assertEqual(tb.analyses[-2:], (
+            "meas tran h_win_tail_current_1 avg @m.xvco.x1.xm5.m0[id] from=25n to=60n",
+            "meas tran h_win_rail_min min v(xvco.x1.net1) from=25n to=60n",
+        ))
+        self.assertEqual(tb.measure["tail_current_1"], "h_win_tail_current_1")
+        self.assertEqual(tb.measure["rail_min"], "h_win_rail_min")
+        self.assertEqual(set(MEASUREMENTS) | set(window), set(tb.measure))
+        self.assertEqual(tb.evidence.measurement_window, "25 ns to 60 ns after t = 0")
+
+    def test_no_map_or_an_empty_map_adds_nothing(self):
+        for window in (None, {}):
+            with self.subTest(window=window):
+                osc = oscillator_manifest()["oscillator"]
+                tb = self.load(oscillator_manifest(
+                    oscillator=dict(osc, window=window) if window is not None else osc))
+                self.assertEqual(tb.analyses, ("tran 1p 40n 0 1p", *MEASUREMENT_LINES))
+                self.assertEqual(tb.measure, MEASUREMENTS)
+
+    def test_refusals_name_the_manifest_and_the_entry(self):
+        osc = oscillator_manifest()["oscillator"]
+        cases = {
+            "not an object": ("avg v(x)", "must be a JSON object"),
+            "blank operation": ({"i": "  "}, "such as"),
+            "no operation": ({"i": ""}, "such as"),
+            "multi-line operation": ({"i": "avg v(x)\nquit"}, "such as"),
+            "operation not a string": ({"i": 5}, "such as"),
+            "name not lower case": ({"I": "avg v(x)"}, "lower-case"),
+            "name not an identifier": ({"tail-current": "avg v(x)"}, "lower-case"),
+            "its own window": ({"i": "avg v(x) from=10n to=20n"},
+                               "must not carry the keyword\\(s\\) from=10n, to=20n"),
+            "its own delay": ({"i": "avg v(x) td=10n"}, "must not carry the keyword\\(s\\) td=10n"),
+            "a crossing": ({"i": "trig v(x) val=1 rise=2"},
+                           "must not carry the keyword\\(s\\) trig, rise=2"),
+            "an output's measurement": ({"osc_freq": "avg v(x)"}, "names the measurement\\(s\\) osc_freq"),
+        }
+        for label, (window, message) in cases.items():
+            with self.subTest(case=label), self.assertRaisesRegex(ValueError, message) as caught:
+                self.load(oscillator_manifest(oscillator=dict(osc, window=window)))
+            self.assertIn("tb.json", str(caught.exception))
+
+    def test_a_node_whose_name_ends_in_a_keyword_is_not_one(self):
+        tb = self.load(oscillator_manifest(oscillator=dict(
+            oscillator_manifest()["oscillator"], window={"i": "avg v(xvco.to)"})))
+        self.assertIn("meas tran h_win_i avg v(xvco.to) from=10n to=30n", tb.analyses)
+
+
+class TimestepScaleTests(ExperimentFixture):
+    """``--tmax-scale``: the same bench with its maximum step scaled, for the
+    time-step check. The scale is applied before anything is derived, so
+    every line and field of the run states the step actually taken."""
+
+    def load_scaled(self, scale, **overrides):
+        self.write("x.spice", "XDUT a b dut\n")
+        for entry in overrides.get("dut", []):
+            self.write_dut(entry)
+        self.write_manifest(oscillator_manifest(**overrides))
+        from harness import cli
+        return cli.load(self.tb_dir, tmax_scale=scale)
+
+    def test_half_the_step_is_written_into_the_tran_line_and_every_derived_field(self):
+        tb = self.load_scaled(0.5)
+        self.assertEqual(tb.analyses[0], "tran 1p 40n 0 500f")  # the compact spelling, as ever
+        self.assertEqual(tb.evidence.max_timestep, "500 fs (tran tmax)")
+        self.assertEqual(tb.analyses[1:], tuple(MEASUREMENT_LINES))  # the window is untouched
+        self.assertEqual(tb.measure, MEASUREMENTS)
+        (note,) = tb.evidence.notes
+        self.assertEqual(
+            note,
+            "maximum time step scaled by 0.5 (--tmax-scale, the time-step check): the "
+            "manifest's 'tran' line states 1 ps, this run's decks used 500 fs",
+        )
+
+    def test_the_scaled_tran_line_keeps_uic_and_the_other_operands(self):
+        tb = self.load_scaled(0.25, analyses=["tran 4.166666667p 80n 5n 4.166666667p uic"])
+        self.assertEqual(tb.analyses[0], "tran 4.166666667p 80n 5n 1.041666667p uic")
+        self.assertEqual(tb.evidence.max_timestep, "1.041666667 ps (tran tmax)")
+        self.assertIn("states 4.166666667 ps, this run's decks used 1.041666667 ps",
+                      tb.evidence.notes[0])
+
+    def test_the_manifests_own_notes_are_kept_before_the_scale_note(self):
+        tb = self.load_scaled(0.5, evidence={"record_kind": "characterization",
+                                             "data_provenance": "simulated", "notes": ["a note"]})
+        self.assertEqual(tb.evidence.notes, ["a note", tb.evidence.notes[1]])
+        self.assertIn("scaled by 0.5", tb.evidence.notes[1])
+
+    def test_a_string_note_stays_a_list(self):
+        tb = self.load_scaled(0.5, evidence={"notes": "one note"})
+        self.assertEqual(tb.evidence.notes[0], "one note")
+
+    def test_the_file_on_disk_still_states_the_unscaled_step(self):
+        """The hash and the frozen copy are of the manifest as written; the
+        note is what tells a reader which step that was."""
+        tb = self.load_scaled(0.5)
+        self.assertNotIn("500f", (self.tb_dir / "tb.json").read_text())
+        self.assertIn('"tran 1p 40n 0 1p"', (self.tb_dir / "tb.json").read_text())
+
+    def test_refusals(self):
+        self.write("x.spice", "XDUT a b dut\n")
+        from harness import cli
+        for scale in (0, -1, 1, float("inf"), float("nan"), True, "0.5"):
+            with self.subTest(scale=scale), self.assertRaisesRegex(
+                ValueError, "time-step scale must be a positive number other than 1"
+            ):
+                self.write_manifest(oscillator_manifest())
+                cli.load(self.tb_dir, tmax_scale=scale)
+        self.write_manifest({"netlist": "x.spice", "analyses": ["op"], "measure": {"v": "v(a)"},
+                             "checks": {"v": {"min": 0}}})
+        with self.assertRaisesRegex(ValueError, "needs an oscillator bench"):
+            cli.load(self.tb_dir, tmax_scale=0.5)
+
+    def test_without_a_scale_nothing_changes(self):
+        self.write("x.spice", "XDUT a b dut\n")
+        self.write_manifest(oscillator_manifest())
+        from harness import cli
+        tb = cli.load(self.tb_dir)
+        self.assertEqual(tb.analyses[0], "tran 1p 40n 0 1p")
+        self.assertEqual(tb.evidence.notes, [])
+
+
 class TimeTests(unittest.TestCase):
     def test_parse_accepts_ngspice_spellings(self):
         path = Path("tb.json")

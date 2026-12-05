@@ -17,6 +17,16 @@ GENERIC CORE:
   sections to typical so a corner-runner self-test can prove that switching
   corners actually changes what gets simulated, rather than silently
   simulating typical everywhere no matter what was asked for.
+- :class:`SweepAxis` / :class:`SweepValue` and :func:`expand_sweep` -- a
+  bench's *design-parameter* sweep (a tail current, a digital code, an
+  offset), crossed with the PVT grid: issue #5. A PVT point says what the
+  environment is; a swept level says what the circuit is set to. Each
+  (PVT point x combination of swept levels) is one :class:`PvtPoint` and so
+  one ngspice run, and the run's ``.param`` lines for the swept names are
+  composed by the harness ahead of the DUT and the fragment
+  (:func:`runner.compose_deck`). A level's ``label`` joins the artifact id
+  (``tt_25c_3.30v_tail_current-64u``) so two levels of one PVT point never
+  share a deck or a log.
 
 gf180mcu SECTION NAMES (this repo's PDK-specific edit, issue #3). The gf180mcu
 ngspice library ``sm141064.ngspice`` has no single global corner switch: each
@@ -67,6 +77,7 @@ from __future__ import annotations
 
 import itertools
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -421,13 +432,61 @@ def check_unique_artifact_ids(points: "list[PvtPoint]") -> None:
 
 
 @dataclass(frozen=True)
+class SweepValue:
+    """One level of a swept design-parameter axis, as a grid point carries it.
+
+    ``axis`` names the axis (``tail_current``), ``label`` names the level
+    (``64u``) in records and artifact ids, and ``params`` are the top-level
+    ``.param`` assignments the level makes, in writing order
+    (``(("tail_current", "64u"),)``). A level that sets one parameter named
+    like its axis is the common case; one that sets several (a digital code
+    resolved into its bits, which the DUT takes as separate subcircuit
+    parameters) is why ``params`` is a list and ``label`` is its own field.
+    """
+
+    axis: str
+    label: str
+    params: tuple[tuple[str, str], ...]
+
+    @property
+    def tag(self) -> str:
+        """``<axis>-<label>``, the artifact-id suffix of this level."""
+        return f"{self.axis}-{self.label}"
+
+
+@dataclass(frozen=True)
+class SweepAxis:
+    """A swept design-parameter axis of a bench: its name and its levels, in
+    the order the manifest declares them."""
+
+    name: str
+    values: tuple[SweepValue, ...]
+
+    @property
+    def labels(self) -> tuple[str, ...]:
+        return tuple(value.label for value in self.values)
+
+    @property
+    def param_names(self) -> tuple[str, ...]:
+        """Every parameter the axis assigns, first-seen order."""
+        return tuple(dict.fromkeys(name for value in self.values for name, _ in value.params))
+
+
+@dataclass(frozen=True)
 class PvtPoint:
-    """One point in the PVT grid -- exactly one ngspice invocation."""
+    """One point in the PVT grid -- exactly one ngspice invocation.
+
+    ``sweep`` holds the swept design-parameter levels of the invocation, one
+    per axis the bench declares (empty for an unswept bench). It changes
+    neither the corner nor the environment; it is part of the point's
+    identity, because two levels at one PVT point are two simulations.
+    """
 
     corner: Corner
     temp_c: float
     vdd: float
     index: int = field(default=0, compare=False)
+    sweep: tuple[SweepValue, ...] = ()
 
     @property
     def corner_id(self) -> str:
@@ -438,17 +497,50 @@ class PvtPoint:
         supplies such as 1.801 and 1.804 get distinct ids. Grids whose
         supplies are exact to two decimals (the defaults) keep their
         historical ids.
+
+        A swept point appends one ``<axis>-<label>`` tag per swept axis, so
+        its id stays unique where its PVT coordinates are not.
         """
-        return f"{self.corner.name}_{self.temp_c:g}c_{_format_supply(self.vdd)}v"
+        base = f"{self.corner.name}_{self.temp_c:g}c_{_format_supply(self.vdd)}v"
+        return base + "".join(f"_{value.tag}" for value in self.sweep)
+
+    def sweep_params(self) -> tuple[tuple[str, str], ...]:
+        """Every top-level ``.param`` assignment the swept levels make, axis
+        order then writing order."""
+        return tuple(pair for value in self.sweep for pair in value.params)
 
     def as_dict(self) -> dict:
-        return {
+        record = {
             "corner": self.corner.name,
             "corner_sections": list(self.corner.sections),
             "temp_c": self.temp_c,
             "vdd": self.vdd,
             "corner_id": self.corner_id,
         }
+        if self.sweep:
+            record["sweep"] = {value.axis: value.label for value in self.sweep}
+            record["sweep_params"] = dict(self.sweep_params())
+        return record
+
+
+def expand_sweep(points: list[PvtPoint], axes: Sequence[Sequence[SweepValue]]) -> list[PvtPoint]:
+    """One :class:`PvtPoint` per swept-parameter combination at every PVT point.
+
+    PVT-major with the first axis slowest, so the grid runs in the order the
+    manifest declares it. With no axis (or no level) the grid is returned as
+    it is, swept by nothing.
+    """
+    levels = [tuple(axis) for axis in axes if axis]
+    if not levels:
+        return list(points)
+    return [
+        PvtPoint(corner=point.corner, temp_c=point.temp_c, vdd=point.vdd, index=i, sweep=combo)
+        for i, (point, combo) in enumerate(
+            (point, combo)
+            for point in points
+            for combo in itertools.product(*levels)
+        )
+    ]
 
 
 def build_grid(

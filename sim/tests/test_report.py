@@ -154,5 +154,194 @@ class RecordRenderingTests(ExperimentFixture):
             report.write_record(record, tb.experiment_dir)
 
 
+SWEEP = [
+    {"name": "tail_current", "values": ["64u", "128u"]},
+    {"name": "load_code", "values": [
+        {"label": "0", "params": {"bit_0": "0"}}, {"label": "1", "params": {"bit_0": "1"}},
+    ]},
+]
+CHARACTERIZED = dict(OSC_MANIFEST, sweep=SWEEP, checks={},
+                     evidence={"record_kind": "characterization", "data_provenance": "simulated"})
+
+
+def swept(corner, tail, code, freq):
+    point = corners.PvtPoint(
+        corners.CORNERS[corner], 25.0, 3.3,
+        sweep=(corners.SweepValue("tail_current", tail, (("tail_current", tail),)),
+               corners.SweepValue("load_code", code, (("bit_0", code),))),
+    )
+    return runner.PointResult(point=point, status="ok", measurements={
+        "osc_freq": freq, "osc_vdiff_amp": 0.5, "osc_t_first": 1e-08, "osc_t_last": 2e-08})
+
+
+class SweptRecordTests(ExperimentFixture):
+    """A record of a swept grid: every level is its own point, named as such."""
+
+    def setUp(self):
+        super().setUp()
+        self.pdk = fake_pdk(self.root / "pdk")
+        self.results = [swept("tt", tail, code, 1e9 + 0.2e9 * i)
+                        for i, (tail, code) in enumerate(
+                            [("64u", "0"), ("64u", "1"), ("128u", "0"), ("128u", "1")])]
+
+    def record_and_text(self, results=None, data=None, requested=None, **kwargs):
+        tb = self.load(data or CHARACTERIZED)
+        results = self.results if results is None else results
+        record = report.build_record(
+            tb, self.pdk, requested if requested is not None else [r.point for r in results],
+            results, "ngspice-47 : test", self.root,
+            RECORD_ID, "2026-01-01T00:00:00+00:00", 1.0, toolchain={}, **kwargs)
+        return record, report.render_markdown(record)
+
+    def test_the_table_has_a_column_per_swept_axis(self):
+        record, text = self.record_and_text()
+        header = "  | corner-id | mos | resistor | temp (C) | supply (V) | tail_current | " \
+                 "load_code | osc_freq | osc_vdiff_amp | osc_t_first | osc_t_last | verdict |"
+        self.assertIn(header, text)
+        self.assertIn("  | `tt_25c_3.30v_tail_current-128u_load_code-1` | typical | "
+                      "res_typical | 25 | 3.30 | 128u | 1 | 1.600000e+09 | 0.5 | 1.000000e-08 "
+                      "| 2.000000e-08 | PASS |", text)
+        self.assertEqual(text.count("| PASS |"), 4)
+        self.assertEqual(record["status"], "characterized")
+        self.assertEqual(record["grid"]["points_ok"], 4)
+
+    def test_the_matrix_block_lists_each_axis_and_what_its_levels_assign(self):
+        _, text = self.record_and_text()
+        self.assertIn("  - Swept parameter `tail_current` (2 level(s)): 64u, 128u", text)
+        self.assertIn("  - Swept parameter `load_code` (2 level(s)): 0 (bit_0=0); 1 (bit_0=1)", text)
+        self.assertIn("  - Requested matrix coverage: 4 points requested", text)
+
+    def test_the_grid_states_the_sweep_and_each_point_its_level(self):
+        record, _ = self.record_and_text()
+        self.assertEqual([axis["name"] for axis in record["grid"]["sweep"]],
+                         ["tail_current", "load_code"])
+        self.assertEqual(record["grid"]["sweep"][1]["levels"],
+                         [{"label": "0", "params": {"bit_0": "0"}},
+                          {"label": "1", "params": {"bit_0": "1"}}])
+        self.assertEqual(record["points"][3]["sweep"], {"tail_current": "128u", "load_code": "1"})
+        self.assertEqual(record["points"][3]["sweep_params"], {"tail_current": "128u", "bit_0": "1"})
+
+    def test_levels_at_one_pvt_point_are_not_duplicates(self):
+        record, _ = self.record_and_text()
+        self.assertTrue(record["reconciliation"]["complete"], record["reconciliation"])
+        self.assertEqual(record["reconciliation"]["requested"], 4)
+        record, text = self.record_and_text(
+            results=self.results[:3], requested=[r.point for r in self.results])
+        self.assertFalse(record["reconciliation"]["complete"])
+        self.assertEqual(record["reconciliation"]["duplicate"], 0)
+        self.assertEqual(record["reconciliation"]["missing_samples"], [
+            {"corner": "tt", "temp_c": 25.0, "vdd": 3.3, "sweep": {"tail_current": "128u", "load_code": "1"}}
+        ])
+        self.assertIn("1 requested point(s) have no result", text)
+
+    def test_an_axis_spread_is_per_level_not_diluted_by_the_sweep(self):
+        """Each slice of a PVT axis holds only points that share their swept
+        levels, so a swept 60 % range does not read as a process spread."""
+        results = [swept(corner, tail, code, (1e9 + 0.2e9 * i) * (1.1 if corner == "ff" else 1.0))
+                   for corner in ("tt", "ff")
+                   for i, (tail, code) in enumerate(
+                       [("64u", "0"), ("64u", "1"), ("128u", "0"), ("128u", "1")])]
+        tb = self.load(CHARACTERIZED)
+        sensitivity = report.axis_sensitivity(results, list(tb.measure))
+        process = sensitivity["osc_freq"]["process"]
+        self.assertAlmostEqual(process["min_pct"], 0.1 / 1.05 * 100, places=9)
+        self.assertAlmostEqual(process["max_pct"], 0.1 / 1.05 * 100, places=9)
+        self.assertEqual(process["groups"], 4)
+        self.assertEqual(process["levels"], 2)
+        self.assertIsNone(sensitivity["osc_freq"]["supply"]["min_pct"])  # never swept
+
+    def test_an_unswept_record_reads_as_before(self):
+        record, text = self.record_and_text(results=[result("tt", 25, 3.3)], data=OSC_MANIFEST)
+        self.assertEqual(record["grid"]["sweep"], [])
+        self.assertNotIn("Swept parameter", text)
+        self.assertNotIn("sweep", record["points"][0])
+
+
+FIRST, SECOND = "20260101-000000-aaaaaa", "20260101-000001-bbbbbb"
+
+
+class CompareRecordsTests(ExperimentFixture):
+    """Two finished records of one experiment, compared from their raw logs."""
+
+    def bundle(self, record_id, logs):
+        experiment = self.root / "sim" / self.slug
+        (experiment / "records").mkdir(parents=True, exist_ok=True)
+        (experiment / "records" / f"{record_id}.md").write_text("# a finished record\n")
+        bundle = experiment / "corners" / record_id
+        bundle.mkdir(parents=True)
+        for stem, text in logs.items():
+            (bundle / f"{stem}.log").write_text(text)
+
+    def compare(self, first, second, **bundles):
+        for record_id, logs in bundles.items():
+            self.bundle(record_id, logs)
+        return report.compare_records(self.root / "sim" / self.slug, first, second)
+
+    def test_points_are_matched_by_artifact_id_and_each_change_computed(self):
+        comparison = self.compare(
+            FIRST, SECOND,
+            **{FIRST: {"tt_25c_3.30v_tail_current-64u_load_code-0": "m_freq = 2.000000000e+09\nm_amp = 0.5000000000\n",
+                       "only_first": "m_freq = 1.0\n"},
+               SECOND: {"tt_25c_3.30v_tail_current-64u_load_code-0": "junk\nm_freq = 2.002000000e+09\nm_amp = 0.5010000000\n",
+                        "only_second": "m_freq = 3.0\n"}},
+        )
+        self.assertEqual(comparison["matched"], 1)
+        self.assertEqual(comparison["only_first"], ["only_first"])
+        self.assertEqual(comparison["only_second"], ["only_second"])
+        (row,) = comparison["rows"]
+        self.assertEqual(row["point"], "tt_25c_3.30v_tail_current-64u_load_code-0")
+        self.assertAlmostEqual(row["measurements"]["freq"]["delta_pct"], 0.1)
+        self.assertAlmostEqual(row["measurements"]["amp"]["delta_pct"], 0.2)
+        self.assertEqual(comparison["summary"]["freq"], {
+            "points": 1, "max_abs_delta_pct": 0.1,
+            "max_at": "tt_25c_3.30v_tail_current-64u_load_code-0"})
+
+    def test_a_zero_or_nonfinite_first_value_has_no_ratio(self):
+        comparison = self.compare(
+            FIRST, SECOND,
+            **{FIRST: {"a": "m_zero = 0\nm_big = 1e999\n"},
+               SECOND: {"a": "m_zero = 1\nm_big = 1\n"}},
+        )
+        cells = comparison["rows"][0]["measurements"]
+        self.assertIsNone(cells["zero"]["delta_pct"])
+        self.assertIsNone(cells["big"]["delta_pct"])
+        self.assertEqual(comparison["summary"]["zero"]["max_abs_delta_pct"], None)
+        text = report.render_comparison(comparison)
+        self.assertIn("| n/a |", text)
+        self.assertIn("| 0 | 1 | n/a |", text)
+
+    def test_a_log_without_measurements_is_not_a_point(self):
+        """A deck that never reached its control block left a log with nothing
+        to compare: it makes the bundles disjoint rather than a 0 % match."""
+        self.bundle(FIRST, {"a": "Error: boom\n"})
+        self.bundle(SECOND, {"a": "Error: boom\n"})
+        with self.assertRaisesRegex(report.RecordMismatch, "share no point: 0 and 0"):
+            report.compare_records(self.root / "sim" / self.slug, FIRST, SECOND)
+
+    def test_an_unknown_record_id_is_not_compared(self):
+        with self.assertRaisesRegex(report.RecordMismatch, "does not name a finished record"):
+            report.compare_records(self.root / "sim" / self.slug, "20260101-000000-zzzzzz", FIRST)
+        with self.assertRaisesRegex(report.RecordMismatch, "does not name a finished record"):
+            report.compare_records(self.root / "sim" / self.slug, "../elsewhere", FIRST)
+        self.bundle(FIRST, {"a": "m_freq = 1.0\n"})
+        self.bundle(SECOND, {"b": "m_freq = 1.0\n"})
+        with self.assertRaisesRegex(report.RecordMismatch, "share no point"):
+            report.compare_records(self.root / "sim" / self.slug, FIRST, SECOND)
+
+    def test_render_names_both_records_and_tables_every_point(self):
+        comparison = self.compare(
+            FIRST, SECOND,
+            **{FIRST: {"a": "m_freq = 2.0e+09\n", "b": "m_freq = 1.0e+09\n"},
+               SECOND: {"a": "m_freq = 2.0e+09\n"}},
+        )
+        text = report.render_comparison(comparison)
+        self.assertIn(f"# Records `{FIRST}` and `{SECOND}` compared", text)
+        self.assertIn("1 point(s) matched by artifact id; 1 only in `" + FIRST + "`, 0 only in", text)
+        self.assertIn("| `freq` | 1 | 0 % | `a` |", text)
+        self.assertIn("| `a` | 2.000000e+09 | 2.000000e+09 | +0 % |", text)
+        self.assertIn("| point | freq first | freq second | change |", text)
+        self.assertTrue(text.endswith("\n"))
+
+
 if __name__ == "__main__":
     unittest.main()

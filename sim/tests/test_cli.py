@@ -22,18 +22,20 @@ import argparse
 import contextlib
 import io
 import json
+import re
 import shutil
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # _fixtures, when run by path
 SIM_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SIM_DIR))
 
-from _fixtures import fake_pdk  # noqa: E402
+from _fixtures import ExperimentFixture, fake_pdk  # noqa: E402
 from harness import cli, corners  # noqa: E402
 
 
@@ -91,6 +93,72 @@ class ParserTests(unittest.TestCase):
         self.assertEqual([a.dest for a in corner._actions if not a.option_strings][-2:],
                          ["experiment", "corner"])
         self.assertNotIn("--corners", {opt for a in corner._actions for opt in a.option_strings})
+
+    def test_run_and_corner_take_the_time_step_scale(self):
+        """The time-step check is a second run of the same bench at a scaled
+        maximum step (issue #5)."""
+        for command in ("run", "corner"):
+            with self.subTest(command=command):
+                names = {opt for action in self.subcommand(command)._actions
+                         for opt in action.option_strings}
+                self.assertIn("--tmax-scale", names)
+                self.assertEqual(self.subcommand(command).get_default("tmax_scale"), None)
+
+    def test_a_scale_that_would_not_change_the_step_is_a_usage_error(self):
+        for text in ("0", "-0.5", "1", "abc", "inf", "nan"):
+            with self.subTest(text=text), contextlib.redirect_stderr(io.StringIO()), \
+                    self.assertRaises(SystemExit) as stopped:
+                cli.main(["run", REFERENCE, "--no-write", "--tmax-scale", text])
+            self.assertEqual(stopped.exception.code, 2)
+
+    def test_compare_takes_an_experiment_and_two_record_ids(self):
+        compare = self.subcommand("compare")
+        self.assertEqual([a.dest for a in compare._actions if not a.option_strings][-3:],
+                         ["experiment", "first", "second"])
+
+
+class GridTests(unittest.TestCase):
+    def test_the_grid_crosses_the_sweep_with_the_pvt_points(self):
+        levels = tuple(corners.SweepValue("tail_current", text, (("tail_current", text),))
+                       for text in ("64u", "128u"))
+        tb = SimpleNamespace(temperatures_c=(25.0,), nominal_supply_v=3.3, supply_tolerance=0.0,
+                             sweep=(corners.SweepAxis("tail_current", levels),))
+        self.assertEqual(
+            [point.corner_id for point in cli._grid(tb, corners.resolve_corners(["tt", "ff"]))],
+            ["tt_25c_3.30v_tail_current-64u", "tt_25c_3.30v_tail_current-128u",
+             "ff_25c_3.30v_tail_current-64u", "ff_25c_3.30v_tail_current-128u"],
+        )
+        tb.sweep = ()
+        self.assertEqual([point.corner_id for point in cli._grid(tb, corners.resolve_corners(["tt"]))],
+                         ["tt_25c_3.30v"])
+
+
+class CompareCommandTests(ExperimentFixture):
+    RECORDS = (("20260101-000000-aaaaaa", "1.000000000e+09"),
+               ("20260101-000001-bbbbbb", "1.001000000e+09"))
+
+    def test_compare_prints_the_table_of_two_finished_records(self):
+        experiment = self.root / "sim" / self.slug
+        for record_id, freq in self.RECORDS:
+            bundle = experiment / "corners" / record_id
+            bundle.mkdir(parents=True)
+            (bundle / "tt_25c_3.30v.log").write_text(f"m_osc_freq = {freq}\n")
+            (experiment / "records").mkdir(exist_ok=True)
+            (experiment / "records" / f"{record_id}.md").write_text("# a record\n")
+        first, second = (record_id for record_id, _ in self.RECORDS)
+        code, out, err = run_cli("compare", str(experiment / "testbench"), f" {first} ", second)
+        self.assertEqual(code, 0, err)
+        self.assertTrue(out.startswith(f"# Records `{first}` and `{second}` compared"), out)
+        self.assertIn("| `osc_freq` | 1 | 0.1 % | `tt_25c_3.30v` |", out)
+        self.assertIn("| `tt_25c_3.30v` | 1.000000e+09 | 1.001000e+09 | +0.1 % |", out)
+
+    def test_a_record_that_is_not_finished_is_refused_before_any_comparison(self):
+        code, out, err = run_cli(
+            "compare", str(self.root / "sim" / self.slug), "20260101-000000-aaaaaa", "..")
+        self.assertEqual(code, 2)
+        self.assertIn("does not name a finished record", err)
+        self.assertEqual(out, "")
+
 
 class CornerCommandTests(unittest.TestCase):
     def test_corner_is_run_with_the_corner_fixed_and_its_justification_written(self):
@@ -260,6 +328,75 @@ class CornerProbeIntegrationTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("45/45 points ok", out)
         self.assertIn("v_poly_res min_spread_pct_by_axis on the process axis", err)
+
+
+@REQUIRES_TOOLS
+class SweptBenchIntegrationTests(unittest.TestCase):
+    """A swept bench end to end (issue #5): two levels of a design parameter,
+    each read at its own value; the same bench at half the maximum step; and
+    the two records compared point by point."""
+
+    LEVELS = {"2g": 2.0e9, "2.5g": 2.5e9}
+
+    def test_each_level_reads_its_own_value_and_the_step_does_not_move_it(self):
+        hold = Path(tempfile.mkdtemp(prefix="_test-", dir=SIM_DIR))
+        try:
+            tb_dir = hold / "swept" / "testbench"
+            tb_dir.mkdir(parents=True)
+            # An ideal source whose one global parameter the sweep sets. The
+            # DUT uses f_sweep and never assigns it: the harness's line is
+            # the only definition.
+            (hold / "source.spice").write_text(
+                ".subckt swept out_p out_n\n"
+                "Bp out_p 0 V = {0.2*sin(6.283185307179586*f_sweep*time)}\n"
+                "Bn out_n 0 V = {-0.2*sin(6.283185307179586*f_sweep*time)}\n"
+                ".ends swept\n")
+            (tb_dir / "x.spice").write_text("XDUT out_p out_n swept\n")
+            (tb_dir / "tb.json").write_text(json.dumps({
+                "netlist": "x.spice",
+                "dut": [f"sim/{hold.name}/source.spice"],
+                "nominal_supply_v": 3.3, "supply_tolerance": 0, "temperatures_c": [25],
+                "corners": ["tt"],
+                "analyses": ["tran 5p 40n 0 5p"],
+                "oscillator": {"t_start": "10n", "t_stop": "30n", "cycles": 50,
+                               "outputs": {"osc": ["out_p", "out_n"]}},
+                "sweep": [{"name": "f_sweep", "values": list(self.LEVELS)}],
+                "checks": {"osc_freq": {"min": 1.9e9, "max": 2.6e9}},
+            }))
+            with tempfile.TemporaryDirectory() as work:
+                code, out, err = run_cli("run", str(tb_dir), "--subset-reason", "unit test",
+                                         "--workdir", work)
+                self.assertEqual(code, 0, err)
+                self.assertIn("2/2 points ok", out)
+                first = re.search(r"wrote (\S+)", out).group(1)
+                code, out, err = run_cli("run", str(tb_dir), "--subset-reason", "unit test",
+                                         "--tmax-scale", "0.5", "--workdir", work)
+                self.assertEqual(code, 0, err)
+                self.assertIn("2/2 points ok", out)
+                self.assertIn("time-step check: maximum time step scaled by 0.5", out)
+                second = re.search(r"wrote (\S+)", out).group(1)
+                self.assertNotEqual(first, second)
+                self.assertNotIn("2.5p", Path(first).read_text())
+                self.assertIn("- **Maximum time step**: 2.5 ps (tran tmax)", Path(second).read_text())
+                self.assertIn("scaled by 0.5", Path(second).read_text())
+                for label, expected in self.LEVELS.items():
+                    self.assertFrequency(first, label, expected)
+                    self.assertFrequency(second, label, expected)
+                code, out, err = run_cli("compare", str(tb_dir), Path(first).stem, Path(second).stem)
+                self.assertEqual(code, 0, err)
+                self.assertIn("2 point(s) matched by artifact id; 0 only in", out)
+                largest = float(re.search(r"\| `osc_freq` \| 2 \| ([0-9.e+-]+) % \|", out).group(1))
+                self.assertLess(largest, 0.001)  # the frequency does not move with the step
+        finally:
+            shutil.rmtree(hold)
+
+    def assertFrequency(self, record, label, expected):
+        from harness.runner import parse_measurements
+
+        log = (Path(record).parent.parent / "corners" / Path(record).stem
+               / f"tt_25c_3.30v_f_sweep-{label}.log")
+        measured = parse_measurements(log.read_text())["osc_freq"]
+        self.assertLess(abs(measured / expected - 1.0), 100e-6, f"{label} in {log.name}")
 
 
 if __name__ == "__main__":
