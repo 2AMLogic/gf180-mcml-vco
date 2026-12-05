@@ -17,8 +17,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # _fixtures, when run 
 SIM_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SIM_DIR))
 
-from _fixtures import ExperimentFixture, fake_pdk  # noqa: E402
-from harness import corners, evidence, report, runner, stress, testbench  # noqa: E402
+from _fixtures import ExperimentFixture, fake_pdk
+from harness import corners, evidence, report, runner, stress
 
 RECORD_ID = "20260101-000000-abcdef0"
 

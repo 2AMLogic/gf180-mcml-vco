@@ -945,9 +945,11 @@ def _stress_per_device_lines(record: dict, devices: list[dict]) -> list[str]:
             "",
             "### MOSFETs (`nfet_03v3`, `pfet_03v3`)",
             "",
-            "| Device | Model | Role | Worst \\|Vds\\| (V) | Worst \\|Vgs\\| (V) | "
-            "Worst \\|Vgd\\| (V) | Worst \\|Vdb\\| (V) | Worst Vdb_fwd (V) | Rating (V) | "
-            "V Margin (V) | Worst at | Verdict |",
+            (
+                "| Device | Model | Role | Worst \\|Vds\\| (V) | Worst \\|Vgs\\| (V) | "
+                "Worst \\|Vgd\\| (V) | Worst \\|Vdb\\| (V) | Worst Vdb_fwd (V) | Rating (V) | "
+                "V Margin (V) | Worst at | Verdict |"
+            ),
             "|---|---|---|---|---|---|---|---|---|---|---|---|",
         ]
         for dev in mos_devs:
@@ -990,14 +992,18 @@ def _stress_per_device_lines(record: dict, devices: list[dict]) -> list[str]:
         lines += ["", "### Resistors (`ppolyf_u_1k`)", ""]
         if has_i:
             lines += [
-                "| Device | Model | Role | Worst \\|Vres\\| (V) | Worst \\|Vsub\\| (V) | "
-                "Worst \\|Ires\\| (mA) | V Rating (V) | V Margin (V) | I Rating (mA) | Worst at | Verdict |",
+                (
+                    "| Device | Model | Role | Worst \\|Vres\\| (V) | Worst \\|Vsub\\| (V) | "
+                    "Worst \\|Ires\\| (mA) | V Rating (V) | V Margin (V) | I Rating (mA) | Worst at | Verdict |"
+                ),
                 "|---|---|---|---|---|---|---|---|---|---|---|",
             ]
         else:
             lines += [
-                "| Device | Model | Role | Worst \\|Vres\\| (V) | Worst \\|Vsub\\| (V) | "
-                "V Rating (V) | V Margin (V) | Worst at | Verdict |",
+                (
+                    "| Device | Model | Role | Worst \\|Vres\\| (V) | Worst \\|Vsub\\| (V) | "
+                    "V Rating (V) | V Margin (V) | Worst at | Verdict |"
+                ),
                 "|---|---|---|---|---|---|---|---|---|",
             ]
         for dev in res_devs:

@@ -48,7 +48,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .oscillator import (
-    _NAME_RE,
     _OUTPUT_RE,
     _tran_lines,
     human_time,

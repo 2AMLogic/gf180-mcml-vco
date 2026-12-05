@@ -68,9 +68,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from . import HARNESS_VERSION
-from . import oscillator
-from . import stress
+from . import HARNESS_VERSION, oscillator, stress
 from . import toolchain as toolchain_mod
 from .corners import (
     CORNER_SETS,
