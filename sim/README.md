@@ -73,13 +73,55 @@ without `--subset-reason`, or written by `corner` with its own justification.
 |---|---|---|
 | [`reference-oscillator`](reference-oscillator/testbench/tb.json) | an ideal differential source: 2.578125 GHz, 0.4 V peak to peak, 0.5 ns start-up | The measurement's self-test. Every point of the full matrix must read the known frequency within 50 ppm and the known amplitude within 0.1 %. |
 | [`corner-probe`](corner-probe/testbench/tb.json) | one diode-connected NMOS and one poly resistor, each at 10 µA | The negative control. It is the only bench whose result depends on the model sections a corner selects, so it is the only one that can show corner switching taking effect. |
+| [`device-stress-pfet-fingers`](device-stress-pfet-fingers/testbench/tb.json) | `design/netlist/vco_core_pfet_fingers.spice` (code 0, 1.0 mA, 3.63 V) + bias mirrors (46 devices) | Whole-transient device-stress check (`t = 0` to `30 ns`, start-up and kick included, `tmax = 2.5 ps`) against GF180MCU PDK ratings for every `nfet_03v3`, `pfet_03v3` and `ppolyf_u_1k` (issue #9, DR-008). |
+| [`device-stress-supply-load`](device-stress-supply-load/testbench/tb.json) | `design/netlist/vco_core_supply_load.spice` (1.5 mA, 3.63 V) + bias mirrors (26 devices) | Same whole-transient device-stress check (`t = 0` to `30 ns`, `tmax = 2.0 ps`) on the supply-load netlist variant matching the upstream layout description (issue #9, DR-008). |
 
-Neither is a design result. They exist so that the first bench of the real
-oscillator (issue #5) starts from a measurement and a corner matrix that are
-already verified. A bench for the oscillator follows the same shape as
-`reference-oscillator`: the exported netlist named under `dut`, a fragment
-that only supplies and instantiates it, and an `oscillator` block declaring
-the window — the harness writes the measurement.
+`reference-oscillator` and `corner-probe` are harness self-tests, not design
+results. The device-stress benches are schematic-level checks of the exported
+upstream netlists at the highest supply (`3.63 V`) and peak-frequency tail
+currents; every future maximum-frequency bench (#6, #8) must either carry its
+own `stress` block or cite a passing stress record at the same operating point
+via `evidence.stress_record` (DR-008).
+
+## Device stress ratings and evidence (issue #9)
+
+Authoritative operating limits recorded in [`harness/stress.py`](harness/stress.py)
+against the GF180MCU PDK documentation (`google/gf180mcu-pdk`) and pinned
+model library (`open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`):
+
+| Device model | Operating rating | Primary PDK source |
+|---|---|---|
+| `nfet_03v3` | `\|Vds\|`, `\|Vgs\|`, `\|Vgd\|`, `\|Vdb\|` ≤ 3.63 V; `Vdb_fwd` (`Vb − Vd`) ≤ 0 V | GF180MCU DRM §14.1.2, §14.1.4.1, §14.1.4.2 (`Vddmax = 1.1 × 3.3 V = 3.63 V`, thin-oxide gate-to-any-node DC = 3.63 V), §14.3 / §14.3.3 (no core forward-biased diffusions); Elec. Spec §1.0, §5.4, §5.5 |
+| `pfet_03v3` | `\|Vds\|`, `\|Vgs\|`, `\|Vgd\|`, `\|Vdb\|` ≤ 3.63 V; `Vdb_fwd` (`Vd − Vb`) ≤ 0 V | Same GF180MCU DRM §14.1.2, §14.1.4.1, §14.1.4.2, §14.3 / §14.3.3; Elec. Spec §1.0, §5.4, §5.5 |
+| `ppolyf_u_1k` | `\|Vres\|`, `\|Vsub\|` ≤ 3.63 V; `\|Ires\| / W` ≤ 1.0 mA/µm (1.0 mA at `W = 1 µm`) | `sm141064.ngspice` line 75 & LV Model Reference Guide §1.4.4 / §4.0 (3.3 V area) + DRM §14.1.2 (`3.63 V`); DRM §10.3 Rule `HRES.11*` (`1 mA/µm`); Elec. Spec §6.1A |
+
+Per-corner schematic stress records at `3.63 V` across `−40, 25, 125 °C`
+(all **PASS**, whole transient `0` to `30 ns` including start-up and kick):
+
+| Variant / operating point | Corner | Worst `\|Vds\|` (V) | Worst `\|Vgs\|` (V) | Worst `\|Vdb\|` (V) | Worst `\|Vres\|` (V) | Worst `\|Ires\|` (mA) | Record |
+|---|---|---|---|---|---|---|---|
+| `vco_core_pfet_fingers` (code 0, 1.0 mA) | `ff_res_min` | 3.110 | 3.630 | 3.403 | 2.707 | 0.574 | [`20261205-105351-6e3c417`](device-stress-pfet-fingers/records/20261205-105351-6e3c417.md) |
+| `vco_core_pfet_fingers` (code 0, 1.0 mA) | `ff_res_max` | 2.952 | 3.630 | 3.167 | 3.056 | 0.457 | [`20261205-105447-86fad08`](device-stress-pfet-fingers/records/20261205-105447-86fad08.md) |
+| `vco_core_pfet_fingers` (code 0, 1.0 mA) | `ss_res_min` | 3.436 | 3.630 | 3.609 | 2.696 | 0.496 | [`20261205-105543-481ea15`](device-stress-pfet-fingers/records/20261205-105543-481ea15.md) |
+| `vco_core_pfet_fingers` (code 0, 1.0 mA) | `ss_res_max` | 3.358 | 3.630 | 3.505 | 3.046 | 0.409 | [`20261205-105639-bb63052`](device-stress-pfet-fingers/records/20261205-105639-bb63052.md) |
+| `vco_core_pfet_fingers` (code 0, 1.0 mA) | `tt` | 3.239 | 3.630 | 3.448 | 2.916 | 0.482 | [`20261205-105736-8f2117c`](device-stress-pfet-fingers/records/20261205-105736-8f2117c.md) |
+| `vco_core_supply_load` (1.5 mA) | `ff_res_min` | 2.674 | 2.104 | 2.853 | 3.153 | 0.867 | [`20261205-105840-4ce4f90`](device-stress-supply-load/records/20261205-105840-4ce4f90.md) |
+| `vco_core_supply_load` (1.5 mA) | `ff_res_max` | 2.591 | 1.987 | 2.709 | 3.324 | 0.646 | [`20261205-105937-a1e90ed`](device-stress-supply-load/records/20261205-105937-a1e90ed.md) |
+| `vco_core_supply_load` (1.5 mA) | `ss_res_min` | 2.991 | 2.365 | 3.147 | 3.116 | 0.846 | [`20261205-110032-af5d937`](device-stress-supply-load/records/20261205-110032-af5d937.md) |
+| `vco_core_supply_load` (1.5 mA) | `ss_res_max` | 2.943 | 2.281 | 3.028 | 3.298 | 0.634 | [`20261205-110128-33e4191`](device-stress-supply-load/records/20261205-110128-33e4191.md) |
+| `vco_core_supply_load` (1.5 mA) | `tt` | 2.818 | 2.191 | 2.943 | 3.243 | 0.736 | [`20261205-110223-adec5eb`](device-stress-supply-load/records/20261205-110223-adec5eb.md) |
+
+Key margins at `3.63 V`: on `vco_core_pfet_fingers`, every switched PMOS finger
+(`XM9`–`XM18`) sits at `|Vgs| = 3.630 V` (0.000 V margin to the DRM §14.1.4.2
+thin-oxide gate DC rating) when on, and the take-off NMOS pair (`XM6`/`XM7`)
+reaches `|Vdb| = 3.609 V` (0.021 V margin) at `ss_res_min`, `125 °C`. On
+`vco_core_supply_load`, `XR1`/`XR2` reach `0.867 mA` at `ff_res_min`, `125 °C`
+(0.133 mA margin to `HRES.11`). Every drain-bulk junction stays reverse-biased
+(`Vdb_fwd <= -0.059 V`) across all corners.
+
+No maximum-frequency claim exists on `main` yet (#6 and #8 are not landed);
+each stress record above also records the sustained frequency and differential
+amplitude at its exact operating point.
 
 ## What an oscillator record states
 
