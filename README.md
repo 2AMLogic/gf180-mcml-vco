@@ -111,6 +111,8 @@ measurements/  silicon characterization (empty until tape-out)
 sim/           analog testbenches + PVT corner results
 spec/          ratified spec + decision records
 upstream/      the vendored upstream design, unmodified, with its provenance
+WORK_LOG.md    merged PRs and closed issues, by date (maintained by the Guide role)
+WORK_PLAN.md   backlog snapshot from GitHub label state (maintained by the Guide role)
 ```
 
 ## License
