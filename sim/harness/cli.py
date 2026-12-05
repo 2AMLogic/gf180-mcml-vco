@@ -81,8 +81,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from . import HARNESS_VERSION
-from . import oscillator
+from . import HARNESS_VERSION, oscillator, stress
 from . import toolchain as toolchain_mod
 from .corners import (
     CORNER_SETS,
@@ -122,27 +121,41 @@ from .report import (
     write_netlist_snapshot,
     write_record,
 )
-from .runner import NgspiceMissing, absolute_path, ngspice_version, run_grid
+from .runner import (
+    BatchRunError,
+    NgspiceMissing,
+    absolute_path,
+    ngspice_version,
+    run_grid,
+    run_grid_batch,
+)
 from .testbench import Testbench, discover, freeze
 from .testbench import load as load_testbench
 
 SIM_DIR = Path(__file__).resolve().parent.parent
 
 
-def load(experiment: str, tmax_scale: float | None = None) -> Testbench:
-    """Load an experiment's manifest with this block's extensions: the
-    ``oscillator`` key is accepted and the measurement it declares is
-    generated (``oscillator.derive``). Everything else is the generic
-    loader's validation.
+def _derive_block(manifest: dict, path: Path, tmax_scale: float | None = None) -> None:
+    """Block-specific manifest derivation hooks (oscillator and device stress).
+    ``tmax_scale`` is the oscillator's: the time-step check (``oscillator.derive``)."""
+    oscillator.derive(manifest, path, tmax_scale=tmax_scale)
+    stress.derive(manifest, path)
 
-    ``tmax_scale`` (``--tmax-scale``) is handed to the hook, which scales
-    the ``tran`` line's maximum time step before anything is derived from it
-    (the time-step check; ``oscillator.derive``).
+
+def load(experiment: str, tmax_scale: float | None = None) -> Testbench:
+    """Load an experiment's manifest with this block's extensions: ``oscillator``
+    and ``stress`` keys are accepted and their deck lines, measurements, checks
+    and evidence fields are generated. Everything else is the generic loader's
+    validation.
+
+    ``tmax_scale`` (``--tmax-scale``) is handed to the oscillator hook, which
+    scales the ``tran`` line's maximum time step before anything is derived
+    from it (the time-step check; ``oscillator.derive``).
     """
     return load_testbench(
         experiment,
-        extra_keys=oscillator.EXTRA_KEYS,
-        derive=lambda manifest, path: oscillator.derive(manifest, path, tmax_scale=tmax_scale),
+        extra_keys=(*oscillator.EXTRA_KEYS, *stress.EXTRA_KEYS),
+        derive=lambda manifest, path: _derive_block(manifest, path, tmax_scale),
     )
 
 
@@ -446,9 +459,22 @@ def _simulate_and_record(
     """Run the grid and, for a recorded run (``record_id`` set), write its
     snapshot and record. Returns the exit code, or ``None`` if a reserved
     record could not be written."""
-    results = run_grid(
-        tb, pdk, points, workdir, jobs=args.jobs, log_dir=log_dir, num_threads=args.num_threads
-    )
+    backend = getattr(args, "backend", "local")
+    if backend == "batch":
+        try:
+            results = run_grid_batch(
+                tb, pdk, points, workdir, log_dir=log_dir,
+                num_threads=args.num_threads,
+                capacity_wait_s=getattr(args, "wait_for_capacity", 600),
+                max_workers=max(args.jobs, 4),
+            )
+        except BatchRunError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return None if record_id is not None else 1
+    else:
+        results = run_grid(
+            tb, pdk, points, workdir, jobs=args.jobs, log_dir=log_dir, num_threads=args.num_threads
+        )
 
     if record_id is None:
         # Disposable run: the same shared analysis the record builder runs
@@ -696,6 +722,10 @@ def _add_run_flags(parser: argparse.ArgumentParser) -> None:
     """The flags ``run`` and ``corner`` share: how to execute and record."""
     parser.add_argument("--jobs", type=_int_at_least(1), default=1)
     parser.add_argument("--num-threads", type=_int_at_least(0), default=0)
+    parser.add_argument("--backend", choices=("local", "batch"), default="local",
+                        help="execution backend: local ngspice (default) or klt sim batch fleet")
+    parser.add_argument("--wait-for-capacity", type=_int_at_least(0), default=600,
+                        help="seconds to wait for batch fleet capacity (--backend batch)")
     parser.add_argument("--workdir", default="",
                         help="parent directory for this run's own scratch workspace "
                              "(default: sim/<slug>/_build/)")
