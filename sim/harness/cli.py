@@ -26,6 +26,20 @@ this file:
               workspace or grid); --allow-toolchain-drift overrides drift
               with a printed warning but never malformed pins.
 
+BLOCK ADDITION (gf180-mcml-vco, issue #3): ``load`` here is the generic
+loader plus this block's ``oscillator`` extension, both ``run`` and
+``selftest`` check the selected corners' sections against the resolved
+model library before anything is created (corners.missing_sections), and a
+third subcommand,
+
+    corner    run ONE named process corner of a testbench -- at every
+              temperature and supply of its manifest -- and append an
+              evidence record, e.g. ``harness.cli corner reference-oscillator
+              ss_res_max``. It is ``run`` with the corner fixed and the
+              record's justification written for it: one transistor x
+              resistor corner is not a process-corner matrix, and the record
+              says so rather than being refused as an unjustified subset.
+
 Scratch workspaces: every ``run`` / ``selftest`` invocation simulates in its
 own freshly created directory under the scratch parent -- ``--workdir`` when
 given (relative paths resolve against the caller's cwd), else
@@ -55,13 +69,16 @@ import tempfile
 from pathlib import Path
 
 from . import HARNESS_VERSION
+from . import oscillator
 from . import toolchain as toolchain_mod
 from .corners import (
+    CORNER_SETS,
     Corner,
     CornerSelectionError,
     DuplicateArtifactError,
     build_grid,
     check_unique_artifact_ids,
+    missing_sections,
     parse_corner_list,
     resolve_corners,
     sabotage,
@@ -87,9 +104,18 @@ from .report import (
     write_record,
 )
 from .runner import NgspiceMissing, absolute_path, ngspice_version, run_grid
-from .testbench import discover, freeze, load
+from .testbench import Testbench, discover, freeze
+from .testbench import load as load_testbench
 
 SIM_DIR = Path(__file__).resolve().parent.parent
+
+
+def load(experiment: str) -> Testbench:
+    """Load an experiment's manifest with this block's extensions: the
+    ``oscillator`` key is accepted and the measurement it declares is
+    generated (``oscillator.derive``). Everything else is the generic
+    loader's validation."""
+    return load_testbench(experiment, extra_keys=oscillator.EXTRA_KEYS, derive=oscillator.derive)
 
 
 def cmd_list(args: argparse.Namespace) -> int:
@@ -108,6 +134,31 @@ def _resolve_pdk() -> Pdk | None:
     except (PdkNotFound, PdkConfigError) as exc:
         print(str(exc), file=sys.stderr)
         return None
+
+
+def _sections_ok(pdk, corners: list[Corner]) -> bool:
+    """Does the resolved model library define every section these corners
+    select? Prints why not and returns False otherwise.
+
+    A corner naming a section the pinned library does not define is a
+    harness defect, not a result: ngspice stops with "section definition
+    ... not found" on every point. Checked here, before any workspace,
+    record or bundle exists, so the defect costs nothing and is named once.
+    """
+    try:
+        bad = missing_sections(corners, pdk.model_lib)
+    except OSError as exc:
+        print(f"error: could not read the model library {pdk.model_lib}: {exc}",
+              file=sys.stderr)
+        return False
+    if bad:
+        print("error: the model library " + str(pdk.model_lib) + " defines no "
+              + "; ".join(f"section {', '.join(sections)} (corner {name})"
+                          for name, sections in sorted(bad.items()))
+              + ". Check the section tables in sim/harness/corners.py against this "
+              "PDK revision; nothing was simulated.", file=sys.stderr)
+        return False
+    return True
 
 
 def _select_corners(args: argparse.Namespace, tb) -> list[Corner] | None:
@@ -272,6 +323,8 @@ def cmd_run(args: argparse.Namespace) -> int:
     pdk = _resolve_pdk()
     if pdk is None:
         return 1
+    if not _sections_ok(pdk, corners):
+        return 2
 
     pre = _toolchain_preflight(pdk, args.allow_toolchain_drift)
     if isinstance(pre, int):
@@ -452,6 +505,26 @@ def _grid_incomplete(results, points, measure_names) -> str | None:
     return None
 
 
+def cmd_corner(args: argparse.Namespace) -> int:
+    """Run one named process corner at every temperature and supply of its
+    manifest, and append the evidence record (``run`` underneath)."""
+    name = args.corner.strip()
+    if name in CORNER_SETS:
+        names = CORNER_SETS[name]
+        print(f"error: {name!r} is a corner set ({len(names)} corners: {', '.join(names)}); "
+              "the corner command runs one corner -- name one of them, or use "
+              f"'run --corners {name}'", file=sys.stderr)
+        return 2
+    args.corners = name
+    args.sabotage = False
+    args.subset_reason = (
+        f"single named process corner {name!r}: one transistor x resistor corner at every "
+        "temperature and supply of the manifest, run by 'harness.cli corner'; not a "
+        "process-corner matrix"
+    )
+    return cmd_run(args)
+
+
 def cmd_selftest(args: argparse.Namespace) -> int:
     """Negative-control self-test: sabotaged corners must fail sensitivity."""
     try:
@@ -476,6 +549,8 @@ def cmd_selftest(args: argparse.Namespace) -> int:
     pdk = _resolve_pdk()
     if pdk is None:
         return 1
+    if not _sections_ok(pdk, normal):
+        return 2
 
     # Same pin preflight as `run`, before any workspace or grid launch.
     pre = _toolchain_preflight(pdk, args.allow_toolchain_drift, warn_on_override=True)
@@ -560,6 +635,20 @@ def _int_at_least(minimum: int):
     return parse
 
 
+def _add_run_flags(parser: argparse.ArgumentParser) -> None:
+    """The flags ``run`` and ``corner`` share: how to execute and record."""
+    parser.add_argument("--jobs", type=_int_at_least(1), default=1)
+    parser.add_argument("--num-threads", type=_int_at_least(0), default=0)
+    parser.add_argument("--workdir", default="",
+                        help="parent directory for this run's own scratch workspace "
+                             "(default: sim/<slug>/_build/)")
+    parser.add_argument("--claim", default="")
+    parser.add_argument("--supersedes", default="")
+    parser.add_argument("--no-write", action="store_true",
+                        help="simulate but write no record")
+    parser.add_argument("--allow-toolchain-drift", action="store_true")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="sim-harness", description=__doc__)
     parser.add_argument("--version", action="version", version=f"sim-harness-core {HARNESS_VERSION}")
@@ -573,23 +662,26 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--corners", default=None,
                        help="comma-separated corner or corner-set names; overrides the "
                             "manifest's 'corners' (default: the manifest's selection)")
-    p_run.add_argument("--jobs", type=_int_at_least(1), default=1)
-    p_run.add_argument("--num-threads", type=_int_at_least(0), default=0)
-    p_run.add_argument("--workdir", default="",
-                       help="parent directory for this run's own scratch workspace "
-                            "(default: sim/<slug>/_build/)")
-    p_run.add_argument("--claim", default="")
-    p_run.add_argument("--supersedes", default="")
     p_run.add_argument("--subset-reason", default="",
                        help="why this recorded run covers only part of the mandated PVT "
                             "matrix; required (nonblank) for a recorded subset, recorded "
                             "verbatim beside the subset warning; not needed for a "
                             "full-matrix, --no-write or --sabotage run")
-    p_run.add_argument("--no-write", action="store_true", help="simulate but write no record")
     p_run.add_argument("--sabotage", action="store_true",
-                        help="force every corner to typical (implies --no-write)")
-    p_run.add_argument("--allow-toolchain-drift", action="store_true")
+                       help="force every corner to typical (implies --no-write)")
+    _add_run_flags(p_run)
     p_run.set_defaults(func=cmd_run)
+
+    p_corner = sub.add_parser(
+        "corner",
+        help="run one named process corner at every temperature and supply, and record it")
+    p_corner.add_argument("experiment", help="sim/<experiment-slug>/ (or its testbench/ dir)")
+    p_corner.add_argument("corner",
+                          help="one registered process corner, e.g. tt, ff or ss_res_max "
+                               "(not a corner set); every temperature and supply of the "
+                               "manifest is run at it")
+    _add_run_flags(p_corner)
+    p_corner.set_defaults(func=cmd_corner, subset_reason="", sabotage=False)
 
     p_selftest = sub.add_parser("selftest", help="negative-control corner-switching self-test")
     p_selftest.add_argument("experiment")

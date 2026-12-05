@@ -43,8 +43,9 @@ taped out, and nothing has been measured.
 
 What exists today is the upstream schematic, its testbench and the taped-out
 GDS, plus a SPICE netlist exported from that schematic. The upstream author's
-own result is a single typical-corner, schematic-level sweep; this repo has
-recorded no simulation result of its own yet.
+own result is a single typical-corner, schematic-level sweep. This repo has
+recorded no simulation of the oscillator itself yet; the records under `sim/`
+so far are the simulation harness's own self-tests (see [`sim/README.md`](sim/README.md)).
 
 Deliberately not being built yet:
 

@@ -86,6 +86,31 @@ fields and the supported keys. A block that deliberately extends the loader
 passes ``load(dir, extra_keys=("my_key",))``; otherwise put block data in
 ``evidence``.
 
+THE ``dut`` KEY COMPOSES A DUT NETLIST AHEAD OF THE FRAGMENT (the
+oscillator-bench pattern this harness is built for: a committed DUT netlist,
+a bench fragment that only instantiates and stimulates it, and
+harness-generated measurement commands -- never a copy of the DUT inside a
+testbench). It is a non-empty JSON array of repository-relative netlist
+files, included in order after the models and before the fragment. Each must
+be a self-contained circuit file and follows the same discipline as the
+fragment (no .include / .lib / .temp / .control / .end, no top-level .param
+on a reserved PVT name), so the frozen copy of a recorded run is complete on
+its own. A recorded run freezes the DUT files beside the manifest and
+fragment (:func:`freeze`) and snapshots them with the fragment
+(:func:`report.write_netlist_snapshot`), each behind its sha256, so a record
+pins every netlist byte its numbers depend on.
+
+DERIVED ENTRIES. A block loader that generates deck lines from one
+declaration (this block's: ``oscillator``, the averaged zero-crossing
+frequency and amplitude measurement) passes ``derive``, called with the
+parsed manifest after the unknown-key check and before any validation. It
+may add ``analyses`` lines, ``measure`` entries and ``evidence`` fields --
+and whatever it adds is validated exactly as if it had been written in the
+file (an empty manifest ``measure`` that a hook fills is legal; a hook's
+misspelt measurement name is still refused). The manifest hash and the
+frozen copy stay those of the file as written; the derived lines live in
+the composed decks a record retains.
+
 Booleans, strings, null, NaN and +/-Infinity are rejected; JSON ``NaN`` /
 ``Infinity`` constants are refused when the manifest is parsed. So is an
 object that declares the same key twice -- at the top level, in a
@@ -102,6 +127,7 @@ import math
 import os
 import re
 import stat
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -112,6 +138,7 @@ from .corners import (
     DEFAULT_SUPPLY_TOLERANCE,
     DEFAULT_TEMPERATURES_C,
 )
+from .pdk import REPO_ROOT
 from .strict_json import no_duplicate_keys
 
 MANIFEST_NAME = "tb.json"
@@ -225,6 +252,7 @@ MANIFEST_KEYS = (
     "checks",
     "options",
     "evidence",
+    "dut",
 )
 
 #: Parameter names the harness itself defines per PVT point. Manifest
@@ -459,6 +487,10 @@ class Testbench:
     checks: dict[str, dict] = field(default_factory=dict)
     options: tuple[str, ...] = ()
     evidence: evidence_mod.BaseExtensions = field(default_factory=evidence_mod.BaseExtensions)
+    #: DUT netlist files composed ahead of the fragment, in manifest order
+    #: (repo-relative in the manifest; absolute here). Frozen and snapshotted
+    #: with the fragment, so a record pins every netlist byte it depends on.
+    dut: tuple[Path, ...] = ()
     #: The exact bytes of ``tb.json`` / the netlist fragment that :func:`load`
     #: parsed and validated (product#229). Every hash, snapshot and frozen
     #: copy derives from these, never from a later read of the live files.
@@ -466,10 +498,15 @@ class Testbench:
     #: the live file.
     manifest_bytes: bytes | None = field(default=None, repr=False, compare=False)
     netlist_bytes: bytes | None = field(default=None, repr=False, compare=False)
+    #: Captured bytes of each DUT file, in :attr:`dut` order.
+    dut_bytes: tuple[bytes, ...] = field(default=(), repr=False, compare=False)
     #: Run-owned immutable copies written by :func:`freeze`; ``None`` until
     #: then. When set, composed decks include ``frozen_netlist``.
     frozen_netlist: Path | None = field(default=None, repr=False, compare=False)
     frozen_manifest: Path | None = field(default=None, repr=False, compare=False)
+    #: Frozen copies of the DUT files, in :attr:`dut` order; empty until
+    #: :func:`freeze` runs. When set, composed decks include these.
+    frozen_dut: tuple[Path, ...] = field(default=(), repr=False, compare=False)
 
     @property
     def experiment(self) -> str:
@@ -493,11 +530,27 @@ class Testbench:
             return (self.directory / MANIFEST_NAME).read_bytes()
         return self.manifest_bytes
 
+    def captured_dut(self) -> tuple[bytes, ...]:
+        """The DUT bytes this testbench was validated against, in order.
+
+        A hand-built Testbench that names DUT files but captured no bytes
+        falls back to reading the live files, as :meth:`captured_netlist` does.
+        """
+        if len(self.dut_bytes) == len(self.dut):
+            return self.dut_bytes
+        return tuple(path.read_bytes() for path in self.dut)
+
     @property
     def include_path(self) -> Path:
         """What composed decks ``.include``: the frozen copy once
         :func:`freeze` has run, else the live fragment."""
         return self.frozen_netlist if self.frozen_netlist is not None else self.netlist
+
+    @property
+    def dut_paths(self) -> tuple[Path, ...]:
+        """The DUT includes of a composed deck: the frozen copies once
+        :func:`freeze` has run, else the live files."""
+        return self.frozen_dut if self.frozen_dut else self.dut
 
     @property
     def netlist_sha256(self) -> str:
@@ -506,6 +559,10 @@ class Testbench:
     @property
     def manifest_sha256(self) -> str:
         return hashlib.sha256(self.captured_manifest()).hexdigest()
+
+    def dut_sha256(self) -> tuple[str, ...]:
+        """sha256 of each captured DUT file, in :attr:`dut` order."""
+        return tuple(hashlib.sha256(data).hexdigest() for data in self.captured_dut())
 
     def _frozen_ref(self, path: Path | None) -> str:
         """``path`` relative to the experiment directory (POSIX form), or
@@ -528,6 +585,13 @@ class Testbench:
         netlist_ref = self._frozen_ref(self.frozen_netlist)
         if manifest_ref and netlist_ref:
             frozen = {"frozen_manifest": manifest_ref, "frozen_netlist": netlist_ref}
+        dut_refs = [ref for ref in map(self._frozen_ref, self.frozen_dut) if ref]
+        if dut_refs:
+            frozen["frozen_dut"] = dut_refs
+        dut = [
+            {"path": self.repo_rel(path), "sha256": digest}
+            for path, digest in zip(self.dut, self.dut_sha256(), strict=True)
+        ]
         return {
             **frozen,
             "name": self.name,
@@ -541,7 +605,19 @@ class Testbench:
             "manifest_sha256": self.manifest_sha256,
             "nominal_supply_v": self.nominal_supply_v,
             "supply_tolerance": self.supply_tolerance,
+            "analyses": list(self.analyses),
+            "params": dict(self.params),
+            "dut": dut,
         }
+
+    @staticmethod
+    def repo_rel(path: Path) -> str:
+        """``path`` relative to the repository root (POSIX form) when it lies
+        under it -- the form a committed record may name -- else its basename."""
+        try:
+            return Path(os.path.abspath(path)).relative_to(Path(os.path.abspath(REPO_ROOT))).as_posix()
+        except ValueError:
+            return path.name
 
 
 def _require(manifest: dict, key: str, path: Path):
@@ -714,6 +790,58 @@ def _manifest_string_array(manifest: dict, path: Path, field: str,
     return tuple(value)
 
 
+def _manifest_dut(manifest: dict, path: Path) -> tuple[Path, ...]:
+    """The manifest's ``dut`` list as absolute paths, or ``()`` when absent.
+
+    Present means a non-empty JSON array of non-blank, repository-relative
+    file names, each naming an existing regular file inside the repository.
+    An absolute path or one that climbs out of the repository is refused: a
+    DUT is a committed netlist, and a committed record names it by its
+    repository path. Basenames must be unique and differ from the fragment's
+    -- all of them are frozen into one directory beside it.
+    """
+    if "dut" not in manifest:
+        return ()
+    raw = manifest["dut"]
+    if not isinstance(raw, list):
+        raise ValueError(
+            f"{path}: 'dut' must be a JSON array of repository-relative netlist "
+            f"paths, got {type(raw).__name__}"
+        )
+    if not raw:
+        raise ValueError(f"{path}: 'dut' is empty; omit it when the bench has no DUT netlist")
+    repo_root = Path(os.path.abspath(REPO_ROOT))
+    files: list[Path] = []
+    for index, entry in enumerate(raw):
+        if not isinstance(entry, str) or not entry.strip():
+            raise ValueError(
+                f"{path}: 'dut'[{index}] must be a non-blank string, got {entry!r}"
+            )
+        if os.path.isabs(entry):
+            raise ValueError(
+                f"{path}: 'dut'[{index}] must be repository-relative, got the "
+                f"absolute path {entry!r}"
+            )
+        resolved = Path(os.path.abspath(repo_root / entry))
+        if not resolved.is_relative_to(repo_root):
+            raise ValueError(
+                f"{path}: 'dut'[{index}] escapes the repository: {entry!r}"
+            )
+        if not resolved.is_file():
+            raise FileNotFoundError(
+                f"{path}: 'dut'[{index}] does not name a file in this repository: {entry!r}"
+            )
+        files.append(resolved)
+    names = [p.name for p in files]
+    clash = sorted({n for n in names if names.count(n) > 1})
+    if clash:
+        raise ValueError(
+            f"{path}: 'dut' entries share the file name(s) {', '.join(clash)}; "
+            "DUT files are frozen into one directory, so their names must differ"
+        )
+    return tuple(files)
+
+
 def _check_manifest_keys(manifest: dict, path: Path, extra_keys: tuple[str, ...]) -> None:
     allowed = MANIFEST_KEYS + tuple(k for k in extra_keys if k not in MANIFEST_KEYS)
     unknown = sorted(set(manifest) - set(allowed), key=str)
@@ -726,11 +854,25 @@ def _check_manifest_keys(manifest: dict, path: Path, extra_keys: tuple[str, ...]
         )
 
 
-def load(directory: str | Path, extra_keys: tuple[str, ...] = ()) -> Testbench:
+#: A block hook: ``(manifest, manifest_path) -> None``, free to add entries.
+Derive = Callable[[dict, Path], None]
+
+
+def load(
+    directory: str | Path,
+    extra_keys: tuple[str, ...] = (),
+    derive: Derive | None = None,
+) -> Testbench:
     """Load a testbench manifest into a :class:`Testbench`.
 
     Unknown top-level manifest keys are rejected; ``extra_keys`` lets a block
     that intentionally extends the loader add to the allowed set.
+
+    ``derive`` is that block's hook into the loader: called with the parsed
+    manifest (after the unknown-key check, before any validation) to add
+    generated ``analyses`` lines, ``measure`` entries and ``evidence``
+    fields. Everything it adds is validated as if written in the file; the
+    manifest hash and frozen copy stay those of the file.
 
     Accepts the experiment directory (``sim/<slug>/``), its ``testbench/``
     subdirectory, or the ``tb.json`` path itself.
@@ -759,15 +901,24 @@ def load(directory: str | Path, extra_keys: tuple[str, ...] = ()) -> Testbench:
     if not isinstance(manifest, dict):
         raise ValueError(f"{manifest_path}: manifest must be a JSON object")
     _check_manifest_keys(manifest, manifest_path, tuple(extra_keys))
+    if derive is not None:
+        derive(manifest, manifest_path)
     nominal_supply_v, supply_tolerance, temperatures_c = _pvt_axes(manifest, manifest_path)
     params = _manifest_params(manifest, manifest_path)
     analyses = _manifest_string_array(manifest, manifest_path, "analyses", ("op",), False)
     options = _manifest_string_array(manifest, manifest_path, "options", (), True)
+    dut = _manifest_dut(manifest, manifest_path)
 
     netlist = directory / _require(manifest, "netlist", manifest_path)
     if not netlist.is_file():
         raise FileNotFoundError(f"{manifest_path}: netlist {netlist} does not exist")
     netlist_bytes = netlist.read_bytes()
+    if any(p.name == netlist.name for p in dut):
+        raise ValueError(
+            f"{manifest_path}: netlist fragment {netlist.name} and a 'dut' entry share a "
+            "file name; DUT files are frozen beside the fragment, so the names must differ"
+        )
+    dut_bytes = tuple(p.read_bytes() for p in dut)
 
     raw_measure = _require(manifest, "measure", manifest_path)
     if not isinstance(raw_measure, dict):
@@ -834,8 +985,10 @@ def load(directory: str | Path, extra_keys: tuple[str, ...] = ()) -> Testbench:
         checks=checks,
         options=options,
         evidence=extensions,
+        dut=dut,
         manifest_bytes=manifest_bytes,
         netlist_bytes=netlist_bytes,
+        dut_bytes=dut_bytes,
     )
     validate_netlist(tb)
     return tb
@@ -854,10 +1007,11 @@ def _write_frozen(path: Path, data: bytes) -> None:
 
 
 def freeze(tb: Testbench, directory: str | Path) -> Path:
-    """Write the captured manifest and netlist fragment into ``directory``
-    (created if missing; files are created exclusively, never overwritten) and
-    point ``tb`` at them: every deck composed afterwards includes the frozen
-    fragment, so editing the original files mid-run changes nothing.
+    """Write the captured manifest, netlist fragment and DUT files into
+    ``directory`` (created if missing; files are created exclusively, never
+    overwritten) and point ``tb`` at them: every deck composed afterwards
+    includes the frozen copies, so editing the original files mid-run changes
+    nothing.
 
     Call before launching any point. A recorded run freezes into its reserved
     evidence bundle (``corners/<record-id>/frozen/``); a disposable run into
@@ -870,15 +1024,43 @@ def freeze(tb: Testbench, directory: str | Path) -> Path:
     manifest_dst = out / MANIFEST_NAME
     if netlist_dst == manifest_dst:  # a fragment literally named tb.json
         raise OSError(f"{tb.netlist}: fragment name collides with {MANIFEST_NAME}")
+    dut_dst = tuple(out / path.name for path in tb.dut)
+    taken = {manifest_dst, netlist_dst, *dut_dst}
+    if len(taken) != 2 + len(dut_dst):
+        raise OSError(
+            f"{tb.netlist}: the fragment, a DUT file or {MANIFEST_NAME} share a file "
+            "name; frozen copies of one run live in a single directory"
+        )
     _write_frozen(manifest_dst, tb.captured_manifest())
     _write_frozen(netlist_dst, tb.captured_netlist())
+    for dst, data in zip(dut_dst, tb.captured_dut(), strict=True):
+        _write_frozen(dst, data)
     tb.frozen_manifest = manifest_dst
     tb.frozen_netlist = netlist_dst
+    tb.frozen_dut = dut_dst
     return out
 
 
+def _forbidden_directive_problems(text: str) -> list[str]:
+    """``"  line N: <card>"`` for every card in ``text`` the harness owns.
+
+    Directives are matched by the spellings ngspice honors
+    (:func:`directive_kind`), in any letter case: ``.inc`` is ``.include``,
+    ``.library`` is ``.lib``, ``.temperature`` is ``.temp``. The legal
+    subcircuit terminators ``.ends`` / ``.eom`` are not ``.end``.
+    """
+    problems: list[str] = []
+    for lineno, raw in enumerate(text.splitlines(), start=1):
+        line = raw.strip()
+        if not line.startswith("."):
+            continue
+        if directive_kind(line.split()[0]) in FORBIDDEN_DIRECTIVES:
+            problems.append(f"  line {lineno}: {line}")
+    return problems
+
+
 def validate_netlist(tb: Testbench) -> None:
-    """Reject fragments that try to own what the harness owns.
+    """Reject fragments (and DUT files) that try to own what the harness owns.
 
     Catching this here is much friendlier than debugging a duplicated
     ``.end`` or a hardcoded ``.temp 27`` that silently pins every corner to
@@ -887,27 +1069,34 @@ def validate_netlist(tb: Testbench) -> None:
     for the scope rule): load runs this before anything is frozen,
     reserved or launched.
 
-    Directives are matched by the spellings ngspice honors
-    (:func:`directive_kind`), in any letter case: ``.inc`` is ``.include``,
-    ``.library`` is ``.lib``, ``.temperature`` is ``.temp``. The legal
-    subcircuit terminators ``.ends`` / ``.eom`` are not ``.end``.
+    A ``dut`` file is held to the same discipline, for the same reasons and
+    one more: it is frozen beside the fragment, so a relative ``.include``
+    inside it would resolve against whichever directory ngspice happens to
+    run in. A DUT that needs another file names it in its own ``dut`` entry.
     """
-    problems: list[str] = []
-    text = tb.captured_netlist().decode("utf-8")  # the captured bytes, not the live file
-    for lineno, raw in enumerate(text.splitlines(), start=1):
-        line = raw.strip()
-        if not line.startswith("."):
-            continue
-        if directive_kind(line.split()[0]) in FORBIDDEN_DIRECTIVES:
-            problems.append(f"  line {lineno}: {line}")
+    what = (
+        f"netlist fragments must not contain {', '.join(FORBIDDEN_DIRECTIVES)} "
+        "(in any spelling ngspice accepts, e.g. .inc, .library, .temperature) -- "
+        "the harness supplies the models, corner libs, temperature and control block"
+    )
+    problems = _forbidden_directive_problems(
+        tb.captured_netlist().decode("utf-8")  # the captured bytes, not the live file
+    )
     if problems:
-        raise ValueError(
-            f"{tb.netlist}: netlist fragments must not contain "
-            f"{', '.join(FORBIDDEN_DIRECTIVES)} (in any spelling ngspice accepts, "
-            "e.g. .inc, .library, .temperature) -- the harness supplies the models, "
-            "corner libs, temperature and control block:\n" + "\n".join(problems)
-        )
+        raise ValueError(f"{tb.netlist}: {what}:\n" + "\n".join(problems))
     validate_fragment_param_ownership(tb)
+    for path, data in zip(tb.dut, tb.captured_dut(), strict=True):
+        text = data.decode("utf-8")
+        problems = _forbidden_directive_problems(text)
+        reserved = reserved_fragment_param_assignments(text)
+        if problems or reserved:
+            lines = problems + [f"  line {line}: assigns {name!r}" for line, name in reserved]
+            raise ValueError(
+                f"{tb.netlist}: dut {path.name!r}: {what}, must stay self-contained "
+                "(a frozen copy has no neighbours to include), and must not assign the "
+                f"harness-owned PVT parameters ({', '.join(RESERVED_PVT_PARAMS)}) at the "
+                "top level:\n" + "\n".join(lines)
+            )
 
 
 def discover(root: str | Path) -> list[Path]:

@@ -146,6 +146,12 @@ def compose_deck(
     for section in point.corner.sections:
         lines.append(f'.lib "{absolute_path(pdk.model_lib)}" {section}')
 
+    # The DUT netlists, then any block wrappers, then the fragment that
+    # instantiates and stimulates them -- the order a bench is authored in,
+    # and the one a retained deck reads in.
+    for dut_path in tb.dut_paths:
+        lines.append(f'.include "{absolute_path(dut_path)}"')
+
     if extra_subckts is not None:
         lines += ["", *extra_subckts(pdk)]
 
