@@ -1,0 +1,28 @@
+{
+  "_comment": [
+    "Committed PDK defaults for this repo, read by sim/harness/pdk.py.",
+    "Environment variables win over this file, and sim/pdk.local.json",
+    "(git-ignored) wins over both.",
+    "  name            drives the <NAME>_PDK_PATH override (GF180_PDK_PATH)",
+    "  default_variant gf180mcu flavor directory (A/B/C/D differ in metal stack);",
+    "                  the draft spec names gf180mcuD devices (nfet_03v3,",
+    "                  pfet_03v3, ppolyf_u_1k)",
+    "  model_lib       the file sim/harness/corners.py's .lib sections are read",
+    "                  from: the MOS sections (typical|ff|ss|fs|sf) and the",
+    "                  resistor sections (res_typical|res_ff|res_ss) of the",
+    "                  block's corner matrix both live in this one library",
+    "  design_include  included ahead of the model library: the global switches",
+    "                  (sw_stat_global, sw_stat_mismatch, mc_skew) every",
+    "                  model section references",
+    "  search_roots    extra directories that CONTAIN variant dirs, searched",
+    "                  before the built-in list (~/.ciel, ~/.volare, ...)",
+    "The open_pdks revision of whichever tree is resolved is pinned by",
+    "sim/toolchain.json (pdk_version); a tree at another revision is refused",
+    "before anything is simulated."
+  ],
+  "name": "gf180",
+  "default_variant": "gf180mcuD",
+  "model_lib": "libs.tech/ngspice/sm141064.ngspice",
+  "design_include": "libs.tech/ngspice/design.ngspice",
+  "search_roots": []
+}

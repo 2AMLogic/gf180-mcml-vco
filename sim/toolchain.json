@@ -1,0 +1,24 @@
+{
+  "_comment": [
+    "Toolchain the benches run against, checked by sim/harness/toolchain.py",
+    "before any point is simulated (issue #3). A drift is refused (exit 3)",
+    "unless --allow-toolchain-drift is given, and an override is recorded in",
+    "the record's Environment section.",
+    "  pdk_version       the first line of the resolved PDK tree's SOURCES",
+    "                     file, verbatim: the open_pdks commit every bench",
+    "                     runs against. All gf180mcu model corners this block",
+    "                     sweeps (MOS typical|ff|ss|fs|sf, resistor",
+    "                     res_typical|res_ff|res_ss) are in this tree.",
+    "  ngspice_min_major  a floor, not an exact match. 47 is the engine the",
+    "                     reference-oscillator self-test and the corner-probe",
+    "                     negative control were run on when this pin was set",
+    "                     (2026-12-05); an older ngspice is unverified here,",
+    "                     so it is refused rather than assumed equivalent.",
+    "  python_min         a floor. The harness is stdlib-only; this is the",
+    "                     oldest interpreter the test suite was run on when",
+    "                     the pin was set."
+  ],
+  "pdk_version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "ngspice_min_major": 47,
+  "python_min": "3.10"
+}

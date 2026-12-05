@@ -1,0 +1,46 @@
+{
+  "name": "reference-oscillator",
+  "description": "Harness self-test: the averaged zero-crossing frequency and the sustained differential amplitude, measured on an ideal differential source of known frequency and amplitude. The source is sim/reference-oscillator/testbench/reference_oscillator.spice, the manifest's `dut`: f0 = 2.578125 GHz (the centre of the draft target, 2.578125 GHz + 500 ppm), 0.4 V differential peak to peak, with a 0.5 ns start-up envelope, so a window at 10 ns measures the sustained amplitude while one inside the first nanosecond (0.2 ns to 1 ns) reads about 0.31 V instead. Frequency is 50 averaged rising zero-crossing periods from the first crossing after 10 ns; amplitude is half the peak-to-peak of v(out_p) - v(out_n) between 10 ns and 30 ns. The time step is 1/(80 f0) = 4.847728886 ps, the floor this harness asks a bench to take (80 steps per cycle of the fastest expected output). Tolerances: frequency within 50 ppm of f0; amplitude within 0.1 % of 0.4 V. Measured on ngspice-47 at this time step, the method read 17 ideal sources spread over 2.50-2.66 GHz to within 0.26 ppm (sim/tests/test_oscillator.py), and the amplitude, being the extreme of the stored samples, reads low by up to A (1 - cos(pi f tmax)) = 0.08 % -- both inside the tolerances with margin. The source is ideal: it does not depend on a model corner, supply or temperature, so every point of the full 15-corner matrix (5 MOS x 3 resistor) at -40, 25, 125 C and 3.3 V +/- 10 % must return the same two numbers.",
+  "claim": "The harness's oscillator measurement returns a known frequency and amplitude: across the full MOS corner x resistor corner x temperature x supply matrix, `osc_freq` is f0 = 2.578125 GHz within 50 ppm and `osc_vdiff_amp` is 0.4 V within 0.1 %. A failure here is a failure of the measurement, the deck or the simulator, not of a circuit -- no design result may be taken from the harness while this self-test fails.",
+  "netlist_provenance": "schematic (ideal behavioural reference source with a start-up envelope: a test fixture, not a design netlist)",
+  "dut": [
+    "sim/reference-oscillator/testbench/reference_oscillator.spice"
+  ],
+  "netlist": "tb_reference_oscillator.spice",
+  "nominal_supply_v": 3.3,
+  "supply_tolerance": 0.1,
+  "temperatures_c": [
+    -40,
+    25,
+    125
+  ],
+  "corners": [
+    "mos_x_res"
+  ],
+  "analyses": [
+    "tran 4.847728886p 40n 0 4.847728886p"
+  ],
+  "oscillator": {
+    "t_start": "10n",
+    "t_stop": "30n",
+    "cycles": 50,
+    "outputs": {
+      "osc": [
+        "out_p",
+        "out_n"
+      ]
+    }
+  },
+  "checks": {
+    "osc_freq": {
+      "min": 2577996093.75,
+      "max": 2578253906.25,
+      "description": "f0 = 2.578125 GHz +/- 50 ppm"
+    },
+    "osc_vdiff_amp": {
+      "min": 0.3996,
+      "max": 0.4004,
+      "description": "0.4 V differential peak to peak / 2, +/- 0.1 %"
+    }
+  }
+}

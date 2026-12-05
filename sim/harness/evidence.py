@@ -26,6 +26,13 @@ named extension groups (dynamic-test/FFT metadata, linearity methodology,
 Monte Carlo convention, noise methodology, characterization provenance),
 each with its own required-field and allowed-value validation, is what a
 block's evidence.py grows into once its convention is ratified.
+
+THIS BLOCK (issue #3): :class:`OscillatorExtensions` is that subclass. Its
+convention comes from CLAUDE.md -- "Frequency is measured from averaged
+zero-crossing periods after start-up, and each record states the measurement
+window and the time-step limit" -- so an oscillator record carries the
+window, the cycle count, the deck's maximum time step and the differential
+outputs measured as four named fields, all-or-nothing.
 """
 
 from __future__ import annotations
@@ -112,35 +119,117 @@ MANIFEST_KEYS: dict[str, str] = {
     "notes": "notes",
 }
 
+#: Manifest (``tb.json``) ``evidence`` keys -> :class:`OscillatorExtensions`
+#: attributes. Filled in by ``oscillator.derive`` from the manifest's
+#: ``oscillator`` block, so a record states its measurement window and
+#: time-step limit from the same declaration the deck was composed from.
+OSCILLATOR_MANIFEST_KEYS: dict[str, str] = {
+    "averaged_cycles": "averaged_cycles",
+    "measurement_window": "measurement_window",
+    "max_timestep": "max_timestep",
+    "differential_outputs": "differential_outputs",
+}
 
-def from_manifest(block: dict) -> BaseExtensions:
-    """Build :class:`BaseExtensions` from a ``tb.json`` ``evidence`` block.
 
-    A block that has replaced :class:`BaseExtensions` with its own subclass
-    should replace this function too (or wrap it), since the manifest keys
-    it accepts are exactly this class's field set. An omitted block is the
-    caller's ``{}``; an explicit non-object (including null) is rejected.
+@dataclass
+class OscillatorExtensions(BaseExtensions):
+    """This block's evidence extension: an oscillator record says how it was
+    measured.
+
+    CLAUDE.md: "Frequency is measured from averaged zero-crossing periods
+    after start-up, and each record states the measurement window and the
+    time-step limit." Those are named, validated fields here rather than
+    free text in ``extra``, because a record that merely *mentions* a window
+    cannot be checked for one. The four oscillator fields are all-or-nothing:
+    a manifest with any of them must carry all four, well-formed.
+
+    ``averaged_cycles`` is the number of rising zero-crossing periods
+    averaged; ``measurement_window`` the start and stop time of the amplitude
+    measurement (the frequency's first crossing is taken after its start);
+    ``max_timestep`` the deck's explicit ``.tran`` maximum time step; and
+    ``differential_outputs`` the ``name: v(p) - v(n)`` pairs measured.
+    """
+
+    averaged_cycles: int = 0
+    measurement_window: str = ""
+    max_timestep: str = ""
+    differential_outputs: str = ""
+
+    def has_oscillator(self) -> bool:
+        """Does the record carry the oscillator measurement fields?"""
+        return any(
+            getattr(self, attr) for attr in OSCILLATOR_MANIFEST_KEYS.values()
+        )
+
+    def validate(self) -> None:
+        super().validate()
+        present = [
+            key for key, attr in OSCILLATOR_MANIFEST_KEYS.items() if getattr(self, attr)
+        ]
+        problems: list[str] = []
+        if present and len(present) != len(OSCILLATOR_MANIFEST_KEYS):
+            missing = sorted(set(OSCILLATOR_MANIFEST_KEYS) - set(present))
+            problems.append(
+                "an oscillator record must state the whole measurement: missing "
+                f"{', '.join(missing)} (given: {', '.join(sorted(present))})"
+            )
+        if present:
+            if self.averaged_cycles < 1:
+                problems.append(
+                    f"'averaged_cycles' must be at least 1, got {self.averaged_cycles!r}"
+                )
+            for key in ("measurement_window", "max_timestep", "differential_outputs"):
+                if not str(getattr(self, OSCILLATOR_MANIFEST_KEYS[key])).strip():
+                    problems.append(f"'{key}' must not be blank on an oscillator record")
+        if problems:
+            raise EvidenceFormatError(
+                "record would not conform to the evidence schema:\n  - " + "\n  - ".join(problems)
+            )
+
+    def render_lines(self) -> list[str]:
+        lines = super().render_lines()
+        if not self.has_oscillator():
+            return lines
+        lines += [
+            f"- **Measurement window**: {self.measurement_window}",
+            f"- **Averaged cycles**: {self.averaged_cycles} rising zero-crossing periods "
+            "per differential output, taken after the window start",
+            f"- **Maximum time step**: {self.max_timestep}",
+            f"- **Differential outputs**: {self.differential_outputs}",
+        ]
+        return lines
+
+
+def from_manifest(block: dict) -> OscillatorExtensions:
+    """Build the evidence extension from a ``tb.json`` ``evidence`` block.
+
+    The base keys and the oscillator keys are accepted; anything else is
+    refused. A block that has replaced the extension class should replace
+    this function too (or wrap it), since the manifest keys it accepts are
+    exactly the class's field set. An omitted block is the caller's ``{}``;
+    an explicit non-object (including null) is rejected.
     """
     if not isinstance(block, dict):
         raise EvidenceFormatError(
             f"the manifest's 'evidence' block must be an object, got {type(block).__name__}"
         )
     block = dict(block)
-    unknown = sorted(set(block) - set(MANIFEST_KEYS))
+    known = {**MANIFEST_KEYS, **OSCILLATOR_MANIFEST_KEYS}
+    unknown = sorted(set(block) - set(known))
     if unknown:
         raise EvidenceFormatError(
             f"unknown key(s) in the manifest's 'evidence' block: {', '.join(unknown)}; "
-            f"known: {', '.join(sorted(MANIFEST_KEYS))}"
+            f"known: {', '.join(sorted(known))}"
         )
-    kwargs = {MANIFEST_KEYS[key]: value for key, value in block.items()}
+    kwargs = {known[key]: value for key, value in block.items()}
     if "notes" in kwargs and isinstance(kwargs["notes"], str):
         kwargs["notes"] = [kwargs["notes"]]
     _check_types(kwargs)
-    return BaseExtensions(**kwargs)
+    return OscillatorExtensions(**kwargs)
 
 
 def _check_types(kwargs: dict) -> None:
-    """Reject wrongly-typed base evidence values at manifest load."""
+    """Reject wrongly-typed evidence values at manifest load."""
     where = "the manifest's 'evidence' block"
     for key in ("record_kind", "data_provenance"):
         if key in kwargs and not isinstance(kwargs[key], str):
@@ -176,3 +265,15 @@ def _check_types(kwargs: dict) -> None:
                 raise EvidenceFormatError(
                     f"{where}: 'notes[{i}]' must be a string, got {type(n).__name__}"
                 )
+    if "averaged_cycles" in kwargs:
+        cycles = kwargs["averaged_cycles"]
+        if isinstance(cycles, bool) or not isinstance(cycles, int):
+            raise EvidenceFormatError(
+                f"{where}: 'averaged_cycles' must be an integer, got "
+                f"{type(cycles).__name__} {cycles!r}"
+            )
+    for key in ("measurement_window", "max_timestep", "differential_outputs"):
+        if key in kwargs and not isinstance(kwargs[key], str):
+            raise EvidenceFormatError(
+                f"{where}: '{key}' must be a string, got {type(kwargs[key]).__name__}"
+            )
