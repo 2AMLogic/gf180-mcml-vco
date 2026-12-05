@@ -40,6 +40,18 @@ third subcommand,
               resistor corner is not a process-corner matrix, and the record
               says so rather than being refused as an unjustified subset.
 
+BLOCK ADDITION (gf180-mcml-vco, issue #5): every grid a command runs is
+the PVT grid crossed with the manifest's ``sweep`` axes (``_grid``), so a
+bench that sweeps a tail current or a code is always run swept -- its
+fragment may only be defined at a swept level. ``run`` and ``corner`` take
+``--tmax-scale`` for the time-step check of an oscillator bench (the record
+states the step taken and the step the manifest states), and a fourth
+subcommand,
+
+    compare   tabulate two finished records of one experiment point by
+              point, from their committed raw logs; a time-step check is
+              two records of one bench, the second run with --tmax-scale
+
 Scratch workspaces: every ``run`` / ``selftest`` invocation simulates in its
 own freshly created directory under the scratch parent -- ``--workdir`` when
 given (relative paths resolve against the caller's cwd), else
@@ -64,6 +76,7 @@ from __future__ import annotations
 import argparse
 import datetime as _dt
 import difflib
+import math
 import sys
 import tempfile
 from pathlib import Path
@@ -76,8 +89,10 @@ from .corners import (
     Corner,
     CornerSelectionError,
     DuplicateArtifactError,
+    PvtPoint,
     build_grid,
     check_unique_artifact_ids,
+    expand_sweep,
     missing_sections,
     parse_corner_list,
     resolve_corners,
@@ -89,9 +104,11 @@ from .pdk import Pdk, PdkConfigError, PdkNotFound, find_pdk
 from .report import (
     RECORDS_DIR,
     RecordExists,
+    RecordMismatch,
     analyze_results,
     axis_sensitivity,
     build_record,
+    compare_records,
     describe_failure,
     finalize_bundle,
     git_provenance,
@@ -99,6 +116,7 @@ from .report import (
     matrix_conformance,
     reconcile_results,
     record_exists,
+    render_comparison,
     reserve_record_id,
     write_netlist_snapshot,
     write_record,
@@ -117,22 +135,36 @@ from .testbench import load as load_testbench
 SIM_DIR = Path(__file__).resolve().parent.parent
 
 
-def _derive_block(manifest: dict, path: Path) -> None:
-    """Block-specific manifest derivation hooks (oscillator and device stress)."""
-    oscillator.derive(manifest, path)
+def _derive_block(manifest: dict, path: Path, tmax_scale: float | None = None) -> None:
+    """Block-specific manifest derivation hooks (oscillator and device stress).
+    ``tmax_scale`` is the oscillator's: the time-step check (``oscillator.derive``)."""
+    oscillator.derive(manifest, path, tmax_scale=tmax_scale)
     stress.derive(manifest, path)
 
 
-def load(experiment: str) -> Testbench:
+def load(experiment: str, tmax_scale: float | None = None) -> Testbench:
     """Load an experiment's manifest with this block's extensions: ``oscillator``
     and ``stress`` keys are accepted and their deck lines, measurements, checks
     and evidence fields are generated. Everything else is the generic loader's
-    validation."""
+    validation.
+
+    ``tmax_scale`` (``--tmax-scale``) is handed to the oscillator hook, which
+    scales the ``tran`` line's maximum time step before anything is derived
+    from it (the time-step check; ``oscillator.derive``).
+    """
     return load_testbench(
         experiment,
         extra_keys=(*oscillator.EXTRA_KEYS, *stress.EXTRA_KEYS),
-        derive=_derive_block,
+        derive=lambda manifest, path: _derive_block(manifest, path, tmax_scale),
     )
+
+
+def _grid(tb: Testbench, corners: list[Corner]) -> list[PvtPoint]:
+    """Every ngspice invocation of a run: the PVT grid of the manifest's
+    temperatures and supplies, crossed with the bench's swept
+    design-parameter axes when it declares any (``corners.expand_sweep``)."""
+    pvt = build_grid(corners, tb.temperatures_c, supply_points(tb.nominal_supply_v, tb.supply_tolerance))
+    return expand_sweep(pvt, [axis.values for axis in tb.sweep])
 
 
 def cmd_list(args: argparse.Namespace) -> int:
@@ -328,10 +360,13 @@ def _toolchain_preflight(
 
 def cmd_run(args: argparse.Namespace) -> int:
     try:
-        tb = load(args.experiment)
+        tb = load(args.experiment, tmax_scale=args.tmax_scale)
     except (FileNotFoundError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
+    if args.tmax_scale is not None:
+        print(f"time-step check: maximum time step scaled by {args.tmax_scale:g}; this run's "
+              f"decks take {tb.evidence.max_timestep}")
 
     corners = _select_corners(args, tb)
     if corners is None:
@@ -352,9 +387,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         corners = sabotage(corners)
         args.no_write = True  # a sabotaged run must never enter the evidence tree
 
-    temperatures = tb.temperatures_c
-    supplies = supply_points(tb.nominal_supply_v, tb.supply_tolerance)
-    points = build_grid(corners, temperatures, supplies)
+    points = _grid(tb, corners)
     try:  # before any record/bundle is reserved or worker launched
         check_unique_artifact_ids(points)
     except DuplicateArtifactError as exc:
@@ -592,11 +625,6 @@ def cmd_selftest(args: argparse.Namespace) -> int:
         return pre
 
     sabotaged = sabotage(normal)
-    temperatures = tb.temperatures_c
-    supplies = supply_points(tb.nominal_supply_v, tb.supply_tolerance)
-
-    normal_points = build_grid(normal, temperatures, supplies)
-    sabotaged_points = build_grid(sabotaged, temperatures, supplies)
 
     # One exclusive workspace per invocation, with the two grids as children,
     # so concurrent selftests never share a deck.
@@ -605,6 +633,11 @@ def cmd_selftest(args: argparse.Namespace) -> int:
         return 1
     if not _freeze_inputs(tb, workdir / FROZEN_DIRNAME):
         return 1
+    # A swept bench is run swept: its fragment may only be defined at a
+    # swept level (a current source set by ``tail_current``), and the
+    # negative control is about corner sections, not about the sweep.
+    normal_points = _grid(tb, normal)
+    sabotaged_points = _grid(tb, sabotaged)
     normal_results = run_grid(tb, pdk, normal_points, workdir / "normal", jobs=args.jobs)
     sabotaged_results = run_grid(tb, pdk, sabotaged_points, workdir / "sabotaged", jobs=args.jobs)
 
@@ -669,6 +702,20 @@ def _int_at_least(minimum: int):
     return parse
 
 
+def _tmax_scale(text: str) -> float:
+    """argparse type: a factor for the oscillator bench's maximum time step
+    that changes it (finite, positive, not 1), else a usage error (exit 2)."""
+    try:
+        value = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"invalid number: {text!r}") from None
+    if not math.isfinite(value) or value <= 0 or value == 1:
+        raise argparse.ArgumentTypeError(
+            f"must be a positive number other than 1 (0.5 halves the maximum step), got {text!r}"
+        )
+    return value
+
+
 def _add_run_flags(parser: argparse.ArgumentParser) -> None:
     """The flags ``run`` and ``corner`` share: how to execute and record."""
     parser.add_argument("--jobs", type=_int_at_least(1), default=1)
@@ -685,6 +732,38 @@ def _add_run_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--no-write", action="store_true",
                         help="simulate but write no record")
     parser.add_argument("--allow-toolchain-drift", action="store_true")
+    parser.add_argument("--tmax-scale", type=_tmax_scale, default=None,
+                        help="oscillator benches: multiply the manifest's maximum time step "
+                             "(tran tmax) by this factor for the whole run, e.g. 0.5 for "
+                             "the time-step check; the record states the step taken and the "
+                             "one the manifest states")
+
+
+def _experiment_dir(name: str) -> Path:
+    """The ``sim/<slug>/`` directory an experiment argument names: the slug
+    directory, its ``testbench/`` subdirectory or its manifest, resolved the
+    way :func:`testbench.load` resolves it (relative to the caller's cwd)."""
+    path = Path(name)
+    if path.is_file() and path.name == "tb.json":
+        path = path.parent
+    if (path / "testbench" / "tb.json").is_file():
+        path = path / "testbench"
+    return path.parent
+
+
+def cmd_compare(args: argparse.Namespace) -> int:
+    """Compare two finished records of one experiment point by point, from
+    their committed raw logs, and print the table (a time-step check is two
+    records of one bench, the second run with ``--tmax-scale``)."""
+    try:
+        comparison = compare_records(
+            _experiment_dir(args.experiment), args.first.strip(), args.second.strip()
+        )
+    except RecordMismatch as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    print(render_comparison(comparison), end="")
+    return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -694,6 +773,15 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_list = sub.add_parser("list", help="list experiments with a testbench")
     p_list.set_defaults(func=cmd_list)
+
+    p_compare = sub.add_parser(
+        "compare",
+        help="compare two finished records of an experiment point by point "
+             "(e.g. a time-step check)")
+    p_compare.add_argument("experiment", help="sim/<experiment-slug>/ (or its testbench/ dir)")
+    p_compare.add_argument("first", help="record id of the first record")
+    p_compare.add_argument("second", help="record id of the record it is compared with")
+    p_compare.set_defaults(func=cmd_compare)
 
     p_run = sub.add_parser("run", help="run a testbench's PVT grid")
     p_run.add_argument("experiment", help="sim/<experiment-slug>/ (or its testbench/ dir)")

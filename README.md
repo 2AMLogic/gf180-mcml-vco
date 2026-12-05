@@ -43,9 +43,13 @@ taped out, and nothing has been measured.
 
 What exists today is the upstream schematic, its testbench and the taped-out
 GDS, plus a SPICE netlist exported from that schematic. The upstream author's
-own result is a single typical-corner, schematic-level sweep. This repo has
-recorded no simulation of the oscillator itself yet; the records under `sim/`
-so far are the simulation harness's own self-tests (see [`sim/README.md`](sim/README.md)).
+own result is a single typical-corner, schematic-level sweep, taken in Xyce.
+This repo's first simulation of the oscillator is recorded under
+[`sim/upstream-typical-point/`](sim/upstream-typical-point/README.md): the
+exported netlist at the same corner in ngspice, which reads about a fifth
+slower than the upstream's figures, for a cause traced to how the two
+simulators read a multi-finger PMOS device. The other records under `sim/`
+are the simulation harness's own self-tests (see [`sim/README.md`](sim/README.md)).
 
 Deliberately not being built yet:
 

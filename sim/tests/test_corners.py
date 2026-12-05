@@ -174,5 +174,86 @@ class LibrarySectionTests(unittest.TestCase):
         self.assertTrue({"res_min", "res_max"}.isdisjoint(corners.library_sections(pdk.model_lib)))
 
 
+def level(axis: str, label: str, **params) -> corners.SweepValue:
+    return corners.SweepValue(axis, label, tuple(params.items()))
+
+
+class SweepTests(unittest.TestCase):
+    """A design-parameter sweep crossed with the PVT grid (issue #5)."""
+
+    def setUp(self):
+        self.pvt = corners.build_grid(corners.resolve_corners(["tt", "ff"]), [25.0], [3.3, 3.63])
+        self.tail = (level("tail_current", "64u", tail_current="64u"),
+                     level("tail_current", "128u", tail_current="128u"))
+        self.code = (level("load_code", "0", bit_0="0", bit_1="0"),
+                     level("load_code", "1", bit_0="1", bit_1="0"))
+
+    def test_a_swept_point_keeps_its_pvt_id_and_appends_one_tag_per_axis(self):
+        point = corners.expand_sweep(self.pvt[:1], [self.tail, self.code])[-1]
+        self.assertEqual(point.corner_id, "tt_25c_3.30v_tail_current-128u_load_code-1")
+        self.assertEqual(point.corner.name, "tt")
+        self.assertEqual(point.temp_c, 25.0)
+        self.assertEqual(point.vdd, 3.3)
+        unswept = self.pvt[0]
+        self.assertEqual(unswept.corner_id, "tt_25c_3.30v")
+        self.assertEqual(unswept.sweep, ())
+        self.assertEqual(unswept.sweep_params(), ())
+
+    def test_the_grid_is_pvt_major_with_the_first_axis_slowest(self):
+        grid = corners.expand_sweep(self.pvt, [self.tail, self.code])
+        self.assertEqual(
+            [point.corner_id for point in grid],
+            [
+                "tt_25c_3.30v_tail_current-64u_load_code-0",
+                "tt_25c_3.30v_tail_current-64u_load_code-1",
+                "tt_25c_3.30v_tail_current-128u_load_code-0",
+                "tt_25c_3.30v_tail_current-128u_load_code-1",
+                "tt_25c_3.63v_tail_current-64u_load_code-0",
+                "tt_25c_3.63v_tail_current-64u_load_code-1",
+                "tt_25c_3.63v_tail_current-128u_load_code-0",
+                "tt_25c_3.63v_tail_current-128u_load_code-1",
+                "ff_25c_3.30v_tail_current-64u_load_code-0",
+                "ff_25c_3.30v_tail_current-64u_load_code-1",
+                "ff_25c_3.30v_tail_current-128u_load_code-0",
+                "ff_25c_3.30v_tail_current-128u_load_code-1",
+                "ff_25c_3.63v_tail_current-64u_load_code-0",
+                "ff_25c_3.63v_tail_current-64u_load_code-1",
+                "ff_25c_3.63v_tail_current-128u_load_code-0",
+                "ff_25c_3.63v_tail_current-128u_load_code-1",
+            ],
+        )
+        corners.check_unique_artifact_ids(grid)  # every level has its own artifacts
+
+    def test_without_an_axis_the_grid_is_returned_unswept(self):
+        for axes in ((), ([],), ((), ())):
+            with self.subTest(axes=axes):
+                grid = corners.expand_sweep(self.pvt, axes)
+                self.assertEqual([point.corner_id for point in grid],
+                                 [point.corner_id for point in self.pvt])
+                self.assertTrue(all(point.sweep == () for point in grid))
+        grid = corners.expand_sweep(self.pvt, [self.tail])
+        self.assertEqual(len(grid), 2 * len(self.pvt))
+        self.assertTrue(all(len(point.sweep) == 1 for point in grid))
+
+    def test_a_point_records_its_levels_and_the_parameters_they_assign(self):
+        point = corners.expand_sweep(self.pvt[:1], [self.tail, self.code])[1]
+        self.assertEqual(
+            point.sweep_params(),
+            (("tail_current", "64u"), ("bit_0", "1"), ("bit_1", "0")),
+        )
+        self.assertEqual(point.as_dict()["sweep"], {"tail_current": "64u", "load_code": "1"})
+        self.assertEqual(
+            point.as_dict()["sweep_params"],
+            {"tail_current": "64u", "bit_0": "1", "bit_1": "0"},
+        )
+        self.assertNotIn("sweep", self.pvt[0].as_dict())  # an unswept record reads as before
+
+    def test_an_axis_lists_its_labels_and_its_parameters(self):
+        axis = corners.SweepAxis("load_code", self.code)
+        self.assertEqual(axis.labels, ("0", "1"))
+        self.assertEqual(axis.param_names, ("bit_0", "bit_1"))
+        self.assertEqual(self.tail[0].tag, "tail_current-64u")
+
+
 if __name__ == "__main__":
     unittest.main()

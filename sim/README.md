@@ -5,9 +5,10 @@ is the simulation harness: the generic core it was scaffolded with (see
 [`harness/README.md`](harness/README.md)) plus this block's additions from
 issue #3 — the resistor corner crossed with the MOS corners, the oscillator
 frequency and amplitude measurement, and a command that runs one bench at one
-corner. Results are **append-only evidence**: a record under
-`sim/<slug>/records/` is never edited or deleted; a re-run or a correction
-mints a new record.
+corner — and from issue #5 — design-parameter sweeps, the time-step check and
+a point-by-point comparison of two records. Results are **append-only
+evidence**: a record under `sim/<slug>/records/` is never edited or deleted; a
+re-run or a correction mints a new record.
 
 ## Running a bench
 
@@ -20,14 +21,22 @@ python3 -m harness.cli corner reference-oscillator ss_res_max
 python3 -m harness.cli run reference-oscillator
 python3 -m harness.cli run reference-oscillator --corners res --no-write
 python3 -m harness.cli selftest corner-probe --corners res
+python3 -m harness.cli run upstream-typical-point --subset-reason "<why>"
+python3 -m harness.cli run upstream-typical-point --tmax-scale 0.5 --subset-reason "<why>"
+python3 -m harness.cli compare upstream-typical-point <record> <record>
 ```
 
 | Command | What it does |
 |---|---|
 | `list` | Benches that have a `testbench/tb.json`. |
 | `corner <bench> <corner>` | Runs **one** named process corner at every temperature and supply of the bench, and appends an evidence record. The record states that it is one corner, not a matrix. |
-| `run <bench> [--corners ...]` | Runs the bench's corner set (or the corners named) and appends a record. A recorded run that is not the full matrix is refused unless `--subset-reason` says why. `--no-write` simulates without recording. |
+| `run <bench> [--corners ...]` | Runs the bench's corner set (or the corners named), crossed with the bench's swept design parameters when it declares any, and appends a record. A recorded run that is not the full matrix is refused unless `--subset-reason` says why. `--no-write` simulates without recording. |
 | `selftest <bench>` | The negative control: runs the corners normally and once with every corner forced to typical, and fails unless the process sensitivity collapses. |
+| `compare <bench> <record> <record>` | Matches two finished records of a bench point by point, from their committed raw logs, and prints each measurement's two values and the change between them. |
+
+`--jobs` is how many points run at once and `--num-threads 1` pins each
+ngspice to one thread; on a shared host take both, the second because an
+OpenMP ngspice otherwise starts one thread per processor.
 
 Before anything is simulated, the harness checks the selected corners' model
 sections against the resolved library (a corner naming a section the PDK does
@@ -61,6 +70,30 @@ Corner sets: `mos` (the five transistor corners, resistors typical), `res`
 at −40, 25 and 125 °C and at 3.3 V ± 10 % (2.97, 3.30, 3.63 V), so the full
 matrix is 15 × 3 × 3 = 135 points.
 
+## Design-parameter sweeps
+
+A bench that varies the circuit, not only its environment, declares a
+`sweep`: axes of levels, each crossed with every PVT point of the run into
+one simulation per combination. [`upstream-typical-point`](upstream-typical-point/README.md)
+sweeps a load code over thirteen tail currents at one corner.
+
+```json
+"sweep": [
+  {"name": "tail_current", "values": ["64u", "128u"]},
+  {"name": "load_code", "values": [{"label": "0", "params": {"bit_0": 0}}, {"label": "1", "params": {"bit_0": 1}}]}
+]
+```
+
+A string level labels itself and sets the parameter named like its axis; an
+object level names its label and sets several parameters (a code resolved
+into the bits the DUT takes). The harness composes each level's `.param`
+lines beside the manifest `params`, and a swept point's artifact id carries
+one `<axis>-<label>` tag per axis (`tt_25c_3.30v_load_code-0_tail_current-64u`),
+its record row one column per axis. A swept name that the fragment or a DUT
+file also assigns at its top level is refused when the manifest loads:
+ngspice honours the last assignment, so the sweep would not take effect
+while the record claimed one.
+
 **A full matrix here is all fifteen bundles at every temperature and
 supply.** The five transistor corners alone, which the generic core calls a
 full matrix, leave the resistors at typical — and the load resistors set this
@@ -75,9 +108,14 @@ without `--subset-reason`, or written by `corner` with its own justification.
 | [`corner-probe`](corner-probe/testbench/tb.json) | one diode-connected NMOS and one poly resistor, each at 10 µA | The negative control. It is the only bench whose result depends on the model sections a corner selects, so it is the only one that can show corner switching taking effect. |
 | [`device-stress-pfet-fingers`](device-stress-pfet-fingers/testbench/tb.json) | `design/netlist/vco_core_pfet_fingers.spice` (code 0, 1.0 mA, 3.63 V) + bias mirrors (46 devices) | Whole-transient device-stress check (`t = 0` to `30 ns`, start-up and kick included, `tmax = 2.5 ps`) against GF180MCU PDK ratings for every `nfet_03v3`, `pfet_03v3` and `ppolyf_u_1k` (issue #9, DR-008). |
 | [`device-stress-supply-load`](device-stress-supply-load/testbench/tb.json) | `design/netlist/vco_core_supply_load.spice` (1.5 mA, 3.63 V) + bias mirrors (26 devices) | Same whole-transient device-stress check (`t = 0` to `30 ns`, `tmax = 2.0 ps`) on the supply-load netlist variant matching the upstream layout description (issue #9, DR-008). |
+| [`upstream-typical-point`](upstream-typical-point/README.md) | the exported schematic netlist with the switched PMOS load fingers, at tt, typical resistors, 25 °C, 3.3 V | The first bench of the real oscillator (issue #5): load codes 0 and 1 over thirteen tail currents, a characterization record that is compared with the upstream author's Xyce figures. |
 
 `reference-oscillator` and `corner-probe` are harness self-tests, not design
-results. The device-stress benches are schematic-level checks of the exported
+results. `upstream-typical-point` is the first frequency characterization of
+the oscillator (issue #5): one corner, load code against tail current, with
+the stress check at every point, compared in
+[its README](upstream-typical-point/README.md) with the upstream author's
+Xyce figures. The device-stress benches are schematic-level checks of the exported
 upstream netlists at the highest supply (`3.63 V`) and chosen bounding tail
 currents (1.0 mA and 1.5 mA programmed; not measured peak-frequency points, which are a result of #6); every future maximum-frequency bench (#6, #8) must either carry its
 own `stress` block or cite a passing stress record at the same operating point
@@ -141,6 +179,12 @@ A point with fewer than N + 1 rising crossings after `t_start` reports no
 frequency and fails; a decaying ring-down never becomes a number. The
 method, its accuracy and the time step a bench should take are in
 [`harness/oscillator.py`](harness/oscillator.py).
+
+An `oscillator` block may add a `window` map, further measurements taken
+over the same window — the delivered tail current of a stage, averaged — and
+the time-step check is a second recorded run of the same bench with
+`--tmax-scale 0.5`: that run's record states the step its decks took and the
+step the manifest states, and `compare` tabulates the two records.
 
 ## Pins
 

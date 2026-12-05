@@ -38,6 +38,19 @@ and these measurements::
     <o>_t_first   = h_<o>_first                window start: first crossing used
     <o>_t_last    = h_<o>_last                 window end: last crossing used
 
+OVER THE SAME WINDOW (issue #5), an optional ``window`` map of the block
+names further ``meas`` commands, each evaluated between ``t_start`` and
+``t_stop`` -- the delivered tail current of a stage, a supply rail's
+minimum -- under names of their own::
+
+    "window": {"tail_current_1": "avg @m.xvco.x1.m5[id]"}
+
+becomes ``meas tran h_win_tail_current_1 avg @m.xvco.x1.m5[id]
+from=<t_start> to=<t_stop>`` and ``tail_current_1 = h_win_tail_current_1``.
+A device current is only a waveform when the deck asks for it
+(``"options": ["savecurrents"]`` in the manifest); without that, ``@dev[id]`` is not stored per time point and a
+``meas`` over it fails.
+
 Definitions.
 
 - **Frequency** is the mean of the first ``N`` periods after start-up:
@@ -86,12 +99,22 @@ ngspice-47 by ``sim/tests/test_oscillator.py``:
   top-level: ngspice does not save a subcircuit's internal nodes, so a
   DUT's outputs are brought out through its ports and named there.
 
+THE TIME-STEP CHECK (issue #5) is a second recorded run of the same bench
+with the maximum step halved: ``harness.cli run <bench> --tmax-scale 0.5``.
+:data:`derive`'s ``tmax_scale`` multiplies the ``tran`` line's fourth operand
+*before* the block is parsed, so every deck line, evidence field and record
+of that run states the step actually taken, and the record's ``notes`` say
+which step the manifest states. The two records are compared point by point
+by ``harness.cli compare`` (``report.compare_records``); a result that moves
+with the step is a result about the integrator, not the circuit.
+
 The ``h_`` prefix is the harness's: a bench that names a node or vector
 ``h_*`` collides with these.
 """
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -221,6 +244,33 @@ class Tran:
 
 
 @dataclass(frozen=True)
+class WindowMeasurement:
+    """One ``meas`` taken over the measurement window, as the ``window`` map
+    of an ``oscillator`` block declares it (issue #5): ``operation`` is what
+    ``meas tran`` evaluates between ``t_start`` and ``t_stop`` -- ``avg
+    @m.x1.m5[id]``, ``min v(x)`` -- and ``name`` is the measurement the
+    result is recorded under.
+
+    The window is the block's, never the entry's: a delivered tail current
+    averaged over some other span than the one the frequency was measured in
+    would be a number about a different oscillation.
+    """
+
+    name: str
+    operation: str
+
+    def analysis(self, t_start: float, t_stop: float) -> str:
+        return (
+            f"meas tran h_win_{self.name} {self.operation} "
+            f"from={format_time(t_start)} to={format_time(t_stop)}"
+        )
+
+    @property
+    def measurement(self) -> str:
+        return f"h_win_{self.name}"
+
+
+@dataclass(frozen=True)
 class Oscillator:
     """A validated ``oscillator`` declaration together with the ``tran`` line
     it measures."""
@@ -230,17 +280,21 @@ class Oscillator:
     t_stop: float
     cycles: int
     tran: Tran
+    window: tuple[WindowMeasurement, ...] = ()
 
     def analyses(self) -> list[str]:
         lines: list[str] = []
         for output in self.outputs:
             lines += output.analyses(self.t_start, self.t_stop, self.cycles)
+        lines += [entry.analysis(self.t_start, self.t_stop) for entry in self.window]
         return lines
 
     def measurements(self) -> dict[str, str]:
         found: dict[str, str] = {}
         for output in self.outputs:
             found.update(output.measurements(self.cycles))
+        for entry in self.window:
+            found[entry.name] = entry.measurement
         return found
 
     def evidence_fields(self) -> dict[str, object]:
@@ -318,11 +372,11 @@ def parse_oscillator(manifest: dict, path: Path) -> Oscillator:
         raise OscillatorManifestError(
             f"{path}: '{MANIFEST_KEY}' must be a JSON object, got {type(raw).__name__}"
         )
-    unknown = sorted(set(raw) - {"outputs", "t_start", "t_stop", "cycles"})
+    unknown = sorted(set(raw) - {"outputs", "t_start", "t_stop", "cycles", "window"})
     if unknown:
         raise OscillatorManifestError(
             f"{path}: unknown key(s) in the '{MANIFEST_KEY}' block: {', '.join(unknown)}; "
-            "known: outputs, t_start, t_stop, cycles"
+            "known: outputs, t_start, t_stop, cycles, window"
         )
 
     raw_outputs = raw.get("outputs")
@@ -384,7 +438,63 @@ def parse_oscillator(manifest: dict, path: Path) -> Oscillator:
             f"lies outside the simulated span {format_time(tran.tstart)} to "
             f"{format_time(tran.tstop)}; extend the 'tran' line or move the window"
         )
-    return Oscillator(tuple(outputs), t_start, t_stop, cycles, tran)
+    window = _parse_window(raw.get("window"), path)
+    taken = {name for output in outputs for name in output.measurements(cycles)}
+    clash = sorted(taken & {entry.name for entry in window})
+    if clash:
+        raise OscillatorManifestError(
+            f"{path}: '{MANIFEST_KEY}.window' names the measurement(s) {', '.join(clash)} "
+            "that an output of the same block already generates; give each measurement "
+            "its own name"
+        )
+    return Oscillator(tuple(outputs), t_start, t_stop, cycles, tran, window)
+
+
+_WINDOW_KEYWORDS = ("trig", "targ", "when", "from", "to", "td", "rise", "fall", "cross")
+
+
+def _parse_window(raw, path: Path) -> tuple[WindowMeasurement, ...]:
+    """The ``window`` map of an ``oscillator`` block: measurement names to
+    the ``meas`` operation each evaluates over the block's window. Absent or
+    empty means none. Refused, naming the manifest and the entry: a non-object
+    map, a malformed name, a blank or multi-line operation, and an operation
+    that carries its own ``from`` / ``to`` / ``td`` or crossing keywords --
+    the window is the block's, and the generated line supplies it.
+    """
+    if raw is None:
+        return ()
+    where = f"'{MANIFEST_KEY}.window'"
+    if not isinstance(raw, dict):
+        raise OscillatorManifestError(
+            f"{path}: {where} must be a JSON object mapping a measurement name to the "
+            f"operation a 'meas tran' evaluates over the window, got {raw!r}"
+        )
+    found: list[WindowMeasurement] = []
+    for name, operation in raw.items():
+        entry = f"{where}[{name!r}]"
+        if not isinstance(name, str) or not _OUTPUT_RE.match(name):
+            raise OscillatorManifestError(
+                f"{path}: {entry}: measurement name must be lower-case alphanumeric or "
+                f"underscore and start with a letter, got {name!r}"
+            )
+        if not isinstance(operation, str) or not operation.strip() or "\n" in operation:
+            raise OscillatorManifestError(
+                f"{path}: {entry} must be the operation and expression 'meas tran' evaluates "
+                f"over the window, such as \"avg v(x)\", got {operation!r}"
+            )
+        keywords = [
+            token
+            for token in operation.split()
+            if token.casefold().partition("=")[0] in _WINDOW_KEYWORDS
+        ]
+        if keywords:
+            raise OscillatorManifestError(
+                f"{path}: {entry} must not carry the keyword(s) {', '.join(keywords)}: the "
+                "measurement window and the crossings are the block's, and the generated "
+                "line supplies them"
+            )
+        found.append(WindowMeasurement(name, operation.strip()))
+    return tuple(found)
 
 
 def _merge_string_map(manifest: dict, key: str, generated: dict[str, str], path: Path) -> None:
@@ -403,15 +513,61 @@ def _merge_string_map(manifest: dict, key: str, generated: dict[str, str], path:
     manifest[key] = {**declared, **generated}
 
 
-def derive(manifest: dict, path: Path) -> None:
+def _scale_tmax(manifest: dict, path: Path, scale: float) -> Tran:
+    """Multiply the maximum time step of the manifest's ``tran`` line by
+    ``scale``, in place, and return the ``tran`` as the manifest stated it.
+    The line is written back in the ten-significant-digit form
+    :func:`format_time` gives every deck, so the scaled step the deck takes
+    is whatever that form spells.
+
+    A ``scale`` that is not a positive finite number other than 1 is refused
+    here as well as by the CLI, so a hand-built call cannot pass one.
+    """
+    if isinstance(scale, bool) or not isinstance(scale, (int, float)) or not (
+        math.isfinite(scale) and scale > 0 and scale != 1
+    ):
+        raise OscillatorManifestError(
+            f"{path}: the time-step scale must be a positive number other than 1 "
+            f"(0.5 halves the maximum step), got {scale!r}"
+        )
+    tran_lines = _tran_lines(manifest.get("analyses") or ())
+    if len(tran_lines) != 1:
+        raise OscillatorManifestError(
+            f"{path}: an oscillator bench needs exactly one 'tran' line in 'analyses', "
+            f"found {len(tran_lines)}"
+        )
+    index, line = tran_lines[0]
+    stated = parse_tran(line, path)
+    scaled = Tran(stated.tstep, stated.tstop, stated.tstart, stated.tmax * scale)
+    words = ["tran"]
+    words += [format_time(value) for value in (scaled.tstep, scaled.tstop, scaled.tstart, scaled.tmax)]
+    if line.split()[-1].lower() == "uic":
+        words.append("uic")
+    manifest["analyses"][index] = " ".join(words)
+    return stated
+
+
+def derive(manifest: dict, path: Path, tmax_scale: float | None = None) -> None:
     """The core's ``derive`` hook for an oscillator bench: read the
     ``oscillator`` block and add the measurement commands, the named
     measurements and the evidence fields it implies. Everything added is
     then validated by the core exactly as if it had been written in the
     manifest.
+
+    ``tmax_scale`` (the ``--tmax-scale`` flag) multiplies the maximum time
+    step of the ``tran`` line first -- see the module docstring's time-step
+    check -- and adds a ``notes`` entry naming the step the manifest states.
     """
     if MANIFEST_KEY not in manifest:
+        if tmax_scale is not None:
+            raise OscillatorManifestError(
+                f"{path}: a time-step scale needs an oscillator bench: this manifest has "
+                f"no '{MANIFEST_KEY}' block"
+            )
         return
+    stated = None
+    if tmax_scale is not None:
+        stated = _scale_tmax(manifest, path, tmax_scale)
     osc = parse_oscillator(manifest, path)
     manifest["analyses"] = list(manifest.get("analyses") or ()) + osc.analyses()
     _merge_string_map(manifest, "measure", osc.measurements(), path)
@@ -426,4 +582,14 @@ def derive(manifest: dict, path: Path) -> None:
                 "they are generated from the 'oscillator' block, so a record cannot "
                 "state a window other than the one its deck measured"
             )
+        if stated is not None:
+            notes = evidence.get("notes") or []
+            fields["notes"] = [
+                *(notes if isinstance(notes, list) else [notes]),
+                (
+                    f"maximum time step scaled by {tmax_scale:g} (--tmax-scale, the time-step "
+                    f"check): the manifest's 'tran' line states {human_time(stated.tmax)}, "
+                    f"this run's decks used {human_time(osc.tran.tmax)}"
+                ),
+            ]
         manifest["evidence"] = {**evidence, **fields}

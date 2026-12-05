@@ -100,6 +100,27 @@ fragment (:func:`freeze`) and snapshots them with the fragment
 (:func:`report.write_netlist_snapshot`), each behind its sha256, so a record
 pins every netlist byte its numbers depend on.
 
+THE ``sweep`` KEY CROSSES A DESIGN-PARAMETER SWEEP WITH THE PVT GRID (issue
+#5). It is a non-empty JSON array of axes, each ``{"name": <identifier>,
+"values": [...]}``; every combination of levels -- first axis slowest -- is
+simulated at every PVT point of the run, one ngspice invocation each, and
+the artifact id of a swept point carries one ``_<axis>-<label>`` tag per
+axis (``tt_25c_3.30v_tail_current-64u``). A level is either a string, which
+labels the level and assigns the parameter named like the axis
+(``{"name": "tail_current", "values": ["64u", "128u"]}``), or an object
+``{"label": "...", "params": {<identifier>: <value>, ...}}`` for a level
+that sets several parameters (a digital code resolved into the bit
+parameters the DUT takes). All levels of one axis assign the same parameter
+names. The harness composes each level's ``.param`` lines ahead of the DUT
+includes and the fragment, next to the manifest ``params``.
+
+Because ngspice lets a later top-level ``.param`` win, a swept name that the
+fragment or a DUT file also assigns at its top level would be silently
+overridden -- every level would simulate the DUT's value while the record
+claimed a sweep. :func:`swept_param_redefinitions` refuses that at load time
+(the exported VCO netlists declare ``.param vco_tail_current``; a bench
+sweeping the tail current therefore names its axis something else).
+
 DERIVED ENTRIES. A block loader that generates deck lines from one
 declaration (this block's: ``oscillator``, the averaged zero-crossing
 frequency and amplitude measurement) passes ``derive``, called with the
@@ -137,6 +158,8 @@ from .corners import (
     DEFAULT_NOMINAL_SUPPLY_V,
     DEFAULT_SUPPLY_TOLERANCE,
     DEFAULT_TEMPERATURES_C,
+    SweepAxis,
+    SweepValue,
 )
 from .pdk import REPO_ROOT
 from .strict_json import no_duplicate_keys
@@ -253,6 +276,7 @@ MANIFEST_KEYS = (
     "options",
     "evidence",
     "dut",
+    "sweep",
 )
 
 #: Parameter names the harness itself defines per PVT point. Manifest
@@ -268,9 +292,9 @@ def reserved_param_collisions(params) -> list[str]:
     return [k for k in params if str(k).strip().casefold() in RESERVED_PVT_PARAMS]
 
 
-def _reserved_param_message(key) -> str:
+def _reserved_param_message(key, source: str = "params") -> str:
     return (
-        f"params.{key} uses the harness-owned PVT parameter name "
+        f"{source}.{key} uses the harness-owned PVT parameter name "
         f"{str(key).strip().casefold()!r} (reserved: {', '.join(RESERVED_PVT_PARAMS)}); "
         "set the supply/temperature with 'nominal_supply_v' / 'supply_tolerance' / "
         "'temperatures_c' instead"
@@ -367,10 +391,8 @@ def _segment_line(segments: list[tuple[int, int, int]], pos: int) -> int:
     return segments[-1][2] if segments else 0
 
 
-def reserved_fragment_param_assignments(text: str) -> list[tuple[int, str]]:
-    """``(line, name)`` for every *top-level* ``.param`` assignment in
-    ``text`` to a reserved PVT name (:data:`RESERVED_PVT_PARAMS`,
-    case-insensitive).
+def toplevel_param_assignments(text: str) -> list[tuple[int, str]]:
+    """``(line, name)`` for every *top-level* ``.param`` assignment in ``text``.
 
     Top-level means outside any ``.subckt`` ... ``.ends`` body -- the scope
     rule. A global ``.param vdd_val=1.0`` competes with the harness's own
@@ -387,7 +409,7 @@ def reserved_fragment_param_assignments(text: str) -> list[tuple[int, str]]:
     ``.param``, and the ``.macro`` / ``.eom`` aliases open and close a
     subcircuit scope like ``.subckt`` / ``.ends``.
     """
-    problems: list[tuple[int, str]] = []
+    assignments: list[tuple[int, str]] = []
     depth = 0
     for segments, joined in _logical_lines(text):
         fields = joined.split(None, 1)
@@ -403,9 +425,20 @@ def reserved_fragment_param_assignments(text: str) -> list[tuple[int, str]]:
             base = len(joined) - len(rest)
             for match in _ASSIGN_NAME_RE.finditer(rest):
                 name = match.group(1)
-                if name.casefold() in RESERVED_PVT_PARAMS:
-                    problems.append((_segment_line(segments, base + match.start()), name))
-    return problems
+                assignments.append((_segment_line(segments, base + match.start()), name))
+    return assignments
+
+
+def reserved_fragment_param_assignments(text: str) -> list[tuple[int, str]]:
+    """``(line, name)`` for every *top-level* ``.param`` assignment in
+    ``text`` to a reserved PVT name (:data:`RESERVED_PVT_PARAMS`,
+    case-insensitive): the subset of :func:`toplevel_param_assignments` the
+    harness's own PVT parameters are at stake in."""
+    return [
+        (line, name)
+        for line, name in toplevel_param_assignments(text)
+        if name.casefold() in RESERVED_PVT_PARAMS
+    ]
 
 
 def validate_fragment_param_ownership(tb: Testbench) -> None:
@@ -433,6 +466,36 @@ def validate_fragment_param_ownership(tb: Testbench) -> None:
             "'temperatures_c', or scope the name to a subcircuit (a .param inside "
             ".subckt ... .ends, or on the .subckt line):\n" + detail
         )
+
+
+def swept_param_redefinitions(tb: Testbench) -> list[tuple[str, int, str]]:
+    """``(where, line, name)`` for every top-level ``.param`` assignment in
+    the fragment or a DUT file to a parameter the bench sweeps.
+
+    ``where`` names the file. The harness composes a swept parameter's
+    ``.param`` line ahead of the DUT includes and the fragment, and ngspice
+    honours the last top-level assignment, so such a line would override the
+    sweep: every level would simulate the same value while the record
+    claimed a sweep. Caught from :func:`validate_netlist`, at load time.
+
+    The captured bytes are checked, not a later read of the live files.
+    """
+    swept = {name.casefold() for axis in tb.sweep for name in axis.param_names}
+    if not swept:
+        return []
+    sources = [("netlist fragment", tb.netlist.name, tb.captured_netlist())]
+    sources += [
+        ("dut", path.name, data) for path, data in zip(tb.dut, tb.captured_dut(), strict=True)
+    ]
+    found: list[tuple[str, int, str]] = []
+    for kind, name, data in sources:
+        assignments = toplevel_param_assignments(data.decode("utf-8"))
+        found += [
+            (f"{kind} {name!r}", line, param)
+            for line, param in assignments
+            if param.casefold() in swept
+        ]
+    return found
 
 
 def _manifest_params(manifest: dict, path: Path) -> dict:
@@ -491,6 +554,10 @@ class Testbench:
     #: (repo-relative in the manifest; absolute here). Frozen and snapshotted
     #: with the fragment, so a record pins every netlist byte it depends on.
     dut: tuple[Path, ...] = ()
+    #: The bench's swept design-parameter axes, in manifest order (empty for
+    #: an unswept bench). Each level's ``.param`` lines are composed per grid
+    #: point ahead of the DUT includes; see ``corners.expand_sweep``.
+    sweep: tuple[SweepAxis, ...] = ()
     #: The exact bytes of ``tb.json`` / the netlist fragment that :func:`load`
     #: parsed and validated (product#229). Every hash, snapshot and frozen
     #: copy derives from these, never from a later read of the live files.
@@ -592,6 +659,17 @@ class Testbench:
             {"path": self.repo_rel(path), "sha256": digest}
             for path, digest in zip(self.dut, self.dut_sha256(), strict=True)
         ]
+        # The swept axes with every level and the parameters it assigns, so a
+        # record's provenance states the whole sweep, not just the axes' names.
+        sweep = [
+            {
+                "name": axis.name,
+                "levels": [
+                    {"label": value.label, "params": dict(value.params)} for value in axis.values
+                ],
+            }
+            for axis in self.sweep
+        ]
         return {
             **frozen,
             "name": self.name,
@@ -608,6 +686,7 @@ class Testbench:
             "analyses": list(self.analyses),
             "params": dict(self.params),
             "dut": dut,
+            **({"sweep": sweep} if sweep else {}),
         }
 
     @staticmethod
@@ -790,6 +869,155 @@ def _manifest_string_array(manifest: dict, path: Path, field: str,
     return tuple(value)
 
 
+#: An ngspice identifier: a swept axis name and every parameter name a level assigns.
+_IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+#: A swept level's label: letters, digits, ``.``, ``_``, ``+`` and ``-`` only
+#: (it is part of every artifact file name of the level), ``+`` being an
+#: exponent's sign; at least one letter or digit, so ``.`` and ``..`` are out.
+_LABEL_RE = re.compile(r"^[A-Za-z0-9._+-]+$")
+_LABEL_ALNUM_RE = re.compile(r"[A-Za-z0-9]")
+
+
+def _sweep_value_text(value, where: str, path: Path) -> str:
+    """A swept parameter's value as the text of its ``.param`` assignment: a
+    non-blank single-line string, verbatim, or a finite number."""
+    if isinstance(value, bool):
+        raise ValueError(f"{path}: {where} must be a string or a finite number, got {value!r}")
+    if isinstance(value, str):
+        if not value.strip() or any(ord(char) < 32 for char in value):
+            raise ValueError(f"{path}: {where} must be a non-blank single-line string, got {value!r}")
+        return value.strip()
+    if isinstance(value, (int, float)):
+        if not math.isfinite(value):
+            raise ValueError(f"{path}: {where} must be a finite number, got {value!r}")
+        return repr(value)
+    raise ValueError(
+        f"{path}: {where} must be a string or a finite number, "
+        f"got {type(value).__name__} {value!r}"
+    )
+
+
+def _manifest_sweep(manifest: dict, path: Path, params: dict) -> tuple[SweepAxis, ...]:
+    """The manifest's ``sweep`` axes, validated (see the module docstring).
+
+    Absent means no sweep. Present means a non-empty JSON array of
+    ``{"name": ..., "values": [...]}`` axes. Refused, naming the manifest and
+    the place: a malformed axis name or parameter name; a label that cannot
+    be part of a file name; a repeated axis, label or parameter; a level
+    assigning a different set of parameters than its siblings; a swept
+    parameter that is a harness-owned PVT name or one the manifest ``params``
+    already set.
+    """
+    if "sweep" not in manifest:
+        return ()
+    raw = manifest["sweep"]
+    if not isinstance(raw, list):
+        raise ValueError(f"{path}: 'sweep' must be a JSON array of axes, got {type(raw).__name__}")
+    if not raw:
+        raise ValueError(f"{path}: 'sweep' is empty; omit it when the bench sweeps nothing")
+
+    axes: list[SweepAxis] = []
+    axis_names: set[str] = set()
+    owner: dict[str, str] = {key.casefold(): "'params'" for key in params}
+    for index, entry in enumerate(raw):
+        where = f"'sweep'[{index}]"
+        if not isinstance(entry, dict):
+            raise ValueError(f"{path}: {where} must be a JSON object, got {type(entry).__name__}")
+        unknown = sorted(set(entry) - {"name", "values"})
+        if unknown:
+            raise ValueError(
+                f"{path}: {where} has unknown key(s) {', '.join(unknown)}; known: name, values"
+            )
+        name = entry.get("name")
+        if not isinstance(name, str) or not _IDENT_RE.match(name):
+            raise ValueError(
+                f"{path}: {where}: 'name' must be an ngspice identifier (letters, digits and "
+                f"underscore, not starting with a digit), got {name!r}"
+            )
+        if name.casefold() in axis_names:
+            raise ValueError(f"{path}: 'sweep' declares the axis {name!r} twice")
+        axis_names.add(name.casefold())
+        me = f"'sweep' axis {name!r}"
+        raw_values = entry.get("values")
+        if not isinstance(raw_values, list) or not raw_values:
+            raise ValueError(
+                f"{path}: {where}: 'values' must be a non-empty JSON array of levels, "
+                f"got {raw_values!r}"
+            )
+
+        values: list[SweepValue] = []
+        labels: set[str] = set()
+        param_names: list[str] = []
+        for vindex, level in enumerate(raw_values):
+            vwhere = f"{where}.values[{vindex}]"
+            if isinstance(level, dict):
+                unknown = sorted(set(level) - {"label", "params"})
+                if unknown:
+                    raise ValueError(
+                        f"{path}: {vwhere} has unknown key(s) {', '.join(unknown)}; known: label, params"
+                    )
+                label = level.get("label")
+                raw_params = level.get("params")
+                if not isinstance(raw_params, dict) or not raw_params:
+                    raise ValueError(
+                        f"{path}: {vwhere}: 'params' must be a non-empty JSON object mapping "
+                        f"parameter names to values, got {raw_params!r}"
+                    )
+            else:
+                if isinstance(level, bool) or not isinstance(level, (str, int, float)):
+                    raise ValueError(
+                        f"{path}: {vwhere}: a swept level is a string or a number (it labels "
+                        "the level and sets the parameter named like the axis) or an object "
+                        f"{{label, params}}, got {type(level).__name__} {level!r}"
+                    )
+                label = _sweep_value_text(level, f"{vwhere} (its label and its value)", path)
+                raw_params = {name: level}
+            if (
+                isinstance(label, bool) or not isinstance(label, str)
+                or not _LABEL_RE.match(label) or not _LABEL_ALNUM_RE.search(label)
+            ):
+                raise ValueError(
+                    f"{path}: {vwhere}: the label {label!r} must be letters, digits, '.', '_', "
+                    "'+' or '-', with at least one letter or digit: it is part of every "
+                    "artifact file name of the level"
+                )
+            if label in labels:
+                raise ValueError(f"{path}: 'sweep' axis {name!r} declares the level {label!r} twice")
+            labels.add(label)
+
+            pairs: list[tuple[str, str]] = []
+            for pname, pvalue in raw_params.items():
+                if not isinstance(pname, str) or not _IDENT_RE.match(pname):
+                    raise ValueError(
+                        f"{path}: {vwhere}: parameter name {pname!r} must be an ngspice identifier"
+                    )
+                if pname.casefold() in RESERVED_PVT_PARAMS:
+                    raise ValueError(
+                        f"{path}: {vwhere}: assigns the harness-owned PVT parameter name "
+                        f"{pname!r} (reserved: {', '.join(RESERVED_PVT_PARAMS)}); the supply and "
+                        "the temperature are set by the PVT axes, not swept"
+                    )
+                seen = owner.setdefault(pname.casefold(), me)
+                if seen != me:
+                    raise ValueError(
+                        f"{path}: {vwhere}: parameter {pname!r} is assigned twice, by {me} and "
+                        f"by {seen}; every swept parameter needs exactly one source"
+                    )
+                pairs.append((pname, _sweep_value_text(pvalue, f"{vwhere}: params[{pname!r}]", path)))
+            names_here = [pname for pname, _ in pairs]
+            if not param_names:
+                param_names = names_here
+            elif names_here != param_names:
+                raise ValueError(
+                    f"{path}: {vwhere}: assigns {names_here} where the axis' first level assigns "
+                    f"{param_names}; every level of one axis sets the same parameters"
+                )
+            values.append(SweepValue(axis=name, label=label, params=tuple(pairs)))
+        axes.append(SweepAxis(name=name, values=tuple(values)))
+    return tuple(axes)
+
+
 def _manifest_dut(manifest: dict, path: Path) -> tuple[Path, ...]:
     """The manifest's ``dut`` list as absolute paths, or ``()`` when absent.
 
@@ -905,6 +1133,7 @@ def load(
         derive(manifest, manifest_path)
     nominal_supply_v, supply_tolerance, temperatures_c = _pvt_axes(manifest, manifest_path)
     params = _manifest_params(manifest, manifest_path)
+    sweep = _manifest_sweep(manifest, manifest_path, params)
     analyses = _manifest_string_array(manifest, manifest_path, "analyses", ("op",), False)
     options = _manifest_string_array(manifest, manifest_path, "options", (), True)
     dut = _manifest_dut(manifest, manifest_path)
@@ -986,6 +1215,7 @@ def load(
         options=options,
         evidence=extensions,
         dut=dut,
+        sweep=sweep,
         manifest_bytes=manifest_bytes,
         netlist_bytes=netlist_bytes,
         dut_bytes=dut_bytes,
@@ -1073,6 +1303,9 @@ def validate_netlist(tb: Testbench) -> None:
     one more: it is frozen beside the fragment, so a relative ``.include``
     inside it would resolve against whichever directory ngspice happens to
     run in. A DUT that needs another file names it in its own ``dut`` entry.
+
+    The same call refuses a swept parameter that the fragment or a DUT file
+    assigns at its top level (:func:`swept_param_redefinitions`).
     """
     what = (
         f"netlist fragments must not contain {', '.join(FORBIDDEN_DIRECTIVES)} "
@@ -1097,6 +1330,19 @@ def validate_netlist(tb: Testbench) -> None:
                 f"harness-owned PVT parameters ({', '.join(RESERVED_PVT_PARAMS)}) at the "
                 "top level:\n" + "\n".join(lines)
             )
+    # A swept parameter that the fragment or a DUT re-assigns at its top
+    # level would silently win over the harness's line (see
+    # swept_param_redefinitions).
+    redefined = swept_param_redefinitions(tb)
+    if redefined:
+        raise ValueError(
+            f"{tb.netlist}: a swept parameter is also assigned at the top level of:\n"
+            + "\n".join(f"  {where}: line {line}: assigns {name!r}" for where, line, name in redefined)
+            + "\nThe harness composes a swept parameter's .param line ahead of the DUT includes "
+            "and the fragment, and ngspice honours the last top-level assignment, so every "
+            "level of the sweep would silently simulate the assigned value. Name the sweep "
+            "axis, or the DUT parameter, something else."
+        )
 
 
 def discover(root: str | Path) -> list[Path]:
