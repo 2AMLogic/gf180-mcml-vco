@@ -1,0 +1,45 @@
+#### Project-local xschemrc for the netlist export in design/export_netlist.py.
+####
+#### klt netlist loads it with --rcfile design/xschemrc after exporting
+#### PDK_ROOT and PDK for the resolved gf180mcu install. An interactive
+#### session loads it the same way:
+####
+####     PDK_ROOT=/path/to/pdk PDK=gf180mcuD \
+####       xschem --rcfile design/xschemrc upstream/xschem/vco_core_tb.sch
+####
+#### It does not source the PDK's own xschemrc: that file appends $PWD to
+#### the library path, sets interactive defaults (a start window, a toolbar,
+#### a listening port) and hardcodes the gf180mcuD directory. A reproducible
+#### export should depend on none of that, so everything it needs is set
+#### here and nothing else.
+####
+#### The Tcl variables below are the one thing the upstream testbench needs
+#### from an rcfile. Its code block is a tcleval() attribute, so xschem
+#### substitutes them while netlisting; with either left undefined xschem
+#### replaces the whole block by a single "?" line and reports no error, and
+#### the design parameters vanish from the export.
+
+#### The repository root: design/ is where this file lives.
+set repo_root [file normalize [file join [file dirname [info script]] ..]]
+
+#### Library search path. xschem resolves a symbol against these directories
+#### in turn, so the order is part of the export:
+####   - xschem's own devices (vcvs.sym, vsource.sym, ipin.sym, ...)
+####   - the PDK's device symbols (symbols/nfet_03v3.sym, ...)
+####   - the vendored upstream cells (vco_core_segment.sym)
+set XSCHEM_LIBRARY_PATH {}
+append XSCHEM_LIBRARY_PATH :${XSCHEM_SHAREDIR}/xschem_library/devices
+append XSCHEM_LIBRARY_PATH :${XSCHEM_SHAREDIR}/xschem_library
+if { [info exists env(PDK_ROOT)] && $env(PDK_ROOT) ne {}
+     && [info exists env(PDK)] && $env(PDK) ne {} } {
+    append XSCHEM_LIBRARY_PATH :$env(PDK_ROOT)/$env(PDK)/libs.tech/xschem
+    set PDK_ROOT $env(PDK_ROOT)
+    set 180MCU_MODELS $env(PDK_ROOT)/$env(PDK)/libs.tech/ngspice
+} else {
+    puts stderr {design/xschemrc: PDK_ROOT and PDK are not set; netlist through design/export_netlist.py}
+}
+append XSCHEM_LIBRARY_PATH :$repo_root/upstream/xschem
+
+#### Batch behaviour: start on no sheet and open no interactive info window.
+set XSCHEM_START_WINDOW {}
+set show_infowindow 0
