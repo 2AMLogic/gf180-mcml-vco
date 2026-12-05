@@ -116,6 +116,20 @@ class CornerCommandTests(unittest.TestCase):
         self.assertIn("is a corner set", err)
         self.assertIn("'run --corners mos'", err)
 
+    def test_tt_is_a_single_corner_and_is_accepted(self):
+        with mock.patch.object(cli, "cmd_run", return_value=0) as run:
+            code = cli.main(["corner", "reference-oscillator", "tt", "--no-write"])
+        self.assertEqual(code, 0)
+        self.assertEqual(run.call_args[0][0].corners, "tt")
+
+    def test_a_comma_list_is_refused_before_anything_runs(self):
+        for text in ("ff,ss", "ss,mos"):
+            with self.subTest(text=text), mock.patch.object(cli, "cmd_run") as run:
+                code, out, err = run_cli("corner", "reference-oscillator", text)
+                self.assertEqual(code, 2)
+                run.assert_not_called()
+                self.assertIn("list of corners", err)
+
     def test_an_unknown_corner_is_reported_by_the_run_path(self):
         code, out, err = run_cli("corner", "no-such-experiment", "no_such_corner")
         self.assertEqual(code, 1)

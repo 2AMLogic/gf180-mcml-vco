@@ -73,6 +73,7 @@ from . import oscillator
 from . import toolchain as toolchain_mod
 from .corners import (
     CORNER_SETS,
+    CORNERS,
     Corner,
     CornerSelectionError,
     DuplicateArtifactError,
@@ -509,11 +510,15 @@ def cmd_corner(args: argparse.Namespace) -> int:
     """Run one named process corner at every temperature and supply of its
     manifest, and append the evidence record (``run`` underneath)."""
     name = args.corner.strip()
-    if name in CORNER_SETS:
+    if name in CORNER_SETS and name not in CORNERS:
         names = CORNER_SETS[name]
         print(f"error: {name!r} is a corner set ({len(names)} corners: {', '.join(names)}); "
               "the corner command runs one corner -- name one of them, or use "
               f"'run --corners {name}'", file=sys.stderr)
+        return 2
+    if "," in name:
+        print(f"error: {name!r} is a list of corners; the corner command runs one corner "
+              f"-- name one, or use 'run --corners {name}'", file=sys.stderr)
         return 2
     args.corners = name
     args.sabotage = False

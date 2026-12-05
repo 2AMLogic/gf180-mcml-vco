@@ -290,7 +290,18 @@ def parse_tran(line: str, path: Path) -> Tran:
             "time step is explicit and can be recorded; got "
             f"{len(operands)} operand(s)"
         )
-    return Tran(*(parse_time(word, f"{where}, operand {i + 1}", path) for i, word in enumerate(operands)))
+    tstep, tstop, tstart, tmax = (
+        parse_time(word, f"{where}, operand {i + 1}", path) for i, word in enumerate(operands)
+    )
+    for ok, field, rule in (
+        (tstep > 0, "tstep (operand 1)", "> 0"),
+        (tstart >= 0, "tstart (operand 3)", ">= 0"),
+        (tstop > tstart, "tstop (operand 2)", "> tstart"),
+        (tmax > 0, "tmax (operand 4)", "> 0 (0 would disable the explicit maximum time step)"),
+    ):
+        if not ok:
+            raise OscillatorManifestError(f"{path}: {where}: {field} must be {rule}")
+    return Tran(tstep, tstop, tstart, tmax)
 
 
 def parse_oscillator(manifest: dict, path: Path) -> Oscillator:

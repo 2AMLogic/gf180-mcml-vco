@@ -236,6 +236,17 @@ class TimeTests(unittest.TestCase):
             with self.subTest(text=text), self.assertRaises(oscillator.OscillatorManifestError):
                 oscillator.parse_time(text, "f", path)
 
+    def test_parse_tran_refuses_non_positive_steps_and_inverted_window(self):
+        for line in ("tran 1p 40n 0 0", "tran 1p 40n 0 -1p", "tran 0 40n 0 1p",
+                     "tran -1p 40n 0 1p", "tran 1p 40n -1n 1p", "tran 1p 0 0 1p",
+                     "tran 1p 10n 20n 1p"):
+            with self.subTest(line=line), self.assertRaises(oscillator.OscillatorManifestError):
+                oscillator.parse_tran(line, Path("tb.json"))
+
+    def test_parse_tran_accepts_a_valid_line(self):
+        tran = oscillator.parse_tran("tran 1p 40n 0 1p uic", Path("tb.json"))
+        self.assertEqual((tran.tstep, tran.tstop, tran.tstart, tran.tmax), (1e-12, 4e-8, 0.0, 1e-12))
+
     def test_format_is_compact_and_round_trips(self):
         self.assertEqual(oscillator.format_time(1e-8), "10n")
         self.assertEqual(oscillator.format_time(4.847728886e-12), "4.847728886p")
