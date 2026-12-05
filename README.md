@@ -1,0 +1,108 @@
+# gf180-mcml-vco
+
+An MCML ring VCO on the [gf180mcu](https://github.com/google/gf180mcu-pdk) open PDK,
+designed by AI agents driving
+[klayout-tools](https://github.com/2AMLogic/klayout-tools) and the open-source
+flow — xschem + ngspice, with layout, DRC, and LVS through klayout-tools.
+
+It is a two-stage differential ring oscillator in current-mode logic with
+quadrature outputs (0°, 90°, 180°, 270°), tuned coarsely by switched PMOS
+fingers in series with the load resistors and finely by tail current. The
+starting point is the `tt_um_mcml_vco` design by namibj
+([namibj/tt_gf-0p3_mcml](https://github.com/namibj/tt_gf-0p3_mcml), Apache-2.0),
+vendored unmodified under [`upstream/`](upstream/README.md). The question this
+repo exists to answer first is whether that core still reaches its target
+frequency at the slowest process, resistor and temperature corner, with
+layout parasitics included.
+
+## Status
+
+```
+Area (measured, post-layout): not yet measured
+Design stage: spec
+```
+
+<!-- The two fields above are correct as they stand for a repo where nothing is
+     built yet, so there is nothing to fill in here — only to keep current. They
+     are a fixed-location summary a chip-level integrator reads without parsing
+     the prose below, so the keys, their spelling, and their order do not change.
+
+     Area (measured, post-layout): the as-built area of a DRC-clean,
+     LVS-matched layout, as a number with units (e.g. 1.059 mm²), taken from
+     this repo's own committed measurement. Never a target, a plan, or an
+     estimate — the ratified bound is the AREA row of the target-specification
+     table below. Until a layout exists, the literal "not yet measured".
+
+     Design stage: exactly one token, from this ladder, in order —
+     spec | schematic-sim | layout-DRC-LVS-clean | extracted-verified | silicon
+     — describing what this repo has produced and recorded evidence for, never
+     what it is aiming at. One token; not a range, not a hedge, not prose. -->
+
+**Just opened, specification phase.** Nothing is designed yet, nothing has been
+taped out, and nothing has been measured.
+
+What exists today is the upstream schematic, its testbench and the taped-out
+GDS, plus a SPICE netlist exported from that schematic. The upstream author's
+own result is a single typical-corner, schematic-level sweep; this repo has
+recorded no simulation result of its own yet.
+
+Deliberately not being built yet:
+
+- **A phase-locked loop around the oscillator.** It waits on the open-loop
+  tuning range being shown across corners.
+- **A jitter or phase-noise claim.** No row below sets one, and none is made
+  until a bench measures it.
+- **A new layout with the coarse-tuning PMOS fingers.** The upstream GDS has
+  the load resistors tied directly to the supply, so the schematic and the
+  layout differ and there is no LVS reference. Layout changes wait on the
+  corner results.
+- **A divider or output buffer** to bring the clock off-die. The upstream
+  repository has test benches for these; they are not vendored here.
+
+## Built agent-native
+
+Every specification, decision record, testbench, and line of documentation in
+this repo is produced by AI agents working from a ratified spec and an
+append-only evidence trail — not human-authored work that agents merely
+assisted with. Verification is the product: every claim traces to a recorded
+result. Where the agents hit friction with the open-source tooling — most often
+[klayout-tools](https://github.com/2AMLogic/klayout-tools) — that friction gets
+filed as a public issue against the tool itself, so the fix benefits everyone
+using gf180mcu, not just this repo.
+
+## Target specification (DRAFT — engineering to ratify, see issue #1)
+
+| Parameter | Target | Stretch |
+|---|---|---|
+| Process, devices | gf180mcuD; `nfet_03v3`, `pfet_03v3`, `ppolyf_u_1k` | — |
+| Supply | 3.3 V nominal; the lower bound is set from corner evidence (issue #1) | operation down to 2.97 V |
+| Temperature | −40 °C to 125 °C | — |
+| Top oscillation frequency | ≥ 2.5794 GHz (2.578125 GHz + 500 ppm) at every transistor, resistor and temperature corner, extracted netlist | same with ≥ 10 % margin |
+| Tuning | continuous from the top frequency downward: adjacent coarse codes overlap in their tail-current range at every corner | continuous down to 1.25 GHz |
+| Tuning slope | monotonic in tail current over the range a loop would use, at every corner | — |
+| Outputs | differential quadrature: 0°/180° and 90°/270° | — |
+| Device stress | every node inside its device's rated Vds/Vgs/Vdb, transients included | — |
+| Area | reported as measured; no ceiling set (upstream core is 26.87 × 121.15 µm) | — |
+
+Issue #1 takes this target spec through review. A separate EE reviewer and a
+separate market reviewer, neither the author of the PR or of the design, read centrally pinned
+instructions and record their reviews against the PR's current head; the
+operator then ratifies, and the `2am/ratification` status turns green. The
+review instructions are not stored in this repo, and a new push to the PR
+starts the reviews over.
+
+## Repo layout
+
+```
+design/        schematics (xschem)
+layout/        GDS + DRC/LVS reports (klayout-tools driven)
+measurements/  silicon characterization (empty until tape-out)
+sim/           analog testbenches + PVT corner results
+spec/          ratified spec + decision records
+upstream/      the vendored upstream design, unmodified, with its provenance
+```
+
+## License
+
+Apache License 2.0 — see [LICENSE](LICENSE). The files under `upstream/` are
+by namibj, also under Apache License 2.0; see [`upstream/README.md`](upstream/README.md).
