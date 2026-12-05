@@ -1,0 +1,56 @@
+{
+  "name": "upstream-typical-point",
+  "description": "The upstream MCML VCO core at the upstream author's typical corner, tt with typical resistors, 25 C and 3.3 V, on the exported schematic netlist with the switched PMOS load fingers (design/netlist/vco_core_pfet_fingers.spice: the upstream schematic as drawn, schematic level, no layout parasitics). The DUT is the exported ring; the fragment rebuilds the upstream testbench's own elements on the ring's node names: the two diode-connected bias mirrors fed by two current sources, the 5 uA start-up kick at 1 ns, and the four 1 G resistors. The bias parameter is `tail_current`, the current pushed into the loop-tail mirror; each stage's tail device mirrors it. Load code 0 (every finger on) and load code 1 (only the 0.22 um finger off: the fastest curve of the upstream's sweep, which stepped the code from 1 to 31) are swept over thirteen tail currents, the points of the upstream's octave step .STEP OCT vco_tail_current 4u 1024u 3 that lie from 64 uA to its last point, 1024 uA. The measured output is stage 1's take-off pair, clk_0 and clk_2: the upstream's V(clk_0, clk_2). Frequency is 50 averaged rising zero-crossing periods of v(clk_0) - v(clk_2) from the first crossing after 50 ns; amplitude is half the peak-to-peak of the same signal between 50 ns and 100 ns. The window starts at 50 ns, not at the upstream's 20 ns, because at 64 uA the envelope is still growing at 20 ns (README). The time step is 1/(80 x 3 GHz) = 4.166666666 ps, the rule's value rounded down so the step stays within it: 3 GHz is the top of the range the upstream plot shows, rounded up. Two further measurements average each stage's delivered loop-tail current, the drain current of its tail device, over the window; above about 0.5 mA of set current the tail device runs out of headroom and delivers less than was set.",
+  "claim": "A characterization, not a limit. On the exported schematic netlist in ngspice, at tt with typical resistors, 25 C and 3.3 V, the oscillator runs at both load codes at every one of the 26 points of the sweep, and each record states its frequency, differential amplitude, set and delivered tail current, load code, measurement window and maximum time step. The comparison with the upstream author's Xyce figures, and the cause of their disagreement, are stated in sim/upstream-typical-point/README.md; no spec row is checked here.",
+  "netlist_provenance": "schematic",
+  "dut": [
+    "design/netlist/vco_core_pfet_fingers.spice"
+  ],
+  "netlist": "tb_vco_core_pfet_fingers.spice",
+  "nominal_supply_v": 3.3,
+  "supply_tolerance": 0,
+  "temperatures_c": [
+    25
+  ],
+  "corners": [
+    "tt"
+  ],
+  "options": [
+    "savecurrents"
+  ],
+  "sweep": [
+    {
+      "name": "load_code",
+      "values": [
+        {"label": "0", "params": {"vco_load_pfet_bit_0": 0, "vco_load_pfet_bit_1": 0, "vco_load_pfet_bit_2": 0, "vco_load_pfet_bit_3": 0, "vco_load_pfet_bit_4": 0}},
+        {"label": "1", "params": {"vco_load_pfet_bit_0": 1, "vco_load_pfet_bit_1": 0, "vco_load_pfet_bit_2": 0, "vco_load_pfet_bit_3": 0, "vco_load_pfet_bit_4": 0}}
+      ]
+    },
+    {
+      "name": "tail_current",
+      "values": ["64u", "80.63495u", "101.5937u", "128u", "161.2699u", "203.1873u", "256u", "322.5398u", "406.3747u", "512u", "645.0796u", "812.7493u", "1024u"]
+    }
+  ],
+  "analyses": [
+    "tran 4.166666666p 100n 0 4.166666666p"
+  ],
+  "oscillator": {
+    "t_start": "50n",
+    "t_stop": "100n",
+    "cycles": 50,
+    "outputs": {
+      "clk": [
+        "clk_0",
+        "clk_2"
+      ]
+    },
+    "window": {
+      "loop_tail_1_current": "avg @m.xvco.x1.xm5.m0[id]",
+      "loop_tail_2_current": "avg @m.xvco.x2.xm5.m0[id]"
+    }
+  },
+  "evidence": {
+    "record_kind": "characterization",
+    "data_provenance": "simulated in ngspice: a transient of the exported schematic netlist at schematic level, with no layout parasitics"
+  }
+}
