@@ -1,0 +1,556 @@
+"""Device-stress bench: worst-case terminal-pair voltages (and resistor current)
+per device over the whole transient, including start-up and the kick pulse.
+
+BLOCK-SPECIFIC (gf180-mcml-vco, issue #9, DR-008). Every node of the oscillator
+must stay inside its device's rated Vds, Vgs, Vgd, Vdb (both polarities) and
+resistor voltage / current density limits over the entire transient, start-up
+and the kick included. A frequency reached by exceeding a rating is a failing
+result.
+
+The authoritative ratings for ``nfet_03v3``, ``pfet_03v3`` and ``ppolyf_u_1k``
+are recorded here in :data:`PDK_RATINGS`, each citing the GF180MCU PDK document
+and section it comes from. A bench declares its monitored devices once in its
+``tb.json`` under the ``stress`` key::
+
+    "analyses": ["tran 2.5p 30n 0 2.5p"],
+    "stress": {
+      "devices": [
+        {
+          "name": "x1_xm1",
+          "model": "nfet_03v3",
+          "role": "stage 1 forward pair (in_p)",
+          "terminals": ["xvco.stage1_out_n", "xvco.stage2_out_n", "xvco.x1.net1", "0"]
+        },
+        {
+          "name": "x1_xr1",
+          "model": "ppolyf_u_1k",
+          "role": "stage 1 loop load (out_n)",
+          "terminals": ["xvco.stage1_out_n", "xvco.x1.net3", "0"],
+          "width_um": 1.0,
+          "current_vector": "@r.xvco.x1.xr1.rt1[i]"
+        }
+      ]
+    }
+
+and :func:`derive` generates the whole-transient ``vecmax(...)`` measurements,
+the PDK rating checks in ``checks``, and the validated evidence fields.
+
+Start-up discipline: ``analyses`` must carry one four-operand ``tran`` line
+with ``tstart == 0`` (``tran <tstep> <tstop> 0 <tmax>``), so no stress bench
+can silently skip start-up or the kick pulse.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+from .oscillator import (
+    _NAME_RE,
+    _OUTPUT_RE,
+    _tran_lines,
+    human_time,
+    parse_tran,
+)
+
+#: The manifest key this module reads (pass to ``testbench.load`` as ``extra_keys``).
+MANIFEST_KEY = "stress"
+EXTRA_KEYS = (MANIFEST_KEY,)
+
+#: Valid node name in a terminal list: ground ``"0"`` or an ngspice node name.
+_NODE_RE = re.compile(r"^(?:0|[A-Za-z_][A-Za-z0-9_.]*)$")
+
+#: Pinned documentation URLs in the official GlobalFoundries GF180MCU PDK docs.
+_DOCS_BASE = "https://gf180mcu-pdk.readthedocs.io/en/latest"
+
+
+@dataclass(frozen=True)
+class RatingSource:
+    """One authoritative PDK document citation behind a device rating."""
+
+    document: str
+    section: str
+    statement: str
+    url: str
+
+
+@dataclass(frozen=True)
+class DeviceRating:
+    """Rated operating limits for one GF180MCU PDK device model."""
+
+    model: str
+    kind: str  # "nmos" | "pmos" | "resistor"
+    summary: str
+    voltage_max_v: float
+    vdb_fwd_max_v: float | None = None
+    current_max_ma_per_um: float | None = None
+    breakdown_note: str = ""
+    sources: tuple[RatingSource, ...] = ()
+
+
+#: Authoritative GF180MCU PDK ratings for the three devices in this block
+#: (DR-001, DR-008, issue #9). Every number is traced to the official GF180MCU
+#: PDK documentation (``google/gf180mcu-pdk``) and the pinned model library
+#: (``open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7``).
+PDK_RATINGS: dict[str, DeviceRating] = {
+    "nfet_03v3": DeviceRating(
+        model="nfet_03v3",
+        kind="nmos",
+        summary="3.3 V thin-oxide LV NMOS: |Vds|, |Vgs|, |Vgd|, |Vdb| <= 3.63 V; Vdb_fwd (Vb - Vd) <= 0 V",
+        voltage_max_v=3.63,
+        vdb_fwd_max_v=0.0,
+        breakdown_note=(
+            "Reference breakdowns (not operating limits): "
+            "BVDSS >= 7 V, BVDSF >= 6.5 V, |BVox| >= 7 V, N+/P- junction >= 7 V."
+        ),
+        sources=(
+            RatingSource(
+                document="GF180MCU Design Manual (drm_14_1.rst)",
+                section="14.1.2 Power Supply Voltage Limits & 14.1.4.1 Hot Carrier Induced FET Degradation",
+                statement="3.3 V nominal LV supply with 10 % overshoot tolerance (Vddmax = 1.1 * 3.3 V = 3.63 V); FET drain-source voltage must stay within Vddmax.",
+                url=f"{_DOCS_BASE}/physical_verification/design_manual/drm_14_1.html",
+            ),
+            RatingSource(
+                document="GF180MCU Design Manual (drm_14_1.rst)",
+                section="14.1.4.2 Voltage Limits Due to Gate Oxide Breakdown",
+                statement="Maximum absolute DC voltage allowed between the gate and any other FET node (gate-node voltage) is 3.63 V for thin oxide.",
+                url=f"{_DOCS_BASE}/physical_verification/design_manual/drm_14_1.html",
+            ),
+            RatingSource(
+                document="GF180MCU Design Manual (drm_14_3.rst, drm_14_3_3.rst)",
+                section="14.3 & 14.3.3 Latch-up Rules and Guidelines",
+                statement="Core source/drain diffusions must not be forward biased under circuit operation without Latchup_MK and I/O latch-up rules (Vb - Vd <= 0 V for NMOS).",
+                url=f"{_DOCS_BASE}/physical_verification/design_manual/drm_14_3.html",
+            ),
+            RatingSource(
+                document="GF180MCU Electrical Parameters Specification (elec_specs_1.rst, 5_4.rst, 5_5.rst)",
+                section="1.0 Low Voltage Devices (3.3V), 5.4 Oxide Breakdown, 5.5 Junction Breakdown",
+                statement="Ioff characterized at |Vds| = 3.63 V; min breakdowns BVDSS = 7 V, BVDSF = 6.5 V, |BVox| = 7 V, N+/P- = 7 V.",
+                url=f"{_DOCS_BASE}/analog/spice/elec_specs/elec_specs_1.html",
+            ),
+        ),
+    ),
+    "pfet_03v3": DeviceRating(
+        model="pfet_03v3",
+        kind="pmos",
+        summary="3.3 V thin-oxide LV PMOS: |Vds|, |Vgs|, |Vgd|, |Vdb| <= 3.63 V; Vdb_fwd (Vd - Vb) <= 0 V",
+        voltage_max_v=3.63,
+        vdb_fwd_max_v=0.0,
+        breakdown_note=(
+            "Reference breakdowns (not operating limits): "
+            "|BVDSS| >= 6.5 V, |BVDSF| >= 6.5 V, BVox >= 7 V, |P+/N- junction| >= 6.5 V."
+        ),
+        sources=(
+            RatingSource(
+                document="GF180MCU Design Manual (drm_14_1.rst)",
+                section="14.1.2 Power Supply Voltage Limits & 14.1.4.1 Hot Carrier Induced FET Degradation",
+                statement="3.3 V nominal LV supply with 10 % overshoot tolerance (Vddmax = 1.1 * 3.3 V = 3.63 V); FET drain-source voltage must stay within Vddmax.",
+                url=f"{_DOCS_BASE}/physical_verification/design_manual/drm_14_1.html",
+            ),
+            RatingSource(
+                document="GF180MCU Design Manual (drm_14_1.rst)",
+                section="14.1.4.2 Voltage Limits Due to Gate Oxide Breakdown",
+                statement="Maximum absolute DC voltage allowed between the gate and any other FET node (gate-node voltage) is 3.63 V for thin oxide.",
+                url=f"{_DOCS_BASE}/physical_verification/design_manual/drm_14_1.html",
+            ),
+            RatingSource(
+                document="GF180MCU Design Manual (drm_14_3.rst, drm_14_3_3.rst)",
+                section="14.3 & 14.3.3 Latch-up Rules and Guidelines",
+                statement="Core source/drain diffusions must not be forward biased under circuit operation without Latchup_MK and I/O latch-up rules (Vd - Vb <= 0 V for PMOS).",
+                url=f"{_DOCS_BASE}/physical_verification/design_manual/drm_14_3.html",
+            ),
+            RatingSource(
+                document="GF180MCU Electrical Parameters Specification (elec_specs_1.rst, 5_4.rst, 5_5.rst)",
+                section="1.0 Low Voltage Devices (3.3V), 5.4 Oxide Breakdown, 5.5 Junction Breakdown",
+                statement="Ioff characterized at |Vds| = 3.63 V; min breakdowns |BVDSS| = 6.5 V, |BVDSF| = 6.5 V, BVox = 7 V, |P+/N-| = 6.5 V.",
+                url=f"{_DOCS_BASE}/analog/spice/elec_specs/elec_specs_1.html",
+            ),
+        ),
+    ),
+    "ppolyf_u_1k": DeviceRating(
+        model="ppolyf_u_1k",
+        kind="resistor",
+        summary="1 kOhm/sq high-Rs P+ poly resistor (3.3 V area): |Vres|, |Vsub| <= 3.63 V; |Ires|/W <= 1.0 mA/um",
+        voltage_max_v=3.63,
+        vdb_fwd_max_v=None,
+        current_max_ma_per_um=1.0,
+        breakdown_note=(
+            "Electrical Parameters Spec 6.1A gives Rsheet (800-1200 ohm/sq), TCR1 and VCR1 "
+            "and states no standalone voltage breakdown beyond the 3.3 V area voltage limit (3.63 V) "
+            "and Rule HRES.11 current density (1 mA/um)."
+        ),
+        sources=(
+            RatingSource(
+                document="GF180MCU Model Reference Guide (LV_1_4_4.rst, LV_4.rst) & sm141064.ngspice",
+                section="1.4.4 & 4.0 Resistor Models (line 75 of sm141064.ngspice)",
+                statement="ppolyf_u_1k is a 3-terminal 1k high-Rs P+ poly resistor on field oxide in the 3.3 V area; bounded by 3.3 V area Vddmax = 3.63 V (DRM 14.1.2).",
+                url=f"{_DOCS_BASE}/analog/model_parameters/LV/LV_4.html",
+            ),
+            RatingSource(
+                document="GF180MCU Design Manual (drm_10_03.rst)",
+                section="10.3 HRES Poly Resistor (PHRES), Rule HRES.11*",
+                statement="Maximum current density of Poly2 resistor is 1 mA/um of drawn width (1.0 mA for W = 1 um).",
+                url=f"{_DOCS_BASE}/physical_verification/design_manual/drm_10_03.html",
+            ),
+            RatingSource(
+                document="GF180MCU Electrical Parameters Specification (elec_specs_6_1.rst)",
+                section="6.1A 1000 ohm/sq High Poly Resistor",
+                statement="Sheet resistance 800/1000/1200 ohm/sq, TCR1 -1000 ppm/K, VCR1 -200 ppm/V (no separate voltage breakdown listed).",
+                url=f"{_DOCS_BASE}/analog/spice/elec_specs/elec_specs_6_1.html",
+            ),
+        ),
+    ),
+}
+
+
+class StressManifestError(ValueError):
+    """The ``stress`` block, or the transient analysis it monitors, is malformed."""
+
+
+def _node_expr(node: str) -> str:
+    """ngspice voltage expression for one node (``"0"`` -> ``""``)."""
+    return "" if node == "0" else f"v({node})"
+
+
+def _abs_diff_max(a: str, b: str) -> str:
+    """Whole-transient ``max_t |v(a) - v(b)|``, simplifying ground and identical nodes."""
+    if a == b:
+        return "0"
+    if b == "0":
+        return f"vecmax(abs(v({a})))"
+    if a == "0":
+        return f"vecmax(abs(v({b})))"
+    return f"vecmax(abs(v({a}) - v({b})))"
+
+
+def _signed_diff_max(a: str, b: str) -> str:
+    """Whole-transient ``max_t (v(a) - v(b))``, simplifying ground and identical nodes."""
+    if a == b:
+        return "0"
+    if b == "0":
+        return f"vecmax(v({a}))"
+    if a == "0":
+        return f"vecmax(-v({b}))"
+    return f"vecmax(v({a}) - v({b}))"
+
+
+@dataclass(frozen=True)
+class StressDevice:
+    """One monitored device in a device-stress bench."""
+
+    name: str
+    model: str
+    role: str
+    terminals: tuple[str, ...]
+    width_um: float | None = None
+    current_vector: str = ""
+
+    @property
+    def rating(self) -> DeviceRating:
+        return PDK_RATINGS[self.model]
+
+    def measurements(self) -> dict[str, str]:
+        """Whole-transient stress measurements for this device."""
+        rating = self.rating
+        if rating.kind in ("nmos", "pmos"):
+            d, g, s, b = self.terminals
+            fwd = _signed_diff_max(b, d) if rating.kind == "nmos" else _signed_diff_max(d, b)
+            return {
+                f"{self.name}_vds": _abs_diff_max(d, s),
+                f"{self.name}_vgs": _abs_diff_max(g, s),
+                f"{self.name}_vgd": _abs_diff_max(g, d),
+                f"{self.name}_vdb": _abs_diff_max(d, b),
+                f"{self.name}_vdb_fwd": fwd,
+            }
+        # Resistor (3-terminal: n1, n2, sub)
+        n1, n2, sub = self.terminals
+        e1 = _abs_diff_max(n1, sub)
+        e2 = _abs_diff_max(n2, sub)
+        if e1 == "0" and e2 == "0":
+            vsub = "0"
+        elif e1 == "0":
+            vsub = e2
+        elif e2 == "0":
+            vsub = e1
+        else:
+            vsub = f"max({e1}, {e2})"
+        out = {
+            f"{self.name}_vres": _abs_diff_max(n1, n2),
+            f"{self.name}_vsub": vsub,
+        }
+        if self.current_vector:
+            out[f"{self.name}_ires"] = f"vecmax(abs({self.current_vector}))"
+        return out
+
+    def checks(self) -> dict[str, dict]:
+        """PDK rating checks for every generated measurement of this device."""
+        rating = self.rating
+        vmax = rating.voltage_max_v
+        if rating.kind in ("nmos", "pmos"):
+            assert rating.vdb_fwd_max_v is not None
+            return {
+                f"{self.name}_vds": {
+                    "max": vmax,
+                    "description": f"{self.name} ({self.model}) |Vds| <= {vmax} V (DRM 14.1.2 / 14.1.4.1)",
+                },
+                f"{self.name}_vgs": {
+                    "max": vmax,
+                    "description": f"{self.name} ({self.model}) |Vgs| <= {vmax} V (DRM 14.1.4.2)",
+                },
+                f"{self.name}_vgd": {
+                    "max": vmax,
+                    "description": f"{self.name} ({self.model}) |Vgd| <= {vmax} V (DRM 14.1.4.2)",
+                },
+                f"{self.name}_vdb": {
+                    "max": vmax,
+                    "description": f"{self.name} ({self.model}) |Vdb| <= {vmax} V (DRM 14.1.2)",
+                },
+                f"{self.name}_vdb_fwd": {
+                    "max": rating.vdb_fwd_max_v,
+                    "description": f"{self.name} ({self.model}) drain-bulk forward bias <= {rating.vdb_fwd_max_v} V (DRM 14.3 / 14.3.3)",
+                },
+            }
+        out: dict[str, dict] = {
+            f"{self.name}_vres": {
+                "max": vmax,
+                "description": f"{self.name} ({self.model}) |Vres| <= {vmax} V (3.3 V area, DRM 14.1.2)",
+            },
+            f"{self.name}_vsub": {
+                "max": vmax,
+                "description": f"{self.name} ({self.model}) |Vsub| <= {vmax} V (3.3 V area, DRM 14.1.2)",
+            },
+        }
+        if self.current_vector and self.width_um is not None:
+            assert rating.current_max_ma_per_um is not None
+            imax_a = rating.current_max_ma_per_um * self.width_um * 1e-3
+            out[f"{self.name}_ires"] = {
+                "max": imax_a,
+                "description": (
+                    f"{self.name} ({self.model}, W={self.width_um:g} um) |Ires| <= "
+                    f"{rating.current_max_ma_per_um * self.width_um:g} mA (DRM 10.3 HRES.11)"
+                ),
+            }
+        return out
+
+    def as_evidence_dict(self) -> dict:
+        """Compact descriptor persisted into the record for per-device rendering."""
+        d: dict = {
+            "name": self.name,
+            "model": self.model,
+            "kind": self.rating.kind,
+            "role": self.role,
+            "terminals": list(self.terminals),
+            "voltage_max_v": self.rating.voltage_max_v,
+        }
+        if self.rating.vdb_fwd_max_v is not None:
+            d["vdb_fwd_max_v"] = self.rating.vdb_fwd_max_v
+        if self.current_vector and self.width_um is not None and self.rating.current_max_ma_per_um is not None:
+            d["width_um"] = self.width_um
+            d["current_max_a"] = self.rating.current_max_ma_per_um * self.width_um * 1e-3
+        return d
+
+
+@dataclass(frozen=True)
+class StressSpec:
+    """Validated ``stress`` declaration together with the transient span."""
+
+    devices: tuple[StressDevice, ...]
+    tstop: float
+    tmax: float
+
+    def measurements(self) -> dict[str, str]:
+        out: dict[str, str] = {}
+        for dev in self.devices:
+            out.update(dev.measurements())
+        return out
+
+    def checks(self) -> dict[str, dict]:
+        out: dict[str, dict] = {}
+        for dev in self.devices:
+            out.update(dev.checks())
+        return out
+
+    def evidence_fields(self) -> dict[str, object]:
+        models = sorted({dev.model for dev in self.devices})
+        return {
+            "stress_window": f"0 to {human_time(self.tstop)} (whole transient, start-up and kick included)",
+            "stress_max_timestep": f"{human_time(self.tmax)} (tran tmax)",
+            "stress_device_count": len(self.devices),
+            "stress_ratings_source": (
+                "GF180MCU Design Manual 14.1.2/14.1.4.1/14.1.4.2/14.3/10.3 (HRES.11), "
+                "Electrical Parameters Spec 1.0/5.4/5.5/6.1A, LV Model Reference Guide 1.4.4/4.0 "
+                f"(models: {', '.join(models)})"
+            ),
+            "stress_devices": [dev.as_evidence_dict() for dev in self.devices],
+        }
+
+
+def _has_savecurrents(options) -> bool:
+    if not isinstance(options, (list, tuple)):
+        return False
+    return any(
+        isinstance(opt, str) and "savecurrents" in opt.lower().split()
+        for opt in options
+    )
+
+
+def parse_stress(manifest: dict, path: Path) -> StressSpec:
+    """Validate the manifest's ``stress`` block against its ``analyses`` and ``options``."""
+    raw = manifest.get(MANIFEST_KEY)
+    if not isinstance(raw, dict):
+        raise StressManifestError(
+            f"{path}: '{MANIFEST_KEY}' must be a JSON object, got {type(raw).__name__}"
+        )
+    unknown = sorted(set(raw) - {"devices"})
+    if unknown:
+        raise StressManifestError(
+            f"{path}: unknown key(s) in '{MANIFEST_KEY}': {', '.join(unknown)}; known: devices"
+        )
+    raw_devices = raw.get("devices")
+    if not isinstance(raw_devices, list) or not raw_devices:
+        raise StressManifestError(
+            f"{path}: '{MANIFEST_KEY}.devices' must be a non-empty JSON array"
+        )
+
+    has_sc = _has_savecurrents(manifest.get("options") or ())
+    devices: list[StressDevice] = []
+    seen_names: set[str] = set()
+    allowed_dev_keys = {"name", "model", "role", "terminals", "width_um", "current_vector"}
+    for idx, entry in enumerate(raw_devices):
+        where = f"'{MANIFEST_KEY}.devices[{idx}]'"
+        if not isinstance(entry, dict):
+            raise StressManifestError(f"{path}: {where} must be a JSON object")
+        bad_keys = sorted(set(entry) - allowed_dev_keys)
+        if bad_keys:
+            raise StressManifestError(
+                f"{path}: {where} has unknown key(s): {', '.join(bad_keys)}"
+            )
+        name = entry.get("name")
+        if not isinstance(name, str) or not _OUTPUT_RE.match(name):
+            raise StressManifestError(
+                f"{path}: {where}.name must be lower-case alphanumeric or underscore "
+                f"starting with a letter, got {name!r}"
+            )
+        if name in seen_names:
+            raise StressManifestError(
+                f"{path}: '{MANIFEST_KEY}.devices' names device {name!r} twice (duplicate)"
+            )
+        seen_names.add(name)
+
+        model = entry.get("model")
+        if not isinstance(model, str) or model not in PDK_RATINGS:
+            raise StressManifestError(
+                f"{path}: {where}.model must be one of {', '.join(sorted(PDK_RATINGS))}, "
+                f"got {model!r}"
+            )
+        rating = PDK_RATINGS[model]
+
+        role = entry.get("role")
+        if not isinstance(role, str) or not role.strip():
+            raise StressManifestError(f"{path}: {where}.role must be a non-blank string")
+
+        expected_n = 4 if rating.kind in ("nmos", "pmos") else 3
+        terminals = entry.get("terminals")
+        if (
+            not isinstance(terminals, list)
+            or len(terminals) != expected_n
+            or not all(isinstance(t, str) and _NODE_RE.match(t) for t in terminals)
+        ):
+            raise StressManifestError(
+                f"{path}: {where}.terminals for {model} must be {expected_n} ngspice node names "
+                f"({'[d, g, s, b]' if expected_n == 4 else '[n1, n2, sub]'}), got {terminals!r}"
+            )
+
+        width_um = entry.get("width_um")
+        if width_um is not None:
+            if isinstance(width_um, bool) or not isinstance(width_um, (int, float)) or not math.isfinite(width_um) or width_um <= 0:
+                raise StressManifestError(
+                    f"{path}: {where}.width_um must be a finite positive number, got {width_um!r}"
+                )
+            width_um = float(width_um)
+
+        current_vector = entry.get("current_vector", "")
+        if current_vector != "":
+            if not isinstance(current_vector, str) or not current_vector.strip():
+                raise StressManifestError(
+                    f"{path}: {where}.current_vector must be a non-blank string, got {current_vector!r}"
+                )
+            if rating.kind != "resistor":
+                raise StressManifestError(
+                    f"{path}: {where}.current_vector is only supported on resistor models"
+                )
+            if width_um is None:
+                raise StressManifestError(
+                    f"{path}: {where} declares 'current_vector' without 'width_um' "
+                    "(needed to compute the HRES.11 current limit)"
+                )
+            if not has_sc:
+                raise StressManifestError(
+                    f"{path}: {where} declares 'current_vector' but 'options' does not "
+                    "include 'savecurrents'"
+                )
+
+        devices.append(
+            StressDevice(
+                name=name,
+                model=model,
+                role=role.strip(),
+                terminals=tuple(terminals),
+                width_um=width_um,
+                current_vector=current_vector.strip(),
+            )
+        )
+
+    tran_lines = _tran_lines(manifest.get("analyses") or ())
+    if len(tran_lines) != 1:
+        raise StressManifestError(
+            f"{path}: a device-stress bench needs exactly one four-operand 'tran' line "
+            f"in 'analyses', found {len(tran_lines)}"
+        )
+    try:
+        tran = parse_tran(tran_lines[0][1], path)
+    except ValueError as exc:
+        raise StressManifestError(str(exc)) from exc
+    if tran.tstart != 0.0:
+        raise StressManifestError(
+            f"{path}: a device-stress bench must monitor from tstart = 0 so start-up "
+            f"and the kick pulse are included; got tstart = {tran.tstart:g} s"
+        )
+    return StressSpec(tuple(devices), tran.tstop, tran.tmax)
+
+
+def _merge_no_clash(manifest: dict, key: str, generated: dict, path: Path) -> None:
+    declared = manifest.get(key)
+    if declared is None:
+        declared = {}
+    if not isinstance(declared, dict):
+        return  # core validation reports the bad shape
+    clash = sorted(set(declared) & set(generated))
+    if clash:
+        raise StressManifestError(
+            f"{path}: '{key}' redefines generated stress entr(y/ies) {', '.join(clash)}; "
+            "they are derived from the 'stress' block and PDK ratings"
+        )
+    manifest[key] = {**declared, **generated}
+
+
+def derive(manifest: dict, path: Path) -> None:
+    """The core's ``derive`` hook for a device-stress bench: add whole-transient
+    per-device measurements, PDK rating checks, and evidence fields."""
+    if MANIFEST_KEY not in manifest:
+        return
+    spec = parse_stress(manifest, path)
+    _merge_no_clash(manifest, "measure", spec.measurements(), path)
+    _merge_no_clash(manifest, "checks", spec.checks(), path)
+    evidence = manifest.get("evidence")
+    evidence = {} if evidence is None else evidence
+    if isinstance(evidence, dict):
+        fields = spec.evidence_fields()
+        clash = sorted(set(evidence) & set(fields))
+        if clash:
+            raise StressManifestError(
+                f"{path}: 'evidence' restates generated stress field(s) {', '.join(clash)}"
+            )
+        manifest["evidence"] = {**evidence, **fields}

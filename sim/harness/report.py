@@ -51,6 +51,7 @@ from .corners import (
 from .evidence import BaseExtensions
 from .pdk import Pdk
 from .runner import PointResult
+from .stress import PDK_RATINGS
 from .testbench import AXES, Testbench
 
 #: Subdirectories of ``sim/<experiment-slug>/`` this module writes into.
@@ -868,6 +869,180 @@ def _corner_matrix_lines(record: dict) -> list[str]:
     return lines
 
 
+def _stress_devices(record: dict) -> list[dict]:
+    return list((record.get("evidence") or {}).get("stress_devices") or [])
+
+
+def _stress_measurement_names(devices: list[dict]) -> set[str]:
+    names: set[str] = set()
+    for dev in devices:
+        prefix = dev["name"]
+        if dev["kind"] in ("nmos", "pmos"):
+            names.update(
+                f"{prefix}_{suffix}" for suffix in ("vds", "vgs", "vgd", "vdb", "vdb_fwd")
+            )
+        else:
+            names.update((f"{prefix}_vres", f"{prefix}_vsub"))
+            if "current_max_a" in dev:
+                names.add(f"{prefix}_ires")
+    return names
+
+
+def _stress_ratings_lines(devices: list[dict]) -> list[str]:
+    """Authoritative PDK device ratings and document sources for monitored models."""
+    models = sorted({dev["model"] for dev in devices})
+    lines = ["", "## Device ratings and PDK sources", ""]
+    lines += [
+        "| Device model | Operating rating | Reference breakdowns / notes |",
+        "|---|---|---|",
+    ]
+    for model in models:
+        rating = PDK_RATINGS.get(model)
+        if rating is None:
+            continue
+        lines.append(f"| `{model}` | {rating.summary} | {rating.breakdown_note} |")
+    lines += ["", "Sources:", ""]
+    seen_urls: set[tuple[str, str]] = set()
+    for model in models:
+        rating = PDK_RATINGS.get(model)
+        if rating is None:
+            continue
+        for src in rating.sources:
+            key = (src.document, src.section)
+            if key in seen_urls:
+                continue
+            seen_urls.add(key)
+            lines.append(
+                f"- **{src.document}**, §{src.section} ({src.url}): {src.statement}"
+            )
+    return lines
+
+
+def _stress_per_device_lines(record: dict, devices: list[dict]) -> list[str]:
+    """Per-device worst-case table across the record's completed points."""
+    ok_points = [p for p in record.get("points", []) if p.get("status") == "ok"]
+    mos_devs = [d for d in devices if d["kind"] in ("nmos", "pmos")]
+    res_devs = [d for d in devices if d["kind"] == "resistor"]
+    lines = ["", "## Per-device worst-case stress"]
+
+    def _worst(metric: str) -> tuple[float | None, str]:
+        best_val: float | None = None
+        best_at = ""
+        for p in ok_points:
+            m = p.get("measurements") or {}
+            if metric not in m:
+                continue
+            val = m[metric]
+            if best_val is None or val > best_val:
+                best_val = val
+                best_at = p["corner_id"]
+        return best_val, best_at
+
+    if mos_devs:
+        lines += [
+            "",
+            "### MOSFETs (`nfet_03v3`, `pfet_03v3`)",
+            "",
+            "| Device | Model | Role | Worst \\|Vds\\| (V) | Worst \\|Vgs\\| (V) | "
+            "Worst \\|Vgd\\| (V) | Worst \\|Vdb\\| (V) | Worst Vdb_fwd (V) | Rating (V) | "
+            "V Margin (V) | Worst at | Verdict |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|",
+        ]
+        for dev in mos_devs:
+            name = dev["name"]
+            vmax = dev["voltage_max_v"]
+            fwd_max = dev.get("vdb_fwd_max_v", 0.0)
+            vds, at_ds = _worst(f"{name}_vds")
+            vgs, at_gs = _worst(f"{name}_vgs")
+            vgd, at_gd = _worst(f"{name}_vgd")
+            vdb, at_db = _worst(f"{name}_vdb")
+            fwd, at_fwd = _worst(f"{name}_vdb_fwd")
+            v_entries = [(v, at) for v, at in ((vds, at_ds), (vgs, at_gs), (vgd, at_gd), (vdb, at_db)) if v is not None]
+            if not v_entries:
+                lines.append(
+                    f"| `{name}` | `{dev['model']}` | {dev['role']} | n/a | n/a | n/a | n/a | n/a | "
+                    f"<= {vmax:g} | n/a | n/a | ERROR |"
+                )
+                continue
+            peak_v, peak_at = max(v_entries, key=lambda x: x[0])
+            margin = vmax - peak_v
+            failed_v = peak_v > vmax
+            failed_fwd = fwd is not None and fwd > fwd_max
+            if failed_v and failed_fwd:
+                verdict = "FAIL (V, fwd)"
+            elif failed_v:
+                verdict = "FAIL (V)"
+            elif failed_fwd:
+                verdict = "FAIL (fwd)"
+                peak_at = at_fwd
+            else:
+                verdict = "PASS"
+            lines.append(
+                f"| `{name}` | `{dev['model']}` | {dev['role']} "
+                f"| {_fmt(vds)} | {_fmt(vgs)} | {_fmt(vgd)} | {_fmt(vdb)} | {_fmt(fwd)} "
+                f"| <= {vmax:g} | {margin:.4f} | `{peak_at}` | {verdict} |"
+            )
+
+    if res_devs:
+        has_i = any("current_max_a" in d for d in res_devs)
+        lines += ["", "### Resistors (`ppolyf_u_1k`)", ""]
+        if has_i:
+            lines += [
+                "| Device | Model | Role | Worst \\|Vres\\| (V) | Worst \\|Vsub\\| (V) | "
+                "Worst \\|Ires\\| (mA) | V Rating (V) | V Margin (V) | I Rating (mA) | Worst at | Verdict |",
+                "|---|---|---|---|---|---|---|---|---|---|---|",
+            ]
+        else:
+            lines += [
+                "| Device | Model | Role | Worst \\|Vres\\| (V) | Worst \\|Vsub\\| (V) | "
+                "V Rating (V) | V Margin (V) | Worst at | Verdict |",
+                "|---|---|---|---|---|---|---|---|---|",
+            ]
+        for dev in res_devs:
+            name = dev["name"]
+            vmax = dev["voltage_max_v"]
+            vres, at_r = _worst(f"{name}_vres")
+            vsub, at_s = _worst(f"{name}_vsub")
+            ires, at_i = _worst(f"{name}_ires") if "current_max_a" in dev else (None, "")
+            v_entries = [(v, at) for v, at in ((vres, at_r), (vsub, at_s)) if v is not None]
+            if not v_entries:
+                extra = " | n/a | n/a" if has_i else ""
+                lines.append(
+                    f"| `{name}` | `{dev['model']}` | {dev['role']} | n/a | n/a{extra} | "
+                    f"<= {vmax:g} | n/a | n/a | ERROR |"
+                )
+                continue
+            peak_v, peak_at = max(v_entries, key=lambda x: x[0])
+            v_margin = vmax - peak_v
+            failed_v = peak_v > vmax
+            imax_a = dev.get("current_max_a")
+            failed_i = imax_a is not None and ires is not None and ires > imax_a
+            if failed_v and failed_i:
+                verdict = "FAIL (V, I)"
+            elif failed_v:
+                verdict = "FAIL (V)"
+            elif failed_i:
+                verdict = "FAIL (I)"
+                peak_at = at_i
+            else:
+                verdict = "PASS"
+            if has_i:
+                ires_ma = f"{ires * 1e3:.4f}" if ires is not None else "n/a"
+                imax_ma = f"<= {imax_a * 1e3:g}" if imax_a is not None else "n/a"
+                lines.append(
+                    f"| `{name}` | `{dev['model']}` | {dev['role']} "
+                    f"| {_fmt(vres)} | {_fmt(vsub)} | {ires_ma} "
+                    f"| <= {vmax:g} | {v_margin:.4f} | {imax_ma} | `{peak_at}` | {verdict} |"
+                )
+            else:
+                lines.append(
+                    f"| `{name}` | `{dev['model']}` | {dev['role']} "
+                    f"| {_fmt(vres)} | {_fmt(vsub)} "
+                    f"| <= {vmax:g} | {v_margin:.4f} | `{peak_at}` | {verdict} |"
+                )
+    return lines
+
+
 def _input_provenance_lines(record: dict) -> list[str]:
     """The "Input provenance" block: what was simulated and how it was
     measured -- every netlist with its sha256, the analysis and measurement
@@ -894,8 +1069,17 @@ def _input_provenance_lines(record: dict) -> list[str]:
         lines.append("- **Analysis and measurement commands**:")
         lines += [f"  - `{command}`" for command in tbp["analyses"]]
     if record.get("measure"):
+        stress_devs = _stress_devices(record)
+        stress_names = _stress_measurement_names(stress_devs)
+        non_stress = [(k, v) for k, v in record["measure"].items() if k not in stress_names]
         lines.append("- **Measurements**:")
-        lines += [f"  - `{name} = {expr}`" for name, expr in record["measure"].items()]
+        lines += [f"  - `{name} = {expr}`" for name, expr in non_stress]
+        if stress_devs:
+            n_stress = len(record["measure"]) - len(non_stress)
+            lines.append(
+                f"  - plus {n_stress} whole-transient per-device stress measurements "
+                f"over {len(stress_devs)} monitored devices (derived from `stress.devices`)"
+            )
     params = tbp.get("params") or {}
     if params:
         lines.append("- **Operating conditions** (deck parameters): "
@@ -925,13 +1109,55 @@ def _corner_table_lines(record: dict) -> list[str]:
     """Every point as a row: its corner, the model section of each device
     family, temperature, supply, each measurement, and its verdict. This is
     ``gf180-ldo``'s corner table, with one column per device family so a
-    MOS x resistor run can be read axis by axis."""
-    names = list(record["measure"])
+    MOS x resistor run can be read axis by axis.
+
+    For a device-stress record, per-device stress measurements are rolled up
+    into worst-across-devices columns here and broken out in full by
+    :func:`_stress_per_device_lines` immediately below."""
+    stress_devs = _stress_devices(record)
     families = _family_sections(record["grid"]["corners"])
     failures_at: dict[str, list[str]] = {}
     for failure in record["checks"]["failures"]:
         failures_at.setdefault(failure["at"], []).append(describe_failure(failure))
-    header = ["corner-id", *families, "temp (C)", "supply (V)", *names, "verdict"]
+
+    if not stress_devs:
+        names = list(record["measure"])
+        header = ["corner-id", *families, "temp (C)", "supply (V)", *names, "verdict"]
+        lines = ["", "  | " + " | ".join(header) + " |",
+                 "  |" + "---|" * len(header)]
+        for point in record.get("points", []):
+            sections = point.get("corner_sections") or []
+            cells = [f"`{point['corner_id']}`"]
+            cells += [sections[list(families).index(family)] if len(sections) > list(families).index(family) else ""
+                      for family in families]
+            cells += [f"{point['temp_c']:g}", f"{point['vdd']:.2f}"]
+            measured = point.get("measurements") or {}
+            cells += [_fmt(measured[name]) if name in measured else "" for name in names]
+            cells.append(_point_verdict(point, failures_at))
+            lines.append("  | " + " | ".join(cells) + " |")
+        return lines
+
+    stress_names = _stress_measurement_names(stress_devs)
+    non_stress = [k for k in record["measure"] if k not in stress_names]
+    mos_names = [d["name"] for d in stress_devs if d["kind"] in ("nmos", "pmos")]
+    res_names = [d["name"] for d in stress_devs if d["kind"] == "resistor"]
+    res_i_names = [d["name"] for d in stress_devs if d["kind"] == "resistor" and "current_max_a" in d]
+
+    rollups: list[tuple[str, list[str], float]] = []
+    if mos_names:
+        rollups += [
+            ("max \\|Vds\\| (V)", [f"{n}_vds" for n in mos_names], 1.0),
+            ("max \\|Vgs\\| (V)", [f"{n}_vgs" for n in mos_names], 1.0),
+            ("max \\|Vgd\\| (V)", [f"{n}_vgd" for n in mos_names], 1.0),
+            ("max \\|Vdb\\| (V)", [f"{n}_vdb" for n in mos_names], 1.0),
+            ("max Vdb_fwd (V)", [f"{n}_vdb_fwd" for n in mos_names], 1.0),
+        ]
+    if res_names:
+        rollups.append(("max \\|Vres\\| (V)", [f"{n}_vres" for n in res_names], 1.0))
+    if res_i_names:
+        rollups.append(("max \\|Ires\\| (mA)", [f"{n}_ires" for n in res_i_names], 1e3))
+
+    header = ["corner-id", *families, "temp (C)", "supply (V)", *non_stress, *(label for label, _, _ in rollups), "verdict"]
     lines = ["", "  | " + " | ".join(header) + " |",
              "  |" + "---|" * len(header)]
     for point in record.get("points", []):
@@ -941,7 +1167,10 @@ def _corner_table_lines(record: dict) -> list[str]:
                   for family in families]
         cells += [f"{point['temp_c']:g}", f"{point['vdd']:.2f}"]
         measured = point.get("measurements") or {}
-        cells += [_fmt(measured[name]) if name in measured else "" for name in names]
+        cells += [_fmt(measured[name]) if name in measured else "" for name in non_stress]
+        for _, keys, scale in rollups:
+            vals = [measured[k] * scale for k in keys if k in measured]
+            cells.append(_fmt(max(vals)) if vals else "")
         cells.append(_point_verdict(point, failures_at))
         lines.append("  | " + " | ".join(cells) + " |")
     return lines
@@ -950,10 +1179,19 @@ def _corner_table_lines(record: dict) -> list[str]:
 def _summary_lines(record: dict) -> list[str]:
     """The "Summary" table: each measurement's min, max, mean and spread
     across the completed points, beside the limits it was checked against."""
+    stress_devs = _stress_devices(record)
+    stress_names = _stress_measurement_names(stress_devs)
+    items = [
+        (name, stats)
+        for name, stats in record["summary"].items()
+        if not stress_devs or name not in stress_names
+    ]
+    if stress_devs and not items:
+        return []
     lines = ["", "## Summary", ""]
     lines += ["| measurement | min | max | mean | spread % | limits |",
               "|---|---|---|---|---|---|"]
-    for name, stats in record["summary"].items():
+    for name, stats in items:
         limits = _limits_text((record["checks"].get("spec") or {}).get(name, {}))
         if not stats.get("n", 0):
             lines.append(f"| `{name}` | no successful measurements | | | | {limits} |")
@@ -997,6 +1235,10 @@ def render_markdown(record: dict) -> str:
 
     lines += ["", "## Evidence"]
     lines += record.get("_evidence_lines", []) or ["- (no extension fields)"]
+
+    stress_devs = _stress_devices(record)
+    if stress_devs:
+        lines += _stress_ratings_lines(stress_devs)
 
     lines += ["", "## Result"]
     # The overall verdict follows the record's own status (build_record), never
@@ -1059,6 +1301,8 @@ def render_markdown(record: dict) -> str:
             lines.append(f"- {describe_failure(failure)}")
 
     lines += _corner_table_lines(record)
+    if stress_devs:
+        lines += _stress_per_device_lines(record, stress_devs)
 
     if record.get("evidence_dir"):
         lines += [
