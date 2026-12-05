@@ -31,10 +31,11 @@ I0 0 tail_bias 'tail_current'
 XM2 takeoff_tail_bias takeoff_tail_bias 0 0 nfet_03v3 L='vco_takeoff_tail_l' W='vco_fwd_w * (1 + vco_pf_ratio) * vco_tail_ratio * vco_takeoff_ratio' nf='vco_takeoff_tail_fingers' ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
 I1 0 takeoff_tail_bias 'tail_current * vco_takeoff_ratio * vco_takeoff_tail_adjust'
 
-* The start-up kick: 5 uA for 80 ps, at 1 ns, from stage 1's loop-tail node to
-* its take-off-tail node. (Upstream I2, between x1's net1 and net2, which are
-* inside the exported ring.) Whether the ring starts without it is issue #10.
-I2 xvco.x1.net1 xvco.x1.net2 PULSE(0 5u 1n 20p 20p 80p 0 1)
+* The start-up kick: 5 uA for 80 ps, at 1 ns, across stage 2's differential
+* outputs. (Upstream I2, between its top-level wires net1 and net2: x2's
+* out_n and out_p, which are x1's inputs.) Whether the ring starts without it
+* is issue #10.
+I2 xvco.stage2_out_n xvco.stage2_out_p PULSE(0 5u 1n 20p 20p 80p 0 1)
 
 * The upstream's four 1 G resistors from the loop nodes to ground (R1 to
 * x1.out_p, R2 to x1.out_n, R3 to x2.out_p, R4 to x2.out_n). At about 2.4 V

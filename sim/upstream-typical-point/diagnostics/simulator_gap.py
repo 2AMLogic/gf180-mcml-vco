@@ -29,9 +29,9 @@ finger (``nf`` = 1, 2, 4, 8, 16):
 ``startup``
     The differential output's amplitude in each 10 ns of a 100 ns run at the
     lowest tail currents of the sweep, and the frequency averaged from 20 ns
-    (the upstream's window) and from 50 ns (this bench's). At 64 uA the
-    envelope is still growing at 20 ns, which is why the bench's window
-    opens at 50 ns.
+    (the upstream's window start) and from 50 ns. With the upstream's kick
+    the envelope is settled within the first 10 ns at every current, so the
+    upstream's window start is after start-up everywhere in the sweep.
 
 A diagnostic, not evidence of the block: nothing here writes a record. The
 results of each part, with the tool versions they were taken on, are in

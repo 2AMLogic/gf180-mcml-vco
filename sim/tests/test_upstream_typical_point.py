@@ -140,6 +140,37 @@ class LoadCodeTests(unittest.TestCase):
         self.assertEqual(sorted(int(e) for _, _, e in fingers), [0, 0, 1, 1, 2, 2, 3, 3, 4, 4])
         self.assertEqual(len({gate for _, gate, _ in drives}), 5)
 
+    def test_the_kick_and_the_resistors_sit_on_the_upstream_s_nodes(self):
+        """The upstream's I2 is between its two top-level loop wires, net1 and
+        net2 -- stage 2's outputs -- not inside a stage. The export renamed
+        them stage2_out_n and stage2_out_p; the fragment's kick must follow."""
+        raw = (REPO_ROOT / "design/tests/data/vco_core_tb.raw.spice").read_text()
+        self.assertRegex(raw, r"(?m)^x2 0 VDD net1 net2 \S+ \S+ ")  # x2: out_n = net1, out_p = net2
+        self.assertRegex(raw, r"(?m)^x1 0 VDD net4 net3 net1 net2 ")  # x1: out_n = net4, out_p = net3
+        self.assertIn("I2 net1 net2 PULSE(0 5u 1n 20p 20p 80p 0 1)", raw)
+        for resistor, node in (("R1", "net3"), ("R2", "net4"), ("R3", "net2"), ("R4", "net1")):
+            self.assertIn(f"{resistor} {node} 0 1G", raw)
+        fragment = FRAGMENT.read_text()
+        self.assertIn("I2 xvco.stage2_out_n xvco.stage2_out_p PULSE(0 5u 1n 20p 20p 80p 0 1)", fragment)
+        self.assertEqual(re.findall(r"(?m)^(R[1-4]) (\S+) 0 1G$", fragment), [
+            ("R1", "xvco.stage1_out_p"), ("R2", "xvco.stage1_out_n"),
+            ("R3", "xvco.stage2_out_p"), ("R4", "xvco.stage2_out_n")])
+        self.assertIn("V1 VDD 0 3.3", raw)
+        self.assertIn("vdd vdd 0 dc 'vdd_val'", fragment)
+
+    def test_every_device_of_the_ring_and_the_bias_mirrors_is_checked_for_stress(self):
+        """DR-008: every simulation checks every node. The stress block is the
+        device-stress bench's own list, so the two benches cannot drift."""
+        stress_bench = json.loads((SIM_DIR / "device-stress-pfet-fingers/testbench/tb.json").read_text())
+        manifest = json.loads((SIM_DIR / BENCH / "testbench/tb.json").read_text())
+        self.assertEqual(manifest["stress"], stress_bench["stress"])
+        tb = cli.load(BENCH)
+        self.assertEqual(tb.evidence.as_dict()["stress_device_count"], 46)
+        # 18 nfet_03v3 and 20 pfet_03v3 in the ring, plus the two bias mirrors
+        self.assertEqual(sum(1 for name in tb.measure if name.endswith("_vds")), 38)
+        self.assertTrue(all(spec for spec in tb.checks.values()))  # ratings are executable limits
+        self.assertEqual(oscillator.parse_tran(tb.analyses[0], Path("t")).tstart, 0)  # start-up kept
+
     def test_the_fragment_passes_every_bit_and_names_its_own_tail_current(self):
         fragment = FRAGMENT.read_text()
         instance = re.search(r"^XVCO (\S+ )+vco_core_ring_pfet_fingers(.*)$", fragment, re.M)
@@ -152,19 +183,19 @@ class LoadCodeTests(unittest.TestCase):
 
 
 class MeasurementTests(unittest.TestCase):
-    def test_the_window_starts_after_the_slowest_start_up_of_the_sweep(self):
+    def test_the_window_is_the_upstream_s_extended_to_hold_fifty_cycles(self):
         tb = cli.load(BENCH)
         manifest = json.loads((SIM_DIR / BENCH / "testbench" / "tb.json").read_text())
         osc = oscillator.parse_oscillator(
             {"analyses": tb.analyses[:1], "oscillator": manifest["oscillator"]}, Path("tb.json"))
         self.assertEqual(osc.cycles, 50)
-        self.assertAlmostEqual(osc.t_start, 50e-9)
-        self.assertAlmostEqual(osc.t_stop, 100e-9)
-        self.assertAlmostEqual(osc.tran.tstop, 100e-9)
+        self.assertAlmostEqual(osc.t_start, 20e-9)  # the upstream's TD=20n
+        self.assertAlmostEqual(osc.t_stop, 60e-9)
+        self.assertAlmostEqual(osc.tran.tstop, 60e-9)
         self.assertAlmostEqual(osc.tran.tmax, 4.166666666e-12)
         self.assertLessEqual(osc.tran.tmax, 1 / (80 * 3e9))  # 80 steps per cycle at 3 GHz
         self.assertEqual(tb.measure["loop_tail_1_current"], "h_win_loop_tail_1_current")
-        self.assertIn("meas tran h_win_loop_tail_1_current avg @m.xvco.x1.xm5.m0[id] from=50n to=100n",
+        self.assertIn("meas tran h_win_loop_tail_1_current avg @m.xvco.x1.xm5.m0[id] from=20n to=60n",
                       tb.analyses)
         self.assertIn("savecurrents", tb.options)  # without it @dev[id] is not a waveform
         self.assertTrue(tb.evidence.is_characterization)
