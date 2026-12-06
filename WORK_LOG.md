@@ -10,8 +10,16 @@ None yet.
 
 ## Entries
 
+### 2026-12-06
+
+- **PR #11**: Point the README at the real opening issues and drop the duplicate upstream licence file
+
 ### 2026-12-05
 
+- **PR #19**: feat(sim): reproduce the upstream typical-corner VCO point in ngspice over load code and tail current
+- **PR #17**: chore(ci): run the sim/tests suite in the netlist check
+- **Issue #16** (closed): CI does not run the sim/ harness test suite
+- **Issue #5** (closed): Reproduce the upstream typical-corner frequency point in ngspice
 - **PR #15**: feat(sim): add whole-transient device-stress benches and 3.63 V corner evidence
 - **PR #14**: docs(spec): propose the target spec with per-row decision records
 - **PR #13**: feat(sim): resistor-corner matrix and zero-crossing oscillator benches
