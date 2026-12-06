@@ -108,6 +108,60 @@ which step the manifest states. The two records are compared point by point
 by ``harness.cli compare`` (``report.compare_records``); a result that moves
 with the step is a result about the integrator, not the circuit.
 
+A MISSING OSCILLATION, RECORDED RATHER THAN FAILED (issue #10). The default
+is the failure semantics above: a point that does not oscillate is a failed
+point. A bench whose question is *whether* the circuit oscillates -- a
+start-up bench without the testbench's kick -- declares so, and a point
+with no sustained oscillation becomes a recorded outcome instead::
+
+    "oscillator": {
+      ...,
+      "sustained": {"min_amplitude": "1m"}
+    }
+
+With ``sustained`` declared, each output gains the measurement
+``<o>_sustained``, which is ``1`` when the differential output has at least
+``N + 1`` rising zero-crossings inside the measurement window *and* a
+differential amplitude there of at least ``min_amplitude`` (the spec's
+definition of a sustained oscillation, plus a floor that keeps numerical
+noise from reading as one), and ``0`` otherwise. ``<o>_freq``, ``<o>_t_first``
+and ``<o>_t_last`` then read ``-1`` at such a point -- a frequency the circuit
+did not produce is never a number -- while ``<o>_vdiff_amp`` keeps reporting
+what amplitude, if any, the window holds. The deck never fails a ``meas``
+for want of a crossing: the crossings are counted on a copy of the
+differential signal that is *padded* beyond the window, and the time of the
+``(N + 1)``-th crossing says whether it lies inside the window::
+
+    let h_<o>_sig  = v(p) - v(n)
+    let h_<o>_diff = h_<o>_sig + 1e-09 + 1000*(time >= <t_stop>)
+                     * sin(2*PI*(time - <t_stop>)/<pad_period> + PI)
+    meas tran h_<o>_span  trig h_<o>_diff val=0 rise=1     td=<t_start>
+                           targ h_<o>_diff val=0 rise=<N+1> td=<t_start>
+    meas tran h_<o>_first when h_<o>_diff=0 rise=1        td=<t_start>
+    meas tran h_<o>_last  when h_<o>_diff=0 rise=<N+1>    td=<t_start>
+    meas tran h_<o>_vhi   max  h_<o>_sig from=<t_start> to=<t_stop>
+    meas tran h_<o>_vlo   min  h_<o>_sig from=<t_start> to=<t_stop>
+    let h_<o>_amp = (h_<o>_vhi - h_<o>_vlo)/2
+    let h_<o>_sustained = (h_<o>_last <= <t_stop>)*(h_<o>_amp >= <floor>)
+
+The padding starts at ``<t_stop>`` with a half-period of negative half-wave
+(``+ PI``), so its first rising crossing of zero falls at
+``<t_stop> + <pad_period>/2``: every real crossing of the window is
+``<= <t_stop>`` and every artificial one is strictly after it. The padded
+copy also carries :data:`_REST_OFFSET_V` (1 nV): a differential output that
+rests at exactly zero -- two ideal branches, or a circuit solved to an
+exact tie -- would otherwise be a run of samples equal to the trigger level
+``val=0``, which ngspice's crossing search never leaves, and even the
+padding's crossings would go unfound (verified on ngspice-47). A nanovolt
+moves a real crossing by under an attosecond. The padding
+is three orders of magnitude larger than any voltage in the circuit, so the
+padding crossings are the sine's own to within 0.06 ps; it does not touch
+``h_<o>_sig``, so the amplitude and every window measurement read the real
+signal. The padding period is 24 maximum time steps, which puts at least
+twelve stored samples in each of its half-waves at whatever step the deck
+takes, and the ``tran`` line must run ``(N + 1)`` padding periods past
+``t_stop`` -- both checked when the manifest loads.
+
 The ``h_`` prefix is the harness's: a bench that names a node or vector
 ``h_*`` collides with these.
 """
@@ -150,9 +204,67 @@ _OUTPUT_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 #: The one analysis command an oscillator bench is measured on.
 _TRAN_COMMAND = "tran"
 
+#: Sustained mode (issue #10): the padding added to the differential signal
+#: beyond ``t_stop``, in volts -- three orders of magnitude above any voltage
+#: in this block's circuits, so the padding's zero crossings are the padding's
+#: own to within a fraction of a picosecond.
+_PAD_AMPLITUDE = 1000.0
+
+#: Sustained mode: the offset added to the padded copy of the differential
+#: signal, in volts, so that a signal resting at exactly zero is not a run
+#: of samples equal to the crossing level (see the module docstring).
+_REST_OFFSET_V = 1e-9
+
+#: Sustained mode: the padding period as a multiple of the deck's maximum
+#: time step. 24 puts at least twelve stored samples in each of its
+#: half-waves at the largest step the deck may take.
+_PAD_PERIOD_IN_STEPS = 24
+
+
+def _number(value: float) -> str:
+    """``value`` as a plain ngspice number for a control-block expression:
+    twelve significant digits and no scale suffix, so nothing in the
+    expression depends on how a suffix is read."""
+    return f"{value:.12g}"
+
+
+def _pad_period(tmax: float) -> float:
+    """Sustained mode: the period of the padding -- 24 maximum time steps,
+    rounded up to three significant digits (a 4.166666666 ps step gives a
+    100 ps period, never fewer than the 24 steps)."""
+    steps = _PAD_PERIOD_IN_STEPS * tmax
+    unit = 10.0 ** (math.floor(math.log10(steps)) - 2)
+    return math.ceil(steps / unit - 1e-9) * unit
+
+
+def human_volts(value: float) -> str:
+    """``value`` volts for a record: V, mV or uV, whichever gives a value of
+    at least one (``0.001`` -> ``"1 mV"``)."""
+    for unit, factor in (("V", 1.0), ("mV", 1e-3), ("uV", 1e-6)):
+        if abs(value) >= factor:
+            return f"{value / factor:.10g} {unit}"
+    return f"{value:.10g} V"
+
 
 class OscillatorManifestError(ValueError):
     """The ``oscillator`` block, or the deck it has to measure, is malformed."""
+
+
+def parse_scaled_number(text: str, where: str, path: Path, what: str) -> float:
+    """An ngspice number with an optional scale suffix, in SI units
+    (``"10n"`` -> ``1e-8``), or refuse.
+
+    Booleans, blanks, a bare suffix and a malformed number are refused with
+    the manifest, the field, ``what`` (the quantity's spelling, for the
+    message) and the offending text.
+    """
+    if isinstance(text, bool) or not isinstance(text, str) or not _TIME_RE.match(text):
+        raise OscillatorManifestError(
+            f"{path}: {where} must be {what}, got {text!r}"
+        )
+    match = _TIME_RE.match(text)
+    assert match is not None  # the test above just matched
+    return float(match.group(1)) * _SCALE_FACTOR.get((match.group(2) or "").lower(), 1.0)
 
 
 def parse_time(text: str, where: str, path: Path) -> float:
@@ -161,13 +273,9 @@ def parse_time(text: str, where: str, path: Path) -> float:
     Booleans, blanks, a bare suffix and a malformed number are refused with
     the manifest, the field and the offending text.
     """
-    if isinstance(text, bool) or not isinstance(text, str) or not _TIME_RE.match(text):
-        raise OscillatorManifestError(
-            f"{path}: {where} must be an ngspice time such as \"10n\" or \"1e-9\", got {text!r}"
-        )
-    match = _TIME_RE.match(text)
-    assert match is not None  # the test above just matched
-    return float(match.group(1)) * _SCALE_FACTOR.get((match.group(2) or "").lower(), 1.0)
+    return parse_scaled_number(
+        text, where, path, "an ngspice time such as \"10n\" or \"1e-9\""
+    )
 
 
 def format_time(seconds: float) -> str:
@@ -208,6 +316,24 @@ class Output:
         """The control-block vector holding ``v(diff_p) - v(diff_n)``."""
         return f"h_{self.name}_diff"
 
+    @property
+    def sig(self) -> str:
+        """The control-block vector holding the real differential signal,
+        unpadded (sustained mode only; see the module docstring)."""
+        return f"h_{self.name}_sig"
+
+    @property
+    def amp(self) -> str:
+        """The control-block vector holding the sustained differential
+        amplitude (sustained mode only)."""
+        return f"h_{self.name}_amp"
+
+    @property
+    def sustained(self) -> str:
+        """The control-block vector holding the 0 / 1 sustained verdict
+        (sustained mode only)."""
+        return f"h_{self.name}_sustained"
+
     def measurements(self, cycles: int) -> dict[str, str]:
         """The named measurements of this output and their ngspice expressions."""
         return {
@@ -231,6 +357,50 @@ class Output:
             f"meas tran h_{self.name}_vhi max {d} from={start} to={stop}",
             f"meas tran h_{self.name}_vlo min {d} from={start} to={stop}",
         ]
+
+    def sustained_analyses(
+        self, t_start: float, t_stop: float, cycles: int, floor: float, pad_period: float
+    ) -> list[str]:
+        """The same measurement with a missing oscillation recorded rather
+        than failed (the ``sustained`` block; module docstring): the real
+        signal under its own name, the crossings counted on the padded copy,
+        the amplitude taken of the real signal, and the 0 / 1 verdict."""
+        start, stop = format_time(t_start), format_time(t_stop)
+        d = self.diff
+        return [
+            f"let {self.sig} = v({self.diff_p}) - v({self.diff_n})",
+            (
+                f"let {d} = {self.sig} + {_number(_REST_OFFSET_V)} + {_PAD_AMPLITUDE:g}"
+                f"*(time >= {_number(t_stop)})*sin(2*PI*(time - {_number(t_stop)})/"
+                f"{format_time(pad_period)} + PI)"
+            ),
+            (
+                f"meas tran h_{self.name}_span trig {d} val=0 rise=1 td={start} "
+                f"targ {d} val=0 rise={cycles + 1} td={start}"
+            ),
+            f"meas tran h_{self.name}_first when {d}=0 rise=1 td={start}",
+            f"meas tran h_{self.name}_last when {d}=0 rise={cycles + 1} td={start}",
+            f"meas tran h_{self.name}_vhi max {self.sig} from={start} to={stop}",
+            f"meas tran h_{self.name}_vlo min {self.sig} from={start} to={stop}",
+            f"let {self.amp} = (h_{self.name}_vhi - h_{self.name}_vlo)/2",
+            (
+                f"let {self.sustained} = (h_{self.name}_last <= {_number(t_stop)})"
+                f"*({self.amp} >= {_number(floor)})"
+            ),
+        ]
+
+    def sustained_measurements(self, cycles: int) -> dict[str, str]:
+        """The named measurements in sustained mode: the verdict, the
+        frequency and the crossing times gated on it (``-1`` without a
+        sustained oscillation), and the amplitude ungated."""
+        s = self.sustained
+        return {
+            f"{self.name}_sustained": s,
+            f"{self.name}_freq": f"{s}*({cycles}/h_{self.name}_span + 1) - 1",
+            f"{self.name}_vdiff_amp": f"(h_{self.name}_vhi - h_{self.name}_vlo)/2",
+            f"{self.name}_t_first": f"{s}*(h_{self.name}_first + 1) - 1",
+            f"{self.name}_t_last": f"{s}*(h_{self.name}_last + 1) - 1",
+        }
 
 
 @dataclass(frozen=True)
@@ -281,18 +451,42 @@ class Oscillator:
     cycles: int
     tran: Tran
     window: tuple[WindowMeasurement, ...] = ()
+    #: Sustained mode (issue #10): the differential amplitude, in volts, that
+    #: the measurement window must hold for the oscillation to count as
+    #: sustained. ``None`` is the default failure semantics: a point without
+    #: ``cycles + 1`` rising crossings in the window fails.
+    sustained_floor: float | None = None
+
+    @property
+    def sustained(self) -> bool:
+        """Is a missing oscillation recorded rather than failed?"""
+        return self.sustained_floor is not None
+
+    @property
+    def pad_period(self) -> float:
+        """Sustained mode: the period of the padding (:func:`_pad_period`)."""
+        return _pad_period(self.tran.tmax)
 
     def analyses(self) -> list[str]:
         lines: list[str] = []
         for output in self.outputs:
-            lines += output.analyses(self.t_start, self.t_stop, self.cycles)
+            if self.sustained:
+                assert self.sustained_floor is not None
+                lines += output.sustained_analyses(
+                    self.t_start, self.t_stop, self.cycles, self.sustained_floor, self.pad_period
+                )
+            else:
+                lines += output.analyses(self.t_start, self.t_stop, self.cycles)
         lines += [entry.analysis(self.t_start, self.t_stop) for entry in self.window]
         return lines
 
     def measurements(self) -> dict[str, str]:
         found: dict[str, str] = {}
         for output in self.outputs:
-            found.update(output.measurements(self.cycles))
+            if self.sustained:
+                found.update(output.sustained_measurements(self.cycles))
+            else:
+                found.update(output.measurements(self.cycles))
         for entry in self.window:
             found[entry.name] = entry.measurement
         return found
@@ -300,7 +494,7 @@ class Oscillator:
     def evidence_fields(self) -> dict[str, object]:
         """The oscillator keys of the manifest's ``evidence`` block, from the
         same declaration the deck was composed from."""
-        return {
+        fields: dict[str, object] = {
             "averaged_cycles": self.cycles,
             "measurement_window": (
                 f"{human_time(self.t_start)} to {human_time(self.t_stop)} after t = 0"
@@ -310,6 +504,15 @@ class Oscillator:
                 f"{o.name}: v({o.diff_p}) - v({o.diff_n})" for o in self.outputs
             ),
         }
+        if self.sustained_floor is not None:
+            fields["sustained_criterion"] = (
+                f"sustained oscillation = at least {self.cycles + 1} rising zero crossings of the "
+                f"differential output inside the measurement window and a differential amplitude "
+                f"there of at least {human_volts(self.sustained_floor)}; where it does not hold, "
+                "<output>_sustained reads 0 and <output>_freq, <output>_t_first and "
+                "<output>_t_last read -1"
+            )
+        return fields
 
 
 def _tran_lines(analyses) -> list[tuple[int, str]]:
@@ -372,11 +575,11 @@ def parse_oscillator(manifest: dict, path: Path) -> Oscillator:
         raise OscillatorManifestError(
             f"{path}: '{MANIFEST_KEY}' must be a JSON object, got {type(raw).__name__}"
         )
-    unknown = sorted(set(raw) - {"outputs", "t_start", "t_stop", "cycles", "window"})
+    unknown = sorted(set(raw) - {"outputs", "t_start", "t_stop", "cycles", "window", "sustained"})
     if unknown:
         raise OscillatorManifestError(
             f"{path}: unknown key(s) in the '{MANIFEST_KEY}' block: {', '.join(unknown)}; "
-            "known: outputs, t_start, t_stop, cycles, window"
+            "known: outputs, t_start, t_stop, cycles, window, sustained"
         )
 
     raw_outputs = raw.get("outputs")
@@ -438,8 +641,28 @@ def parse_oscillator(manifest: dict, path: Path) -> Oscillator:
             f"lies outside the simulated span {format_time(tran.tstart)} to "
             f"{format_time(tran.tstop)}; extend the 'tran' line or move the window"
         )
+    floor = _parse_sustained(raw.get("sustained"), path)
+    if floor is not None:
+        pad_period = _pad_period(tran.tmax)
+        needed = (cycles + 1) * pad_period
+        if tran.tstop - t_stop < needed - 1e-18:
+            raise OscillatorManifestError(
+                f"{path}: with '{MANIFEST_KEY}.sustained' declared the 'tran' line must run "
+                f"at least {cycles + 1} padding periods past t_stop = {format_time(t_stop)}, "
+                f"i.e. {human_time(needed)} (a padding period is at least "
+                f"{_PAD_PERIOD_IN_STEPS} maximum time steps, here {human_time(pad_period)}); "
+                f"it stops at {format_time(tran.tstop)}, {human_time(tran.tstop - t_stop)} after "
+                "t_stop. Extend 'tran' or move t_stop"
+            )
     window = _parse_window(raw.get("window"), path)
-    taken = {name for output in outputs for name in output.measurements(cycles)}
+    taken = {
+        name
+        for output in outputs
+        for name in (
+            output.sustained_measurements(cycles) if floor is not None
+            else output.measurements(cycles)
+        )
+    }
     clash = sorted(taken & {entry.name for entry in window})
     if clash:
         raise OscillatorManifestError(
@@ -447,7 +670,40 @@ def parse_oscillator(manifest: dict, path: Path) -> Oscillator:
             "that an output of the same block already generates; give each measurement "
             "its own name"
         )
-    return Oscillator(tuple(outputs), t_start, t_stop, cycles, tran, window)
+    return Oscillator(tuple(outputs), t_start, t_stop, cycles, tran, window, floor)
+
+
+def _parse_sustained(raw, path: Path) -> float | None:
+    """The optional ``sustained`` sub-block of an ``oscillator`` block:
+    ``{"min_amplitude": <ngspice voltage>}``, or absent (the default failure
+    semantics). Refused, naming the manifest and the field: anything but an
+    object with exactly that key, and an amplitude that is not positive."""
+    if raw is None:
+        return None
+    where = f"'{MANIFEST_KEY}.sustained'"
+    if not isinstance(raw, dict):
+        raise OscillatorManifestError(
+            f"{path}: {where} must be a JSON object {{\"min_amplitude\": <voltage>}}, got {raw!r}"
+        )
+    unknown = sorted(set(raw) - {"min_amplitude"})
+    if unknown:
+        raise OscillatorManifestError(
+            f"{path}: unknown key(s) in {where}: {', '.join(unknown)}; known: min_amplitude"
+        )
+    if "min_amplitude" not in raw:
+        raise OscillatorManifestError(
+            f"{path}: {where} must state 'min_amplitude': the differential amplitude, in "
+            "the measurement window, below which the output does not count as oscillating"
+        )
+    floor = parse_scaled_number(
+        raw["min_amplitude"], f"{where}.min_amplitude", path,
+        "an ngspice voltage such as \"1m\" or \"1e-3\"",
+    )
+    if not floor > 0:
+        raise OscillatorManifestError(
+            f"{path}: {where}.min_amplitude must be greater than 0, got {raw['min_amplitude']!r}"
+        )
+    return floor
 
 
 _WINDOW_KEYWORDS = ("trig", "targ", "when", "from", "to", "td", "rise", "fall", "cross")

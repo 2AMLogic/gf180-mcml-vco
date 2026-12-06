@@ -52,6 +52,16 @@ subcommand,
               point, from their committed raw logs; a time-step check is
               two records of one bench, the second run with --tmax-scale
 
+BLOCK ADDITION (gf180-mcml-vco, issue #10): ``load`` also accepts the
+``startup`` key (``startup.py``: the time to reach 90 % of the settled
+amplitude and the direct component of every oscillator output, on an
+``oscillator`` block that records a missing oscillation instead of failing
+on it -- its ``sustained`` sub-block). A bench that starts the oscillator
+without the kick is thereby a characterization whose non-starting points are
+recorded outcomes: the point's ``<o>_sustained`` reads 0 and the manifest's
+own check on it marks the row FAIL, where the same deck without
+``sustained`` would have failed the point for want of a crossing.
+
 Scratch workspaces: every ``run`` / ``selftest`` invocation simulates in its
 own freshly created directory under the scratch parent -- ``--workdir`` when
 given (relative paths resolve against the caller's cwd), else
@@ -81,7 +91,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from . import HARNESS_VERSION, oscillator, stress
+from . import HARNESS_VERSION, oscillator, startup, stress
 from . import toolchain as toolchain_mod
 from .corners import (
     CORNER_SETS,
@@ -136,17 +146,20 @@ SIM_DIR = Path(__file__).resolve().parent.parent
 
 
 def _derive_block(manifest: dict, path: Path, tmax_scale: float | None = None) -> None:
-    """Block-specific manifest derivation hooks (oscillator and device stress).
-    ``tmax_scale`` is the oscillator's: the time-step check (``oscillator.derive``)."""
+    """Block-specific manifest derivation hooks (oscillator, start-up and
+    device stress), in the order their vectors depend on: the start-up lines
+    read the oscillator's. ``tmax_scale`` is the oscillator's: the time-step
+    check (``oscillator.derive``)."""
     oscillator.derive(manifest, path, tmax_scale=tmax_scale)
+    startup.derive(manifest, path)
     stress.derive(manifest, path)
 
 
 def load(experiment: str, tmax_scale: float | None = None) -> Testbench:
-    """Load an experiment's manifest with this block's extensions: ``oscillator``
-    and ``stress`` keys are accepted and their deck lines, measurements, checks
-    and evidence fields are generated. Everything else is the generic loader's
-    validation.
+    """Load an experiment's manifest with this block's extensions: ``oscillator``,
+    ``startup`` and ``stress`` keys are accepted and their deck lines,
+    measurements, checks and evidence fields are generated. Everything else is
+    the generic loader's validation.
 
     ``tmax_scale`` (``--tmax-scale``) is handed to the oscillator hook, which
     scales the ``tran`` line's maximum time step before anything is derived
@@ -154,7 +167,7 @@ def load(experiment: str, tmax_scale: float | None = None) -> Testbench:
     """
     return load_testbench(
         experiment,
-        extra_keys=(*oscillator.EXTRA_KEYS, *stress.EXTRA_KEYS),
+        extra_keys=(*oscillator.EXTRA_KEYS, *startup.EXTRA_KEYS, *stress.EXTRA_KEYS),
         derive=lambda manifest, path: _derive_block(manifest, path, tmax_scale),
     )
 

@@ -144,6 +144,15 @@ STRESS_MANIFEST_KEYS: dict[str, str] = {
 }
 STRESS_CITATION_KEY = "stress_record"
 
+#: Manifest (``tb.json``) ``evidence`` keys that state how a start-up bench
+#: judges its output, each filled in by a derive hook from the declaration
+#: the deck was composed from: ``oscillator.derive`` (issue #10) writes
+#: ``sustained_criterion`` when the ``oscillator`` block declares
+#: ``sustained``, and ``startup.derive`` writes ``t90_definition``. Each is
+#: optional and independent, but never blank.
+SUSTAINED_CRITERION_KEY = "sustained_criterion"
+T90_DEFINITION_KEY = "t90_definition"
+
 
 @dataclass
 class OscillatorExtensions(BaseExtensions):
@@ -176,6 +185,10 @@ class OscillatorExtensions(BaseExtensions):
     stress_ratings_source: str = ""
     stress_devices: list[dict] = field(default_factory=list)
     stress_record: str = ""
+    #: Optional and independent (issue #10): ``None`` when the bench declares
+    #: neither a ``sustained`` oscillator block nor a ``startup`` block.
+    sustained_criterion: str | None = None
+    t90_definition: str | None = None
 
     def has_oscillator(self) -> bool:
         """Does the record carry the oscillator measurement fields?"""
@@ -232,6 +245,10 @@ class OscillatorExtensions(BaseExtensions):
             for key in ("stress_window", "stress_max_timestep", "stress_ratings_source"):
                 if not str(getattr(self, STRESS_MANIFEST_KEYS[key])).strip():
                     problems.append(f"'{key}' must not be blank on a device-stress record")
+        for key in (SUSTAINED_CRITERION_KEY, T90_DEFINITION_KEY):
+            value = getattr(self, key)
+            if value is not None and not value.strip():
+                problems.append(f"'{key}' must not be blank when given")
         if problems:
             raise EvidenceFormatError(
                 "record would not conform to the evidence schema:\n  - " + "\n  - ".join(problems)
@@ -256,6 +273,10 @@ class OscillatorExtensions(BaseExtensions):
             ]
         if self.stress_record.strip():
             lines.append(f"- **Stress record**: `{self.stress_record.strip()}`")
+        if self.sustained_criterion:
+            lines.append(f"- **Sustained-oscillation criterion**: {self.sustained_criterion}")
+        if self.t90_definition:
+            lines.append(f"- **Start-up time**: {self.t90_definition}")
         return lines
 
 
@@ -276,6 +297,8 @@ def from_manifest(block: dict) -> OscillatorExtensions:
         **OSCILLATOR_MANIFEST_KEYS,
         **STRESS_MANIFEST_KEYS,
         STRESS_CITATION_KEY: STRESS_CITATION_KEY,
+        SUSTAINED_CRITERION_KEY: SUSTAINED_CRITERION_KEY,
+        T90_DEFINITION_KEY: T90_DEFINITION_KEY,
     }
     unknown = sorted(set(block) - set(known))
     if unknown:
@@ -295,6 +318,11 @@ def _check_types(kwargs: dict) -> None:
     where = "the manifest's 'evidence' block"
     for key in ("record_kind", "data_provenance", "stress_record"):
         if key in kwargs and not isinstance(kwargs[key], str):
+            raise EvidenceFormatError(
+                f"{where}: '{key}' must be a string, got {type(kwargs[key]).__name__}"
+            )
+    for key in (SUSTAINED_CRITERION_KEY, T90_DEFINITION_KEY):
+        if key in kwargs and kwargs[key] is not None and not isinstance(kwargs[key], str):
             raise EvidenceFormatError(
                 f"{where}: '{key}' must be a string, got {type(kwargs[key]).__name__}"
             )

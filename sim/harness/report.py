@@ -1014,7 +1014,7 @@ def _stress_per_device_lines(record: dict, devices: list[dict]) -> list[str]:
         for dev in mos_devs:
             name = dev["name"]
             vmax = dev["voltage_max_v"]
-            fwd_max = dev.get("vdb_fwd_max_v", 0.0)
+            fwd_max = dev.get("vdb_fwd_max_v", 0.0) + dev.get("vdb_fwd_tolerance_v", 0.0)
             vds, at_ds = _worst(f"{name}_vds")
             vgs, at_gs = _worst(f"{name}_vgs")
             vgd, at_gd = _worst(f"{name}_vgd")

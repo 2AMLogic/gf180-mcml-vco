@@ -61,6 +61,17 @@ EXTRA_KEYS = (MANIFEST_KEY,)
 #: Valid node name in a terminal list: ground ``"0"`` or an ngspice node name.
 _NODE_RE = re.compile(r"^(?:0|[A-Za-z_][A-Za-z0-9_.]*)$")
 
+#: What a drain-bulk forward-bias check can resolve, in volts: ngspice's own
+#: voltage tolerance (``vntol``, 1e-6 V). The rating is unchanged -- a core
+#: junction is not forward biased, i.e. ``Vdb_fwd <= 0 V`` -- but a transient
+#: that starts from an unpowered circuit (issue #10: a supply ramping from
+#: 0) has every junction at 0 V bias in its operating point, and the solver
+#: leaves those nodes at +/-1e-13 V, either sign. Without this the strict
+#: comparison fails on which way the rounding went. Added to the check's
+#: limit only; :data:`PDK_RATINGS` and the evidence a record keeps of the
+#: rating are untouched.
+FORWARD_BIAS_TOLERANCE_V = 1e-6
+
 #: Pinned documentation URLs in the official GlobalFoundries GF180MCU PDK docs.
 _DOCS_BASE = "https://gf180mcu-pdk.readthedocs.io/en/latest"
 
@@ -307,8 +318,11 @@ class StressDevice:
                     "description": f"{self.name} ({self.model}) |Vdb| <= {vmax} V (DRM 14.1.2)",
                 },
                 f"{self.name}_vdb_fwd": {
-                    "max": rating.vdb_fwd_max_v,
-                    "description": f"{self.name} ({self.model}) drain-bulk forward bias <= {rating.vdb_fwd_max_v} V (DRM 14.3 / 14.3.3)",
+                    "max": rating.vdb_fwd_max_v + FORWARD_BIAS_TOLERANCE_V,
+                    "description": (
+                        f"{self.name} ({self.model}) drain-bulk forward bias <= "
+                        f"{rating.vdb_fwd_max_v} V (DRM 14.3 / 14.3.3)"
+                    ),
                 },
             }
         out: dict[str, dict] = {
@@ -345,6 +359,7 @@ class StressDevice:
         }
         if self.rating.vdb_fwd_max_v is not None:
             d["vdb_fwd_max_v"] = self.rating.vdb_fwd_max_v
+            d["vdb_fwd_tolerance_v"] = FORWARD_BIAS_TOLERANCE_V
         if self.current_vector and self.width_um is not None and self.rating.current_max_ma_per_um is not None:
             d["width_um"] = self.width_um
             d["current_max_a"] = self.rating.current_max_ma_per_um * self.width_um * 1e-3
