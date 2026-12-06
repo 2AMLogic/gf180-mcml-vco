@@ -48,8 +48,18 @@ This repo's first simulation of the oscillator is recorded under
 [`sim/upstream-typical-point/`](sim/upstream-typical-point/README.md): the
 exported netlist at the same corner in ngspice, which reads about a fifth
 slower than the upstream's figures, for a cause traced to how the two
-simulators read a multi-finger PMOS device. The other records under `sim/`
-are the simulation harness's own self-tests (see [`sim/README.md`](sim/README.md)).
+simulators read a multi-finger PMOS device. The other records under `sim/` are the
+simulation harness's own self-tests and the schematic-level checks of issues #9 and #10
+(see [`sim/README.md`](sim/README.md)).
+
+The same netlists have since been swept at every corner of the matrix, at schematic
+level ([`sim/max-frequency-supply-load/`](sim/max-frequency-supply-load/README.md) and
+[`sim/max-frequency-pfet-fingers/`](sim/max-frequency-pfet-fingers/README.md)). With the loop
+loads tied straight to the supply, as the upstream layout has them, the slowest corner
+reads 2.5670 GHz, −0.5 % against the target; with the switched PMOS
+fingers the schematic adds, it reads 1.3183 GHz, −48.9 %. Those are ngspice's
+numbers for a schematic with no layout parasitics, and not a spec result: the row asks
+for the extracted netlist.
 
 Deliberately not being built yet:
 

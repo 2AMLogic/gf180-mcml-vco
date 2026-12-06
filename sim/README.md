@@ -111,6 +111,8 @@ without `--subset-reason`, or written by `corner` with its own justification.
 | [`device-stress-supply-load`](device-stress-supply-load/testbench/tb.json) | `design/netlist/vco_core_supply_load.spice` (1.5 mA, 3.63 V) + bias mirrors (26 devices) | Same whole-transient device-stress check (`t = 0` to `30 ns`, `tmax = 2.0 ps`) on the supply-load netlist variant matching the upstream layout description (issue #9, DR-008). |
 | [`upstream-typical-point`](upstream-typical-point/README.md) | the exported schematic netlist with the switched PMOS load fingers, at tt, typical resistors, 25 °C, 3.3 V | The first bench of the real oscillator (issue #5): load codes 0 and 1 over thirteen tail currents, a characterization record that is compared with the upstream author's Xyce figures. |
 | [`startup-no-kick`](startup-no-kick/README.md) | the same netlist, with the kick removed: a supply ramp and a 1 µA asymmetry, or each of the four latched initial conditions of the two stages | Start-up without the kick at every corner (issue #10): three load codes and three tail currents from five starts, one record per transistor × resistor corner; a point that does not reach sustained oscillation is recorded and fails the `clk_sustained` check. |
+| [`max-frequency-pfet-fingers`](max-frequency-pfet-fingers/README.md) | `design/netlist/vco_core_pfet_fingers.spice` at load code 0 + bias mirrors (46 devices) | Maximum oscillation frequency at every corner of the matrix (issue #6), schematic level: nine tail currents from 64 µA to 2048 µA swept upward at each of the 135 corners; the top of a corner is read off its points that sustain the oscillation inside the PDK ratings. |
+| [`max-frequency-supply-load`](max-frequency-supply-load/README.md) | `design/netlist/vco_core_supply_load.spice` + bias mirrors (26 devices) | The same measurement on the supply-load netlist variant (issue #6), with fifteen tail currents to 8192 µA and a 2.403846153 ps step because that netlist is faster; the two benches differ in the fingers alone. |
 
 `reference-oscillator` and `corner-probe` are harness self-tests, not design
 results. `upstream-typical-point` is the first frequency characterization of
@@ -119,9 +121,12 @@ the stress check at every point, compared in
 [its README](upstream-typical-point/README.md) with the upstream author's
 Xyce figures. The device-stress benches are schematic-level checks of the exported
 upstream netlists at the highest supply (`3.63 V`) and chosen bounding tail
-currents (1.0 mA and 1.5 mA programmed; not measured peak-frequency points, which are a result of #6); every future maximum-frequency bench (#6, #8) must either carry its
-own `stress` block or cite a passing stress record at the same operating point
-via `evidence.stress_record` (DR-008).
+currents (1.0 mA and 1.5 mA programmed; not measured peak-frequency points: those are the
+`max-frequency-*` benches', where a corner's top lies between 512 µA and 8192 µA set). The two
+`max-frequency-*` benches (issue #6) sweep the tail current upward at every corner of the
+matrix on each committed netlist and carry the stress block at every point; every later
+maximum-frequency bench (#8) must either carry its own `stress` block or cite a passing
+stress record at the same operating point via `evidence.stress_record` (DR-008).
 
 ## Device stress ratings and evidence (issue #9)
 
@@ -167,9 +172,13 @@ which the solver leaves at ±10⁻¹³ V, either sign. The rating is unchanged
 and no record above is affected; records written since state the limit as
 `max=1e-06` on those checks.
 
-No maximum-frequency claim exists on `main` yet (#6 and #8 are not landed);
-each stress record above also records the sustained frequency and differential
-amplitude at its exact operating point.
+At schematic level the top frequency of every corner is now recorded (issue #6:
+[`max-frequency-pfet-fingers`](max-frequency-pfet-fingers/README.md) and
+[`max-frequency-supply-load`](max-frequency-supply-load/README.md)). The worst corner reads
+2.5670 GHz on the supply-load netlist (−0.5 % against the 2.5794 GHz target)
+and 1.3183 GHz on the fingered netlist (−48.9 %). No claim exists on an
+extracted netlist yet (#8); each stress record above also records the sustained frequency
+and differential amplitude at its exact operating point.
 
 ## What an oscillator record states
 
