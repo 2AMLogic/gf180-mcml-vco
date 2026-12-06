@@ -3,9 +3,7 @@
 These files are copied unmodified from
 [namibj/tt_gf-0p3_mcml](https://github.com/namibj/tt_gf-0p3_mcml), a Tiny
 Tapeout analog project (`tt_um_mcml_vco`, 1x2 analog tile, six analog pins) by
-namibj, licensed under the Apache License 2.0. Upstream's `LICENSE` file is
-the same licence text as this repository's root [LICENSE](../LICENSE), so it
-is not duplicated here.
+namibj, licensed under the Apache License 2.0 ([LICENSE](LICENSE)).
 
 | | |
 |---|---|
