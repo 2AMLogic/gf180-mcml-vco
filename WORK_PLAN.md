@@ -7,18 +7,18 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-05T11:44:10Z (snapshot; compare against live labels)_
+_Generated: 2026-12-06T05:02:45Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#11**: Point the README at the real opening issues and drop the duplicate upstream licence file *(held: merge-risk: deletes vendored upstream/LICENSE, which CLAUDE.md says never to edit; needs operator confirmation)*
+_None._
 
 ## Very Important
 
 `loom:very-important` (one counts per workspace); every stage takes these first.
 
-- **#5**: Reproduce the upstream typical-corner frequency point in ngspice
+- **#6**: Maximum oscillation frequency across transistor, resistor and temperature corners
 
 ## Important
 
@@ -42,8 +42,8 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#5**: Reproduce the upstream typical-corner frequency point in ngspice
-- **#16**: CI does not run the sim/ harness test suite
+- **#6**: Maximum oscillation frequency across transistor, resistor and temperature corners
+- **#10**: Start-up without the kick source, at every corner
 
 ## PRs Awaiting Review
 
@@ -55,7 +55,7 @@ _None._
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#11**: Point the README at the real opening issues and drop the duplicate upstream licence file *(held: merge-risk: deletes vendored upstream/LICENSE, which CLAUDE.md says never to edit; needs operator confirmation)*
+_None._
 
 ## Proposed
 
@@ -75,14 +75,14 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 1 |
+| Operator merge-risk holds | 0 |
 | Very important | 1 |
 | Important | 0 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 2 |
-| Held, no other bucket | 5 |
+| Held, no other bucket | 3 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 1 |
+| Approved PRs awaiting merge | 0 |
 | Curated | 0 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
