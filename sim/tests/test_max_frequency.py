@@ -41,11 +41,20 @@ UPSTREAM_FRAGMENT = SIM_DIR / UPSTREAM_BENCH / "testbench/tb_vco_core_pfet_finge
 
 BENCHES = (FINGERS, SUPPLY)
 # The upstream's octave step (.STEP OCT vco_tail_current 4u 1024u 3): its lowest
-# point, 322.5 uA, and every point from 512 uA, continued past its end to 2048 uA.
-TAILS = (
+# point, 322.5 uA, and every point from 512 uA, continued past its end. The
+# fingered netlist is swept to 2048 uA; the supply-load netlist, which keeps pace
+# with the programmed current past 2 mA, to 8192 uA.
+FINGER_TAILS = (
     "64u", "322.5398u", "512u", "645.0796u", "812.7493u", "1024u",
     "1290.159u", "1625.499u", "2048u",
 )
+SUPPLY_TAILS = FINGER_TAILS + (
+    "2580.318u", "3250.997u", "4096u", "5160.637u", "6501.995u", "8192u",
+)
+TAILS = {FINGERS: FINGER_TAILS, SUPPLY: SUPPLY_TAILS}
+#: The maximum time step of each bench and the frequency it gives 80 steps a cycle at.
+TMAX_PS = {FINGERS: 3.125, SUPPLY: 2.403846153}
+FASTEST_HZ = {FINGERS: 3.659e9, SUPPLY: 4.88e9}
 
 
 def toolchain_ready() -> bool:
@@ -78,13 +87,13 @@ def cards(text: str, pattern: str) -> list[str]:
 
 
 class MatrixTests(unittest.TestCase):
-    """Both benches: every corner of the matrix, crossed with nine tail currents."""
+    """Both benches: every corner of the matrix, crossed with the tail current."""
 
     @classmethod
     def setUpClass(cls):
         cls.tbs = {bench: cli.load(bench) for bench in BENCHES}
 
-    def test_each_bench_is_the_135_corners_of_the_matrix_crossed_with_9_tail_currents(self):
+    def test_each_bench_is_the_135_corners_of_the_matrix_crossed_with_its_tail_currents(self):
         for bench, tb in self.tbs.items():
             with self.subTest(bench=bench):
                 self.assertEqual(tb.corners, ("mos_x_res",))
@@ -92,15 +101,15 @@ class MatrixTests(unittest.TestCase):
                 self.assertEqual(tb.nominal_supply_v, 3.3)
                 self.assertEqual(tb.supply_tolerance, 0.1)
                 grid = cli._grid(tb, corners.resolve_corners(tb.corners))
-                self.assertEqual(len(grid), 135 * 9)
+                self.assertEqual(len(grid), 135 * len(TAILS[bench]))
                 environment = {(p.corner.name, p.temp_c, p.vdd) for p in grid}
                 self.assertEqual(len(environment), 135)
                 self.assertEqual({p.temp_c for p in grid}, {-40.0, 25.0, 125.0})
                 self.assertEqual({round(p.vdd, 2) for p in grid}, {2.97, 3.30, 3.63})
                 one_corner = cli._grid(tb, corners.resolve_corners(["tt"]))
-                self.assertEqual(len(one_corner), 9 * 9)  # the `corner` command's record
+                self.assertEqual(len(one_corner), 9 * len(TAILS[bench]))  # a `corner` record
 
-    def test_the_grid_starts_and_ends_where_the_manifest_declares(self):
+    def test_the_grids_start_and_end_where_the_manifests_declare(self):
         fingers, supply = self.tbs[FINGERS], self.tbs[SUPPLY]
         fingers_grid = cli._grid(fingers, corners.resolve_corners(fingers.corners))
         supply_grid = cli._grid(supply, corners.resolve_corners(supply.corners))
@@ -108,46 +117,51 @@ class MatrixTests(unittest.TestCase):
         self.assertEqual(fingers_grid[-1].corner_id,
                          "sf_res_max_125c_3.63v_load_code-0_tail_current-2048u")
         self.assertEqual(supply_grid[0].corner_id, "tt_-40c_2.97v_tail_current-64u")
-        self.assertEqual(supply_grid[-1].corner_id, "sf_res_max_125c_3.63v_tail_current-2048u")
+        self.assertEqual(supply_grid[-1].corner_id, "sf_res_max_125c_3.63v_tail_current-8192u")
 
-    def test_the_tail_current_runs_upward_from_64_ua_to_2048_ua(self):
-        for bench, tb in self.tbs.items():
+    def tails(self, bench):
+        return next(a for a in self.tbs[bench].sweep if a.name == "tail_current")
+
+    def test_the_tail_current_runs_upward_from_64_ua_to_each_bench_s_last_point(self):
+        for bench in self.tbs:
             with self.subTest(bench=bench):
-                axis = next(a for a in tb.sweep if a.name == "tail_current")
-                self.assertEqual(axis.labels, TAILS)
+                axis = self.tails(bench)
+                self.assertEqual(tuple(axis.labels), TAILS[bench])
                 self.assertEqual(axis.param_names, ("tail_current",))
                 currents = [si(label) for label in axis.labels]
                 self.assertEqual(currents, sorted(currents))  # swept upward
                 self.assertEqual(currents[0], 64e-6)
-                self.assertEqual(currents[-1], 2048e-6)
+        self.assertEqual(si(TAILS[FINGERS][-1]), 2048e-6)
+        self.assertEqual(si(TAILS[SUPPLY][-1]), 8192e-6)
 
     def test_every_point_is_a_third_of_an_octave_from_64_ua_on_the_upstream_s_step(self):
-        # .STEP OCT vco_tail_current 4u 1024u 3, continued past 1024 uA to 2048 uA.
-        for bench, tb in self.tbs.items():
-            axis = next(a for a in tb.sweep if a.name == "tail_current")
-            for label in axis.labels:
+        # .STEP OCT vco_tail_current 4u 1024u 3, continued past 1024 uA.
+        for bench in self.tbs:
+            for label in self.tails(bench).labels:
                 with self.subTest(bench=bench, tail=label):
                     thirds = math.log2(si(label) / 64e-6) * 3
                     self.assertAlmostEqual(thirds, round(thirds), delta=1e-4)
 
     def test_from_512_ua_up_every_point_of_the_step_is_run(self):
         # Where the top of a corner lies, the sweep has the upstream's own resolution,
-        # and it runs three points past the upstream's last one.
-        for tb in self.tbs.values():
-            axis = next(a for a in tb.sweep if a.name == "tail_current")
+        # and it runs past the upstream's last point, 1024 uA.
+        for bench in self.tbs:
+            axis = self.tails(bench)
             dense = [si(label) for label in axis.labels if si(label) >= 512e-6]
             self.assertEqual(dense[0], 512e-6)
             for low, high in itertools.pairwise(dense):
                 self.assertAlmostEqual(high / low, 2 ** (1 / 3), delta=2e-5)
-            self.assertEqual(len(dense), 7)
+            self.assertEqual(len(dense), len(TAILS[bench]) - 2)
+            self.assertGreaterEqual(len(dense), 7)  # three points past 1024 uA, at least
 
     def test_the_points_below_1024_ua_are_the_upstream_typical_point_s_own_points(self):
         upstream = json.loads((SIM_DIR / UPSTREAM_BENCH / "testbench/tb.json").read_text())
         upstream_tails = tuple(
             next(a for a in upstream["sweep"] if a["name"] == "tail_current")["values"])
         self.assertEqual(len(upstream_tails), 13)  # the upstream's step ended at 1024 uA
-        self.assertEqual(tuple(label for label in TAILS if si(label) <= 1024e-6),
-                         tuple(label for label in upstream_tails if label in TAILS))
+        for bench in self.tbs:
+            self.assertEqual(tuple(label for label in TAILS[bench] if si(label) <= 1024e-6),
+                             tuple(label for label in upstream_tails if label in TAILS[bench]))
         self.assertTrue("\n.param vco_tail_current=128u\n" in DUT_FINGERS.read_text(),
                         "the schematic's default tail current, declared by the DUT")
 
@@ -164,10 +178,12 @@ class MatrixTests(unittest.TestCase):
         )
         self.assertEqual(tb.params, {})
 
-    def test_the_supply_load_bench_has_no_load_code(self):
+    def test_the_supply_load_bench_has_no_load_code_and_sweeps_farther(self):
         tb = self.tbs[SUPPLY]
         self.assertEqual([axis.name for axis in tb.sweep], ["tail_current"])
         self.assertNotIn("vco_load_pfet_bit", DUT_SUPPLY.read_text())
+        # Both benches share every point up to 2048 uA; the supply-load bench runs on.
+        self.assertEqual(TAILS[SUPPLY][:len(TAILS[FINGERS])], TAILS[FINGERS])
 
 
 class FragmentTests(unittest.TestCase):
@@ -292,19 +308,27 @@ class JudgementTests(unittest.TestCase):
             osc = self.osc(bench)
             self.assertAlmostEqual(osc.cycles / 0.5e9, osc.t_stop - osc.t_start)
 
-    def test_the_time_step_gives_80_steps_per_cycle_at_4_ghz_and_the_deck_leaves_room_for_padding(self):
+    def test_the_time_step_gives_80_steps_per_cycle_at_the_bench_s_fastest_point(self):
+        # 4 GHz on the fingered netlist, 5.2 GHz on the supply-load netlist.
         for bench, tb in self.tbs.items():
             with self.subTest(bench=bench):
                 tran = oscillator.parse_tran(tb.analyses[0], Path("t"))
-                self.assertAlmostEqual(tran.tstep, 3.125e-12)
-                self.assertAlmostEqual(tran.tmax, 1 / (80 * 4e9))
-                self.assertLessEqual(tran.tmax, 1 / (80 * 3.659e9))  # the fastest point measured
+                self.assertAlmostEqual(tran.tstep, TMAX_PS[bench] * 1e-12)
+                self.assertAlmostEqual(tran.tmax, 1 / (80 * {FINGERS: 4e9, SUPPLY: 5.2e9}[bench]))
+                self.assertLessEqual(tran.tmax, 1 / (80 * FASTEST_HZ[bench]))  # the fastest measured
                 self.assertEqual(tran.tstart, 0.0)  # the start-up is simulated from t = 0
+
+    def test_the_deck_leaves_room_for_the_padding_after_the_window(self):
+        for bench, tb in self.tbs.items():
+            with self.subTest(bench=bench):
+                tran = oscillator.parse_tran(tb.analyses[0], Path("t"))
                 osc = self.osc(bench)
-                self.assertAlmostEqual(tran.tstop - osc.t_stop, 1e-9)  # 11 padding periods of 75 ps
-                self.assertAlmostEqual(osc.pad_period, 75e-12)
+                self.assertAlmostEqual(tran.tstop, 41e-9)
+                self.assertAlmostEqual(tran.tstop - osc.t_stop, 1e-9)
+                self.assertAlmostEqual(osc.pad_period, {FINGERS: 75e-12, SUPPLY: 57.7e-12}[bench])
                 self.assertGreaterEqual(tran.tstop - osc.t_stop, (osc.cycles + 1) * osc.pad_period)
-                self.assertIn("sin(2*PI*(time - 4e-08)/75p + PI)", tb.analyses[2])
+                self.assertIn(f"sin(2*PI*(time - 4e-08)/{oscillator.format_time(osc.pad_period)} + PI)",
+                              tb.analyses[2])
 
     def test_a_missing_oscillation_is_an_outcome_and_only_the_ratings_fail_a_point(self):
         # The sweep runs upward until the oscillation stops: such a point is
