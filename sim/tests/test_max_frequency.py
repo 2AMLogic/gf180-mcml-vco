@@ -27,7 +27,6 @@ sys.path.insert(0, str(SIM_DIR))
 sys.path.insert(0, str(REPO_ROOT / "design"))
 
 import export_netlist as en
-
 from harness import cli, corners, oscillator, runner, stress
 
 # Bench slugs resolve against the caller's directory: the tests name the directory.
