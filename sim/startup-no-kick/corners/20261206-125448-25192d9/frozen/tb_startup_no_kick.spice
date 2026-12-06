@@ -1,0 +1,66 @@
+* Bench for start-up without the kick (sim/startup-no-kick, issue #10).
+*
+* A sim/harness netlist FRAGMENT: the DUT -- design/netlist/vco_core_pfet_fingers.spice,
+* the upstream schematic as drawn -- is composed ahead of this file by the
+* manifest's `dut` key; the harness owns the models, corner libraries,
+* temperature, analysis and measurement block.
+*
+* This is sim/upstream-typical-point's fragment with its start-up kick (I2, the
+* upstream's 5 uA for 80 ps at 1 ns) taken out, so that nothing here is a
+* kick, and three things in its place. A ring that only starts when it is
+* kicked reads no start at every corner of this bench.
+*
+*  - The supply ramps. One PWL source from 0 to vdd_val over supply_ramp. For
+*    the sweep's `ramp` level supply_step is 0 and the ramp starts at 0; for
+*    the four `latched_*` levels supply_step is 1, so the first point is
+*    already vdd_val and the source stands still: a latched ring is a powered
+*    one. The two bias mirrors are fed by current sources, as in the upstream
+*    testbench, so the tail current is programmed from t = 0 whatever the
+*    supply does.
+*  - The asymmetry. G3 draws startup_asymmetry x v(vdd)/vdd_nom out of stage
+*    1's out_p: the full current once the supply is up, and nothing while it
+*    is still at 0, so the ramp start opens no junction that the circuit
+*    itself would not. With the kick gone it is the only thing that decides
+*    which way the ring leaves the exact symmetry of the ramp: without it the
+*    outcome would be the simulator's rounding, not the circuit's.
+*  - The latched initial conditions. The .ic line holds the four loop nodes
+*    at the swept values ic_s1_p, ic_s1_n, ic_s2_p and ic_s2_n in the
+*    operating point and lets go at the first time point. The `ramp` level
+*    sets all four to 0, which is where a supply starting from 0 puts them.
+*
+* From the harness: vdd_val, vdd_nom, temp_c. From the manifest's `params`:
+* supply_ramp, startup_asymmetry. From the manifest's `sweep`: tail_current,
+* the five vco_load_pfet_bit_* parameters, supply_step and the four ic_*.
+vdd vdd 0 PWL(0 {vdd_val*supply_step} {supply_ramp} {vdd_val})
+
+* The loop-tail bias: XM1, with the W, L and nf of the ring's tail device M5,
+* diode-connected. I0 pushes tail_current through it, so each stage's tail
+* device sees the gate voltage that carries tail_current in its own geometry
+* and mirrors it one to one. (Upstream I0, XM1.)
+XM1 tail_bias tail_bias 0 0 nfet_03v3 L='vco_tail_l' W='vco_fwd_w * (1 + vco_pf_ratio) * vco_tail_ratio' nf='vco_tail_fingers' ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+I0 0 tail_bias 'tail_current'
+
+* The take-off-tail bias: XM2, with the W, L and nf of the ring's M8, carrying
+* tail_current * vco_takeoff_ratio * vco_takeoff_tail_adjust. (Upstream I1, XM2.)
+XM2 takeoff_tail_bias takeoff_tail_bias 0 0 nfet_03v3 L='vco_takeoff_tail_l' W='vco_fwd_w * (1 + vco_pf_ratio) * vco_tail_ratio * vco_takeoff_ratio' nf='vco_takeoff_tail_fingers' ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+I1 0 takeoff_tail_bias 'tail_current * vco_takeoff_ratio * vco_takeoff_tail_adjust'
+
+* The deliberate asymmetry: startup_asymmetry x v(vdd)/vdd_nom out of stage
+* 1's out_p, a voltage-controlled current source of transconductance
+* startup_asymmetry / vdd_nom driven by the supply.
+G3 xvco.stage1_out_p 0 vdd 0 'startup_asymmetry / vdd_nom'
+
+* The upstream's four 1 G resistors from the loop nodes to ground (R1 to
+* x1.out_p, R2 to x1.out_n, R3 to x2.out_p, R4 to x2.out_n).
+R1 xvco.stage1_out_p 0 1G
+R2 xvco.stage1_out_n 0 1G
+R3 xvco.stage2_out_p 0 1G
+R4 xvco.stage2_out_n 0 1G
+
+* The latched initial conditions of the two stages, released at t = 0.
+.ic v(xvco.stage1_out_p)={ic_s1_p} v(xvco.stage1_out_n)={ic_s1_n} v(xvco.stage2_out_p)={ic_s2_p} v(xvco.stage2_out_n)={ic_s2_n}
+
+* The two-stage ring. clk_0 and clk_2 are stage 1's take-off pair: the
+* upstream's measured output, V(clk_0, clk_2). A load code is applied as its
+* five bits; a bit of 0 holds its PMOS fingers on, 1 holds them off.
+XVCO vdd 0 tail_bias takeoff_tail_bias clk_0 clk_1 clk_2 clk_3 vco_core_ring_pfet_fingers vco_load_pfet_bit_0={vco_load_pfet_bit_0} vco_load_pfet_bit_1={vco_load_pfet_bit_1} vco_load_pfet_bit_2={vco_load_pfet_bit_2} vco_load_pfet_bit_3={vco_load_pfet_bit_3} vco_load_pfet_bit_4={vco_load_pfet_bit_4}

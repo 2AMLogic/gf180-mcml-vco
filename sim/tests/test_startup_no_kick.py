@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import sys
 import tempfile
 import unittest
@@ -227,6 +228,33 @@ class JudgementTests(unittest.TestCase):
             "and <output>_t_last read -1"
         ))
         self.assertTrue(self.tb.evidence.is_characterization)
+
+
+class KickControlTests(unittest.TestCase):
+    """The diagnostic that starts the bench the way the upstream testbench
+    does: the kick in, the ramp and the asymmetry out."""
+
+    def test_the_control_bench_has_the_kick_and_neither_the_ramp_nor_the_asymmetry(self):
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "kick_control", SIM_DIR / BENCH / "diagnostics/kick_control.py")
+        control = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(control)
+        scratch = SIM_DIR / BENCH / "_build"
+        scratch.mkdir(exist_ok=True)
+        work = Path(tempfile.mkdtemp(prefix="test-kick-control-", dir=scratch))
+        self.addCleanup(shutil.rmtree, work, ignore_errors=True)
+        tb = control.kick_bench(work)
+        fragment = (work / "testbench" / "x.spice").read_text()
+        self.assertIn(control.KICK + "\n", fragment)
+        self.assertNotIn(control.RAMPED_SUPPLY, fragment)
+        self.assertNotIn(control.ASYMMETRY, fragment)
+        self.assertIn(control.STEPPED_SUPPLY, fragment)
+        self.assertEqual(tb.params["startup_asymmetry"], "0")
+        self.assertEqual([value.label for value in tb.sweep[2].values], ["ramp"])
+        self.assertEqual(dict(tb.sweep[2].values[0].params)["supply_step"], "1")
+        self.assertIn("clk_sustained", tb.measure)  # judged like the bench itself
 
 
 @REQUIRES_TOOLS
