@@ -19,7 +19,7 @@
     "not a foreign repo's history. Fill them in with the exact commit you",
     "verify `klt drc` (and `extract` / `lvs`, once those runners exist)",
     "against when this repo's layout/ harness first comes up (the standard",
-    "opening issue #2), and re-check klayout_package_min against",
+    "opening issue, #3 here), and re-check klayout_package_min against",
     "klayout-tools' current pyproject.toml floor at the same time. From",
     "that point on, keep this comment APPEND-ONLY: record each later pin",
     "bump as a new paragraph naming the issue, what changed upstream, and",
