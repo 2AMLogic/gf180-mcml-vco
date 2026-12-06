@@ -75,6 +75,7 @@ from .oscillator import (
     format_time,
     parse_oscillator,
 )
+from .testbench import merge_generated
 
 #: The manifest key this block reads (pass to ``testbench.load`` as ``extra_keys``).
 MANIFEST_KEY = "startup"
@@ -205,25 +206,20 @@ def derive(manifest: dict, path: Path) -> None:
         return
     spec = parse_startup(manifest, path)
     manifest["analyses"] = list(manifest.get("analyses") or ()) + spec.analyses()
-    declared = manifest.get("measure")
-    declared = {} if declared is None else declared
-    if isinstance(declared, dict):
-        generated = spec.measurements()
-        clash = sorted(set(declared) & set(generated))
-        if clash:
-            raise StartupManifestError(
-                f"{path}: 'measure' redefines the start-up measurement(s) {', '.join(clash)}; "
-                "they are generated from the 'startup' block -- remove them from 'measure'"
-            )
-        manifest["measure"] = {**declared, **generated}
-    evidence = manifest.get("evidence")
-    evidence = {} if evidence is None else evidence
-    if isinstance(evidence, dict):
-        fields = spec.evidence_fields()
-        clash = sorted(set(evidence) & set(fields))
-        if clash:
-            raise StartupManifestError(
-                f"{path}: 'evidence' restates the start-up field(s) {', '.join(clash)}; "
-                "they are generated from the 'startup' block"
-            )
-        manifest["evidence"] = {**evidence, **fields}
+    merge_generated(
+        manifest,
+        "measure",
+        spec.measurements(),
+        path,
+        StartupManifestError,
+        "redefines the start-up measurement(s) {clash}; they are generated from the "
+        "'startup' block -- remove them from 'measure'",
+    )
+    merge_generated(
+        manifest,
+        "evidence",
+        spec.evidence_fields(),
+        path,
+        StartupManifestError,
+        "restates the start-up field(s) {clash}; they are generated from the 'startup' block",
+    )

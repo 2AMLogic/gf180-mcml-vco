@@ -181,6 +181,19 @@ class StressDeriveTests(ExperimentFixture):
         with self.assertRaisesRegex(stress.StressManifestError, "x1_xm1_vds"):
             self.load(data2)
 
+    def test_refuses_restating_a_generated_evidence_field_in_its_words(self):
+        data = stress_manifest(evidence={"stress_window": "0 to 1 ns"})
+        with self.assertRaisesRegex(
+            stress.StressManifestError,
+            r": 'evidence' restates generated stress field\(s\) stress_window$",
+        ):
+            self.load(data)
+        data2 = stress_manifest(evidence={"stress_window": "0 to 1 ns", "stress_device_count": 1})
+        with self.assertRaisesRegex(
+            stress.StressManifestError, r"field\(s\) stress_device_count, stress_window$"
+        ):
+            self.load(data2)
+
     def test_refuses_current_vector_without_savecurrents_or_width(self):
         data = stress_manifest(options=[])
         with self.assertRaisesRegex(stress.StressManifestError, "savecurrents"):

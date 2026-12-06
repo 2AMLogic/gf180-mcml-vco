@@ -8,6 +8,7 @@ with it. No PDK and no ngspice required.
 
 from __future__ import annotations
 
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -338,6 +339,10 @@ class SweptDeckTests(ExperimentFixture):
             runner.compose_deck(tb, fake_pdk(self.root / "pdk"), point)
 
 
+class HookError(ValueError):
+    """A block's own manifest error, standing in for OscillatorManifestError & co."""
+
+
 class DeriveHookTests(ExperimentFixture):
     def test_the_hook_may_fill_an_empty_measure(self):
         def derive(manifest, path):
@@ -370,6 +375,77 @@ class DeriveHookTests(ExperimentFixture):
         path = self.write_manifest({"netlist": "x.spice", "checks": {"vout": {"min": 0}}})
         tb = testbench.load(self.tb_dir, derive=derive)
         self.assertEqual(tb.manifest_sha256, hashlib.sha256(path.read_bytes()).hexdigest())
+
+    def test_a_manifest_that_restates_what_the_hook_generates_is_refused_at_load(self):
+        def derive(manifest, path):
+            testbench.merge_generated(
+                manifest, "measure", {"vout": "v(a)"}, path, HookError,
+                "redefines the hook's measurement(s) {clash}; remove them from 'measure'",
+            )
+
+        self.write("x.spice", "V1 a 0 1\n")
+        path = self.write_manifest(
+            {"netlist": "x.spice", "measure": {"vout": "0"}, "checks": {"vout": {"min": 0}}}
+        )
+        message = (
+            f"{path}: 'measure' redefines the hook's measurement(s) vout; remove them from 'measure'"
+        )
+        with self.assertRaisesRegex(HookError, re.escape(message)):
+            testbench.load(self.tb_dir, derive=derive)
+
+
+class MergeGeneratedTests(unittest.TestCase):
+    """``merge_generated``: the one merge every hook's generated ``measure``,
+    ``checks`` and ``evidence`` entries go through."""
+
+    PATH = Path("sim/x/testbench/tb.json")
+    MESSAGE = "redefines the hook's measurement(s) {clash}; they are generated from '{key}'"
+
+    def merge(self, manifest: dict, generated: dict, key: str = "measure"):
+        return testbench.merge_generated(
+            manifest, key, generated, self.PATH, HookError, self.MESSAGE
+        )
+
+    def test_the_declared_entries_keep_their_place_ahead_of_the_generated_ones(self):
+        manifest = {"measure": {"i_supply": "i(vdd)"}}
+        merged = self.merge(manifest, {"osc_freq": "1/h_span", "osc_vdiff_amp": "0"})
+        self.assertEqual(list(merged), ["i_supply", "osc_freq", "osc_vdiff_amp"])
+        self.assertIs(merged, manifest["measure"])
+
+    def test_an_absent_or_null_map_starts_empty(self):
+        for manifest in ({}, {"measure": None}):
+            with self.subTest(manifest=manifest):
+                merged = self.merge(manifest, {"osc_freq": "1/h_span"})
+                self.assertEqual(merged, {"osc_freq": "1/h_span"})
+                self.assertEqual(manifest, {"measure": {"osc_freq": "1/h_span"}})
+
+    def test_a_name_in_both_is_refused_in_the_hooks_class_and_words_nothing_written(self):
+        declared = {"osc_vdiff_amp": "0", "osc_freq": "0"}
+        manifest = {"measure": dict(declared)}
+        generated = {"osc_t_first": "t", "osc_vdiff_amp": "2", "osc_freq": "1"}
+        message = (
+            f"{self.PATH}: 'measure' redefines the hook's measurement(s) osc_freq, osc_vdiff_amp; "
+            "they are generated from 'measure'"
+        )
+        with self.assertRaises(HookError) as caught:
+            self.merge(manifest, generated)
+        self.assertIs(type(caught.exception), HookError)
+        self.assertEqual(str(caught.exception), message)
+        self.assertEqual(manifest["measure"], declared)
+
+    def test_the_core_names_the_key_and_the_message_may_name_it_too(self):
+        with self.assertRaisesRegex(
+            HookError, re.escape(f"{self.PATH}: 'checks' redefines the hook's measurement(s) vds; "
+                                 "they are generated from 'checks'")
+        ):
+            self.merge({"checks": {"vds": "0"}}, {"vds": "1"}, key="checks")
+
+    def test_a_map_that_is_not_an_object_is_left_for_the_core_to_report(self):
+        for bad in (["osc_freq"], "osc_freq", 3, True):
+            with self.subTest(bad=bad):
+                manifest = {"measure": bad}
+                self.assertIsNone(self.merge(manifest, {"osc_freq": "1/h_span"}))
+                self.assertEqual(manifest, {"measure": bad})
 
 
 if __name__ == "__main__":

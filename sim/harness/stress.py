@@ -53,6 +53,7 @@ from .oscillator import (
     human_time,
     parse_tran,
 )
+from .testbench import merge_generated
 
 #: The manifest key this module reads (pass to ``testbench.load`` as ``extra_keys``).
 MANIFEST_KEY = "stress"
@@ -535,36 +536,23 @@ def parse_stress(manifest: dict, path: Path) -> StressSpec:
     return StressSpec(tuple(devices), tran.tstop, tran.tmax)
 
 
-def _merge_no_clash(manifest: dict, key: str, generated: dict, path: Path) -> None:
-    declared = manifest.get(key)
-    if declared is None:
-        declared = {}
-    if not isinstance(declared, dict):
-        return  # core validation reports the bad shape
-    clash = sorted(set(declared) & set(generated))
-    if clash:
-        raise StressManifestError(
-            f"{path}: '{key}' redefines generated stress entr(y/ies) {', '.join(clash)}; "
-            "they are derived from the 'stress' block and PDK ratings"
-        )
-    manifest[key] = {**declared, **generated}
-
-
 def derive(manifest: dict, path: Path) -> None:
     """The core's ``derive`` hook for a device-stress bench: add whole-transient
     per-device measurements, PDK rating checks, and evidence fields."""
     if MANIFEST_KEY not in manifest:
         return
     spec = parse_stress(manifest, path)
-    _merge_no_clash(manifest, "measure", spec.measurements(), path)
-    _merge_no_clash(manifest, "checks", spec.checks(), path)
-    evidence = manifest.get("evidence")
-    evidence = {} if evidence is None else evidence
-    if isinstance(evidence, dict):
-        fields = spec.evidence_fields()
-        clash = sorted(set(evidence) & set(fields))
-        if clash:
-            raise StressManifestError(
-                f"{path}: 'evidence' restates generated stress field(s) {', '.join(clash)}"
-            )
-        manifest["evidence"] = {**evidence, **fields}
+    entries_clash = (
+        "redefines generated stress entr(y/ies) {clash}; they are derived from the 'stress' "
+        "block and PDK ratings"
+    )
+    merge_generated(manifest, "measure", spec.measurements(), path, StressManifestError, entries_clash)
+    merge_generated(manifest, "checks", spec.checks(), path, StressManifestError, entries_clash)
+    merge_generated(
+        manifest,
+        "evidence",
+        spec.evidence_fields(),
+        path,
+        StressManifestError,
+        "restates generated stress field(s) {clash}",
+    )
