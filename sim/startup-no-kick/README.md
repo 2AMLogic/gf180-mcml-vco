@@ -121,7 +121,8 @@ point — a corner, a temperature, a supply, a load code and a tail current,
 - **769 sustain from all five starts.**
 - **445 sustain from none.**
 - **One is marginal:** `ss_res_min`, 25 °C, 3.30 V, code 0, 64 µA sustains
-  from `latched_np` and from no other start.
+  from `ramp` (`clk_vdiff_amp` = 1.19 mV, `clk_t90` = 4.15 ns) and from none
+  of the four latched starts (0.60 mV).
 
 No operating point latches. At every point that is not sustained the output
 either rests or bursts, and in both the direct component is far below the
@@ -164,11 +165,12 @@ What the sweep shows:
   only −40 °C sustains), and never at `ss_res_max` or `fs_res_max`. Code 16
   at 64 µA fails only at `ff_res_min` and `sf_res_min`, 125 °C, 3.63 V.
 - **Code 30 bursts.** At 399 of its 405 operating points the output swings,
-  with 0.26 V to 2.96 V of amplitude, but its envelope rises and falls with a
+  with 0.26 V to 3.03 V of amplitude, but its envelope rises and falls with a
   period near 14 ns (read from the waveform of a point probed while the
   bench was built; the records hold the envelope, not the period) and it
-  does not cross 21 times in 40 ns. The tail
-  device delivers 26 µA to 79 µA of the 64 µA to 1024 µA set: with only the
+  does not cross 21 times in 40 ns. At those points the loop-tail
+  devices deliver 26.5 µA to 88.2 µA (up to 87.2 µA on stage 1 and 88.2 µA on
+  stage 2) of the 64 µA to 1024 µA set: with only the
   lightest finger in series with the loop load the outputs sit low and the
   tail has no headroom. The six exceptions are `ff`, `ff_res_min` and
   `ff_res_max` at −40 °C and 3.63 V, at 128 µA and 1024 µA.
@@ -199,13 +201,14 @@ supplies, for the ramp starts; `—` where no point is sustained.
 | `sf_res_min` | 4.02–4.72 | 4.11–5.28 | 8.83–9.47 | 4.03–5.05 | 4.41–6.09 | 8.74–9.48 | — | — |
 | `sf_res_max` | 4.11–4.82 | 4.48–5.33 | 8.63–9.17 | 4.32–5.11 | 5.03–6.10 | 8.72–9.30 | — | — |
 
-From the ramp, over all 769 sustained operating points, the ring reaches 90 %
-of its settled amplitude 3.42 ns to 9.85 ns after the ramp begins — before
-the supply is up. It oscillates while the supply is still rising, at a larger
-amplitude than it settles to, because the load fingers are resistive at a low
-`VSG`; `clk_t90` is that first arrival. From a latched initial condition it
-reaches 90 % in 0 ns to 2.43 ns: letting go of the latch is itself a
-full-swing event.
+From the ramp, over all 770 sustained ramp points (the 769 operating points
+that sustain from all five starts plus the marginal `ss_res_min` ramp point),
+the ring reaches 90 % of its settled amplitude 3.42 ns to 9.85 ns after the
+ramp begins — before the supply is up. It oscillates while the supply is still
+rising, at a larger amplitude than it settles to, because the load fingers are
+resistive at a low `VSG`; `clk_t90` is that first arrival. From a latched
+initial condition it reaches 90 % in 0 ns to 2.43 ns: letting go of the latch
+is itself a full-swing event.
 
 The time-step check below leaves every verdict where it is.
 
@@ -217,9 +220,9 @@ with a direct component below 1.1 mV; every start ends the same way.
 | Corner | Code | Tail | Not sustained at | Sustained at |
 |---|---|---|---|---|
 | `tt`, `ff`, `sf` | 0 | 64 µA | 125 °C, all three supplies | −40 °C and 25 °C |
-| `ff_res_max`, `ss`, `fs`, `sf_res_max` | 0 | 64 µA | 125 °C at two of three supplies | −40 °C, 25 °C, and one supply at 125 °C |
+| `ff_res_max`, `ss`, `fs`, `sf_res_max` | 0 | 64 µA | 125 °C at 3.30 V and 3.63 V | −40 °C, 25 °C, and 125 °C at 2.97 V |
 | `res_max` | 0 | 64 µA | 125 °C at 3.63 V | the other eight |
-| `ss_res_min` | 0 | 64 µA | 125 °C, all three supplies; 25 °C at 3.30 V from four of five starts and at 3.63 V from all | −40 °C, 25 °C at 2.97 V |
+| `ss_res_min` | 0 | 64 µA | 125 °C, all three supplies; 25 °C at 3.30 V from the four latched starts and at 3.63 V from all five | −40 °C; 25 °C at 2.97 V, and at 3.30 V from `ramp` only |
 | `fs_res_min` | 0 | 64 µA | 125 °C, all three supplies; 25 °C at 3.63 V | −40 °C, 25 °C at 2.97 V and 3.30 V |
 | `res_min`, `ff_res_min`, `sf_res_min` | 0 | 64 µA | 25 °C and 125 °C, all three supplies | −40 °C only |
 | `ss_res_max`, `fs_res_max` | 0 | 64 µA | none | all nine |
@@ -262,16 +265,22 @@ oscillation at all, not points where a kick is what starts it.
 
 Every point carries the whole-transient check of the 46 devices (DR-008).
 
-- **From the ramp, codes 0 and 16 stay inside the ratings** with two small
-  exceptions at 3.63 V. The take-off pair's drains and the take-off load
-  resistors rise above the supply during start-up at 18 of the 810 points:
-  code 16 at 128 µA at 16 points and at 1024 µA at 2, the worst 3.6384 V,
-  8 mV over the 3.63 V rating. The take-off pair's tail node dips below
-  ground by 1.5 µV to 71 µV at some points at 128 µA and 1024 µA, which the
-  forward-bias check reads as a forward bias above its 1 µV tolerance.
+- **From the ramp, codes 0 and 16 pass every rating check at 737 of 810
+  points**, with two small classes of excursions on the remaining 73. At
+  3.63 V, the take-off pair's drains and the take-off load resistors rise
+  above the supply during start-up at 18 of the 810 points: code 16 at 128 µA
+  at 16 points and at 1024 µA at 2, the worst 3.6384 V, 8.4 mV over the
+  3.63 V rating. At −40 °C across all three supplies (22 points at 2.97 V, 17
+  at 3.30 V, 16 at 3.63 V; 31 at code 0 and 24 at code 16, at 128 µA and
+  1024 µA), the take-off pair's tail node (`xm8`) dips below ground by
+  1.02 µV to 525.9 µV (0.53 mV, worst at `ss_res_min`, −40 °C, 2.97 V,
+  code 16, 1024 µA; `xm5` also reaches 1.05 µV to 1.70 µV at 6 of those 55
+  points), which the forward-bias check flags above its 1 µV tolerance.
 - **Code 30 overshoots further.** Every one of the 135 code 30 ramp points at
-  3.63 V puts the take-off outputs 1.4 mV to 9.0 mV over the rating, and the
-  loop-tail node dips up to 1.55 mV below ground.
+  3.63 V puts the take-off outputs 1.4 mV to 9.0 mV over the rating, and at
+  121 of the 405 code 30 ramp points (across all three supplies, worst at
+  `ss_res_min`, −40 °C, 3.30 V, 1024 µA) the tail nodes dip below ground by
+  4.2 µV to 2.08 mV (`xm5` up to 2.08 mV, `xm8` up to 0.63 mV).
 - **The latched starts are harsher than any real start-up, and it shows.** A
   stage released from opposite rails moves its outputs at several times
   their natural slew. Every one of the 4860 latched points forward-biases
@@ -280,8 +289,10 @@ Every point carries the whole-transient check of the 46 devices (DR-008).
   `ss_res_max`). These rows are marked FAIL on their stress checks. That is
   the price of imposing a latch the circuit does not hold by itself, not a
   property of the oscillator in operation: the ramp start of the same
-  operating point is the in-operation evidence, and at codes 0 and 16 it
-  stays inside every rating.
+  operating point is the in-operation evidence, where codes 0 and 16 pass
+  every rating check at 737 of 810 points and otherwise see only the
+  ≤ 8.4 mV 3.63 V overshoot (18 points) and ≤ 0.53 mV −40 °C tail dip (55
+  points) above.
 
 ### The time-step check
 
@@ -301,7 +312,8 @@ On this schematic, in ngspice, the upstream's start-up kick is not what makes
 the oscillator start. Wherever the ring sustains an oscillation at all it
 reaches it from a supply ramp with a 1 µA asymmetry as the only disturbance,
 and from each of the four latched initial conditions of the two stages, at
-every one of the 1215 operating points but the marginal `ss_res_min` one.
+every one of the 1215 operating points but the marginal `ss_res_min` one
+(which sustains from the ramp alone).
 No start-up path latches, at any corner.
 
 The points that do not start are outside the oscillation range of the

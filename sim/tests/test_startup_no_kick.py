@@ -24,9 +24,8 @@ REPO_ROOT = SIM_DIR.parent
 sys.path.insert(0, str(SIM_DIR))
 sys.path.insert(0, str(REPO_ROOT / "design"))
 
-import export_netlist as en  # noqa: E402
-
-from harness import cli, corners, oscillator, runner, startup  # noqa: E402
+import export_netlist as en
+from harness import cli, corners, oscillator, runner, startup
 
 # Bench slugs resolve against the caller's directory: the tests name the directory.
 BENCH = str(SIM_DIR / "startup-no-kick")

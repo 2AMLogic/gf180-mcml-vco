@@ -30,8 +30,8 @@ from pathlib import Path
 SIM_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SIM_DIR))
 
-from harness import cli, corners, runner  # noqa: E402
-from harness.pdk import find_pdk  # noqa: E402
+from harness import cli, corners, runner
+from harness.pdk import find_pdk
 
 BENCH = SIM_DIR / "startup-no-kick"
 KICK = "I2 xvco.stage2_out_n xvco.stage2_out_p PULSE(0 5u 1n 20p 20p 80p 0 1)"
@@ -67,29 +67,30 @@ def main(argv: list[str]) -> int:
     pdk = find_pdk(SIM_DIR)
     scratch = BENCH / "_build"
     scratch.mkdir(exist_ok=True)
-    tb = kick_bench(Path(tempfile.mkdtemp(prefix="kick-control-", dir=scratch)))
-    axes = [axis.values for axis in tb.sweep]
-    start_level = axes[2][0]
-    print("with the upstream's kick: DC supply from t = 0, 5 uA for 80 ps at 1 ns, no asymmetry")
-    for corner, temp, vdd, code, tail in zip(argv[0::5], argv[1::5], argv[2::5], argv[3::5], argv[4::5]):
-        bits = {f"vco_load_pfet_bit_{k}": str((int(code) >> k) & 1) for k in range(5)}
-        level = corners.SweepValue("load_code", code, tuple(bits.items()))
-        tail_level = next(value for value in axes[1] if value.label == tail)
-        pvt = corners.build_grid(corners.resolve_corners([corner]), [float(temp)], [float(vdd)])
-        point = corners.expand_sweep(pvt, [(level,), (tail_level,), (start_level,)])[0]
-        with tempfile.TemporaryDirectory(dir=scratch) as work:
-            result = runner.run_point(tb, pdk, point, Path(work), num_threads=1)
-        m = result.measurements
-        if result.status != "ok":
+    with tempfile.TemporaryDirectory(prefix="kick-control-", dir=scratch) as bench_dir:
+        tb = kick_bench(Path(bench_dir))
+        axes = [axis.values for axis in tb.sweep]
+        start_level = axes[2][0]
+        print("with the upstream's kick: DC supply from t = 0, 5 uA for 80 ps at 1 ns, no asymmetry")
+        for corner, temp, vdd, code, tail in zip(argv[0::5], argv[1::5], argv[2::5], argv[3::5], argv[4::5]):
+            bits = {f"vco_load_pfet_bit_{k}": str((int(code) >> k) & 1) for k in range(5)}
+            level = corners.SweepValue("load_code", code, tuple(bits.items()))
+            tail_level = next(value for value in axes[1] if value.label == tail)
+            pvt = corners.build_grid(corners.resolve_corners([corner]), [float(temp)], [float(vdd)])
+            point = corners.expand_sweep(pvt, [(level,), (tail_level,), (start_level,)])[0]
+            with tempfile.TemporaryDirectory(dir=scratch) as work:
+                result = runner.run_point(tb, pdk, point, Path(work), num_threads=1)
+            m = result.measurements
+            if result.status != "ok":
+                print(f"{corner:11s} {float(temp):>4g} C {float(vdd):.2f} V code {code:>2s} {tail:>6s}: "
+                      f"ERROR {result.message}")
+                continue
+            t90 = "n/a" if m["clk_t90"] < 0 else f"{m['clk_t90'] * 1e9:.4g} ns"
+            freq = "n/a" if m["clk_freq"] < 0 else f"{m['clk_freq'] / 1e9:.4f} GHz"
             print(f"{corner:11s} {float(temp):>4g} C {float(vdd):.2f} V code {code:>2s} {tail:>6s}: "
-                  f"ERROR {result.message}")
-            continue
-        t90 = "n/a" if m["clk_t90"] < 0 else f"{m['clk_t90'] * 1e9:.4g} ns"
-        freq = "n/a" if m["clk_freq"] < 0 else f"{m['clk_freq'] / 1e9:.4f} GHz"
-        print(f"{corner:11s} {float(temp):>4g} C {float(vdd):.2f} V code {code:>2s} {tail:>6s}: "
-              f"clk_sustained {m['clk_sustained']:.0f}  clk_freq {freq}  "
-              f"clk_vdiff_amp {m['clk_vdiff_amp']:.4g} V  clk_t90 {t90}  "
-              f"loop_tail_1 {m['loop_tail_1_current'] * 1e6:.4g} uA")
+                  f"clk_sustained {m['clk_sustained']:.0f}  clk_freq {freq}  "
+                  f"clk_vdiff_amp {m['clk_vdiff_amp']:.4g} V  clk_t90 {t90}  "
+                  f"loop_tail_1 {m['loop_tail_1_current'] * 1e6:.4g} uA")
     return 0
 
 
