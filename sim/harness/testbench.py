@@ -128,9 +128,13 @@ parsed manifest after the unknown-key check and before any validation. It
 may add ``analyses`` lines, ``measure`` entries and ``evidence`` fields --
 and whatever it adds is validated exactly as if it had been written in the
 file (an empty manifest ``measure`` that a hook fills is legal; a hook's
-misspelt measurement name is still refused). The manifest hash and the
-frozen copy stay those of the file as written; the derived lines live in
-the composed decks a record retains.
+misspelt measurement name is still refused). The entries a hook generates
+for ``measure``, ``checks`` or ``evidence`` go in through
+:func:`merge_generated`, the one merge: the manifest's own entries keep
+their place ahead of them, and a manifest that restates a generated name
+is refused in the hook's own exception class and wording. The manifest hash
+and the frozen copy stay those of the file as written; the derived lines
+live in the composed decks a record retains.
 
 Booleans, strings, null, NaN and +/-Infinity are rejected; JSON ``NaN`` /
 ``Infinity`` constants are refused when the manifest is parsed. So is an
@@ -1222,6 +1226,46 @@ def load(
     )
     validate_netlist(tb)
     return tb
+
+
+def merge_generated(
+    manifest: dict,
+    key: str,
+    generated: dict,
+    path: Path,
+    error_cls: type[Exception],
+    clash_message: str,
+) -> dict | None:
+    """Merge the entries a ``derive`` hook ``generated`` into the manifest's
+    ``key`` map -- ``measure``, ``checks`` or ``evidence`` -- in place, and
+    return the merged map.
+
+    The entries the manifest declares stay ahead of the generated ones; an
+    absent or ``null`` map starts empty. A name the manifest declares that
+    the hook also generates is refused with ``error_cls``, raised as
+    ``"{path}: '{key}' "`` followed by ``clash_message`` -- a
+    :meth:`str.format` template whose ``{key}`` is the map's name and
+    ``{clash}`` the clashing names, sorted -- so each hook keeps its own
+    exception class and wording.
+
+    A manifest that states something else under ``key`` (a pair array in
+    place of an object) is left as it is and ``None`` is returned: the
+    core's own validation reports the bad shape with its wording once the
+    hook has returned.
+
+    The return value is the map at ``manifest[key]``, for a hook that adds
+    to the declared entries on top of the merge (the oscillator's ``notes``).
+    """
+    declared = manifest.get(key)
+    declared = {} if declared is None else declared
+    if not isinstance(declared, dict):
+        return None
+    clash = sorted(set(declared) & set(generated))
+    if clash:
+        message = clash_message.format(key=key, clash=", ".join(clash))
+        raise error_cls(f"{path}: '{key}' {message}")
+    manifest[key] = {**declared, **generated}
+    return manifest[key]
 
 
 def _write_frozen(path: Path, data: bytes) -> None:

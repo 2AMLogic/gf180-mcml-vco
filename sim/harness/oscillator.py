@@ -173,6 +173,8 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from .testbench import merge_generated
+
 #: The manifest key this block reads (pass to ``testbench.load`` as ``extra_keys``).
 MANIFEST_KEY = "oscillator"
 EXTRA_KEYS = (MANIFEST_KEY,)
@@ -753,22 +755,6 @@ def _parse_window(raw, path: Path) -> tuple[WindowMeasurement, ...]:
     return tuple(found)
 
 
-def _merge_string_map(manifest: dict, key: str, generated: dict[str, str], path: Path) -> None:
-    """Add ``generated`` to the manifest's ``key`` map, refusing a redefinition."""
-    declared = manifest.get(key)
-    if declared is None:
-        declared = {}
-    if not isinstance(declared, dict):
-        return  # the core's own validation reports the bad shape, with its wording
-    clash = sorted(set(declared) & set(generated))
-    if clash:
-        raise OscillatorManifestError(
-            f"{path}: 'measure' redefines the oscillator measurement(s) {', '.join(clash)}; "
-            "they are generated from the 'oscillator' block -- remove them from 'measure'"
-        )
-    manifest[key] = {**declared, **generated}
-
-
 def _scale_tmax(manifest: dict, path: Path, scale: float) -> Tran:
     """Multiply the maximum time step of the manifest's ``tran`` line by
     ``scale``, in place, and return the ``tran`` as the manifest stated it.
@@ -826,26 +812,31 @@ def derive(manifest: dict, path: Path, tmax_scale: float | None = None) -> None:
         stated = _scale_tmax(manifest, path, tmax_scale)
     osc = parse_oscillator(manifest, path)
     manifest["analyses"] = list(manifest.get("analyses") or ()) + osc.analyses()
-    _merge_string_map(manifest, "measure", osc.measurements(), path)
-    evidence = manifest.get("evidence")
-    evidence = {} if evidence is None else evidence
-    if isinstance(evidence, dict):
-        fields = osc.evidence_fields()
-        clash = sorted(set(evidence) & set(fields))
-        if clash:
-            raise OscillatorManifestError(
-                f"{path}: 'evidence' restates the oscillator field(s) {', '.join(clash)}; "
-                "they are generated from the 'oscillator' block, so a record cannot "
-                "state a window other than the one its deck measured"
-            )
-        if stated is not None:
-            notes = evidence.get("notes") or []
-            fields["notes"] = [
-                *(notes if isinstance(notes, list) else [notes]),
-                (
-                    f"maximum time step scaled by {tmax_scale:g} (--tmax-scale, the time-step "
-                    f"check): the manifest's 'tran' line states {human_time(stated.tmax)}, "
-                    f"this run's decks used {human_time(osc.tran.tmax)}"
-                ),
-            ]
-        manifest["evidence"] = {**evidence, **fields}
+    merge_generated(
+        manifest,
+        "measure",
+        osc.measurements(),
+        path,
+        OscillatorManifestError,
+        "redefines the oscillator measurement(s) {clash}; they are generated from the "
+        "'oscillator' block -- remove them from 'measure'",
+    )
+    evidence = merge_generated(
+        manifest,
+        "evidence",
+        osc.evidence_fields(),
+        path,
+        OscillatorManifestError,
+        "restates the oscillator field(s) {clash}; they are generated from the 'oscillator' "
+        "block, so a record cannot state a window other than the one its deck measured",
+    )
+    if stated is not None and evidence is not None:
+        notes = evidence.get("notes") or []
+        evidence["notes"] = [
+            *(notes if isinstance(notes, list) else [notes]),
+            (
+                f"maximum time step scaled by {tmax_scale:g} (--tmax-scale, the time-step "
+                f"check): the manifest's 'tran' line states {human_time(stated.tmax)}, "
+                f"this run's decks used {human_time(osc.tran.tmax)}"
+            ),
+        ]
