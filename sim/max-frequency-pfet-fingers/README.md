@@ -24,9 +24,10 @@ python3 -m harness.cli run max-frequency-pfet-fingers --backend batch --wait-for
 python3 -m harness.cli corner max-frequency-pfet-fingers ff_res_min --backend batch \
     --wait-for-capacity 600 --tmax-scale 0.5
 python3 max-frequency-pfet-fingers/diagnostics/top_frequency.py --fingers 20261206-190521-d1c9fb9 \
-    --supply 20261206-191854-c3731c8 --supply 20261206-191856-c3731c8 --supply 20261206-194013-ccb53ff --supply 20261206-194825-cc1270e --step-fingers-ff 20261206-190609-d1c9fb9 \
-    --step-fingers-ss 20261206-190608-d1c9fb9 \
-    --step-supply-ff 20261206-191855-c3731c8
+    --supply 20261206-191854-c3731c8 --supply 20261206-191856-c3731c8 \
+    --supply 20261206-194013-ccb53ff --supply 20261206-194825-cc1270e \
+    --step-fingers 20261206-190609-d1c9fb9 --step-fingers 20261206-190608-d1c9fb9 \
+    --step-supply 20261206-191855-c3731c8 --step-supply 20261206-193943-ccb53ff
 ```
 
 `diagnostics/top_frequency.py` reads the records it is named and prints every table in the two READMEs; it writes no record.
@@ -177,18 +178,18 @@ The top frequency, the tail current set and delivered there, the differential am
 | tt | typical | 25 | 2.97 | 2.0408 | −20.88 % | 645.08 | 498.247 | 1.8906 | stopped rising below the top of the sweep |
 | tt | typical | 25 | 3.30 | 2.3136 | −10.31 % | 645.08 | 584.8 | 1.9864 | stopped rising below the top of the sweep |
 | tt | typical | 25 | 3.63 | 2.5623 | −0.66 % | 812.749 | 695.883 | 2.2130 | stopped rising below the top of the sweep |
-| tt | typical | 125 | 2.97 | 1.8097 | −29.84 % | 1625.5 | 470.419 | 1.9151 | not sustained at 64u uA |
-| tt | typical | 125 | 3.30 | 2.0683 | −19.81 % | 2048 | 578.095 | 2.1255 | at the top of the sweep: still rising; not sustained at 64u uA |
-| tt | typical | 125 | 3.63 | 2.3039 | −10.68 % | 2048 | 685.67 | 2.3073 | at the top of the sweep: still rising; not sustained at 64u uA |
+| tt | typical | 125 | 2.97 | 1.8097 | −29.84 % | 1625.5 | 470.419 | 1.9151 | not sustained at 64 uA |
+| tt | typical | 125 | 3.30 | 2.0683 | −19.81 % | 2048 | 578.095 | 2.1255 | at the top of the sweep: still rising; not sustained at 64 uA |
+| tt | typical | 125 | 3.63 | 2.3039 | −10.68 % | 2048 | 685.67 | 2.3073 | at the top of the sweep: still rising; not sustained at 64 uA |
 | tt | min | −40 | 2.97 | 2.3405 | −9.26 % | 645.08 | 568.157 | 1.8538 | stopped rising below the top of the sweep |
 | tt | min | −40 | 3.30 | 2.6486 | +2.68 % | 812.749 | 688.896 | 2.0778 | stopped rising below the top of the sweep |
 | tt | min | −40 | 3.63 | 2.9164 | +13.06 % | 812.749 | 775.761 | 2.1630 | stopped rising below the top of the sweep |
 | tt | min | 25 | 2.97 | 2.0991 | −18.62 % | 645.08 | 529.582 | 1.7831 | stopped rising below the top of the sweep |
-| tt | min | 25 | 3.30 | 2.3940 | −7.19 % | 812.749 | 648.903 | 2.0130 | not sustained at 64u uA |
-| tt | min | 25 | 3.63 | 2.6615 | +3.18 % | 812.749 | 747.041 | 2.1154 | not sustained at 64u uA |
-| tt | min | 125 | 2.97 | 1.8237 | −29.30 % | 645.08 | 474.516 | 1.6319 | not sustained at 64u uA |
-| tt | min | 125 | 3.30 | 2.1009 | −18.55 % | 2048 | 613.084 | 2.0194 | at the top of the sweep: still rising; not sustained at 64u uA |
-| tt | min | 125 | 3.63 | 2.3556 | −8.68 % | 2048 | 734.485 | 2.2094 | at the top of the sweep: still rising; not sustained at 64u uA |
+| tt | min | 25 | 3.30 | 2.3940 | −7.19 % | 812.749 | 648.903 | 2.0130 | not sustained at 64 uA |
+| tt | min | 25 | 3.63 | 2.6615 | +3.18 % | 812.749 | 747.041 | 2.1154 | not sustained at 64 uA |
+| tt | min | 125 | 2.97 | 1.8237 | −29.30 % | 645.08 | 474.516 | 1.6319 | not sustained at 64 uA |
+| tt | min | 125 | 3.30 | 2.1009 | −18.55 % | 2048 | 613.084 | 2.0194 | at the top of the sweep: still rising; not sustained at 64 uA |
+| tt | min | 125 | 3.63 | 2.3556 | −8.68 % | 2048 | 734.485 | 2.2094 | at the top of the sweep: still rising; not sustained at 64 uA |
 | tt | max | −40 | 2.97 | 2.1346 | −17.24 % | 645.08 | 489.66 | 1.9793 | stopped rising below the top of the sweep |
 | tt | max | −40 | 3.30 | 2.3941 | −7.18 % | 645.08 | 567.034 | 2.0568 | stopped rising below the top of the sweep |
 | tt | max | −40 | 3.63 | 2.6166 | +1.44 % | 812.749 | 662.868 | 2.2718 | stopped rising below the top of the sweep |
@@ -204,18 +205,18 @@ The top frequency, the tail current set and delivered there, the differential am
 | ff | typical | 25 | 2.97 | 2.6616 | +3.19 % | 2048 | 596.344 | 1.9760 | at the top of the sweep: still rising |
 | ff | typical | 25 | 3.30 | 2.9566 | +14.62 % | 812.749 | 668.931 | 1.9467 | stopped rising below the top of the sweep |
 | ff | typical | 25 | 3.63 | 3.2173 | +24.73 % | 812.749 | 754.337 | 2.0268 | stopped rising below the top of the sweep |
-| ff | typical | 125 | 2.97 | 2.4048 | −6.77 % | 2048 | 551.984 | 1.8446 | at the top of the sweep: still rising; not sustained at 64u uA |
-| ff | typical | 125 | 3.30 | 2.6883 | +4.22 % | 2048 | 660.385 | 2.0108 | at the top of the sweep: still rising; not sustained at 64u uA |
-| ff | typical | 125 | 3.63 | 2.9458 | +14.20 % | 2048 | 770.877 | 2.1719 | at the top of the sweep: still rising; not sustained at 64u uA |
+| ff | typical | 125 | 2.97 | 2.4048 | −6.77 % | 2048 | 551.984 | 1.8446 | at the top of the sweep: still rising; not sustained at 64 uA |
+| ff | typical | 125 | 3.30 | 2.6883 | +4.22 % | 2048 | 660.385 | 2.0108 | at the top of the sweep: still rising; not sustained at 64 uA |
+| ff | typical | 125 | 3.63 | 2.9458 | +14.20 % | 2048 | 770.877 | 2.1719 | at the top of the sweep: still rising; not sustained at 64 uA |
 | ff | min | −40 | 2.97 | 3.0346 | +17.65 % | 812.749 | 656.096 | 1.8348 | stopped rising below the top of the sweep |
 | ff | min | −40 | 3.30 | 3.3707 | +30.68 % | 812.749 | 753.037 | 1.9121 | stopped rising below the top of the sweep |
 | ff | min | −40 | 3.63 | 3.6596 | +41.88 % | 1024 | 885.616 | 2.1334 | stopped rising below the top of the sweep |
-| ff | min | 25 | 2.97 | 2.7614 | +7.06 % | 2048 | 648.799 | 1.9493 | at the top of the sweep: still rising; not sustained at 64u uA |
-| ff | min | 25 | 3.30 | 3.0885 | +19.74 % | 812.749 | 724.957 | 1.8820 | not sustained at 64u uA |
-| ff | min | 25 | 3.63 | 3.3772 | +30.93 % | 1024 | 856.693 | 2.1026 | not sustained at 64u uA |
-| ff | min | 125 | 2.97 | 2.4491 | −5.05 % | 2048 | 589.831 | 1.7775 | at the top of the sweep: still rising; not sustained at 64u uA |
-| ff | min | 125 | 3.30 | 2.7541 | +6.77 % | 2048 | 712.529 | 1.9535 | at the top of the sweep: still rising; not sustained at 64u uA |
-| ff | min | 125 | 3.63 | 3.0352 | +17.67 % | 2048 | 838.253 | 2.1226 | at the top of the sweep: still rising; not sustained at 64u uA |
+| ff | min | 25 | 2.97 | 2.7614 | +7.06 % | 2048 | 648.799 | 1.9493 | at the top of the sweep: still rising; not sustained at 64 uA |
+| ff | min | 25 | 3.30 | 3.0885 | +19.74 % | 812.749 | 724.957 | 1.8820 | not sustained at 64 uA |
+| ff | min | 25 | 3.63 | 3.3772 | +30.93 % | 1024 | 856.693 | 2.1026 | not sustained at 64 uA |
+| ff | min | 125 | 2.97 | 2.4491 | −5.05 % | 2048 | 589.831 | 1.7775 | at the top of the sweep: still rising; not sustained at 64 uA |
+| ff | min | 125 | 3.30 | 2.7541 | +6.77 % | 2048 | 712.529 | 1.9535 | at the top of the sweep: still rising; not sustained at 64 uA |
+| ff | min | 125 | 3.63 | 3.0352 | +17.67 % | 2048 | 838.253 | 2.1226 | at the top of the sweep: still rising; not sustained at 64 uA |
 | ff | max | −40 | 2.97 | 2.7136 | +5.20 % | 645.08 | 535.086 | 1.7962 | stopped rising below the top of the sweep |
 | ff | max | −40 | 3.30 | 2.9812 | +15.58 % | 645.08 | 605.658 | 1.8606 | stopped rising below the top of the sweep |
 | ff | max | −40 | 3.63 | 3.2307 | +25.25 % | 812.749 | 708.635 | 2.0565 | stopped rising below the top of the sweep |
@@ -224,7 +225,7 @@ The top frequency, the tail current set and delivered there, the differential am
 | ff | max | 25 | 3.63 | 3.0607 | +18.66 % | 812.749 | 699.828 | 2.0617 | stopped rising below the top of the sweep |
 | ff | max | 125 | 2.97 | 2.3448 | −9.10 % | 2048 | 516.316 | 1.8699 | at the top of the sweep: still rising |
 | ff | max | 125 | 3.30 | 2.6061 | +1.03 % | 2048 | 613.059 | 2.0273 | at the top of the sweep: still rising |
-| ff | max | 125 | 3.63 | 2.8405 | +10.12 % | 2048 | 711.348 | 2.1812 | at the top of the sweep: still rising; not sustained at 64u uA |
+| ff | max | 125 | 3.63 | 2.8405 | +10.12 % | 2048 | 711.348 | 2.1812 | at the top of the sweep: still rising; not sustained at 64 uA |
 | ss | typical | −40 | 2.97 | 1.7052 | −33.89 % | 512 | 451.315 | 1.9475 | stopped rising below the top of the sweep |
 | ss | typical | −40 | 3.30 | 1.9631 | −23.89 % | 645.08 | 553.417 | 2.1800 | stopped rising below the top of the sweep |
 | ss | typical | −40 | 3.63 | 2.1885 | −15.15 % | 812.749 | 657.777 | 2.4269 | stopped rising below the top of the sweep |
@@ -232,17 +233,17 @@ The top frequency, the tail current set and delivered there, the differential am
 | ss | typical | 25 | 3.30 | 1.7764 | −31.13 % | 645.08 | 519.423 | 2.1169 | stopped rising below the top of the sweep |
 | ss | typical | 25 | 3.63 | 1.9975 | −22.56 % | 812.749 | 623.916 | 2.3647 | stopped rising below the top of the sweep |
 | ss | typical | 125 | 2.97 | 1.3272 | −48.55 % | 512 | 373.468 | 1.7194 | stopped rising below the top of the sweep |
-| ss | typical | 125 | 3.30 | 1.5570 | −39.64 % | 645.08 | 469.883 | 1.9627 | not sustained at 64u uA |
-| ss | typical | 125 | 3.63 | 1.7693 | −31.41 % | 1625.5 | 590.347 | 2.3542 | not sustained at 64u uA |
+| ss | typical | 125 | 3.30 | 1.5570 | −39.64 % | 645.08 | 469.883 | 1.9627 | not sustained at 64 uA |
+| ss | typical | 125 | 3.63 | 1.7693 | −31.41 % | 1625.5 | 590.347 | 2.3542 | not sustained at 64 uA |
 | ss | min | −40 | 2.97 | 1.7522 | −32.07 % | 512 | 474.023 | 1.8215 | stopped rising below the top of the sweep |
 | ss | min | −40 | 3.30 | 2.0379 | −20.99 % | 645.08 | 589.139 | 2.0621 | stopped rising below the top of the sweep |
 | ss | min | −40 | 3.63 | 2.2878 | −11.31 % | 812.749 | 709.36 | 2.3143 | stopped rising below the top of the sweep |
 | ss | min | 25 | 2.97 | 1.5447 | −40.11 % | 512 | 435.024 | 1.7190 | stopped rising below the top of the sweep |
 | ss | min | 25 | 3.30 | 1.8168 | −29.57 % | 645.08 | 547.122 | 1.9673 | stopped rising below the top of the sweep |
-| ss | min | 25 | 3.63 | 2.0576 | −20.23 % | 812.749 | 664.47 | 2.2243 | not sustained at 64u uA |
-| ss | min | 125 | 2.97 | 1.3253 | −48.62 % | 512 | 384.821 | 1.5437 | not sustained at 64u uA |
-| ss | min | 125 | 3.30 | 1.5695 | −39.15 % | 512 | 473.593 | 1.6736 | not sustained at 64u uA |
-| ss | min | 125 | 3.63 | 1.7938 | −30.46 % | 645.08 | 583.766 | 1.9217 | not sustained at 64u uA |
+| ss | min | 25 | 3.63 | 2.0576 | −20.23 % | 812.749 | 664.47 | 2.2243 | not sustained at 64 uA |
+| ss | min | 125 | 2.97 | 1.3253 | −48.62 % | 512 | 384.821 | 1.5437 | not sustained at 64 uA |
+| ss | min | 125 | 3.30 | 1.5695 | −39.15 % | 512 | 473.593 | 1.6736 | not sustained at 64 uA |
+| ss | min | 125 | 3.63 | 1.7938 | −30.46 % | 645.08 | 583.766 | 1.9217 | not sustained at 64 uA |
 | ss | max | −40 | 2.97 | 1.6458 | −36.20 % | 512 | 426.736 | 2.0229 | stopped rising below the top of the sweep |
 | ss | max | −40 | 3.30 | 1.8809 | −27.08 % | 645.08 | 517.507 | 2.2481 | stopped rising below the top of the sweep |
 | ss | max | −40 | 3.63 | 2.0930 | −18.86 % | 645.08 | 590.082 | 2.3269 | stopped rising below the top of the sweep |
@@ -259,17 +260,17 @@ The top frequency, the tail current set and delivered there, the differential am
 | fs | typical | 25 | 3.30 | 2.4348 | −5.61 % | 645.08 | 568.67 | 1.9414 | stopped rising below the top of the sweep |
 | fs | typical | 25 | 3.63 | 2.7129 | +5.18 % | 812.749 | 679.09 | 2.1554 | stopped rising below the top of the sweep |
 | fs | typical | 125 | 2.97 | 1.8588 | −27.94 % | 512 | 418.906 | 1.6542 | stopped rising below the top of the sweep |
-| fs | typical | 125 | 3.30 | 2.1495 | −16.67 % | 1625.5 | 544.71 | 2.0815 | not sustained at 64u uA |
-| fs | typical | 125 | 3.63 | 2.4204 | −6.16 % | 2048 | 657.562 | 2.2692 | at the top of the sweep: still rising; not sustained at 64u uA |
+| fs | typical | 125 | 3.30 | 2.1495 | −16.67 % | 1625.5 | 544.71 | 2.0815 | not sustained at 64 uA |
+| fs | typical | 125 | 3.63 | 2.4204 | −6.16 % | 2048 | 657.562 | 2.2692 | at the top of the sweep: still rising; not sustained at 64 uA |
 | fs | min | −40 | 2.97 | 2.4236 | −6.04 % | 645.08 | 543.638 | 1.8322 | stopped rising below the top of the sweep |
 | fs | min | −40 | 3.30 | 2.7760 | +7.62 % | 812.749 | 666.219 | 2.0396 | stopped rising below the top of the sweep |
 | fs | min | −40 | 3.63 | 3.0945 | +19.97 % | 812.749 | 763.29 | 2.0997 | stopped rising below the top of the sweep |
 | fs | min | 25 | 2.97 | 2.1483 | −16.71 % | 512 | 482.271 | 1.6463 | stopped rising below the top of the sweep |
 | fs | min | 25 | 3.30 | 2.4913 | −3.41 % | 645.08 | 600.328 | 1.8491 | stopped rising below the top of the sweep |
-| fs | min | 25 | 3.63 | 2.7965 | +8.41 % | 812.749 | 726.062 | 2.0691 | not sustained at 64u uA |
-| fs | min | 125 | 2.97 | 1.8566 | −28.02 % | 512 | 433.975 | 1.5313 | not sustained at 64u uA |
-| fs | min | 125 | 3.30 | 2.1668 | −16.00 % | 645.08 | 545.771 | 1.7412 | not sustained at 64u uA |
-| fs | min | 125 | 3.63 | 2.4500 | −5.02 % | 812.749 | 665.979 | 1.9632 | not sustained at 64u uA |
+| fs | min | 25 | 3.63 | 2.7965 | +8.41 % | 812.749 | 726.062 | 2.0691 | not sustained at 64 uA |
+| fs | min | 125 | 2.97 | 1.8566 | −28.02 % | 512 | 433.975 | 1.5313 | not sustained at 64 uA |
+| fs | min | 125 | 3.30 | 2.1668 | −16.00 % | 645.08 | 545.771 | 1.7412 | not sustained at 64 uA |
+| fs | min | 125 | 3.63 | 2.4500 | −5.02 % | 812.749 | 665.979 | 1.9632 | not sustained at 64 uA |
 | fs | max | −40 | 2.97 | 2.2670 | −12.11 % | 512 | 463.34 | 1.8083 | stopped rising below the top of the sweep |
 | fs | max | −40 | 3.30 | 2.5633 | −0.63 % | 645.08 | 558.291 | 1.9895 | stopped rising below the top of the sweep |
 | fs | max | −40 | 3.63 | 2.8153 | +9.14 % | 812.749 | 654.211 | 2.1905 | stopped rising below the top of the sweep |
@@ -285,18 +286,18 @@ The top frequency, the tail current set and delivered there, the differential am
 | sf | typical | 25 | 2.97 | 1.9560 | −24.17 % | 1625.5 | 539.952 | 2.0855 | stopped rising below the top of the sweep |
 | sf | typical | 25 | 3.30 | 2.1939 | −14.95 % | 1625.5 | 642.116 | 2.2749 | stopped rising below the top of the sweep |
 | sf | typical | 25 | 3.63 | 2.4087 | −6.62 % | 812.749 | 705.956 | 2.2616 | stopped rising below the top of the sweep |
-| sf | typical | 125 | 2.97 | 1.7489 | −32.20 % | 2048 | 497.237 | 1.9268 | at the top of the sweep: still rising; not sustained at 64u uA |
-| sf | typical | 125 | 3.30 | 1.9757 | −23.41 % | 2048 | 600.239 | 2.1315 | at the top of the sweep: still rising; not sustained at 64u uA |
-| sf | typical | 125 | 3.63 | 2.1841 | −15.33 % | 2048 | 705.62 | 2.3285 | at the top of the sweep: still rising; not sustained at 64u uA |
+| sf | typical | 125 | 2.97 | 1.7489 | −32.20 % | 2048 | 497.237 | 1.9268 | at the top of the sweep: still rising; not sustained at 64 uA |
+| sf | typical | 125 | 3.30 | 1.9757 | −23.41 % | 2048 | 600.239 | 2.1315 | at the top of the sweep: still rising; not sustained at 64 uA |
+| sf | typical | 125 | 3.63 | 2.1841 | −15.33 % | 2048 | 705.62 | 2.3285 | at the top of the sweep: still rising; not sustained at 64 uA |
 | sf | min | −40 | 2.97 | 2.2370 | −13.27 % | 645.08 | 581.964 | 1.8717 | stopped rising below the top of the sweep |
 | sf | min | −40 | 3.30 | 2.5100 | −2.69 % | 812.749 | 702.532 | 2.1090 | stopped rising below the top of the sweep |
 | sf | min | −40 | 3.63 | 2.7443 | +6.39 % | 1024 | 825.994 | 2.3569 | stopped rising below the top of the sweep |
-| sf | min | 25 | 2.97 | 2.0300 | −21.30 % | 1625.5 | 582.848 | 1.9925 | not sustained at 64u uA |
-| sf | min | 25 | 3.30 | 2.2888 | −11.27 % | 1625.5 | 699.53 | 2.1944 | not sustained at 64u uA |
-| sf | min | 25 | 3.63 | 2.5226 | −2.20 % | 1024 | 791.58 | 2.2716 | not sustained at 64u uA |
-| sf | min | 125 | 2.97 | 1.7835 | −30.86 % | 2048 | 527.724 | 1.7943 | at the top of the sweep: still rising; not sustained at 64u uA |
-| sf | min | 125 | 3.30 | 2.0269 | −21.42 % | 2048 | 643.397 | 2.0063 | at the top of the sweep: still rising; not sustained at 64u uA |
-| sf | min | 125 | 3.63 | 2.2512 | −12.73 % | 2048 | 762.444 | 2.2117 | at the top of the sweep: still rising; not sustained at 64u uA |
+| sf | min | 25 | 2.97 | 2.0300 | −21.30 % | 1625.5 | 582.848 | 1.9925 | not sustained at 64 uA |
+| sf | min | 25 | 3.30 | 2.2888 | −11.27 % | 1625.5 | 699.53 | 2.1944 | not sustained at 64 uA |
+| sf | min | 25 | 3.63 | 2.5226 | −2.20 % | 1024 | 791.58 | 2.2716 | not sustained at 64 uA |
+| sf | min | 125 | 2.97 | 1.7835 | −30.86 % | 2048 | 527.724 | 1.7943 | at the top of the sweep: still rising; not sustained at 64 uA |
+| sf | min | 125 | 3.30 | 2.0269 | −21.42 % | 2048 | 643.397 | 2.0063 | at the top of the sweep: still rising; not sustained at 64 uA |
+| sf | min | 125 | 3.63 | 2.2512 | −12.73 % | 2048 | 762.444 | 2.2117 | at the top of the sweep: still rising; not sustained at 64 uA |
 | sf | max | −40 | 2.97 | 2.0020 | −22.38 % | 645.08 | 496.964 | 2.0199 | stopped rising below the top of the sweep |
 | sf | max | −40 | 3.30 | 2.2261 | −13.70 % | 645.08 | 571.346 | 2.1206 | stopped rising below the top of the sweep |
 | sf | max | −40 | 3.63 | 2.4236 | −6.04 % | 812.749 | 667.151 | 2.3485 | stopped rising below the top of the sweep |
@@ -304,8 +305,8 @@ The top frequency, the tail current set and delivered there, the differential am
 | sf | max | 25 | 3.30 | 2.0940 | −18.82 % | 1625.5 | 591.257 | 2.3015 | stopped rising below the top of the sweep |
 | sf | max | 25 | 3.63 | 2.2898 | −11.23 % | 812.749 | 653.91 | 2.3189 | stopped rising below the top of the sweep |
 | sf | max | 125 | 2.97 | 1.7039 | −33.94 % | 2048 | 467.857 | 2.0031 | at the top of the sweep: still rising |
-| sf | max | 125 | 3.30 | 1.9155 | −25.74 % | 2048 | 560.335 | 2.1974 | at the top of the sweep: still rising; not sustained at 64u uA |
-| sf | max | 125 | 3.63 | 2.1080 | −18.28 % | 2048 | 654.584 | 2.3848 | at the top of the sweep: still rising; not sustained at 64u uA |
+| sf | max | 125 | 3.30 | 1.9155 | −25.74 % | 2048 | 560.335 | 2.1974 | at the top of the sweep: still rising; not sustained at 64 uA |
+| sf | max | 125 | 3.63 | 2.1080 | −18.28 % | 2048 | 654.584 | 2.3848 | at the top of the sweep: still rising; not sustained at 64 uA |
 
 ### The typical corner repeats `upstream-typical-point`
 
@@ -329,6 +330,7 @@ Record [`20261206-190609-d1c9fb9`](records/20261206-190609-d1c9fb9.md) repeats t
 At the tops of the 9 corners the movement is between 0.280 MHz (114 ppm) and 1.272 MHz (348 ppm).
 
 DR-004 item 4 asks that halving the step move a point by less than 129 kHz before its frequency supports the spec row; 75 of these 75 points move by that much or more. The decks of this bench therefore do not meet it. If the error keeps falling fourfold per halving, as trapezoidal integration predicts, the reading at the full step sits about four thirds of the movement from the step-independent frequency and the half-step reading one third of it. The bench that checks the row on the extracted netlist (#8) has to take a step about 3.2 times finer where the movement is largest, and carry this check again.
+
 ### The time-step check at slow transistors with high resistors
 
 Record [`20261206-190608-d1c9fb9`](records/20261206-190608-d1c9fb9.md) repeats this bench at slow transistors with high resistors with the maximum time step halved (`--tmax-scale 0.5`: 1.5625 ps against 3.125 ps). Over the 81 points that oscillate in both records the frequency moves by at most **0.268 MHz (128 ppm)**, at `ss_res_max_-40c_3.63v_load_code-0_tail_current-645.0796u`, and by 0.032 MHz at the slowest of them, ss_res_max_125c_2.97v_load_code-0_tail_current-64u; the amplitude moves by at most 0.4 mV. Halving the step raises every one of these frequencies.
@@ -336,6 +338,7 @@ Record [`20261206-190608-d1c9fb9`](records/20261206-190608-d1c9fb9.md) repeats t
 At the tops of the 9 corners the movement is between 0.046 MHz (35 ppm) and 0.268 MHz (128 ppm).
 
 DR-004 item 4 asks that halving the step move a point by less than 129 kHz before its frequency supports the spec row; 21 of these 81 points move by that much or more. The decks of this bench therefore do not meet it. If the error keeps falling fourfold per halving, as trapezoidal integration predicts, the reading at the full step sits about four thirds of the movement from the step-independent frequency and the half-step reading one third of it. The worst corner of this page is 1.26 GHz from the target and the movement at its top 0.05 MHz, so the time step changes no conclusion here. The bench that checks the row on the extracted netlist (#8) has to take a step about 1.4 times finer where the movement is largest, and carry this check again.
+
 ## The two netlists side by side
 
 - Over all supplies: the lowest top frequency is 1.3183 GHz (−48.9 %) with the fingers and 2.5670 GHz (−0.5 %) without them. At ss transistors, high resistors, 125 °C, 2.97 V the fingers cost 51 % of the frequency.

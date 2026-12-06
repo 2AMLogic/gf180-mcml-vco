@@ -12,7 +12,7 @@ The method -- circuit apart from the ring instance, measurement, window, the rul
 |---|---|---|
 | [`20261206-190608-d1c9fb9`](records/20261206-190608-d1c9fb9.md) | 81 | The first record: `ff_res_min` with the step halved from the 3.125 ps this bench first took, a step sized for the slower fingered netlist, over the nine tail currents of that bench. It showed this netlist running near 4.9 GHz with its frequency still rising at 2048 µA, which set the step and the length of the sweep below; superseded. |
 | [`20261206-191854-c3731c8`](records/20261206-191854-c3731c8.md) | 675 | **Part of the sweep: five transistor corners (`tt`, `ff` and `ss` with low and high resistors) at every temperature and supply, over fifteen tail currents.** |
-| [`20261206-191856-c3731c8`](records/20261206-191856-c3731c8.md) | 810 | **Part of the sweep: six more (`tt` with low and high resistors, and `fs`, `sf` with all three) at every temperature and supply, over fifteen tail currents.** |
+| [`20261206-191856-c3731c8`](records/20261206-191856-c3731c8.md) | 810 | **Part of the sweep: six more (`tt`, `fs`, and `sf` with low and high resistors) at every temperature and supply, over fifteen tail currents.** |
 | [`20261206-194013-ccb53ff`](records/20261206-194013-ccb53ff.md) | 270 | **Part of the sweep: the two the second job left out (`ff` and `ss` with typical resistors) at every temperature and supply, over fifteen tail currents.** |
 | [`20261206-194825-cc1270e`](records/20261206-194825-cc1270e.md) | 270 | **Part of the sweep: the two it left out after them (`fs` and `sf` with typical resistors) at every temperature and supply, over fifteen tail currents.** |
 | [`20261206-191855-c3731c8`](records/20261206-191855-c3731c8.md) | 135 | The time-step check at `ff_res_min`: the same 135 points at half the maximum time step. |
@@ -176,141 +176,141 @@ The top frequency, the tail current set and delivered there, the differential am
 
 | Transistor | Resistor | Temp (C) | Supply (V) | Top frequency (GHz) | Against target | Tail current set (uA) | Tail current delivered (uA) | Differential amplitude (V) | Note |
 |---|---|---|---|---|---|---|---|---|---|
-| tt | typical | −40 | 2.97 | 3.3489 | +29.83 % | 3251 | 838.865 | 1.9219 | not sustained at 64u uA |
-| tt | typical | −40 | 3.30 | 3.5348 | +37.04 % | 2580.32 | 946.069 | 2.0890 | not sustained at 64u uA |
-| tt | typical | −40 | 3.63 | 3.7102 | +43.84 % | 1290.16 | 1015.69 | 2.1813 | not sustained at 64u uA |
-| tt | typical | 25 | 2.97 | 3.4392 | +33.33 % | 8192 | 896.914 | 1.8787 | at the top of the sweep: still rising; not sustained at 64u uA |
-| tt | typical | 25 | 3.30 | 3.6068 | +39.83 % | 8192 | 1019.9 | 2.0721 | at the top of the sweep: still rising; not sustained at 64u uA |
-| tt | typical | 25 | 3.63 | 3.7589 | +45.73 % | 8192 | 1143.04 | 2.2589 | at the top of the sweep: still rising; not sustained at 64u uA |
-| tt | typical | 125 | 2.97 | 3.5092 | +36.05 % | 8192 | 922.873 | 1.6990 | at the top of the sweep: still rising; not sustained at 64u uA |
-| tt | typical | 125 | 3.30 | 3.6577 | +41.80 % | 8192 | 1050.81 | 1.8860 | at the top of the sweep: still rising; not sustained at 64u uA |
-| tt | typical | 125 | 3.63 | 3.7934 | +47.07 % | 8192 | 1179.07 | 2.0656 | at the top of the sweep: still rising; not sustained at 64u uA |
-| tt | min | −40 | 2.97 | 3.8308 | +48.51 % | 5160.64 | 1002.12 | 1.9256 | not sustained at 64u uA |
-| tt | min | −40 | 3.30 | 4.0202 | +55.86 % | 4096 | 1133.05 | 2.1120 | not sustained at 64u uA |
-| tt | min | −40 | 3.63 | 4.1909 | +62.48 % | 4096 | 1269.46 | 2.3042 | not sustained at 64u uA |
-| tt | min | 25 | 2.97 | 3.9485 | +53.08 % | 8192 | 1060.04 | 1.8290 | at the top of the sweep: still rising; not sustained at 64u uA |
-| tt | min | 25 | 3.30 | 4.1225 | +59.83 % | 8192 | 1207.5 | 2.0311 | at the top of the sweep: still rising; not sustained at 64u uA |
-| tt | min | 25 | 3.63 | 4.2803 | +65.94 % | 8192 | 1355.09 | 2.2255 | at the top of the sweep: still rising; not sustained at 64u uA |
-| tt | min | 125 | 2.97 | 4.0401 | +56.63 % | 8192 | 1083.44 | 1.5787 | at the top of the sweep: still rising; not sustained at 64u uA |
-| tt | min | 125 | 3.30 | 4.1945 | +62.61 % | 8192 | 1236.43 | 1.7672 | at the top of the sweep: still rising; not sustained at 64u uA |
-| tt | min | 125 | 3.63 | 4.3356 | +68.08 % | 8192 | 1389.73 | 1.9478 | at the top of the sweep: still rising; not sustained at 64u uA |
+| tt | typical | −40 | 2.97 | 3.3489 | +29.83 % | 3251 | 838.865 | 1.9219 | not sustained at 64 uA |
+| tt | typical | −40 | 3.30 | 3.5348 | +37.04 % | 2580.32 | 946.069 | 2.0890 | not sustained at 64 uA |
+| tt | typical | −40 | 3.63 | 3.7102 | +43.84 % | 1290.16 | 1015.69 | 2.1813 | not sustained at 64 uA |
+| tt | typical | 25 | 2.97 | 3.4392 | +33.33 % | 8192 | 896.914 | 1.8787 | at the top of the sweep: still rising; not sustained at 64 uA |
+| tt | typical | 25 | 3.30 | 3.6068 | +39.83 % | 8192 | 1019.9 | 2.0721 | at the top of the sweep: still rising; not sustained at 64 uA |
+| tt | typical | 25 | 3.63 | 3.7589 | +45.73 % | 8192 | 1143.04 | 2.2589 | at the top of the sweep: still rising; not sustained at 64 uA |
+| tt | typical | 125 | 2.97 | 3.5092 | +36.05 % | 8192 | 922.873 | 1.6990 | at the top of the sweep: still rising; not sustained at 64 uA |
+| tt | typical | 125 | 3.30 | 3.6577 | +41.80 % | 8192 | 1050.81 | 1.8860 | at the top of the sweep: still rising; not sustained at 64 uA |
+| tt | typical | 125 | 3.63 | 3.7934 | +47.07 % | 8192 | 1179.07 | 2.0656 | at the top of the sweep: still rising; not sustained at 64 uA |
+| tt | min | −40 | 2.97 | 3.8308 | +48.51 % | 5160.64 | 1002.12 | 1.9256 | not sustained at 64 uA |
+| tt | min | −40 | 3.30 | 4.0202 | +55.86 % | 4096 | 1133.05 | 2.1120 | not sustained at 64 uA |
+| tt | min | −40 | 3.63 | 4.1909 | +62.48 % | 4096 | 1269.46 | 2.3042 | not sustained at 64 uA |
+| tt | min | 25 | 2.97 | 3.9485 | +53.08 % | 8192 | 1060.04 | 1.8290 | at the top of the sweep: still rising; not sustained at 64 uA |
+| tt | min | 25 | 3.30 | 4.1225 | +59.83 % | 8192 | 1207.5 | 2.0311 | at the top of the sweep: still rising; not sustained at 64 uA |
+| tt | min | 25 | 3.63 | 4.2803 | +65.94 % | 8192 | 1355.09 | 2.2255 | at the top of the sweep: still rising; not sustained at 64 uA |
+| tt | min | 125 | 2.97 | 4.0401 | +56.63 % | 8192 | 1083.44 | 1.5787 | at the top of the sweep: still rising; not sustained at 64 uA |
+| tt | min | 125 | 3.30 | 4.1945 | +62.61 % | 8192 | 1236.43 | 1.7672 | at the top of the sweep: still rising; not sustained at 64 uA |
+| tt | min | 125 | 3.63 | 4.3356 | +68.08 % | 8192 | 1389.73 | 1.9478 | at the top of the sweep: still rising; not sustained at 64 uA |
 | tt | max | −40 | 2.97 | 2.9916 | +15.98 % | 2048 | 719.59 | 1.8966 | stopped rising below the top of the sweep |
 | tt | max | −40 | 3.30 | 3.1756 | +23.11 % | 1024 | 784.818 | 1.9901 | stopped rising below the top of the sweep |
 | tt | max | −40 | 3.63 | 3.3542 | +30.04 % | 1024 | 870.335 | 2.1305 | stopped rising below the top of the sweep |
-| tt | max | 25 | 2.97 | 3.0682 | +18.95 % | 5160.64 | 772.184 | 1.8790 | not sustained at 64u uA |
-| tt | max | 25 | 3.30 | 3.2307 | +25.25 % | 5160.64 | 876.897 | 2.0612 | not sustained at 64u uA |
-| tt | max | 25 | 3.63 | 3.3790 | +31.00 % | 4096 | 976.811 | 2.2260 | not sustained at 64u uA |
-| tt | max | 125 | 2.97 | 3.1285 | +21.29 % | 8192 | 804.499 | 1.7590 | at the top of the sweep: still rising; not sustained at 64u uA |
-| tt | max | 125 | 3.30 | 3.2711 | +26.81 % | 8192 | 914.592 | 1.9419 | at the top of the sweep: still rising; not sustained at 64u uA |
-| tt | max | 125 | 3.63 | 3.4016 | +31.88 % | 8192 | 1025 | 2.1179 | at the top of the sweep: still rising; not sustained at 64u uA |
+| tt | max | 25 | 2.97 | 3.0682 | +18.95 % | 5160.64 | 772.184 | 1.8790 | not sustained at 64 uA |
+| tt | max | 25 | 3.30 | 3.2307 | +25.25 % | 5160.64 | 876.897 | 2.0612 | not sustained at 64 uA |
+| tt | max | 25 | 3.63 | 3.3790 | +31.00 % | 4096 | 976.811 | 2.2260 | not sustained at 64 uA |
+| tt | max | 125 | 2.97 | 3.1285 | +21.29 % | 8192 | 804.499 | 1.7590 | at the top of the sweep: still rising; not sustained at 64 uA |
+| tt | max | 125 | 3.30 | 3.2711 | +26.81 % | 8192 | 914.592 | 1.9419 | at the top of the sweep: still rising; not sustained at 64 uA |
+| tt | max | 125 | 3.63 | 3.4016 | +31.88 % | 8192 | 1025 | 2.1179 | at the top of the sweep: still rising; not sustained at 64 uA |
 | ff | typical | −40 | 2.97 | 3.8992 | +51.17 % | 2580.32 | 865.221 | 1.8030 | stopped rising below the top of the sweep |
 | ff | typical | −40 | 3.30 | 4.1211 | +59.77 % | 1024 | 914.569 | 1.8532 | stopped rising below the top of the sweep |
 | ff | typical | −40 | 3.63 | 4.3184 | +67.42 % | 1290.16 | 1047.81 | 2.0387 | stopped rising below the top of the sweep |
-| ff | typical | 25 | 2.97 | 3.9912 | +54.73 % | 8192 | 934.876 | 1.7868 | at the top of the sweep: still rising; not sustained at 64u uA |
-| ff | typical | 25 | 3.30 | 4.1820 | +62.13 % | 8192 | 1059.32 | 1.9587 | at the top of the sweep: still rising; not sustained at 64u uA |
-| ff | typical | 25 | 3.63 | 4.3554 | +68.85 % | 8192 | 1184.09 | 2.1247 | at the top of the sweep: still rising; not sustained at 64u uA |
-| ff | typical | 125 | 2.97 | 4.0697 | +57.77 % | 8192 | 968.948 | 1.6128 | at the top of the sweep: still rising; not sustained at 64u uA |
-| ff | typical | 125 | 3.30 | 4.2394 | +64.35 % | 8192 | 1098.86 | 1.7768 | at the top of the sweep: still rising; not sustained at 64u uA |
-| ff | typical | 125 | 3.63 | 4.3945 | +70.37 % | 8192 | 1229.21 | 1.9347 | at the top of the sweep: still rising; not sustained at 64u uA |
-| ff | min | −40 | 2.97 | 4.4336 | +71.88 % | 4096 | 1037.51 | 1.8328 | not sustained at 64u uA |
-| ff | min | −40 | 3.30 | 4.6481 | +80.20 % | 4096 | 1175.5 | 2.0113 | not sustained at 64u uA |
-| ff | min | −40 | 3.63 | 4.8532 | +88.15 % | 1290.16 | 1201.42 | 2.0314 | not sustained at 64u uA |
-| ff | min | 25 | 2.97 | 4.5578 | +76.70 % | 8192 | 1109.39 | 1.7630 | at the top of the sweep: still rising; not sustained at 64u uA |
-| ff | min | 25 | 3.30 | 4.7566 | +84.41 % | 8192 | 1258.74 | 1.9427 | at the top of the sweep: still rising; not sustained at 64u uA |
-| ff | min | 25 | 3.63 | 4.9369 | +91.40 % | 8192 | 1408.38 | 2.1157 | at the top of the sweep: still rising; not sustained at 64u uA |
-| ff | min | 125 | 2.97 | 4.6560 | +80.50 % | 8192 | 1143.7 | 1.5219 | at the top of the sweep: still rising; not sustained at 64u uA |
-| ff | min | 125 | 3.30 | 4.8333 | +87.38 % | 8192 | 1299.18 | 1.6874 | at the top of the sweep: still rising; not sustained at 64u uA |
-| ff | min | 125 | 3.63 | 4.9950 | +93.65 % | 8192 | 1455.15 | 1.8464 | at the top of the sweep: still rising; not sustained at 64u uA |
+| ff | typical | 25 | 2.97 | 3.9912 | +54.73 % | 8192 | 934.876 | 1.7868 | at the top of the sweep: still rising; not sustained at 64 uA |
+| ff | typical | 25 | 3.30 | 4.1820 | +62.13 % | 8192 | 1059.32 | 1.9587 | at the top of the sweep: still rising; not sustained at 64 uA |
+| ff | typical | 25 | 3.63 | 4.3554 | +68.85 % | 8192 | 1184.09 | 2.1247 | at the top of the sweep: still rising; not sustained at 64 uA |
+| ff | typical | 125 | 2.97 | 4.0697 | +57.77 % | 8192 | 968.948 | 1.6128 | at the top of the sweep: still rising; not sustained at 64 uA |
+| ff | typical | 125 | 3.30 | 4.2394 | +64.35 % | 8192 | 1098.86 | 1.7768 | at the top of the sweep: still rising; not sustained at 64 uA |
+| ff | typical | 125 | 3.63 | 4.3945 | +70.37 % | 8192 | 1229.21 | 1.9347 | at the top of the sweep: still rising; not sustained at 64 uA |
+| ff | min | −40 | 2.97 | 4.4336 | +71.88 % | 4096 | 1037.51 | 1.8328 | not sustained at 64 uA |
+| ff | min | −40 | 3.30 | 4.6481 | +80.20 % | 4096 | 1175.5 | 2.0113 | not sustained at 64 uA |
+| ff | min | −40 | 3.63 | 4.8532 | +88.15 % | 1290.16 | 1201.42 | 2.0314 | not sustained at 64 uA |
+| ff | min | 25 | 2.97 | 4.5578 | +76.70 % | 8192 | 1109.39 | 1.7630 | at the top of the sweep: still rising; not sustained at 64 uA |
+| ff | min | 25 | 3.30 | 4.7566 | +84.41 % | 8192 | 1258.74 | 1.9427 | at the top of the sweep: still rising; not sustained at 64 uA |
+| ff | min | 25 | 3.63 | 4.9369 | +91.40 % | 8192 | 1408.38 | 2.1157 | at the top of the sweep: still rising; not sustained at 64 uA |
+| ff | min | 125 | 2.97 | 4.6560 | +80.50 % | 8192 | 1143.7 | 1.5219 | at the top of the sweep: still rising; not sustained at 64 uA |
+| ff | min | 125 | 3.30 | 4.8333 | +87.38 % | 8192 | 1299.18 | 1.6874 | at the top of the sweep: still rising; not sustained at 64 uA |
+| ff | min | 125 | 3.63 | 4.9950 | +93.65 % | 8192 | 1455.15 | 1.8464 | at the top of the sweep: still rising; not sustained at 64 uA |
 | ff | max | −40 | 2.97 | 3.5037 | +35.83 % | 812.749 | 701.073 | 1.6798 | stopped rising below the top of the sweep |
 | ff | max | −40 | 3.30 | 3.7172 | +44.11 % | 1024 | 810.26 | 1.8509 | stopped rising below the top of the sweep |
 | ff | max | −40 | 3.63 | 3.9230 | +52.09 % | 1024 | 895.336 | 1.9715 | stopped rising below the top of the sweep |
-| ff | max | 25 | 2.97 | 3.5766 | +38.66 % | 5160.64 | 802.771 | 1.7705 | not sustained at 64u uA |
-| ff | max | 25 | 3.30 | 3.7612 | +45.81 % | 5160.64 | 908.708 | 1.9325 | not sustained at 64u uA |
-| ff | max | 25 | 3.63 | 3.9293 | +52.33 % | 5160.64 | 1014.87 | 2.0892 | not sustained at 64u uA |
-| ff | max | 125 | 2.97 | 3.6449 | +41.31 % | 8192 | 841.542 | 1.6535 | at the top of the sweep: still rising; not sustained at 64u uA |
-| ff | max | 125 | 3.30 | 3.8076 | +47.61 % | 8192 | 953.231 | 1.8136 | at the top of the sweep: still rising; not sustained at 64u uA |
-| ff | max | 125 | 3.63 | 3.9566 | +53.39 % | 8192 | 1065.33 | 1.9679 | at the top of the sweep: still rising; not sustained at 64u uA |
-| ss | typical | −40 | 2.97 | 2.8873 | +11.94 % | 3251 | 805.278 | 2.0054 | not sustained at 64u uA |
-| ss | typical | −40 | 3.30 | 3.0475 | +18.15 % | 2580.32 | 911.422 | 2.1924 | not sustained at 64u uA |
-| ss | typical | −40 | 3.63 | 3.1933 | +23.80 % | 2580.32 | 1022.63 | 2.3868 | not sustained at 64u uA |
-| ss | typical | 25 | 2.97 | 2.9780 | +15.45 % | 8192 | 856.821 | 1.9368 | at the top of the sweep: still rising; not sustained at 64u uA |
-| ss | typical | 25 | 3.30 | 3.1217 | +21.02 % | 8192 | 978.385 | 2.1533 | at the top of the sweep: still rising; not sustained at 64u uA |
-| ss | typical | 25 | 3.63 | 3.2521 | +26.08 % | 8192 | 1099.96 | 2.3621 | at the top of the sweep: still rising; not sustained at 64u uA |
-| ss | typical | 125 | 2.97 | 3.0441 | +18.01 % | 8192 | 874.59 | 1.7336 | at the top of the sweep: still rising; not sustained at 64u uA |
-| ss | typical | 125 | 3.30 | 3.1702 | +22.90 % | 8192 | 1000.76 | 1.9452 | at the top of the sweep: still rising; not sustained at 64u uA |
-| ss | typical | 125 | 3.63 | 3.2857 | +27.38 % | 8192 | 1127.04 | 2.1477 | at the top of the sweep: still rising; not sustained at 64u uA |
-| ss | min | −40 | 2.97 | 3.3221 | +28.79 % | 5160.64 | 958.3 | 1.9754 | not sustained at 64u uA |
-| ss | min | −40 | 3.30 | 3.4844 | +35.09 % | 4096 | 1087.97 | 2.1837 | not sustained at 64u uA |
-| ss | min | −40 | 3.63 | 3.6313 | +40.78 % | 4096 | 1222.77 | 2.3963 | not sustained at 64u uA |
-| ss | min | 25 | 2.97 | 3.4375 | +33.27 % | 8192 | 1007.28 | 1.8494 | at the top of the sweep: still rising; not sustained at 64u uA |
-| ss | min | 25 | 3.30 | 3.5858 | +39.01 % | 8192 | 1153.08 | 2.0760 | at the top of the sweep: still rising; not sustained at 64u uA |
-| ss | min | 25 | 3.63 | 3.7204 | +44.23 % | 8192 | 1298.66 | 2.2930 | at the top of the sweep: still rising; not sustained at 64u uA |
-| ss | min | 125 | 2.97 | 3.5276 | +36.76 % | 8192 | 1019.48 | 1.5709 | at the top of the sweep: still rising; not sustained at 64u uA |
-| ss | min | 125 | 3.30 | 3.6561 | +41.74 % | 8192 | 1170.42 | 1.7829 | at the top of the sweep: still rising; not sustained at 64u uA |
-| ss | min | 125 | 3.63 | 3.7745 | +46.33 % | 8192 | 1321.24 | 1.9854 | at the top of the sweep: still rising; not sustained at 64u uA |
+| ff | max | 25 | 2.97 | 3.5766 | +38.66 % | 5160.64 | 802.771 | 1.7705 | not sustained at 64 uA |
+| ff | max | 25 | 3.30 | 3.7612 | +45.81 % | 5160.64 | 908.708 | 1.9325 | not sustained at 64 uA |
+| ff | max | 25 | 3.63 | 3.9293 | +52.33 % | 5160.64 | 1014.87 | 2.0892 | not sustained at 64 uA |
+| ff | max | 125 | 2.97 | 3.6449 | +41.31 % | 8192 | 841.542 | 1.6535 | at the top of the sweep: still rising; not sustained at 64 uA |
+| ff | max | 125 | 3.30 | 3.8076 | +47.61 % | 8192 | 953.231 | 1.8136 | at the top of the sweep: still rising; not sustained at 64 uA |
+| ff | max | 125 | 3.63 | 3.9566 | +53.39 % | 8192 | 1065.33 | 1.9679 | at the top of the sweep: still rising; not sustained at 64 uA |
+| ss | typical | −40 | 2.97 | 2.8873 | +11.94 % | 3251 | 805.278 | 2.0054 | not sustained at 64 uA |
+| ss | typical | −40 | 3.30 | 3.0475 | +18.15 % | 2580.32 | 911.422 | 2.1924 | not sustained at 64 uA |
+| ss | typical | −40 | 3.63 | 3.1933 | +23.80 % | 2580.32 | 1022.63 | 2.3868 | not sustained at 64 uA |
+| ss | typical | 25 | 2.97 | 2.9780 | +15.45 % | 8192 | 856.821 | 1.9368 | at the top of the sweep: still rising; not sustained at 64 uA |
+| ss | typical | 25 | 3.30 | 3.1217 | +21.02 % | 8192 | 978.385 | 2.1533 | at the top of the sweep: still rising; not sustained at 64 uA |
+| ss | typical | 25 | 3.63 | 3.2521 | +26.08 % | 8192 | 1099.96 | 2.3621 | at the top of the sweep: still rising; not sustained at 64 uA |
+| ss | typical | 125 | 2.97 | 3.0441 | +18.01 % | 8192 | 874.59 | 1.7336 | at the top of the sweep: still rising; not sustained at 64 uA |
+| ss | typical | 125 | 3.30 | 3.1702 | +22.90 % | 8192 | 1000.76 | 1.9452 | at the top of the sweep: still rising; not sustained at 64 uA |
+| ss | typical | 125 | 3.63 | 3.2857 | +27.38 % | 8192 | 1127.04 | 2.1477 | at the top of the sweep: still rising; not sustained at 64 uA |
+| ss | min | −40 | 2.97 | 3.3221 | +28.79 % | 5160.64 | 958.3 | 1.9754 | not sustained at 64 uA |
+| ss | min | −40 | 3.30 | 3.4844 | +35.09 % | 4096 | 1087.97 | 2.1837 | not sustained at 64 uA |
+| ss | min | −40 | 3.63 | 3.6313 | +40.78 % | 4096 | 1222.77 | 2.3963 | not sustained at 64 uA |
+| ss | min | 25 | 2.97 | 3.4375 | +33.27 % | 8192 | 1007.28 | 1.8494 | at the top of the sweep: still rising; not sustained at 64 uA |
+| ss | min | 25 | 3.30 | 3.5858 | +39.01 % | 8192 | 1153.08 | 2.0760 | at the top of the sweep: still rising; not sustained at 64 uA |
+| ss | min | 25 | 3.63 | 3.7204 | +44.23 % | 8192 | 1298.66 | 2.2930 | at the top of the sweep: still rising; not sustained at 64 uA |
+| ss | min | 125 | 2.97 | 3.5276 | +36.76 % | 8192 | 1019.48 | 1.5709 | at the top of the sweep: still rising; not sustained at 64 uA |
+| ss | min | 125 | 3.30 | 3.6561 | +41.74 % | 8192 | 1170.42 | 1.7829 | at the top of the sweep: still rising; not sustained at 64 uA |
+| ss | min | 125 | 3.63 | 3.7745 | +46.33 % | 8192 | 1321.24 | 1.9854 | at the top of the sweep: still rising; not sustained at 64 uA |
 | ss | max | −40 | 2.97 | 2.5670 | −0.48 % | 2580.32 | 697.192 | 2.0146 | stopped rising below the top of the sweep |
 | ss | max | −40 | 3.30 | 2.7238 | +5.60 % | 2048 | 787.982 | 2.1873 | stopped rising below the top of the sweep |
 | ss | max | −40 | 3.63 | 2.8736 | +11.41 % | 1024 | 843.881 | 2.2743 | stopped rising below the top of the sweep |
-| ss | max | 25 | 2.97 | 2.6451 | +2.55 % | 6501.99 | 743.257 | 1.9699 | not sustained at 64u uA |
-| ss | max | 25 | 3.30 | 2.7850 | +7.97 % | 5160.64 | 843.685 | 2.1649 | not sustained at 64u uA |
-| ss | max | 25 | 3.63 | 2.9128 | +12.93 % | 4096 | 942.378 | 2.3497 | not sustained at 64u uA |
-| ss | max | 125 | 2.97 | 2.7016 | +4.74 % | 8192 | 765.978 | 1.8217 | at the top of the sweep: still rising; not sustained at 64u uA |
-| ss | max | 125 | 3.30 | 2.8236 | +9.47 % | 8192 | 874.581 | 2.0289 | at the top of the sweep: still rising; not sustained at 64u uA |
-| ss | max | 125 | 3.63 | 2.9353 | +13.80 % | 8192 | 983.353 | 2.2279 | at the top of the sweep: still rising; not sustained at 64u uA |
-| fs | typical | −40 | 2.97 | 3.6929 | +43.17 % | 2580.32 | 855.651 | 1.8407 | not sustained at 64u uA |
-| fs | typical | −40 | 3.30 | 3.8982 | +51.13 % | 1024 | 905.962 | 1.8991 | not sustained at 64u uA |
+| ss | max | 25 | 2.97 | 2.6451 | +2.55 % | 6501.99 | 743.257 | 1.9699 | not sustained at 64 uA |
+| ss | max | 25 | 3.30 | 2.7850 | +7.97 % | 5160.64 | 843.685 | 2.1649 | not sustained at 64 uA |
+| ss | max | 25 | 3.63 | 2.9128 | +12.93 % | 4096 | 942.378 | 2.3497 | not sustained at 64 uA |
+| ss | max | 125 | 2.97 | 2.7016 | +4.74 % | 8192 | 765.978 | 1.8217 | at the top of the sweep: still rising; not sustained at 64 uA |
+| ss | max | 125 | 3.30 | 2.8236 | +9.47 % | 8192 | 874.581 | 2.0289 | at the top of the sweep: still rising; not sustained at 64 uA |
+| ss | max | 125 | 3.63 | 2.9353 | +13.80 % | 8192 | 983.353 | 2.2279 | at the top of the sweep: still rising; not sustained at 64 uA |
+| fs | typical | −40 | 2.97 | 3.6929 | +43.17 % | 2580.32 | 855.651 | 1.8407 | not sustained at 64 uA |
+| fs | typical | −40 | 3.30 | 3.8982 | +51.13 % | 1024 | 905.962 | 1.8991 | not sustained at 64 uA |
 | fs | typical | −40 | 3.63 | 4.0875 | +58.47 % | 1290.16 | 1037.89 | 2.0896 | stopped rising below the top of the sweep |
-| fs | typical | 25 | 2.97 | 3.7850 | +46.74 % | 8192 | 923.382 | 1.8192 | at the top of the sweep: still rising; not sustained at 64u uA |
-| fs | typical | 25 | 3.30 | 3.9666 | +53.78 % | 8192 | 1047.34 | 1.9980 | at the top of the sweep: still rising; not sustained at 64u uA |
-| fs | typical | 25 | 3.63 | 4.1316 | +60.17 % | 8192 | 1171.54 | 2.1707 | at the top of the sweep: still rising; not sustained at 64u uA |
-| fs | typical | 125 | 2.97 | 3.8612 | +49.69 % | 8192 | 954.797 | 1.6392 | at the top of the sweep: still rising; not sustained at 64u uA |
-| fs | typical | 125 | 3.30 | 4.0226 | +55.95 % | 8192 | 1084.01 | 1.8100 | at the top of the sweep: still rising; not sustained at 64u uA |
-| fs | typical | 125 | 3.63 | 4.1701 | +61.67 % | 8192 | 1213.65 | 1.9744 | at the top of the sweep: still rising; not sustained at 64u uA |
-| fs | min | −40 | 2.97 | 4.2064 | +63.08 % | 4096 | 1025.15 | 1.8627 | not sustained at 64u uA |
-| fs | min | −40 | 3.30 | 4.4108 | +71.00 % | 4096 | 1162.61 | 2.0477 | not sustained at 64u uA |
-| fs | min | −40 | 3.63 | 4.5992 | +78.30 % | 1290.16 | 1191.12 | 2.0785 | not sustained at 64u uA |
-| fs | min | 25 | 2.97 | 4.3293 | +67.84 % | 8192 | 1094.4 | 1.7862 | at the top of the sweep: still rising; not sustained at 64u uA |
-| fs | min | 25 | 3.30 | 4.5184 | +75.17 % | 8192 | 1243.09 | 1.9728 | at the top of the sweep: still rising; not sustained at 64u uA |
-| fs | min | 25 | 3.63 | 4.6898 | +81.82 % | 8192 | 1392.01 | 2.1524 | at the top of the sweep: still rising; not sustained at 64u uA |
-| fs | min | 125 | 2.97 | 4.4254 | +71.57 % | 8192 | 1125.15 | 1.5368 | at the top of the sweep: still rising; not sustained at 64u uA |
-| fs | min | 125 | 3.30 | 4.5938 | +78.09 % | 8192 | 1279.75 | 1.7090 | at the top of the sweep: still rising; not sustained at 64u uA |
-| fs | min | 125 | 3.63 | 4.7473 | +84.05 % | 8192 | 1434.78 | 1.8742 | at the top of the sweep: still rising; not sustained at 64u uA |
+| fs | typical | 25 | 2.97 | 3.7850 | +46.74 % | 8192 | 923.382 | 1.8192 | at the top of the sweep: still rising; not sustained at 64 uA |
+| fs | typical | 25 | 3.30 | 3.9666 | +53.78 % | 8192 | 1047.34 | 1.9980 | at the top of the sweep: still rising; not sustained at 64 uA |
+| fs | typical | 25 | 3.63 | 4.1316 | +60.17 % | 8192 | 1171.54 | 2.1707 | at the top of the sweep: still rising; not sustained at 64 uA |
+| fs | typical | 125 | 2.97 | 3.8612 | +49.69 % | 8192 | 954.797 | 1.6392 | at the top of the sweep: still rising; not sustained at 64 uA |
+| fs | typical | 125 | 3.30 | 4.0226 | +55.95 % | 8192 | 1084.01 | 1.8100 | at the top of the sweep: still rising; not sustained at 64 uA |
+| fs | typical | 125 | 3.63 | 4.1701 | +61.67 % | 8192 | 1213.65 | 1.9744 | at the top of the sweep: still rising; not sustained at 64 uA |
+| fs | min | −40 | 2.97 | 4.2064 | +63.08 % | 4096 | 1025.15 | 1.8627 | not sustained at 64 uA |
+| fs | min | −40 | 3.30 | 4.4108 | +71.00 % | 4096 | 1162.61 | 2.0477 | not sustained at 64 uA |
+| fs | min | −40 | 3.63 | 4.5992 | +78.30 % | 1290.16 | 1191.12 | 2.0785 | not sustained at 64 uA |
+| fs | min | 25 | 2.97 | 4.3293 | +67.84 % | 8192 | 1094.4 | 1.7862 | at the top of the sweep: still rising; not sustained at 64 uA |
+| fs | min | 25 | 3.30 | 4.5184 | +75.17 % | 8192 | 1243.09 | 1.9728 | at the top of the sweep: still rising; not sustained at 64 uA |
+| fs | min | 25 | 3.63 | 4.6898 | +81.82 % | 8192 | 1392.01 | 2.1524 | at the top of the sweep: still rising; not sustained at 64 uA |
+| fs | min | 125 | 2.97 | 4.4254 | +71.57 % | 8192 | 1125.15 | 1.5368 | at the top of the sweep: still rising; not sustained at 64 uA |
+| fs | min | 125 | 3.30 | 4.5938 | +78.09 % | 8192 | 1279.75 | 1.7090 | at the top of the sweep: still rising; not sustained at 64 uA |
+| fs | min | 125 | 3.63 | 4.7473 | +84.05 % | 8192 | 1434.78 | 1.8742 | at the top of the sweep: still rising; not sustained at 64 uA |
 | fs | max | −40 | 2.97 | 3.3105 | +28.34 % | 2048 | 737.711 | 1.8171 | stopped rising below the top of the sweep |
 | fs | max | −40 | 3.30 | 3.5132 | +36.20 % | 1024 | 802.476 | 1.9002 | stopped rising below the top of the sweep |
 | fs | max | −40 | 3.63 | 3.7076 | +43.74 % | 1024 | 887.687 | 2.0280 | stopped rising below the top of the sweep |
-| fs | max | 25 | 2.97 | 3.3872 | +31.32 % | 5160.64 | 793.518 | 1.8085 | not sustained at 64u uA |
-| fs | max | 25 | 3.30 | 3.5630 | +38.13 % | 5160.64 | 899.03 | 1.9772 | not sustained at 64u uA |
-| fs | max | 25 | 3.63 | 3.7232 | +44.34 % | 5160.64 | 1004.75 | 2.1404 | not sustained at 64u uA |
-| fs | max | 125 | 2.97 | 3.4536 | +33.89 % | 8192 | 830.191 | 1.6874 | at the top of the sweep: still rising; not sustained at 64u uA |
-| fs | max | 125 | 3.30 | 3.6083 | +39.89 % | 8192 | 941.326 | 1.8544 | at the top of the sweep: still rising; not sustained at 64u uA |
-| fs | max | 125 | 3.63 | 3.7500 | +45.38 % | 8192 | 1052.85 | 2.0153 | at the top of the sweep: still rising; not sustained at 64u uA |
-| sf | typical | −40 | 2.97 | 3.0405 | +17.88 % | 3251 | 815.689 | 1.9809 | not sustained at 64u uA |
-| sf | typical | −40 | 3.30 | 3.2106 | +24.47 % | 2580.32 | 922.197 | 2.1606 | not sustained at 64u uA |
-| sf | typical | −40 | 3.63 | 3.3673 | +30.55 % | 1290.16 | 992.572 | 2.2652 | not sustained at 64u uA |
-| sf | typical | 25 | 2.97 | 3.1306 | +21.37 % | 8192 | 869.345 | 1.9230 | at the top of the sweep: still rising; not sustained at 64u uA |
-| sf | typical | 25 | 3.30 | 3.2833 | +27.29 % | 8192 | 991.372 | 2.1316 | at the top of the sweep: still rising; not sustained at 64u uA |
-| sf | typical | 25 | 3.63 | 3.4219 | +32.66 % | 8192 | 1113.52 | 2.3330 | at the top of the sweep: still rising; not sustained at 64u uA |
-| sf | typical | 125 | 2.97 | 3.1968 | +23.94 % | 8192 | 889.89 | 1.7341 | at the top of the sweep: still rising; not sustained at 64u uA |
-| sf | typical | 125 | 3.30 | 3.3313 | +29.15 % | 8192 | 1016.65 | 1.9380 | at the top of the sweep: still rising; not sustained at 64u uA |
-| sf | typical | 125 | 3.63 | 3.4544 | +33.92 % | 8192 | 1143.6 | 2.1334 | at the top of the sweep: still rising; not sustained at 64u uA |
-| sf | min | −40 | 2.97 | 3.4924 | +35.40 % | 5160.64 | 971.956 | 1.9639 | not sustained at 64u uA |
-| sf | min | −40 | 3.30 | 3.6652 | +42.09 % | 4096 | 1102.11 | 2.1641 | not sustained at 64u uA |
-| sf | min | −40 | 3.63 | 3.8212 | +48.14 % | 4096 | 1237.47 | 2.3695 | not sustained at 64u uA |
-| sf | min | 25 | 2.97 | 3.6076 | +39.86 % | 8192 | 1023.99 | 1.8509 | at the top of the sweep: still rising; not sustained at 64u uA |
-| sf | min | 25 | 3.30 | 3.7656 | +45.99 % | 8192 | 1170.32 | 2.0695 | at the top of the sweep: still rising; not sustained at 64u uA |
-| sf | min | 25 | 3.63 | 3.9089 | +51.54 % | 8192 | 1316.58 | 2.2792 | at the top of the sweep: still rising; not sustained at 64u uA |
-| sf | min | 125 | 2.97 | 3.6968 | +43.32 % | 8192 | 1040 | 1.5895 | at the top of the sweep: still rising; not sustained at 64u uA |
-| sf | min | 125 | 3.30 | 3.8353 | +48.69 % | 8192 | 1191.6 | 1.7948 | at the top of the sweep: still rising; not sustained at 64u uA |
-| sf | min | 125 | 3.63 | 3.9624 | +53.62 % | 8192 | 1343.25 | 1.9911 | at the top of the sweep: still rising; not sustained at 64u uA |
+| fs | max | 25 | 2.97 | 3.3872 | +31.32 % | 5160.64 | 793.518 | 1.8085 | not sustained at 64 uA |
+| fs | max | 25 | 3.30 | 3.5630 | +38.13 % | 5160.64 | 899.03 | 1.9772 | not sustained at 64 uA |
+| fs | max | 25 | 3.63 | 3.7232 | +44.34 % | 5160.64 | 1004.75 | 2.1404 | not sustained at 64 uA |
+| fs | max | 125 | 2.97 | 3.4536 | +33.89 % | 8192 | 830.191 | 1.6874 | at the top of the sweep: still rising; not sustained at 64 uA |
+| fs | max | 125 | 3.30 | 3.6083 | +39.89 % | 8192 | 941.326 | 1.8544 | at the top of the sweep: still rising; not sustained at 64 uA |
+| fs | max | 125 | 3.63 | 3.7500 | +45.38 % | 8192 | 1052.85 | 2.0153 | at the top of the sweep: still rising; not sustained at 64 uA |
+| sf | typical | −40 | 2.97 | 3.0405 | +17.88 % | 3251 | 815.689 | 1.9809 | not sustained at 64 uA |
+| sf | typical | −40 | 3.30 | 3.2106 | +24.47 % | 2580.32 | 922.197 | 2.1606 | not sustained at 64 uA |
+| sf | typical | −40 | 3.63 | 3.3673 | +30.55 % | 1290.16 | 992.572 | 2.2652 | not sustained at 64 uA |
+| sf | typical | 25 | 2.97 | 3.1306 | +21.37 % | 8192 | 869.345 | 1.9230 | at the top of the sweep: still rising; not sustained at 64 uA |
+| sf | typical | 25 | 3.30 | 3.2833 | +27.29 % | 8192 | 991.372 | 2.1316 | at the top of the sweep: still rising; not sustained at 64 uA |
+| sf | typical | 25 | 3.63 | 3.4219 | +32.66 % | 8192 | 1113.52 | 2.3330 | at the top of the sweep: still rising; not sustained at 64 uA |
+| sf | typical | 125 | 2.97 | 3.1968 | +23.94 % | 8192 | 889.89 | 1.7341 | at the top of the sweep: still rising; not sustained at 64 uA |
+| sf | typical | 125 | 3.30 | 3.3313 | +29.15 % | 8192 | 1016.65 | 1.9380 | at the top of the sweep: still rising; not sustained at 64 uA |
+| sf | typical | 125 | 3.63 | 3.4544 | +33.92 % | 8192 | 1143.6 | 2.1334 | at the top of the sweep: still rising; not sustained at 64 uA |
+| sf | min | −40 | 2.97 | 3.4924 | +35.40 % | 5160.64 | 971.956 | 1.9639 | not sustained at 64 uA |
+| sf | min | −40 | 3.30 | 3.6652 | +42.09 % | 4096 | 1102.11 | 2.1641 | not sustained at 64 uA |
+| sf | min | −40 | 3.63 | 3.8212 | +48.14 % | 4096 | 1237.47 | 2.3695 | not sustained at 64 uA |
+| sf | min | 25 | 2.97 | 3.6076 | +39.86 % | 8192 | 1023.99 | 1.8509 | at the top of the sweep: still rising; not sustained at 64 uA |
+| sf | min | 25 | 3.30 | 3.7656 | +45.99 % | 8192 | 1170.32 | 2.0695 | at the top of the sweep: still rising; not sustained at 64 uA |
+| sf | min | 25 | 3.63 | 3.9089 | +51.54 % | 8192 | 1316.58 | 2.2792 | at the top of the sweep: still rising; not sustained at 64 uA |
+| sf | min | 125 | 2.97 | 3.6968 | +43.32 % | 8192 | 1040 | 1.5895 | at the top of the sweep: still rising; not sustained at 64 uA |
+| sf | min | 125 | 3.30 | 3.8353 | +48.69 % | 8192 | 1191.6 | 1.7948 | at the top of the sweep: still rising; not sustained at 64 uA |
+| sf | min | 125 | 3.63 | 3.9624 | +53.62 % | 8192 | 1343.25 | 1.9911 | at the top of the sweep: still rising; not sustained at 64 uA |
 | sf | max | −40 | 2.97 | 2.7068 | +4.94 % | 2048 | 700.906 | 1.9685 | stopped rising below the top of the sweep |
 | sf | max | −40 | 3.30 | 2.8729 | +11.38 % | 2048 | 796.65 | 2.1480 | stopped rising below the top of the sweep |
 | sf | max | −40 | 3.63 | 3.0348 | +17.66 % | 1024 | 852.221 | 2.2272 | stopped rising below the top of the sweep |
-| sf | max | 25 | 2.97 | 2.7843 | +7.94 % | 5160.64 | 750.055 | 1.9379 | not sustained at 64u uA |
-| sf | max | 25 | 3.30 | 2.9328 | +13.70 % | 5160.64 | 854.057 | 2.1340 | not sustained at 64u uA |
-| sf | max | 25 | 3.63 | 3.0684 | +18.96 % | 4096 | 953.205 | 2.3119 | not sustained at 64u uA |
-| sf | max | 125 | 2.97 | 2.8411 | +10.14 % | 8192 | 778.089 | 1.8100 | at the top of the sweep: still rising; not sustained at 64u uA |
-| sf | max | 125 | 3.30 | 2.9708 | +15.17 % | 8192 | 887.194 | 2.0095 | at the top of the sweep: still rising; not sustained at 64u uA |
-| sf | max | 125 | 3.63 | 3.0895 | +19.78 % | 8192 | 996.532 | 2.2011 | at the top of the sweep: still rising; not sustained at 64u uA |
+| sf | max | 25 | 2.97 | 2.7843 | +7.94 % | 5160.64 | 750.055 | 1.9379 | not sustained at 64 uA |
+| sf | max | 25 | 3.30 | 2.9328 | +13.70 % | 5160.64 | 854.057 | 2.1340 | not sustained at 64 uA |
+| sf | max | 25 | 3.63 | 3.0684 | +18.96 % | 4096 | 953.205 | 2.3119 | not sustained at 64 uA |
+| sf | max | 125 | 2.97 | 2.8411 | +10.14 % | 8192 | 778.089 | 1.8100 | at the top of the sweep: still rising; not sustained at 64 uA |
+| sf | max | 125 | 3.30 | 2.9708 | +15.17 % | 8192 | 887.194 | 2.0095 | at the top of the sweep: still rising; not sustained at 64 uA |
+| sf | max | 125 | 3.63 | 3.0895 | +19.78 % | 8192 | 996.532 | 2.2011 | at the top of the sweep: still rising; not sustained at 64 uA |
 
 ### The time-step check at fast transistors with low resistors
 
@@ -319,6 +319,7 @@ Record [`20261206-191855-c3731c8`](records/20261206-191855-c3731c8.md) repeats t
 At the tops of the 9 corners the movement is between 0.910 MHz (205 ppm) and 1.807 MHz (362 ppm).
 
 DR-004 item 4 asks that halving the step move a point by less than 129 kHz before its frequency supports the spec row; 126 of these 126 points move by that much or more. The decks of this bench therefore do not meet it. If the error keeps falling fourfold per halving, as trapezoidal integration predicts, the reading at the full step sits about four thirds of the movement from the step-independent frequency and the half-step reading one third of it. The bench that checks the row on the extracted netlist (#8) has to take a step about 3.7 times finer where the movement is largest, and carry this check again.
+
 ### The time-step check at slow transistors with high resistors
 
 Record [`20261206-193943-ccb53ff`](records/20261206-193943-ccb53ff.md) repeats this bench at slow transistors with high resistors with the maximum time step halved (`--tmax-scale 0.5`: 1.20192308 ps against 2.403846153 ps). Over the 129 points that oscillate in both records the frequency moves by at most **0.370 MHz (130 ppm)**, at `ss_res_max_-40c_3.63v_tail_current-812.7493u`, and by 0.094 MHz at the slowest of them, ss_res_max_-40c_2.97v_tail_current-64u; the amplitude moves by at most 0.1 mV. Halving the step raises every one of these frequencies.
@@ -326,6 +327,7 @@ Record [`20261206-193943-ccb53ff`](records/20261206-193943-ccb53ff.md) repeats t
 At the tops of the 9 corners the movement is between 0.194 MHz (73 ppm) and 0.349 MHz (121 ppm).
 
 DR-004 item 4 asks that halving the step move a point by less than 129 kHz before its frequency supports the spec row; 120 of these 129 points move by that much or more. The decks of this bench therefore do not meet it. If the error keeps falling fourfold per halving, as trapezoidal integration predicts, the reading at the full step sits about four thirds of the movement from the step-independent frequency and the half-step reading one third of it. The worst corner of this page is 12.4 MHz from the target and the movement at its top 0.21 MHz, so the time step changes no conclusion here. The bench that checks the row on the extracted netlist (#8) has to take a step about 1.7 times finer where the movement is largest, and carry this check again.
+
 ## What is in the bench
 
 - **The circuit** is [`device-stress-supply-load`](../device-stress-supply-load/testbench/tb.json)'s: the two bias mirrors, the kick, the four 1 GΩ resistors and the ring with its loop loads tied to the supply. It is the pfet-fingers bench's fragment apart from the ring instance; a test pins every shared card to that bench.

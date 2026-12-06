@@ -578,8 +578,21 @@ class TopFrequencyReaderTests(unittest.TestCase):
         self.assertIsNone(top["freq"])
         table = self.top.corner_rows_table([top])
         self.assertIn("| ss | max | 125 | 2.97 | none | -- |", table)
-        self.assertIn("outside the ratings at 64u", table)
+        self.assertIn("outside the ratings at 64 uA", table)
+        self.assertNotIn("64u uA", table)
         self.assertEqual(self.top.worst([top]), None)
+
+    def test_the_corner_table_formats_note_currents_without_doubling_micro_unit(self):
+        (top,) = self.top.top_frequency(self.write("note_units", [
+            point("ss", "res_ss", 125, 2.97, "64u", -1.0, sustained=0),
+            point("ss", "res_ss", 125, 2.97, "1024u", 1.4e9),
+            point("ss", "res_ss", 125, 2.97, "2048u", 1.5e9,
+                  verdict="FAIL - x1_xr1_ires max=1e-03 (got 1.1e-03)"),
+        ]))
+        table = self.top.corner_rows_table([top])
+        self.assertIn("not sustained at 64 uA", table)
+        self.assertIn("outside the ratings at 2048 uA", table)
+        self.assertNotIn("u uA", table)
 
 
 if __name__ == "__main__":

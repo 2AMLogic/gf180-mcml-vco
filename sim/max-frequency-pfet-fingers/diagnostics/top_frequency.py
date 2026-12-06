@@ -2,10 +2,13 @@
 """Top oscillation frequency per corner, read off the records of the two
 maximum-frequency benches (issue #6).
 
-    python3 sim/max-frequency-pfet-fingers/diagnostics/top_frequency.py
     python3 sim/max-frequency-pfet-fingers/diagnostics/top_frequency.py \
         --fingers <record> --supply <record> [--supply <record> ...] \
-        [--step-fingers <record> --step-supply <record>]
+        [--step-fingers <record> ...] [--step-supply <record> ...]
+
+When ``--fingers`` or ``--supply`` is omitted, the script looks for a single
+finished 135-corner record under that bench's ``records/`` directory; pass
+repeatable flags whenever a bench's matrix was split across multiple records.
 
 Each bench sweeps the tail current upward at every corner of the matrix and
 records every point. This script reads a finished record of each bench
@@ -334,16 +337,17 @@ def corner_rows_table(rows: list[dict]) -> str:
     for r in rows:
         if r["freq"] is None:
             note = "no sustained oscillation inside the ratings" + (
-                f"; outside the ratings at {', '.join(r['outside_ratings'])}" if r["outside_ratings"] else "")
+                f"; outside the ratings at {', '.join(ua(amps(c)) for c in r['outside_ratings'])} uA"
+                if r["outside_ratings"] else "")
             lines.append(f"| {r['mos']} | {r['res']} | {r['temp']:g} | {r['supply']:.2f} | none | -- | -- | -- | -- | {note} |")
             continue
         notes = []
         if r["at_top_of_sweep"]:
             notes.append("at the top of the sweep: still rising")
         if r["not_sustained"]:
-            notes.append("not sustained at " + ", ".join(r["not_sustained"]) + " uA")
+            notes.append("not sustained at " + ", ".join(ua(amps(c)) for c in r["not_sustained"]) + " uA")
         if r["outside_ratings"]:
-            notes.append("outside the ratings at " + ", ".join(r["outside_ratings"]) + " uA")
+            notes.append("outside the ratings at " + ", ".join(ua(amps(c)) for c in r["outside_ratings"]) + " uA")
         lines.append(
             f"| {r['mos']} | {r['res']} | {r['temp']:g} | {r['supply']:.2f} | {ghz(r['freq'])} | "
             f"{pct(r['freq'])} | {ua(r['set'])} | {ua(r['delivered'])} | {r['amp']:.4f} | "
