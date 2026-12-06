@@ -24,6 +24,7 @@ python3 -m harness.cli selftest corner-probe --corners res
 python3 -m harness.cli run upstream-typical-point --subset-reason "<why>"
 python3 -m harness.cli run upstream-typical-point --tmax-scale 0.5 --subset-reason "<why>"
 python3 -m harness.cli compare upstream-typical-point <record> <record>
+python3 -m harness.cli corner startup-no-kick tt --backend batch --wait-for-capacity 600
 ```
 
 | Command | What it does |
@@ -109,6 +110,7 @@ without `--subset-reason`, or written by `corner` with its own justification.
 | [`device-stress-pfet-fingers`](device-stress-pfet-fingers/testbench/tb.json) | `design/netlist/vco_core_pfet_fingers.spice` (code 0, 1.0 mA, 3.63 V) + bias mirrors (46 devices) | Whole-transient device-stress check (`t = 0` to `30 ns`, start-up and kick included, `tmax = 2.5 ps`) against GF180MCU PDK ratings for every `nfet_03v3`, `pfet_03v3` and `ppolyf_u_1k` (issue #9, DR-008). |
 | [`device-stress-supply-load`](device-stress-supply-load/testbench/tb.json) | `design/netlist/vco_core_supply_load.spice` (1.5 mA, 3.63 V) + bias mirrors (26 devices) | Same whole-transient device-stress check (`t = 0` to `30 ns`, `tmax = 2.0 ps`) on the supply-load netlist variant matching the upstream layout description (issue #9, DR-008). |
 | [`upstream-typical-point`](upstream-typical-point/README.md) | the exported schematic netlist with the switched PMOS load fingers, at tt, typical resistors, 25 °C, 3.3 V | The first bench of the real oscillator (issue #5): load codes 0 and 1 over thirteen tail currents, a characterization record that is compared with the upstream author's Xyce figures. |
+| [`startup-no-kick`](startup-no-kick/README.md) | the same netlist, with the kick removed: a supply ramp and a 1 µA asymmetry, or each of the four latched initial conditions of the two stages | Start-up without the kick at every corner (issue #10): three load codes and three tail currents from five starts, one record per transistor × resistor corner; a point that does not reach sustained oscillation is recorded and fails the `clk_sustained` check. |
 
 `reference-oscillator` and `corner-probe` are harness self-tests, not design
 results. `upstream-typical-point` is the first frequency characterization of
@@ -157,6 +159,14 @@ reaches `|Vdb| = 3.609 V` (0.021 V margin) at `ss_res_min`, `125 °C`. On
 (0.133 mA margin to `HRES.11`). Every drain-bulk junction stays reverse-biased
 (`Vdb_fwd <= -0.059 V`) across all corners.
 
+The forward-bias check compares against the rating plus 1 µV, ngspice's own
+voltage tolerance ([`harness/stress.py`](harness/stress.py),
+`FORWARD_BIAS_TOLERANCE_V`, issue #10): a transient that starts from an
+unpowered circuit has every junction at 0 V bias in its operating point,
+which the solver leaves at ±10⁻¹³ V, either sign. The rating is unchanged
+and no record above is affected; records written since state the limit as
+`max=1e-06` on those checks.
+
 No maximum-frequency claim exists on `main` yet (#6 and #8 are not landed);
 each stress record above also records the sustained frequency and differential
 amplitude at its exact operating point.
@@ -185,6 +195,25 @@ over the same window — the delivered tail current of a stage, averaged — and
 the time-step check is a second recorded run of the same bench with
 `--tmax-scale 0.5`: that run's record states the step its decks took and the
 step the manifest states, and `compare` tabulates the two records.
+
+**A missing oscillation, recorded rather than failed** (issue #10). By
+default a point without `cycles + 1` rising crossings in its window fails. A
+bench whose question is whether the circuit oscillates declares
+`"sustained": {"min_amplitude": "1m"}` in its `oscillator` block, and the
+point becomes a recorded outcome: `<o>_sustained` reads 1 when the window
+holds at least `cycles + 1` rising crossings of the differential output and
+an amplitude of at least the floor, else 0, and `<o>_freq`, `<o>_t_first`
+and `<o>_t_last` read −1 where it reads 0 while `<o>_vdiff_amp` still states
+the amplitude. No `meas` fails for want of a crossing: the crossings are
+counted on a copy of the signal padded beyond the window, and the `(cycles +
+1)`-th crossing's time says whether it lies inside the window
+([`harness/oscillator.py`](harness/oscillator.py)). Whether a 0 fails the
+record is the manifest's own `checks` to say. Beside it, a `startup` block
+(`{"t90_fraction": 0.9}`, [`harness/startup.py`](harness/startup.py)) adds
+`<o>_t90`, the time after `t = 0` at which the output's magnitude first
+reaches the declared fraction of its settled amplitude (−1 s where the
+oscillation is not sustained), and `<o>_dc`, the direct component left in
+the output over the window.
 
 ## Pins
 

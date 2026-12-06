@@ -119,9 +119,10 @@ class StressDeriveTests(ExperimentFixture):
 
         # Rating checks populated automatically
         self.assertEqual(tb.checks["x1_xm1_vds"]["max"], 3.63)
-        self.assertEqual(tb.checks["x1_xm1_vdb_fwd"]["max"], 0.0)
+        self.assertEqual(tb.checks["x1_xm1_vdb_fwd"]["max"], 1e-6)  # rating 0 + what a check resolves
+        self.assertIn("forward bias <= 0.0 V", tb.checks["x1_xm1_vdb_fwd"]["description"])
         self.assertEqual(tb.checks["x1_xm9_vgs"]["max"], 3.63)
-        self.assertEqual(tb.checks["x1_xm9_vdb_fwd"]["max"], 0.0)
+        self.assertEqual(tb.checks["x1_xm9_vdb_fwd"]["max"], stress.FORWARD_BIAS_TOLERANCE_V)
         self.assertEqual(tb.checks["x1_xr1_vres"]["max"], 3.63)
         self.assertEqual(tb.checks["x1_xr1_vsub"]["max"], 3.63)
         self.assertAlmostEqual(tb.checks["x1_xr1_ires"]["max"], 1e-3)
