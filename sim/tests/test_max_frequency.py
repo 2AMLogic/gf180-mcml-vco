@@ -548,6 +548,19 @@ class TopFrequencyReaderTests(unittest.TestCase):
         self.assertEqual(grid.splitlines()[2], "| ff | min | -40 | -- | 3.3000 | -- |")
         self.assertNotIn("| tt |", grid)
 
+    def test_several_records_of_one_bench_are_read_as_one(self):
+        # A matrix run as more than one batch job: every corner once, in the order given.
+        first = self.write("first", [point("ff", "res_ff", -40, 3.63, "1024u", 3.6e9)])
+        second = self.write("second", [point("ss", "res_ss", 125, 2.97, "1024u", 1.3e9)])
+        merged = self.top.merge_records([first, second])
+        self.assertEqual(merged["id"], "first, second")
+        self.assertEqual([self.top.corner_of(p) for p in merged["points"]],
+                         [("ff", "min", -40.0, 3.63), ("ss", "max", 125.0, 2.97)])
+        self.assertEqual(merged["status"], "characterized")
+        again = self.write("again", [point("ff", "res_ff", -40, 3.63, "1024u", 3.6e9)])
+        with self.assertRaises(self.top.RecordError):
+            self.top.merge_records([first, again])  # a point held by both records
+
     def test_the_time_step_movement_skips_points_missing_from_either_record(self):
         full = self.write("full", [point("ff", "res_ff", -40, 3.63, "1024u", 3.6596e9),
                                    point("ff", "res_ff", -40, 3.63, "64u", 2.25e9)])

@@ -3,12 +3,14 @@
 maximum-frequency benches (issue #6).
 
     python3 sim/max-frequency-pfet-fingers/diagnostics/top_frequency.py
-    python3 sim/max-frequency-pfet-fingers/diagnostics/top_frequency.py \\
-        --fingers <record> --supply <record> [--step-fingers <record> --step-supply <record>]
+    python3 sim/max-frequency-pfet-fingers/diagnostics/top_frequency.py \
+        --fingers <record> --supply <record> [--supply <record> ...] \
+        [--step-fingers <record> --step-supply <record>]
 
 Each bench sweeps the tail current upward at every corner of the matrix and
 records every point. This script reads a finished record of each bench
-(``records/<id>.md``, the point table of its Result section) and prints what
+(``records/<id>.md``, the point table of its Result section) -- or several of
+one bench, when its matrix was run as more than one job -- and prints what
 issue #6 asks for, per variant:
 
 - the top frequency of each of the 135 corners: the highest frequency among
@@ -118,7 +120,9 @@ def parse_record(path: Path) -> dict:
         cells = split_cells(line)
         if len(cells) != len(columns):
             raise RecordError(f"{path}: a row has {len(cells)} cells for {len(columns)} columns")
-        points.append(dict(zip(columns, cells, strict=True)))
+        point = dict(zip(columns, cells, strict=True))
+        point["corner-id"] = point["corner-id"].strip("`")
+        points.append(point)
     started = _STARTED_RE.search(text)
     wall = _WALL_RE.search(text)
     return {
@@ -275,6 +279,40 @@ def load_record(slug: str, record_id: str) -> dict:
     return parse_record(path)
 
 
+def merge_records(records: list[dict]) -> dict:
+    """Several finished records of one bench as one: their points in the
+    order given. A variant whose matrix was run as more than one job (the
+    batch fleet bounds a job by time) is read through this."""
+    if len(records) == 1:
+        return records[0]
+    ids = [record["id"] for record in records]
+    seen: dict[str, str] = {}
+    for record in records:
+        for point in record["points"]:
+            if point["corner-id"] in seen:
+                raise RecordError(
+                    f"records {', '.join(ids)} both hold the point {point['corner-id']}"
+                )
+            seen[point["corner-id"]] = record["id"]
+    return {
+        "id": ", ".join(ids),
+        "path": records[0]["path"],
+        "status": "error" if any(r["status"] == "error" for r in records) else records[0]["status"],
+        "started": ", ".join(record["started"] for record in records),
+        "wall": ", ".join(record["wall"] for record in records),
+        "columns": records[0]["columns"],
+        "points": [point for record in records for point in record["points"]],
+    }
+
+
+def load_records(slug: str, record_ids: list[str]) -> dict:
+    """One bench's records by id, merged; with no id, the newest record that
+    holds every corner of the matrix."""
+    if record_ids:
+        return merge_records([load_record(slug, record_id) for record_id in record_ids])
+    return newest_full_record(slug)
+
+
 def newest_full_record(slug: str) -> dict:
     """The newest finished record whose table holds every corner of the matrix."""
     records = sorted((SIM_DIR / slug / "records").glob("*.md"))
@@ -356,22 +394,26 @@ def summary(rows: list[dict], label: str) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--fingers", default="", help="record id of the pfet-fingers bench")
-    parser.add_argument("--supply", default="", help="record id of the supply-load bench")
-    parser.add_argument("--step-fingers", default="", help="record id of the half-step run, pfet fingers")
-    parser.add_argument("--step-supply", default="", help="record id of the half-step run, supply load")
+    parser.add_argument("--fingers", action="append", default=[], metavar="RECORD",
+                        help="record id of the pfet-fingers bench; repeat to read several as one")
+    parser.add_argument("--supply", action="append", default=[], metavar="RECORD",
+                        help="record id of the supply-load bench; repeat to read several as one")
+    parser.add_argument("--step-fingers", action="append", default=[], metavar="RECORD",
+                        help="record id of a half-step run, pfet fingers; repeatable")
+    parser.add_argument("--step-supply", action="append", default=[], metavar="RECORD",
+                        help="record id of a half-step run, supply load; repeatable")
     args = parser.parse_args(argv)
     try:
         records = {
-            key: load_record(slug, record_id) if record_id else newest_full_record(slug)
-            for slug, key, record_id in (
-                (FINGERS, "fingers", args.fingers.strip()), (SUPPLY, "supply", args.supply.strip()))
+            key: load_records(slug, ids)
+            for slug, key, ids in (
+                (FINGERS, "fingers", args.fingers), (SUPPLY, "supply", args.supply))
         }
         steps = {
-            key: load_record(slug, record_id) if record_id else None
-            for slug, key, record_id in (
-                (FINGERS, "fingers", args.step_fingers.strip()),
-                (SUPPLY, "supply", args.step_supply.strip()))
+            key: merge_records([load_record(slug, record_id) for record_id in ids]) if ids else None
+            for slug, key, ids in (
+                (FINGERS, "fingers", args.step_fingers),
+                (SUPPLY, "supply", args.step_supply))
         }
     except RecordError as exc:
         print(f"error: {exc}", file=sys.stderr)
