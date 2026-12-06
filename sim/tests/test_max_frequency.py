@@ -27,6 +27,7 @@ sys.path.insert(0, str(SIM_DIR))
 sys.path.insert(0, str(REPO_ROOT / "design"))
 
 import export_netlist as en
+
 from harness import cli, corners, oscillator, runner, stress
 
 # Bench slugs resolve against the caller's directory: the tests name the directory.
@@ -515,7 +516,7 @@ class TopFrequencyReaderTests(unittest.TestCase):
         self.assertEqual(self.top.worst(tops, 3.3)["freq"], 2.3e9)  # 3.3 V and above
         self.assertEqual(self.top.best(tops)["freq"], 3.6e9)
         self.assertEqual(self.top.pct(2.5794140625e9), "+0.00 %")
-        self.assertEqual(self.top.pct(1.28970703125e9), "-50.00 %")
+        self.assertEqual(self.top.pct(1.28970703125e9), "\u221250.00 %")  # a true minus sign
 
     def test_each_factor_s_cost_is_taken_one_at_a_time_from_the_typical_corner(self):
         base = {"tail_1": 500e-6, "tail_2": 500e-6}

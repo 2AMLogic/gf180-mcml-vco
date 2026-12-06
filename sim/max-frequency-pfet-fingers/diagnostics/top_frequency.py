@@ -86,8 +86,8 @@ def ua(a: float) -> str:
 
 
 def pct(hz: float) -> str:
-    """Margin of ``hz`` against the target, in per cent of the target."""
-    return f"{(hz - TARGET_HZ) / TARGET_HZ * 100:+.2f} %"
+    """Margin of ``hz`` against the target, in per cent of it (a true minus sign)."""
+    return f"{(hz - TARGET_HZ) / TARGET_HZ * 100:+.2f} %".replace("-", "\u2212")
 
 
 def split_cells(line: str) -> list[str]:
