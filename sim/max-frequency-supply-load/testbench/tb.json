@@ -1,0 +1,369 @@
+{
+  "name": "max-frequency-supply-load",
+  "description": "Maximum oscillation frequency of the MCML VCO core across the whole corner matrix (issue #6), at schematic level with no layout parasitics, on the supply-load variant of the exported netlist (design/netlist/vco_core_supply_load.spice): the loop load resistors tied straight to the supply with no PMOS fingers and no bit drives, which on the upstream author's statement is the circuit the upstream GDS implements. It has no load code, so its top frequency is taken over the tail current alone. The DUT is the exported ring; the fragment is the device-stress bench's circuit (sim/device-stress-supply-load), and the pfet-fingers bench's apart from the instance: the two diode-connected bias mirrors fed by two current sources, the 5 uA start-up kick at 1 ns across stage 2's outputs, and the four 1 G resistors. The bias parameter is `tail_current`, the current pushed into the loop-tail mirror; each stage's tail device mirrors it. The tail current is swept upward over sixteen points: the thirteen of the upstream's octave step .STEP OCT vco_tail_current 4u 1024u 3 that lie from 64 uA to its last point, 1024 uA -- the points of sim/upstream-typical-point, so the two benches differ in the fingers alone -- and three more on the same step above it, 1290 uA, 1625 uA and 2048 uA, because the upstream's step ended at 1024 uA by its own choice and not because the frequency had stopped rising there. The sweep runs upward until the frequency stops rising or the oscillation stops (issue #6). Every one of the fifteen transistor x resistor bundles is run at -40, 25 and 125 C and at 3.3 V +/- 10 % (2.97, 3.30, 3.63 V): 135 corners, 2160 points. The measured output is stage 1's take-off pair, clk_0 and clk_2: the upstream's V(clk_0, clk_2). Frequency is 20 averaged rising zero-crossing periods of v(clk_0) - v(clk_2) from the first crossing after 20 ns, the upstream's window start; amplitude is half the peak-to-peak of the same signal between 20 ns and 60 ns. Twenty periods rather than the fifty of sim/upstream-typical-point, so that an oscillation as slow as 0.5 GHz is still measured inside the window at the slow corners. The time step is 1/(80 x 4 GHz) = 3.125 ps, the rule's value for at least 80 time steps per cycle of the fastest output expected, with 4 GHz above the fastest point this matrix reaches: fast transistors with low resistors at -40 C and 3.63 V read 3.66 GHz at 1024 uA of tail current on sim/upstream-typical-point's deck, and this bench's README checks its fastest recorded point against the rule. The deck runs to 62 ns: the settled window is 60 ns, and 2 ns of padding follow it (oscillator.py, sustained mode). A point is sustained when at least 21 rising zero crossings of v(clk_0) - v(clk_2) fall inside the window with a differential amplitude of at least 1 mV; a point that is not sustained is recorded, with its amplitude, and its clk_freq reads -1 -- a tail current at which the oscillation has stopped is an outcome of the sweep, not a failure of the bench. Two further measurements average each stage's delivered loop-tail current over the window. The `stress` block checks every device of the ring and the two bias mirrors against its PDK ratings over the whole transient, start-up and kick included, as every simulation in this repo does (DR-008): a point outside a rating fails the record, and the top frequency of a corner is read off its points that both sustain the oscillation and stay inside the ratings.",
+  "claim": "A characterization, not a limit. On the exported schematic netlist of the supply-load variant in ngspice, at every one of the 135 corners of the matrix (fifteen transistor x resistor bundles, three temperatures, three supplies) the tail current is swept upward over sixteen points from 64 uA to 2048 uA, and each point states whether the oscillation is sustained and, with it, the frequency, the differential amplitude, the set and the delivered loop-tail current of each stage and the worst terminal-pair voltage of each of the 26 devices over the whole transient. The top frequency of a corner is the highest frequency among its points that sustain the oscillation and stay inside the PDK ratings; the summary against the target is in sim/max-frequency-supply-load/README.md. The target row asks for the extracted netlist, so no spec row is checked here.",
+  "netlist_provenance": "schematic",
+  "dut": [
+    "design/netlist/vco_core_supply_load.spice"
+  ],
+  "netlist": "tb_max_frequency_supply_load.spice",
+  "nominal_supply_v": 3.3,
+  "supply_tolerance": 0.1,
+  "temperatures_c": [
+    -40,
+    25,
+    125
+  ],
+  "corners": [
+    "mos_x_res"
+  ],
+  "options": [
+    "savecurrents"
+  ],
+  "sweep": [
+    {
+      "name": "tail_current",
+      "values": [
+        "64u",
+        "80.63495u",
+        "101.5937u",
+        "128u",
+        "161.2699u",
+        "203.1873u",
+        "256u",
+        "322.5398u",
+        "406.3747u",
+        "512u",
+        "645.0796u",
+        "812.7493u",
+        "1024u",
+        "1290.159u",
+        "1625.499u",
+        "2048u"
+      ]
+    }
+  ],
+  "analyses": [
+    "tran 3.125p 62n 0 3.125p"
+  ],
+  "oscillator": {
+    "t_start": "20n",
+    "t_stop": "60n",
+    "cycles": 20,
+    "outputs": {
+      "clk": [
+        "clk_0",
+        "clk_2"
+      ]
+    },
+    "sustained": {
+      "min_amplitude": "1m"
+    },
+    "window": {
+      "loop_tail_1_current": "avg @m.xvco.x1.xm5.m0[id]",
+      "loop_tail_2_current": "avg @m.xvco.x2.xm5.m0[id]"
+    }
+  },
+  "stress": {
+    "devices": [
+      {
+        "name": "x1_xm1",
+        "model": "nfet_03v3",
+        "role": "stage 1 forward pair (in_p)",
+        "terminals": [
+          "xvco.stage1_out_n",
+          "xvco.stage2_out_n",
+          "xvco.x1.net1",
+          "0"
+        ]
+      },
+      {
+        "name": "x1_xm2",
+        "model": "nfet_03v3",
+        "role": "stage 1 forward pair (in_n)",
+        "terminals": [
+          "xvco.stage1_out_p",
+          "xvco.stage2_out_p",
+          "xvco.x1.net1",
+          "0"
+        ]
+      },
+      {
+        "name": "x1_xm3",
+        "model": "nfet_03v3",
+        "role": "stage 1 cross-coupled pair (out_p gate)",
+        "terminals": [
+          "xvco.stage1_out_n",
+          "xvco.stage1_out_p",
+          "xvco.x1.net1",
+          "0"
+        ]
+      },
+      {
+        "name": "x1_xm4",
+        "model": "nfet_03v3",
+        "role": "stage 1 cross-coupled pair (out_n gate)",
+        "terminals": [
+          "xvco.stage1_out_p",
+          "xvco.stage1_out_n",
+          "xvco.x1.net1",
+          "0"
+        ]
+      },
+      {
+        "name": "x1_xm5",
+        "model": "nfet_03v3",
+        "role": "stage 1 loop tail current source",
+        "terminals": [
+          "xvco.x1.net1",
+          "tail_bias",
+          "0",
+          "0"
+        ]
+      },
+      {
+        "name": "x1_xm6",
+        "model": "nfet_03v3",
+        "role": "stage 1 take-off pair (out_p gate)",
+        "terminals": [
+          "clk_2",
+          "xvco.stage1_out_p",
+          "xvco.x1.net2",
+          "0"
+        ]
+      },
+      {
+        "name": "x1_xm7",
+        "model": "nfet_03v3",
+        "role": "stage 1 take-off pair (out_n gate)",
+        "terminals": [
+          "clk_0",
+          "xvco.stage1_out_n",
+          "xvco.x1.net2",
+          "0"
+        ]
+      },
+      {
+        "name": "x1_xm8",
+        "model": "nfet_03v3",
+        "role": "stage 1 take-off tail current source",
+        "terminals": [
+          "xvco.x1.net2",
+          "takeoff_tail_bias",
+          "0",
+          "0"
+        ]
+      },
+      {
+        "name": "x1_xr1",
+        "model": "ppolyf_u_1k",
+        "role": "stage 1 loop load (out_n)",
+        "terminals": [
+          "xvco.stage1_out_n",
+          "vdd",
+          "0"
+        ],
+        "width_um": 1.0,
+        "current_vector": "@r.xvco.x1.xr1.rt1[i]"
+      },
+      {
+        "name": "x1_xr2",
+        "model": "ppolyf_u_1k",
+        "role": "stage 1 loop load (out_p)",
+        "terminals": [
+          "xvco.stage1_out_p",
+          "vdd",
+          "0"
+        ],
+        "width_um": 1.0,
+        "current_vector": "@r.xvco.x1.xr2.rt1[i]"
+      },
+      {
+        "name": "x1_xr3",
+        "model": "ppolyf_u_1k",
+        "role": "stage 1 take-off load (clk_2)",
+        "terminals": [
+          "clk_2",
+          "vdd",
+          "0"
+        ],
+        "width_um": 1.0,
+        "current_vector": "@r.xvco.x1.xr3.rt1[i]"
+      },
+      {
+        "name": "x1_xr4",
+        "model": "ppolyf_u_1k",
+        "role": "stage 1 take-off load (clk_0)",
+        "terminals": [
+          "clk_0",
+          "vdd",
+          "0"
+        ],
+        "width_um": 1.0,
+        "current_vector": "@r.xvco.x1.xr4.rt1[i]"
+      },
+      {
+        "name": "x2_xm1",
+        "model": "nfet_03v3",
+        "role": "stage 2 forward pair (in_p)",
+        "terminals": [
+          "xvco.stage2_out_n",
+          "xvco.stage1_out_p",
+          "xvco.x2.net1",
+          "0"
+        ]
+      },
+      {
+        "name": "x2_xm2",
+        "model": "nfet_03v3",
+        "role": "stage 2 forward pair (in_n)",
+        "terminals": [
+          "xvco.stage2_out_p",
+          "xvco.stage1_out_n",
+          "xvco.x2.net1",
+          "0"
+        ]
+      },
+      {
+        "name": "x2_xm3",
+        "model": "nfet_03v3",
+        "role": "stage 2 cross-coupled pair (out_p gate)",
+        "terminals": [
+          "xvco.stage2_out_n",
+          "xvco.stage2_out_p",
+          "xvco.x2.net1",
+          "0"
+        ]
+      },
+      {
+        "name": "x2_xm4",
+        "model": "nfet_03v3",
+        "role": "stage 2 cross-coupled pair (out_n gate)",
+        "terminals": [
+          "xvco.stage2_out_p",
+          "xvco.stage2_out_n",
+          "xvco.x2.net1",
+          "0"
+        ]
+      },
+      {
+        "name": "x2_xm5",
+        "model": "nfet_03v3",
+        "role": "stage 2 loop tail current source",
+        "terminals": [
+          "xvco.x2.net1",
+          "tail_bias",
+          "0",
+          "0"
+        ]
+      },
+      {
+        "name": "x2_xm6",
+        "model": "nfet_03v3",
+        "role": "stage 2 take-off pair (out_p gate)",
+        "terminals": [
+          "clk_3",
+          "xvco.stage2_out_p",
+          "xvco.x2.net2",
+          "0"
+        ]
+      },
+      {
+        "name": "x2_xm7",
+        "model": "nfet_03v3",
+        "role": "stage 2 take-off pair (out_n gate)",
+        "terminals": [
+          "clk_1",
+          "xvco.stage2_out_n",
+          "xvco.x2.net2",
+          "0"
+        ]
+      },
+      {
+        "name": "x2_xm8",
+        "model": "nfet_03v3",
+        "role": "stage 2 take-off tail current source",
+        "terminals": [
+          "xvco.x2.net2",
+          "takeoff_tail_bias",
+          "0",
+          "0"
+        ]
+      },
+      {
+        "name": "x2_xr1",
+        "model": "ppolyf_u_1k",
+        "role": "stage 2 loop load (out_n)",
+        "terminals": [
+          "xvco.stage2_out_n",
+          "vdd",
+          "0"
+        ],
+        "width_um": 1.0,
+        "current_vector": "@r.xvco.x2.xr1.rt1[i]"
+      },
+      {
+        "name": "x2_xr2",
+        "model": "ppolyf_u_1k",
+        "role": "stage 2 loop load (out_p)",
+        "terminals": [
+          "xvco.stage2_out_p",
+          "vdd",
+          "0"
+        ],
+        "width_um": 1.0,
+        "current_vector": "@r.xvco.x2.xr2.rt1[i]"
+      },
+      {
+        "name": "x2_xr3",
+        "model": "ppolyf_u_1k",
+        "role": "stage 2 take-off load (clk_3)",
+        "terminals": [
+          "clk_3",
+          "vdd",
+          "0"
+        ],
+        "width_um": 1.0,
+        "current_vector": "@r.xvco.x2.xr3.rt1[i]"
+      },
+      {
+        "name": "x2_xr4",
+        "model": "ppolyf_u_1k",
+        "role": "stage 2 take-off load (clk_1)",
+        "terminals": [
+          "clk_1",
+          "vdd",
+          "0"
+        ],
+        "width_um": 1.0,
+        "current_vector": "@r.xvco.x2.xr4.rt1[i]"
+      },
+      {
+        "name": "xm_tail",
+        "model": "nfet_03v3",
+        "role": "testbench loop tail bias mirror (diode)",
+        "terminals": [
+          "tail_bias",
+          "tail_bias",
+          "0",
+          "0"
+        ]
+      },
+      {
+        "name": "xm_takeoff_tail",
+        "model": "nfet_03v3",
+        "role": "testbench take-off tail bias mirror (diode)",
+        "terminals": [
+          "takeoff_tail_bias",
+          "takeoff_tail_bias",
+          "0",
+          "0"
+        ]
+      }
+    ]
+  },
+  "evidence": {
+    "record_kind": "characterization",
+    "data_provenance": "simulated in ngspice: a transient of the exported schematic netlist at schematic level, with no layout parasitics"
+  }
+}
