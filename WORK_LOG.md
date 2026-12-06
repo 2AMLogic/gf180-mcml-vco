@@ -12,6 +12,7 @@ None yet.
 
 ### 2026-12-06
 
+- **PR #21**: feat(sim): record start-up without the kick at every corner and the points that do not start
 - **PR #11**: Point the README at the real opening issues and drop the duplicate upstream licence file
 
 ### 2026-12-05
