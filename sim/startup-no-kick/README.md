@@ -125,8 +125,13 @@ point — a corner, a temperature, a supply, a load code and a tail current,
   of the four latched starts (0.60 mV).
 
 No operating point latches. At every point that is not sustained the output
-either rests or bursts, and in both the direct component is far below the
-amplitude, so no stage is held with its outputs apart.
+either rests or bursts, so no stage is held with its outputs apart. At the
+bursting points (code 30) the direct component is at most 3.85 % of the
+amplitude. At the 46 at-rest points both quantities are sub-millivolt: the
+amplitude is at most 0.2469 mV and the direct component at most 1.0906 mV,
+so the direct component can exceed the amplitude there, but both are three
+orders of magnitude below the swing a held stage would show. The largest
+direct component in any of the 6,075 rows is 75.75 mV.
 
 ### Start or no start, per corner
 
