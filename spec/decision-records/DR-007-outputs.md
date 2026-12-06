@@ -1,0 +1,55 @@
+# DR-007: Outputs
+
+- **Status: proposed**
+- **Date**: 2026-12-05
+- **Decided by**: Builder agent, issue #2
+- **Supersedes**: none
+- **Row**: 6, Outputs
+
+## Context
+
+The draft names the outputs: differential quadrature, 0°/180° and 90°/270°.
+It sets no amplitude, phase-error, common-mode or load bound. The structure
+below is read from the vendored upstream files (`upstream/README.md`,
+`upstream/info.yaml`, `upstream/xschem/vco_core_tb.sch`) at the commit
+`upstream/README.md` records, `0afdfee0`, and from `design/README.md` as of
+main `a3aa7a0` (2026-12-05). Nothing is measured.
+
+## Decision
+
+1. Row 6 stands as an interface statement. The core provides two
+   differential output pairs, 0°/180° and 90°/270°. They are nominally in
+   quadrature because the two stages are identical and each lags a quarter
+   period.
+2. Not bound: quadrature phase error, differential amplitude, common-mode
+   level, output load.
+3. Amplitude is recorded with every frequency point all the same: a point
+   counts as oscillating only with its sustained differential amplitude
+   recorded (`target-spec.md`, Definitions).
+4. The frequencies of rows 3, 4 and 5 are measured on the 0°/180° pair:
+   `clk_0` and `clk_2` in the committed netlists, `ua[2]` and `ua[3]` in the
+   upstream pinout.
+5. The outputs are the take-off nodes, and they have a tail source of their
+   own, separate from the loop tail. The exported ring takes both tails as
+   gate voltages and generates no bias of its own (`design/README.md`). The
+   upstream testbench's bias condition sets the take-off tail current at 0.1
+   times the loop tail current. An evidence record states the take-off tail
+   current it used.
+
+## Alternatives considered
+
+- **Amplitude, phase-error or common-mode bounds.** Not chosen. No
+  requirement states them and no load is defined for the outputs to drive.
+  A bound nobody derives is not set.
+- **Bind the take-off tail ratio at 0.1.** Not chosen. It is the upstream
+  testbench's choice, not a requirement, and the ratio trades amplitude
+  against current.
+
+## Consequences
+
+- The quadrature relationship is a property of a symmetric two-stage ring.
+  Mismatch between the stages moves the edges apart. No bench here measures
+  by how much, so no error can be claimed in either direction.
+- A consumer of this block cannot read its swing from the specification. It
+  reads the amplitude of an evidence record, or waits for a row that binds
+  it.

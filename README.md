@@ -43,8 +43,13 @@ taped out, and nothing has been measured.
 
 What exists today is the upstream schematic, its testbench and the taped-out
 GDS, plus a SPICE netlist exported from that schematic. The upstream author's
-own result is a single typical-corner, schematic-level sweep; this repo has
-recorded no simulation result of its own yet.
+own result is a single typical-corner, schematic-level sweep, taken in Xyce.
+This repo's first simulation of the oscillator is recorded under
+[`sim/upstream-typical-point/`](sim/upstream-typical-point/README.md): the
+exported netlist at the same corner in ngspice, which reads about a fifth
+slower than the upstream's figures, for a cause traced to how the two
+simulators read a multi-finger PMOS device. The other records under `sim/`
+are the simulation harness's own self-tests (see [`sim/README.md`](sim/README.md)).
 
 Deliberately not being built yet:
 
@@ -91,6 +96,12 @@ operator then ratifies, and the `2am/ratification` status turns green. The
 review instructions are not stored in this repo, and a new push to the PR
 starts the reviews over.
 
+The table is a summary. [`spec/target-spec.md`](spec/target-spec.md) repeats
+its Target and Stretch columns word for word and adds, for each row, the
+condition it is checked under, the evidence behind it and the decision record
+that justifies it. Every row there is proposed, and none is binding; its
+Evidence column says, row by row, what stands behind it.
+
 ## Repo layout
 
 ```
@@ -100,6 +111,8 @@ measurements/  silicon characterization (empty until tape-out)
 sim/           analog testbenches + PVT corner results
 spec/          ratified spec + decision records
 upstream/      the vendored upstream design, unmodified, with its provenance
+WORK_LOG.md    merged PRs and closed issues, by date (maintained by the Guide role)
+WORK_PLAN.md   backlog snapshot from GitHub label state (maintained by the Guide role)
 ```
 
 ## License

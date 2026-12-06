@@ -1,3 +1,205 @@
 # sim
 
-Testbenches and PVT corner results (ngspice). harness/ carries the generic sim-harness-core scaffold (see harness/README.md); testbenches and results are empty until there is something to simulate.
+Testbenches and PVT corner results (ngspice) for the MCML ring VCO. `harness/`
+is the simulation harness: the generic core it was scaffolded with (see
+[`harness/README.md`](harness/README.md)) plus this block's additions from
+issue #3 — the resistor corner crossed with the MOS corners, the oscillator
+frequency and amplitude measurement, and a command that runs one bench at one
+corner — and from issue #5 — design-parameter sweeps, the time-step check and
+a point-by-point comparison of two records. Results are **append-only
+evidence**: a record under `sim/<slug>/records/` is never edited or deleted; a
+re-run or a correction mints a new record.
+
+## Running a bench
+
+From `sim/`, with `ngspice` on `PATH` and the gf180mcu PDK installed where
+`pdk.json` and `toolchain.json` say:
+
+```
+python3 -m harness.cli list
+python3 -m harness.cli corner reference-oscillator ss_res_max
+python3 -m harness.cli run reference-oscillator
+python3 -m harness.cli run reference-oscillator --corners res --no-write
+python3 -m harness.cli selftest corner-probe --corners res
+python3 -m harness.cli run upstream-typical-point --subset-reason "<why>"
+python3 -m harness.cli run upstream-typical-point --tmax-scale 0.5 --subset-reason "<why>"
+python3 -m harness.cli compare upstream-typical-point <record> <record>
+```
+
+| Command | What it does |
+|---|---|
+| `list` | Benches that have a `testbench/tb.json`. |
+| `corner <bench> <corner>` | Runs **one** named process corner at every temperature and supply of the bench, and appends an evidence record. The record states that it is one corner, not a matrix. |
+| `run <bench> [--corners ...]` | Runs the bench's corner set (or the corners named), crossed with the bench's swept design parameters when it declares any, and appends a record. A recorded run that is not the full matrix is refused unless `--subset-reason` says why. `--no-write` simulates without recording. |
+| `selftest <bench>` | The negative control: runs the corners normally and once with every corner forced to typical, and fails unless the process sensitivity collapses. |
+| `compare <bench> <record> <record>` | Matches two finished records of a bench point by point, from their committed raw logs, and prints each measurement's two values and the change between them. |
+
+`--jobs` is how many points run at once and `--num-threads 1` pins each
+ngspice to one thread; on a shared host take both, the second because an
+OpenMP ngspice otherwise starts one thread per processor.
+
+Before anything is simulated, the harness checks the selected corners' model
+sections against the resolved library (a corner naming a section the PDK does
+not define is refused), then the pins in `toolchain.json` (another PDK
+revision, an older ngspice or Python is a drift, exit 3).
+
+## The corner matrix
+
+A process corner is a bundle of two library sections, because gf180mcu has no
+global corner switch: a MOS section and a resistor section of
+`libs.tech/ngspice/sm141064.ngspice`.
+
+| Transistor corner \ Resistor corner | typical (`res_typical`) | min (`res_ff`, 800 ohm/sq) | max (`res_ss`, 1200 ohm/sq) |
+|---|---|---|---|
+| `tt` (section `typical`) | `tt` | `res_min` | `res_max` |
+| `ff` | `ff` | `ff_res_min` | `ff_res_max` |
+| `ss` | `ss` | `ss_res_min` | `ss_res_max` |
+| `fs` | `fs` | `fs_res_min` | `fs_res_max` |
+| `sf` | `sf` | `sf_res_min` | `sf_res_max` |
+
+Two spellings to know:
+
+- The library's typical MOS section is `typical`, not `tt`; the corner keeps
+  the name `tt` so its artifact ids stay `tt_25c_3.30v`.
+- For a resistor the library's "fast" corner is the *low* resistance. The
+  corners are named for the resistance: `res_min` selects `res_ff` and
+  `res_max` selects `res_ss`.
+
+Corner sets: `mos` (the five transistor corners, resistors typical), `res`
+(`tt`, `res_min`, `res_max`), and `mos_x_res` — all fifteen. Every set is run
+at −40, 25 and 125 °C and at 3.3 V ± 10 % (2.97, 3.30, 3.63 V), so the full
+matrix is 15 × 3 × 3 = 135 points.
+
+## Design-parameter sweeps
+
+A bench that varies the circuit, not only its environment, declares a
+`sweep`: axes of levels, each crossed with every PVT point of the run into
+one simulation per combination. [`upstream-typical-point`](upstream-typical-point/README.md)
+sweeps a load code over thirteen tail currents at one corner.
+
+```json
+"sweep": [
+  {"name": "tail_current", "values": ["64u", "128u"]},
+  {"name": "load_code", "values": [{"label": "0", "params": {"bit_0": 0}}, {"label": "1", "params": {"bit_0": 1}}]}
+]
+```
+
+A string level labels itself and sets the parameter named like its axis; an
+object level names its label and sets several parameters (a code resolved
+into the bits the DUT takes). The harness composes each level's `.param`
+lines beside the manifest `params`, and a swept point's artifact id carries
+one `<axis>-<label>` tag per axis (`tt_25c_3.30v_load_code-0_tail_current-64u`),
+its record row one column per axis. A swept name that the fragment or a DUT
+file also assigns at its top level is refused when the manifest loads:
+ngspice honours the last assignment, so the sweep would not take effect
+while the record claimed one.
+
+**A full matrix here is all fifteen bundles at every temperature and
+supply.** The five transistor corners alone, which the generic core calls a
+full matrix, leave the resistors at typical — and the load resistors set this
+oscillator's frequency. A recorded run of fewer than the fifteen is refused
+without `--subset-reason`, or written by `corner` with its own justification.
+
+## Benches
+
+| Slug | DUT | What it is for |
+|---|---|---|
+| [`reference-oscillator`](reference-oscillator/testbench/tb.json) | an ideal differential source: 2.578125 GHz, 0.4 V peak to peak, 0.5 ns start-up | The measurement's self-test. Every point of the full matrix must read the known frequency within 50 ppm and the known amplitude within 0.1 %. |
+| [`corner-probe`](corner-probe/testbench/tb.json) | one diode-connected NMOS and one poly resistor, each at 10 µA | The negative control. It is the only bench whose result depends on the model sections a corner selects, so it is the only one that can show corner switching taking effect. |
+| [`device-stress-pfet-fingers`](device-stress-pfet-fingers/testbench/tb.json) | `design/netlist/vco_core_pfet_fingers.spice` (code 0, 1.0 mA, 3.63 V) + bias mirrors (46 devices) | Whole-transient device-stress check (`t = 0` to `30 ns`, start-up and kick included, `tmax = 2.5 ps`) against GF180MCU PDK ratings for every `nfet_03v3`, `pfet_03v3` and `ppolyf_u_1k` (issue #9, DR-008). |
+| [`device-stress-supply-load`](device-stress-supply-load/testbench/tb.json) | `design/netlist/vco_core_supply_load.spice` (1.5 mA, 3.63 V) + bias mirrors (26 devices) | Same whole-transient device-stress check (`t = 0` to `30 ns`, `tmax = 2.0 ps`) on the supply-load netlist variant matching the upstream layout description (issue #9, DR-008). |
+| [`upstream-typical-point`](upstream-typical-point/README.md) | the exported schematic netlist with the switched PMOS load fingers, at tt, typical resistors, 25 °C, 3.3 V | The first bench of the real oscillator (issue #5): load codes 0 and 1 over thirteen tail currents, a characterization record that is compared with the upstream author's Xyce figures. |
+
+`reference-oscillator` and `corner-probe` are harness self-tests, not design
+results. `upstream-typical-point` is the first frequency characterization of
+the oscillator (issue #5): one corner, load code against tail current, with
+the stress check at every point, compared in
+[its README](upstream-typical-point/README.md) with the upstream author's
+Xyce figures. The device-stress benches are schematic-level checks of the exported
+upstream netlists at the highest supply (`3.63 V`) and chosen bounding tail
+currents (1.0 mA and 1.5 mA programmed; not measured peak-frequency points, which are a result of #6); every future maximum-frequency bench (#6, #8) must either carry its
+own `stress` block or cite a passing stress record at the same operating point
+via `evidence.stress_record` (DR-008).
+
+## Device stress ratings and evidence (issue #9)
+
+Authoritative operating limits recorded in [`harness/stress.py`](harness/stress.py)
+against the GF180MCU PDK documentation (`google/gf180mcu-pdk`) and pinned
+model library (`open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`):
+
+| Device model | Operating rating | Primary PDK source |
+|---|---|---|
+| `nfet_03v3` | `\|Vds\|`, `\|Vgs\|`, `\|Vgd\|`, `\|Vdb\|` ≤ 3.63 V; `Vdb_fwd` (`Vb − Vd`) ≤ 0 V | GF180MCU DRM §14.1.2, §14.1.4.1, §14.1.4.2 (`Vddmax = 1.1 × 3.3 V = 3.63 V`, thin-oxide gate-to-any-node DC = 3.63 V), §14.3 / §14.3.3 (no core forward-biased diffusions); Elec. Spec §1.0, §5.4, §5.5 |
+| `pfet_03v3` | `\|Vds\|`, `\|Vgs\|`, `\|Vgd\|`, `\|Vdb\|` ≤ 3.63 V; `Vdb_fwd` (`Vd − Vb`) ≤ 0 V | Same GF180MCU DRM §14.1.2, §14.1.4.1, §14.1.4.2, §14.3 / §14.3.3; Elec. Spec §1.0, §5.4, §5.5 |
+| `ppolyf_u_1k` | `\|Vres\|`, `\|Vsub\|` ≤ 3.63 V; `\|Ires\| / W` ≤ 1.0 mA/µm (1.0 mA at `W = 1 µm`) | `sm141064.ngspice` line 75 & LV Model Reference Guide §1.4.4 / §4.0 (3.3 V area) + DRM §14.1.2 (`3.63 V`); DRM §10.3 Rule `HRES.11*` (`1 mA/µm`); Elec. Spec §6.1A |
+
+Per-corner schematic stress records at `3.63 V` across `−40, 25, 125 °C`
+(all **PASS**, whole transient `0` to `30 ns` including start-up and kick):
+
+| Variant / operating point | Corner | Worst `\|Vds\|` (V) | Worst `\|Vgs\|` (V) | Worst `\|Vdb\|` (V) | Worst `\|Vres\|` (V) | Worst `\|Ires\|` (mA) | Record |
+|---|---|---|---|---|---|---|---|
+| `vco_core_pfet_fingers` (code 0, 1.0 mA) | `ff_res_min` | 3.110 | 3.630 | 3.403 | 2.707 | 0.574 | [`20261205-105351-6e3c417`](device-stress-pfet-fingers/records/20261205-105351-6e3c417.md) |
+| `vco_core_pfet_fingers` (code 0, 1.0 mA) | `ff_res_max` | 2.952 | 3.630 | 3.167 | 3.056 | 0.457 | [`20261205-105447-86fad08`](device-stress-pfet-fingers/records/20261205-105447-86fad08.md) |
+| `vco_core_pfet_fingers` (code 0, 1.0 mA) | `ss_res_min` | 3.436 | 3.630 | 3.609 | 2.696 | 0.496 | [`20261205-105543-481ea15`](device-stress-pfet-fingers/records/20261205-105543-481ea15.md) |
+| `vco_core_pfet_fingers` (code 0, 1.0 mA) | `ss_res_max` | 3.358 | 3.630 | 3.505 | 3.046 | 0.409 | [`20261205-105639-bb63052`](device-stress-pfet-fingers/records/20261205-105639-bb63052.md) |
+| `vco_core_pfet_fingers` (code 0, 1.0 mA) | `tt` | 3.239 | 3.630 | 3.448 | 2.916 | 0.482 | [`20261205-105736-8f2117c`](device-stress-pfet-fingers/records/20261205-105736-8f2117c.md) |
+| `vco_core_supply_load` (1.5 mA) | `ff_res_min` | 2.674 | 2.104 | 2.853 | 3.153 | 0.867 | [`20261205-105840-4ce4f90`](device-stress-supply-load/records/20261205-105840-4ce4f90.md) |
+| `vco_core_supply_load` (1.5 mA) | `ff_res_max` | 2.591 | 1.987 | 2.709 | 3.324 | 0.646 | [`20261205-105937-a1e90ed`](device-stress-supply-load/records/20261205-105937-a1e90ed.md) |
+| `vco_core_supply_load` (1.5 mA) | `ss_res_min` | 2.991 | 2.365 | 3.147 | 3.116 | 0.846 | [`20261205-110032-af5d937`](device-stress-supply-load/records/20261205-110032-af5d937.md) |
+| `vco_core_supply_load` (1.5 mA) | `ss_res_max` | 2.943 | 2.281 | 3.028 | 3.298 | 0.634 | [`20261205-110128-33e4191`](device-stress-supply-load/records/20261205-110128-33e4191.md) |
+| `vco_core_supply_load` (1.5 mA) | `tt` | 2.818 | 2.191 | 2.943 | 3.243 | 0.736 | [`20261205-110223-adec5eb`](device-stress-supply-load/records/20261205-110223-adec5eb.md) |
+
+Key margins at `3.63 V`: on `vco_core_pfet_fingers`, every switched PMOS finger
+(`XM9`–`XM18`) sits at `|Vgs| = 3.630 V` (0.000 V margin to the DRM §14.1.4.2
+thin-oxide gate DC rating) when on, and the take-off NMOS pair (`XM6`/`XM7`)
+reaches `|Vdb| = 3.609 V` (0.021 V margin) at `ss_res_min`, `125 °C`. On
+`vco_core_supply_load`, `XR1`/`XR2` reach `0.867 mA` at `ff_res_min`, `125 °C`
+(0.133 mA margin to `HRES.11`). Every drain-bulk junction stays reverse-biased
+(`Vdb_fwd <= -0.059 V`) across all corners.
+
+No maximum-frequency claim exists on `main` yet (#6 and #8 are not landed);
+each stress record above also records the sustained frequency and differential
+amplitude at its exact operating point.
+
+## What an oscillator record states
+
+Every record of an oscillator bench carries, and every point of it shows:
+
+- **Measurement window** — `t_start` to `t_stop`, after start-up.
+- **Averaged cycles** — the number of rising zero-crossing periods averaged
+  per differential output: frequency is `N / (t_(N+1) − t_1)`.
+- **Maximum time step** — the deck's explicit `tran` time-step limit.
+- **Differential outputs** — the `v(p) − v(n)` pairs measured.
+- Per point: corner, MOS section, resistor section, temperature, supply, the
+  frequency, the sustained differential amplitude (half the peak-to-peak of
+  `v(p) − v(n)` in the window), the first and last crossing used, and a
+  PASS / FAIL / ERROR verdict.
+
+A point with fewer than N + 1 rising crossings after `t_start` reports no
+frequency and fails; a decaying ring-down never becomes a number. The
+method, its accuracy and the time step a bench should take are in
+[`harness/oscillator.py`](harness/oscillator.py).
+
+An `oscillator` block may add a `window` map, further measurements taken
+over the same window — the delivered tail current of a stage, averaged — and
+the time-step check is a second recorded run of the same bench with
+`--tmax-scale 0.5`: that run's record states the step its decks took and the
+step the manifest states, and `compare` tabulates the two records.
+
+## Pins
+
+[`toolchain.json`](toolchain.json): the open_pdks revision of the PDK
+(`open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`, as `SOURCES` spells
+it), ngspice ≥ 47, Python ≥ 3.10. A run on anything else is refused unless
+`--allow-toolchain-drift` is given, and the override is recorded.
+
+## Tests
+
+```
+npm test                                   # or, from the repository root:
+python3 -m unittest discover -s sim/tests -t sim/tests
+```
+
+The unit tests need neither the PDK nor ngspice. The integration tests in
+`test_cli.py` run the real benches against the pinned PDK and are skipped
+when it is not installed.

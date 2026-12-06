@@ -1,0 +1,14 @@
+* Bench for the reference oscillator (sim/reference-oscillator).
+*
+* A sim/harness netlist FRAGMENT: the DUT -- reference_oscillator.spice -- is
+* composed ahead of this file by the manifest's `dut` key; this fragment only
+* supplies and instantiates it, and the harness owns the models, corner
+* libraries, temperature, analysis and measurement block.
+*
+* From the harness: vdd_val, vdd_nom, temp_c.
+*
+* The supply is the bench's, not the reference's: an ideal source does not
+* draw from it. It is here because every bench in this repo has one, and so
+* the deck exercises the harness's supply parameter at every point.
+vdd vdd 0 dc 'vdd_val'
+xosc out_p out_n reference_oscillator

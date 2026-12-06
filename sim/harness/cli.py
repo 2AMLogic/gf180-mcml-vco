@@ -26,6 +26,32 @@ this file:
               workspace or grid); --allow-toolchain-drift overrides drift
               with a printed warning but never malformed pins.
 
+BLOCK ADDITION (gf180-mcml-vco, issue #3): ``load`` here is the generic
+loader plus this block's ``oscillator`` extension, both ``run`` and
+``selftest`` check the selected corners' sections against the resolved
+model library before anything is created (corners.missing_sections), and a
+third subcommand,
+
+    corner    run ONE named process corner of a testbench -- at every
+              temperature and supply of its manifest -- and append an
+              evidence record, e.g. ``harness.cli corner reference-oscillator
+              ss_res_max``. It is ``run`` with the corner fixed and the
+              record's justification written for it: one transistor x
+              resistor corner is not a process-corner matrix, and the record
+              says so rather than being refused as an unjustified subset.
+
+BLOCK ADDITION (gf180-mcml-vco, issue #5): every grid a command runs is
+the PVT grid crossed with the manifest's ``sweep`` axes (``_grid``), so a
+bench that sweeps a tail current or a code is always run swept -- its
+fragment may only be defined at a swept level. ``run`` and ``corner`` take
+``--tmax-scale`` for the time-step check of an oscillator bench (the record
+states the step taken and the step the manifest states), and a fourth
+subcommand,
+
+    compare   tabulate two finished records of one experiment point by
+              point, from their committed raw logs; a time-step check is
+              two records of one bench, the second run with --tmax-scale
+
 Scratch workspaces: every ``run`` / ``selftest`` invocation simulates in its
 own freshly created directory under the scratch parent -- ``--workdir`` when
 given (relative paths resolve against the caller's cwd), else
@@ -50,18 +76,24 @@ from __future__ import annotations
 import argparse
 import datetime as _dt
 import difflib
+import math
 import sys
 import tempfile
 from pathlib import Path
 
-from . import HARNESS_VERSION
+from . import HARNESS_VERSION, oscillator, stress
 from . import toolchain as toolchain_mod
 from .corners import (
+    CORNER_SETS,
+    CORNERS,
     Corner,
     CornerSelectionError,
     DuplicateArtifactError,
+    PvtPoint,
     build_grid,
     check_unique_artifact_ids,
+    expand_sweep,
+    missing_sections,
     parse_corner_list,
     resolve_corners,
     sabotage,
@@ -72,9 +104,11 @@ from .pdk import Pdk, PdkConfigError, PdkNotFound, find_pdk
 from .report import (
     RECORDS_DIR,
     RecordExists,
+    RecordMismatch,
     analyze_results,
     axis_sensitivity,
     build_record,
+    compare_records,
     describe_failure,
     finalize_bundle,
     git_provenance,
@@ -82,14 +116,55 @@ from .report import (
     matrix_conformance,
     reconcile_results,
     record_exists,
+    render_comparison,
     reserve_record_id,
     write_netlist_snapshot,
     write_record,
 )
-from .runner import NgspiceMissing, absolute_path, ngspice_version, run_grid
-from .testbench import discover, freeze, load
+from .runner import (
+    BatchRunError,
+    NgspiceMissing,
+    absolute_path,
+    ngspice_version,
+    run_grid,
+    run_grid_batch,
+)
+from .testbench import Testbench, discover, freeze
+from .testbench import load as load_testbench
 
 SIM_DIR = Path(__file__).resolve().parent.parent
+
+
+def _derive_block(manifest: dict, path: Path, tmax_scale: float | None = None) -> None:
+    """Block-specific manifest derivation hooks (oscillator and device stress).
+    ``tmax_scale`` is the oscillator's: the time-step check (``oscillator.derive``)."""
+    oscillator.derive(manifest, path, tmax_scale=tmax_scale)
+    stress.derive(manifest, path)
+
+
+def load(experiment: str, tmax_scale: float | None = None) -> Testbench:
+    """Load an experiment's manifest with this block's extensions: ``oscillator``
+    and ``stress`` keys are accepted and their deck lines, measurements, checks
+    and evidence fields are generated. Everything else is the generic loader's
+    validation.
+
+    ``tmax_scale`` (``--tmax-scale``) is handed to the oscillator hook, which
+    scales the ``tran`` line's maximum time step before anything is derived
+    from it (the time-step check; ``oscillator.derive``).
+    """
+    return load_testbench(
+        experiment,
+        extra_keys=(*oscillator.EXTRA_KEYS, *stress.EXTRA_KEYS),
+        derive=lambda manifest, path: _derive_block(manifest, path, tmax_scale),
+    )
+
+
+def _grid(tb: Testbench, corners: list[Corner]) -> list[PvtPoint]:
+    """Every ngspice invocation of a run: the PVT grid of the manifest's
+    temperatures and supplies, crossed with the bench's swept
+    design-parameter axes when it declares any (``corners.expand_sweep``)."""
+    pvt = build_grid(corners, tb.temperatures_c, supply_points(tb.nominal_supply_v, tb.supply_tolerance))
+    return expand_sweep(pvt, [axis.values for axis in tb.sweep])
 
 
 def cmd_list(args: argparse.Namespace) -> int:
@@ -108,6 +183,31 @@ def _resolve_pdk() -> Pdk | None:
     except (PdkNotFound, PdkConfigError) as exc:
         print(str(exc), file=sys.stderr)
         return None
+
+
+def _sections_ok(pdk, corners: list[Corner]) -> bool:
+    """Does the resolved model library define every section these corners
+    select? Prints why not and returns False otherwise.
+
+    A corner naming a section the pinned library does not define is a
+    harness defect, not a result: ngspice stops with "section definition
+    ... not found" on every point. Checked here, before any workspace,
+    record or bundle exists, so the defect costs nothing and is named once.
+    """
+    try:
+        bad = missing_sections(corners, pdk.model_lib)
+    except OSError as exc:
+        print(f"error: could not read the model library {pdk.model_lib}: {exc}",
+              file=sys.stderr)
+        return False
+    if bad:
+        print("error: the model library " + str(pdk.model_lib) + " defines no "
+              + "; ".join(f"section {', '.join(sections)} (corner {name})"
+                          for name, sections in sorted(bad.items()))
+              + ". Check the section tables in sim/harness/corners.py against this "
+              "PDK revision; nothing was simulated.", file=sys.stderr)
+        return False
+    return True
 
 
 def _select_corners(args: argparse.Namespace, tb) -> list[Corner] | None:
@@ -260,10 +360,13 @@ def _toolchain_preflight(
 
 def cmd_run(args: argparse.Namespace) -> int:
     try:
-        tb = load(args.experiment)
+        tb = load(args.experiment, tmax_scale=args.tmax_scale)
     except (FileNotFoundError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
+    if args.tmax_scale is not None:
+        print(f"time-step check: maximum time step scaled by {args.tmax_scale:g}; this run's "
+              f"decks take {tb.evidence.max_timestep}")
 
     corners = _select_corners(args, tb)
     if corners is None:
@@ -272,6 +375,8 @@ def cmd_run(args: argparse.Namespace) -> int:
     pdk = _resolve_pdk()
     if pdk is None:
         return 1
+    if not _sections_ok(pdk, corners):
+        return 2
 
     pre = _toolchain_preflight(pdk, args.allow_toolchain_drift)
     if isinstance(pre, int):
@@ -282,9 +387,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         corners = sabotage(corners)
         args.no_write = True  # a sabotaged run must never enter the evidence tree
 
-    temperatures = tb.temperatures_c
-    supplies = supply_points(tb.nominal_supply_v, tb.supply_tolerance)
-    points = build_grid(corners, temperatures, supplies)
+    points = _grid(tb, corners)
     try:  # before any record/bundle is reserved or worker launched
         check_unique_artifact_ids(points)
     except DuplicateArtifactError as exc:
@@ -354,9 +457,22 @@ def _simulate_and_record(
     """Run the grid and, for a recorded run (``record_id`` set), write its
     snapshot and record. Returns the exit code, or ``None`` if a reserved
     record could not be written."""
-    results = run_grid(
-        tb, pdk, points, workdir, jobs=args.jobs, log_dir=log_dir, num_threads=args.num_threads
-    )
+    backend = getattr(args, "backend", "local")
+    if backend == "batch":
+        try:
+            results = run_grid_batch(
+                tb, pdk, points, workdir, log_dir=log_dir,
+                num_threads=args.num_threads,
+                capacity_wait_s=getattr(args, "wait_for_capacity", 600),
+                max_workers=max(args.jobs, 4),
+            )
+        except BatchRunError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return None if record_id is not None else 1
+    else:
+        results = run_grid(
+            tb, pdk, points, workdir, jobs=args.jobs, log_dir=log_dir, num_threads=args.num_threads
+        )
 
     if record_id is None:
         # Disposable run: the same shared analysis the record builder runs
@@ -452,6 +568,30 @@ def _grid_incomplete(results, points, measure_names) -> str | None:
     return None
 
 
+def cmd_corner(args: argparse.Namespace) -> int:
+    """Run one named process corner at every temperature and supply of its
+    manifest, and append the evidence record (``run`` underneath)."""
+    name = args.corner.strip()
+    if name in CORNER_SETS and name not in CORNERS:
+        names = CORNER_SETS[name]
+        print(f"error: {name!r} is a corner set ({len(names)} corners: {', '.join(names)}); "
+              "the corner command runs one corner -- name one of them, or use "
+              f"'run --corners {name}'", file=sys.stderr)
+        return 2
+    if "," in name:
+        print(f"error: {name!r} is a list of corners; the corner command runs one corner "
+              f"-- name one, or use 'run --corners {name}'", file=sys.stderr)
+        return 2
+    args.corners = name
+    args.sabotage = False
+    args.subset_reason = (
+        f"single named process corner {name!r}: one transistor x resistor corner at every "
+        "temperature and supply of the manifest, run by 'harness.cli corner'; not a "
+        "process-corner matrix"
+    )
+    return cmd_run(args)
+
+
 def cmd_selftest(args: argparse.Namespace) -> int:
     """Negative-control self-test: sabotaged corners must fail sensitivity."""
     try:
@@ -476,6 +616,8 @@ def cmd_selftest(args: argparse.Namespace) -> int:
     pdk = _resolve_pdk()
     if pdk is None:
         return 1
+    if not _sections_ok(pdk, normal):
+        return 2
 
     # Same pin preflight as `run`, before any workspace or grid launch.
     pre = _toolchain_preflight(pdk, args.allow_toolchain_drift, warn_on_override=True)
@@ -483,11 +625,6 @@ def cmd_selftest(args: argparse.Namespace) -> int:
         return pre
 
     sabotaged = sabotage(normal)
-    temperatures = tb.temperatures_c
-    supplies = supply_points(tb.nominal_supply_v, tb.supply_tolerance)
-
-    normal_points = build_grid(normal, temperatures, supplies)
-    sabotaged_points = build_grid(sabotaged, temperatures, supplies)
 
     # One exclusive workspace per invocation, with the two grids as children,
     # so concurrent selftests never share a deck.
@@ -496,6 +633,11 @@ def cmd_selftest(args: argparse.Namespace) -> int:
         return 1
     if not _freeze_inputs(tb, workdir / FROZEN_DIRNAME):
         return 1
+    # A swept bench is run swept: its fragment may only be defined at a
+    # swept level (a current source set by ``tail_current``), and the
+    # negative control is about corner sections, not about the sweep.
+    normal_points = _grid(tb, normal)
+    sabotaged_points = _grid(tb, sabotaged)
     normal_results = run_grid(tb, pdk, normal_points, workdir / "normal", jobs=args.jobs)
     sabotaged_results = run_grid(tb, pdk, sabotaged_points, workdir / "sabotaged", jobs=args.jobs)
 
@@ -560,6 +702,70 @@ def _int_at_least(minimum: int):
     return parse
 
 
+def _tmax_scale(text: str) -> float:
+    """argparse type: a factor for the oscillator bench's maximum time step
+    that changes it (finite, positive, not 1), else a usage error (exit 2)."""
+    try:
+        value = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"invalid number: {text!r}") from None
+    if not math.isfinite(value) or value <= 0 or value == 1:
+        raise argparse.ArgumentTypeError(
+            f"must be a positive number other than 1 (0.5 halves the maximum step), got {text!r}"
+        )
+    return value
+
+
+def _add_run_flags(parser: argparse.ArgumentParser) -> None:
+    """The flags ``run`` and ``corner`` share: how to execute and record."""
+    parser.add_argument("--jobs", type=_int_at_least(1), default=1)
+    parser.add_argument("--num-threads", type=_int_at_least(0), default=0)
+    parser.add_argument("--backend", choices=("local", "batch"), default="local",
+                        help="execution backend: local ngspice (default) or klt sim batch fleet")
+    parser.add_argument("--wait-for-capacity", type=_int_at_least(0), default=600,
+                        help="seconds to wait for batch fleet capacity (--backend batch)")
+    parser.add_argument("--workdir", default="",
+                        help="parent directory for this run's own scratch workspace "
+                             "(default: sim/<slug>/_build/)")
+    parser.add_argument("--claim", default="")
+    parser.add_argument("--supersedes", default="")
+    parser.add_argument("--no-write", action="store_true",
+                        help="simulate but write no record")
+    parser.add_argument("--allow-toolchain-drift", action="store_true")
+    parser.add_argument("--tmax-scale", type=_tmax_scale, default=None,
+                        help="oscillator benches: multiply the manifest's maximum time step "
+                             "(tran tmax) by this factor for the whole run, e.g. 0.5 for "
+                             "the time-step check; the record states the step taken and the "
+                             "one the manifest states")
+
+
+def _experiment_dir(name: str) -> Path:
+    """The ``sim/<slug>/`` directory an experiment argument names: the slug
+    directory, its ``testbench/`` subdirectory or its manifest, resolved the
+    way :func:`testbench.load` resolves it (relative to the caller's cwd)."""
+    path = Path(name)
+    if path.is_file() and path.name == "tb.json":
+        path = path.parent
+    if (path / "testbench" / "tb.json").is_file():
+        path = path / "testbench"
+    return path.parent
+
+
+def cmd_compare(args: argparse.Namespace) -> int:
+    """Compare two finished records of one experiment point by point, from
+    their committed raw logs, and print the table (a time-step check is two
+    records of one bench, the second run with ``--tmax-scale``)."""
+    try:
+        comparison = compare_records(
+            _experiment_dir(args.experiment), args.first.strip(), args.second.strip()
+        )
+    except RecordMismatch as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    print(render_comparison(comparison), end="")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="sim-harness", description=__doc__)
     parser.add_argument("--version", action="version", version=f"sim-harness-core {HARNESS_VERSION}")
@@ -568,28 +774,40 @@ def build_parser() -> argparse.ArgumentParser:
     p_list = sub.add_parser("list", help="list experiments with a testbench")
     p_list.set_defaults(func=cmd_list)
 
+    p_compare = sub.add_parser(
+        "compare",
+        help="compare two finished records of an experiment point by point "
+             "(e.g. a time-step check)")
+    p_compare.add_argument("experiment", help="sim/<experiment-slug>/ (or its testbench/ dir)")
+    p_compare.add_argument("first", help="record id of the first record")
+    p_compare.add_argument("second", help="record id of the record it is compared with")
+    p_compare.set_defaults(func=cmd_compare)
+
     p_run = sub.add_parser("run", help="run a testbench's PVT grid")
     p_run.add_argument("experiment", help="sim/<experiment-slug>/ (or its testbench/ dir)")
     p_run.add_argument("--corners", default=None,
                        help="comma-separated corner or corner-set names; overrides the "
                             "manifest's 'corners' (default: the manifest's selection)")
-    p_run.add_argument("--jobs", type=_int_at_least(1), default=1)
-    p_run.add_argument("--num-threads", type=_int_at_least(0), default=0)
-    p_run.add_argument("--workdir", default="",
-                       help="parent directory for this run's own scratch workspace "
-                            "(default: sim/<slug>/_build/)")
-    p_run.add_argument("--claim", default="")
-    p_run.add_argument("--supersedes", default="")
     p_run.add_argument("--subset-reason", default="",
                        help="why this recorded run covers only part of the mandated PVT "
                             "matrix; required (nonblank) for a recorded subset, recorded "
                             "verbatim beside the subset warning; not needed for a "
                             "full-matrix, --no-write or --sabotage run")
-    p_run.add_argument("--no-write", action="store_true", help="simulate but write no record")
     p_run.add_argument("--sabotage", action="store_true",
-                        help="force every corner to typical (implies --no-write)")
-    p_run.add_argument("--allow-toolchain-drift", action="store_true")
+                       help="force every corner to typical (implies --no-write)")
+    _add_run_flags(p_run)
     p_run.set_defaults(func=cmd_run)
+
+    p_corner = sub.add_parser(
+        "corner",
+        help="run one named process corner at every temperature and supply, and record it")
+    p_corner.add_argument("experiment", help="sim/<experiment-slug>/ (or its testbench/ dir)")
+    p_corner.add_argument("corner",
+                          help="one registered process corner, e.g. tt, ff or ss_res_max "
+                               "(not a corner set); every temperature and supply of the "
+                               "manifest is run at it")
+    _add_run_flags(p_corner)
+    p_corner.set_defaults(func=cmd_corner, subset_reason="", sabotage=False)
 
     p_selftest = sub.add_parser("selftest", help="negative-control corner-switching self-test")
     p_selftest.add_argument("experiment")

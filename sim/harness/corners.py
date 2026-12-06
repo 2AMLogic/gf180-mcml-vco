@@ -17,6 +17,44 @@ GENERIC CORE:
   sections to typical so a corner-runner self-test can prove that switching
   corners actually changes what gets simulated, rather than silently
   simulating typical everywhere no matter what was asked for.
+- :class:`SweepAxis` / :class:`SweepValue` and :func:`expand_sweep` -- a
+  bench's *design-parameter* sweep (a tail current, a digital code, an
+  offset), crossed with the PVT grid: issue #5. A PVT point says what the
+  environment is; a swept level says what the circuit is set to. Each
+  (PVT point x combination of swept levels) is one :class:`PvtPoint` and so
+  one ngspice run, and the run's ``.param`` lines for the swept names are
+  composed by the harness ahead of the DUT and the fragment
+  (:func:`runner.compose_deck`). A level's ``label`` joins the artifact id
+  (``tt_25c_3.30v_tail_current-64u``) so two levels of one PVT point never
+  share a deck or a log.
+
+gf180mcu SECTION NAMES (this repo's PDK-specific edit, issue #3). The gf180mcu
+ngspice library ``sm141064.ngspice`` has no single global corner switch: each
+device family carries its own ``.lib`` sections, and this block sweeps two:
+
+    MOS       typical | ff | ss | fs | sf
+    resistor  res_typical | res_ff | res_ss
+
+Two things here differ from a naive reading and are pinned by
+:func:`library_sections` before any point runs:
+
+- The typical MOS section is spelled ``typical``, not ``tt``. The corner is
+  still *named* ``tt`` so the classic five keep their names and artifact ids
+  (``ss_-40c_2.97v``).
+- For a resistor the library's "fast" corner (``res_ff``) is the LOW sheet
+  resistance (``rsh_ppolyf_u_1k = 1000-200``) and "slow" (``res_ss``) is the
+  HIGH one. The corners are therefore named for the resistance, not the
+  library: ``res_min`` selects ``res_ff`` and ``res_max`` selects ``res_ss``.
+
+A named corner is a bundle of sections, one per :data:`FAMILIES` entry. The
+load resistors set this oscillator's frequency, so the resistor corner is a
+first-class axis here rather than a passive held at typical: the corner set
+``mos_x_res`` is the full 5 x 3 cross of MOS corner x resistor corner, and
+:func:`report.matrix_conformance` requires every one of those 15 bundles
+(:data:`FULL_MATRIX_BUNDLES`) at every temperature and supply for a recorded
+run to count as the full matrix. The five MOS corners on their own -- the
+generic core's "full" matrix -- leave the resistors at typical and are a
+*subset* here, so recording one needs a ``--subset-reason``.
 
 EXTENSION POINT -- corner sections don't generalize across PDKs (a PDK's
 ``.lib`` section names for "fast", "slow", or a device family other than MOS
@@ -38,20 +76,46 @@ as-is). Two ways to extend:
 from __future__ import annotations
 
 import itertools
+import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 
 # Default PVT axes. A block's own CLAUDE.md / spec should state its PVT
 # requirement explicitly; these are reasonable open-PDK defaults to start
 # from, not a substitute for that statement.
-DEFAULT_TEMPERATURES_C: tuple[float, ...] = (-40.0, 27.0, 125.0)
+#
+# This block's temperatures are -40, 25 and 125 C (issue #3; CLAUDE.md gives
+# the -40 to 125 C range and the upstream reference point is at 25 C), not
+# the generic 27 C. report.matrix_conformance reads this tuple, so a recorded
+# run is "full" only when it covers these three.
+DEFAULT_TEMPERATURES_C: tuple[float, ...] = (-40.0, 25.0, 125.0)
 DEFAULT_SUPPLY_TOLERANCE: float = 0.10  # +/-10 %
 DEFAULT_NOMINAL_SUPPLY_V: float = 3.3   # 3.3 V devices, 3.3 V nominal supply
 
 #: Device families in the order their ``.lib`` sections are included in the
 #: generated deck (see runner.compose_deck). The generic core sweeps only
-#: "mos" by default; a block adds families (and per-corner sections for them)
-#: as it needs them.
-FAMILIES: tuple[str, ...] = ("mos",)
+#: "mos" by default; this block adds the resistor family because its load
+#: resistors set the oscillation frequency.
+FAMILIES: tuple[str, ...] = ("mos", "resistor")
+
+#: The five MOS skews, in the classic corner order: (corner suffix, section).
+MOS_SKEWS: tuple[tuple[str, str], ...] = (
+    ("tt", "typical"),
+    ("ff", "ff"),
+    ("ss", "ss"),
+    ("fs", "fs"),
+    ("sf", "sf"),
+)
+
+#: The three resistor corners, lowest resistance first: (suffix, section).
+#: ``min``/``max`` name the resistance -- see the module docstring for why
+#: that is the opposite of the library's own ``ff``/``ss`` spelling.
+RESISTOR_SKEWS: tuple[tuple[str, str], ...] = (
+    ("typ", "res_typical"),
+    ("min", "res_ff"),
+    ("max", "res_ss"),
+)
 
 
 @dataclass(frozen=True)
@@ -63,26 +127,135 @@ class Corner:
     sections: tuple[str, ...]
     description: str = ""
 
+    def section(self, family: str) -> str:
+        """The ``.lib`` section this corner selects for ``family``
+        (one of :data:`FAMILIES`)."""
+        return self.sections[FAMILIES.index(family)]
 
-#: The classic five MOS corners. Section names match FAMILIES = ("mos",);
-#: most open PDKs use exactly these strings as their `.lib` section names --
-#: if this PDK's model library uses different ones, edit the tuples below
-#: rather than the surrounding mechanics.
-CORNERS: dict[str, Corner] = {
-    "tt": Corner("tt", ("tt",), "typical NMOS / typical PMOS"),
-    "ff": Corner("ff", ("ff",), "fast NMOS / fast PMOS"),
-    "ss": Corner("ss", ("ss",), "slow NMOS / slow PMOS"),
-    "fs": Corner("fs", ("fs",), "fast NMOS / slow PMOS"),
-    "sf": Corner("sf", ("sf",), "slow NMOS / fast PMOS"),
+
+def _bundle(mos: str, resistor: str) -> tuple[str, ...]:
+    return (mos, resistor)
+
+
+def _description(mos: str, resistor: str) -> str:
+    mos_text = {
+        "typical": "typical NMOS / typical PMOS",
+        "ff": "fast NMOS / fast PMOS",
+        "ss": "slow NMOS / slow PMOS",
+        "fs": "fast NMOS / slow PMOS",
+        "sf": "slow NMOS / fast PMOS",
+    }[mos]
+    res_text = {
+        "res_typical": "typical",
+        "res_ff": "low (res_ff)",
+        "res_ss": "high (res_ss)",
+    }[resistor]
+    return f"{mos_text}, resistors {res_text}"
+
+
+#: The classic five MOS corners: MOS skewed, resistors at ``res_typical``.
+#: Their names and artifact ids are the generic core's (``ss_-40c_2.97v``).
+_MOS_ONLY: dict[str, Corner] = {
+    suffix: Corner(suffix, _bundle(section, "res_typical"), _description(section, "res_typical"))
+    for suffix, section in MOS_SKEWS
 }
+
+#: The resistor corners at typical MOS, named for the resistance. The typical
+#: resistor corner is ``tt`` itself -- the same bundle under one name -- so
+#: only the two skews are registered here.
+_RES_ONLY: dict[str, Corner] = {
+    f"res_{suffix}": Corner(
+        f"res_{suffix}", _bundle("typical", section), _description("typical", section)
+    )
+    for suffix, section in RESISTOR_SKEWS
+    if suffix != "typ"
+}
+
+#: The off-diagonal MOS x resistor combinations: ``<mos>_res_<min|max>``.
+_CROSS: dict[str, Corner] = {
+    f"{mos_suffix}_res_{res_suffix}": Corner(
+        f"{mos_suffix}_res_{res_suffix}",
+        _bundle(mos_section, res_section),
+        _description(mos_section, res_section),
+    )
+    for mos_suffix, mos_section in MOS_SKEWS
+    if mos_suffix != "tt"
+    for res_suffix, res_section in RESISTOR_SKEWS
+    if res_suffix != "typ"
+}
+
+CORNERS: dict[str, Corner] = {**_MOS_ONLY, **_RES_ONLY, **_CROSS}
+
+
+def _corner_name(mos_section: str, resistor_section: str) -> str:
+    """The one registered name for a (MOS section, resistor section) pair."""
+    bundle = _bundle(mos_section, resistor_section)
+    for corner in CORNERS.values():
+        if corner.sections == bundle:
+            return corner.name
+    raise KeyError(  # pragma: no cover - the tables above are exhaustive
+        f"no corner selects MOS {mos_section!r} with resistor {resistor_section!r}"
+    )
+
+
+#: Every MOS x resistor combination of the library's sections, MOS-major:
+#: 5 x 3 = 15 distinct corner names, each a distinct section bundle (the
+#: typical-resistor row is the five MOS names, the typical-MOS column is
+#: ``tt`` + the two resistor names).
+MOS_X_RES: tuple[str, ...] = tuple(
+    _corner_name(mos_section, res_section)
+    for _, mos_section in MOS_SKEWS
+    for _, res_section in RESISTOR_SKEWS
+)
+
+#: The process bundles a full corner matrix of this block must contain, each
+#: at every temperature and supply: every MOS section with every resistor
+#: section. ``report.matrix_conformance`` reads this set.
+FULL_MATRIX_BUNDLES: frozenset[tuple[str, ...]] = frozenset(
+    _bundle(mos_section, res_section)
+    for _, mos_section in MOS_SKEWS
+    for _, res_section in RESISTOR_SKEWS
+)
 
 CORNER_SETS: dict[str, tuple[str, ...]] = {
     # Minimum bar for a quick smoke run. Not a valid evidence matrix on its own.
     "tt": ("tt",),
-    # The five classic MOS corners -- the default.
+    # The five classic MOS corners, resistors typical -- the default.
     "mos": ("tt", "ff", "ss", "fs", "sf"),
+    # Resistors skewed at typical MOS: isolates the resistor axis (the
+    # negative control for resistor-corner switching; see cli.selftest).
+    "res": ("tt", "res_min", "res_max"),
+    # The full 5 x 3 cross of MOS corner x resistor corner.
+    "mos_x_res": MOS_X_RES,
 }
 DEFAULT_CORNER_SET = "mos"
+
+
+#: One ``.lib <section>`` entry of an ngspice library file (``.lib typical``,
+#: ``.lib res_ss``), as opposed to a nested include (``.lib 'file' sec``).
+_LIB_SECTION_RE = re.compile(r"^\.lib\s+([A-Za-z_][\w.]*)\s*$", re.IGNORECASE | re.MULTILINE)
+
+
+def library_sections(model_lib: Path | str) -> set[str]:
+    """Every top-level ``.lib`` section name the library file defines.
+
+    Reads only the section *headers*; the bodies are never parsed. Used to
+    check a corner's sections against the pinned PDK before anything runs.
+    """
+    return set(_LIB_SECTION_RE.findall(Path(model_lib).read_text(errors="replace")))
+
+
+def missing_sections(corners: list[Corner], model_lib: Path | str) -> dict[str, list[str]]:
+    """``{corner name: [sections the library does not define]}`` for every
+    corner naming a section absent from ``model_lib`` (empty when all hold).
+    """
+    available = library_sections(model_lib)
+    bad: dict[str, list[str]] = {}
+    for corner in corners:
+        absent = [section for section in corner.sections if section not in available]
+        if absent:
+            bad[corner.name] = absent
+    return bad
 
 
 def register_corner(
@@ -259,13 +432,61 @@ def check_unique_artifact_ids(points: "list[PvtPoint]") -> None:
 
 
 @dataclass(frozen=True)
+class SweepValue:
+    """One level of a swept design-parameter axis, as a grid point carries it.
+
+    ``axis`` names the axis (``tail_current``), ``label`` names the level
+    (``64u``) in records and artifact ids, and ``params`` are the top-level
+    ``.param`` assignments the level makes, in writing order
+    (``(("tail_current", "64u"),)``). A level that sets one parameter named
+    like its axis is the common case; one that sets several (a digital code
+    resolved into its bits, which the DUT takes as separate subcircuit
+    parameters) is why ``params`` is a list and ``label`` is its own field.
+    """
+
+    axis: str
+    label: str
+    params: tuple[tuple[str, str], ...]
+
+    @property
+    def tag(self) -> str:
+        """``<axis>-<label>``, the artifact-id suffix of this level."""
+        return f"{self.axis}-{self.label}"
+
+
+@dataclass(frozen=True)
+class SweepAxis:
+    """A swept design-parameter axis of a bench: its name and its levels, in
+    the order the manifest declares them."""
+
+    name: str
+    values: tuple[SweepValue, ...]
+
+    @property
+    def labels(self) -> tuple[str, ...]:
+        return tuple(value.label for value in self.values)
+
+    @property
+    def param_names(self) -> tuple[str, ...]:
+        """Every parameter the axis assigns, first-seen order."""
+        return tuple(dict.fromkeys(name for value in self.values for name, _ in value.params))
+
+
+@dataclass(frozen=True)
 class PvtPoint:
-    """One point in the PVT grid -- exactly one ngspice invocation."""
+    """One point in the PVT grid -- exactly one ngspice invocation.
+
+    ``sweep`` holds the swept design-parameter levels of the invocation, one
+    per axis the bench declares (empty for an unswept bench). It changes
+    neither the corner nor the environment; it is part of the point's
+    identity, because two levels at one PVT point are two simulations.
+    """
 
     corner: Corner
     temp_c: float
     vdd: float
     index: int = field(default=0, compare=False)
+    sweep: tuple[SweepValue, ...] = ()
 
     @property
     def corner_id(self) -> str:
@@ -276,17 +497,50 @@ class PvtPoint:
         supplies such as 1.801 and 1.804 get distinct ids. Grids whose
         supplies are exact to two decimals (the defaults) keep their
         historical ids.
+
+        A swept point appends one ``<axis>-<label>`` tag per swept axis, so
+        its id stays unique where its PVT coordinates are not.
         """
-        return f"{self.corner.name}_{self.temp_c:g}c_{_format_supply(self.vdd)}v"
+        base = f"{self.corner.name}_{self.temp_c:g}c_{_format_supply(self.vdd)}v"
+        return base + "".join(f"_{value.tag}" for value in self.sweep)
+
+    def sweep_params(self) -> tuple[tuple[str, str], ...]:
+        """Every top-level ``.param`` assignment the swept levels make, axis
+        order then writing order."""
+        return tuple(pair for value in self.sweep for pair in value.params)
 
     def as_dict(self) -> dict:
-        return {
+        record = {
             "corner": self.corner.name,
             "corner_sections": list(self.corner.sections),
             "temp_c": self.temp_c,
             "vdd": self.vdd,
             "corner_id": self.corner_id,
         }
+        if self.sweep:
+            record["sweep"] = {value.axis: value.label for value in self.sweep}
+            record["sweep_params"] = dict(self.sweep_params())
+        return record
+
+
+def expand_sweep(points: list[PvtPoint], axes: Sequence[Sequence[SweepValue]]) -> list[PvtPoint]:
+    """One :class:`PvtPoint` per swept-parameter combination at every PVT point.
+
+    PVT-major with the first axis slowest, so the grid runs in the order the
+    manifest declares it. With no axis (or no level) the grid is returned as
+    it is, swept by nothing.
+    """
+    levels = [tuple(axis) for axis in axes if axis]
+    if not levels:
+        return list(points)
+    return [
+        PvtPoint(corner=point.corner, temp_c=point.temp_c, vdd=point.vdd, index=i, sweep=combo)
+        for i, (point, combo) in enumerate(
+            (point, combo)
+            for point in points
+            for combo in itertools.product(*levels)
+        )
+    ]
 
 
 def build_grid(

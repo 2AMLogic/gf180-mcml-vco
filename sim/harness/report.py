@@ -42,10 +42,16 @@ from collections import defaultdict
 from pathlib import Path
 
 from . import HARNESS_VERSION, UPSTREAM_PATTERN
-from .corners import DEFAULT_SUPPLY_TOLERANCE, DEFAULT_TEMPERATURES_C
+from .corners import (
+    DEFAULT_SUPPLY_TOLERANCE,
+    DEFAULT_TEMPERATURES_C,
+    FAMILIES,
+    FULL_MATRIX_BUNDLES,
+)
 from .evidence import BaseExtensions
 from .pdk import Pdk
-from .runner import PointResult
+from .runner import PointResult, parse_measurements
+from .stress import PDK_RATINGS
 from .testbench import AXES, Testbench
 
 #: Subdirectories of ``sim/<experiment-slug>/`` this module writes into.
@@ -57,18 +63,21 @@ EVIDENCE_DIR = "corners"
 #: Present in a bundle until its record is written; see reserve_record_id.
 INCOMPLETE_MARKER = "INCOMPLETE"
 
-#: Minimum number of distinct process corners for the matrix to count as
-#: "full" without a written justification.
-MIN_PROCESS_CORNERS = 3
-
 #: Maximum number of absent tuples listed in coverage metadata; the exact
 #: total is always reported separately.
 COVERAGE_SAMPLE_LIMIT = 5
 
+def _sweep_coords(point: dict) -> tuple:
+    """The swept-parameter coordinates of a serialized point, as a sorted
+    ``((axis, label), ...)`` tuple; ``()`` for an unswept point or a record
+    written before sweeps existed."""
+    return tuple(sorted((point.get("sweep") or {}).items()))
+
+
 _AXIS_GROUP_KEY = {
-    "process": lambda p: (p["temp_c"], p["vdd"]),
-    "temperature": lambda p: (p["corner"], p["vdd"]),
-    "supply": lambda p: (p["corner"], p["temp_c"]),
+    "process": lambda p: (p["temp_c"], p["vdd"], _sweep_coords(p)),
+    "temperature": lambda p: (p["corner"], p["vdd"], _sweep_coords(p)),
+    "supply": lambda p: (p["corner"], p["temp_c"], _sweep_coords(p)),
 }
 #: Names of the fixed axes (in key order) for each swept axis's slices.
 _AXIS_FIXED = {
@@ -444,7 +453,11 @@ def _tuple_coverage(tuples: set, expected: set) -> dict:
 
 
 def _fmt_tuple(sample: dict) -> str:
-    return f"{sample['corner']}/{sample['temp_c']:g} C/{sample['vdd']:.2f} V"
+    text = f"{sample['corner']}/{sample['temp_c']:g} C/{sample['vdd']:.2f} V"
+    sweep = sample.get("sweep") or {}
+    if sweep:
+        text += " [" + ", ".join(f"{axis}={label}" for axis, label in sweep.items()) + "]"
+    return text
 
 
 def _coverage_from_record(record: dict) -> dict | None:
@@ -476,16 +489,28 @@ def _coverage_from_record(record: dict) -> dict | None:
 
 
 def _point_key(point) -> tuple:
-    """Actual PVT identity (process, temperature, supply), never the
-    rounded ``corner_id`` artifact name."""
-    return (point.corner.name, round(point.temp_c, 6), round(point.vdd, 6))
+    """Actual point identity (process, temperature, supply, swept levels),
+    never the rounded ``corner_id`` artifact name.
+
+    The swept coordinates close the identity: a swept bench holds one result
+    per level at the same PVT point, and without them every level after the
+    first would read as a duplicate."""
+    return (
+        point.corner.name,
+        round(point.temp_c, 6),
+        round(point.vdd, 6),
+        tuple(sorted((value.axis, value.label) for value in point.sweep)),
+    )
 
 
 def _key_samples(keys) -> list[dict]:
-    return [
-        {"corner": c, "temp_c": t, "vdd": v}
-        for c, t, v in sorted(keys)[:COVERAGE_SAMPLE_LIMIT]
-    ]
+    samples = []
+    for corner, temp, vdd, sweep in sorted(keys)[:COVERAGE_SAMPLE_LIMIT]:
+        sample = {"corner": corner, "temp_c": temp, "vdd": vdd}
+        if sweep:
+            sample["sweep"] = dict(sweep)
+        samples.append(sample)
+    return samples
 
 
 def reconcile_results(points, results) -> dict:
@@ -532,6 +557,12 @@ def reconcile_results(points, results) -> dict:
 def matrix_conformance(tb: Testbench, points) -> dict:
     """Is this run the full PVT matrix, or a subset?
 
+    This block's full matrix is every MOS section with every resistor section
+    (:data:`corners.FULL_MATRIX_BUNDLES`) at each of
+    :data:`corners.DEFAULT_TEMPERATURES_C` and the +/-10 % supplies. A MOS-only
+    sweep is a subset whatever its corner count: it leaves the resistors at
+    typical, and the load resistors set this oscillator's frequency.
+
     A block's evidence convention should require the "corner matrix run"
     field to state the full matrix unless the record states why a subset was
     used; this returns what is missing so the caller can insist on a written
@@ -558,10 +589,12 @@ def matrix_conformance(tb: Testbench, points) -> dict:
         missing.append(
             "supply: missing " + ", ".join(f"{v:.2f} V" for v in sorted(required_supplies - supplies))
         )
-    if len(process) < MIN_PROCESS_CORNERS:
+    bundles = {tuple(p.corner.sections) for p in points}
+    absent = sorted(FULL_MATRIX_BUNDLES - bundles)
+    if absent:
         missing.append(
-            f"process: only {len(process)} corner(s) ({', '.join(sorted(process))}); "
-            f"at least {MIN_PROCESS_CORNERS} expected"
+            "process: missing " + ", ".join("/".join(bundle) for bundle in absent)
+            + " (a full matrix is every MOS section with every resistor section)"
         )
 
     # Tuple coverage: every observed process must appear at every required
@@ -617,6 +650,18 @@ def analyze_results(
         "reconciliation": reconciliation,
         "n_ok": sum(1 for r in results if r.status == "ok"),
     }
+
+
+def _sweep_axes(points) -> list[dict]:
+    """The swept axes of a grid as a record states them: every axis with its
+    levels in first-seen order, each level with the parameters it assigns."""
+    axes: dict[str, dict] = {}
+    for point in points:
+        for value in point.sweep:
+            entry = axes.setdefault(value.axis, {"name": value.axis, "levels": []})
+            if all(level["label"] != value.label for level in entry["levels"]):
+                entry["levels"].append({"label": value.label, "params": dict(value.params)})
+    return list(axes.values())
 
 
 def build_record(
@@ -688,6 +733,7 @@ def build_record(
             "corners": corners,
             "temperatures_c": sorted({p.temp_c for p in points}),
             "supplies_v": sorted({p.vdd for p in points}),
+            "sweep": _sweep_axes(points),
             "points": len(points),
             "points_ok": n_ok,
             "results": len(results),
@@ -731,28 +777,66 @@ class RecordExists(RuntimeError):
     """Refused to overwrite an existing append-only record."""
 
 
+_SNAPSHOT_BANNER = "* ======================================================================"
+
+
+def _snapshot_block(label: str, source: str, digest: str, body: bytes) -> bytes:
+    """One frozen file of a netlist snapshot: a header naming where it came
+    from and its sha256, then the verbatim bytes."""
+    header = "\n".join(
+        [
+            _SNAPSHOT_BANNER,
+            f"* {label:<21}: {source}",
+            f"* sha256               : {digest}",
+            _SNAPSHOT_BANNER,
+            "",
+        ]
+    )
+    return header.encode("utf-8") + body
+
+
 def write_netlist_snapshot(tb: Testbench, experiment_dir: Path, record_id: str) -> Path:
-    """Freeze the DUT netlist for this record, so a later edit under
-    ``testbench/`` never changes what an existing record refers to."""
+    """Freeze the DUT netlist(s) and the bench fragment for this record, so a
+    later edit under ``testbench/`` or ``design/`` never changes what an
+    existing record refers to.
+
+    Every file a composed deck included ahead of the harness's own lines is
+    written into the one snapshot, in composition order -- each ``dut`` entry
+    first (in manifest order), then the fragment that instantiates it -- each
+    behind a header with its repository path and sha256, the same digests the
+    record's ``testbench`` provenance carries. That keeps one snapshot per
+    record while still pinning everything the record's numbers depend on: a
+    bench that names no ``dut`` snapshots just the fragment, as before.
+    """
     out_dir = experiment_dir / SNAPSHOT_DIR
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"{record_id}.spice"
     if path.exists():
         raise RecordExists(f"{path} already exists; append-only evidence is never rewritten")
-    # One buffer feeds both the header hash and the body, so they cannot
-    # disagree; it is the captured fragment every point was simulated from.
+    # The captured bytes every point was simulated from, never a later read
+    # of the live files; one buffer feeds the whole file.
+    chunks = [
+        "\n".join(
+            [
+                f"* Frozen netlist snapshot for record {record_id}",
+                "* This is a verbatim copy taken at record time. Do not edit.",
+                "",
+            ]
+        ).encode("utf-8")
+    ]
+    chunks += [
+        _snapshot_block("DUT netlist", tb.repo_rel(src), digest, body)
+        for src, digest, body in zip(tb.dut, tb.dut_sha256(), tb.captured_dut(), strict=True)
+    ]
     body = tb.captured_netlist()
-    header = "\n".join(
-        [
-            f"* Frozen netlist snapshot for record {record_id}",
-            f"* sha256     : {hashlib.sha256(body).hexdigest()}",
-            "* This is a verbatim copy taken at record time. Do not edit.",
-            "",
-        ]
+    chunks.append(
+        _snapshot_block(
+            "testbench fragment", tb.repo_rel(tb.netlist), hashlib.sha256(body).hexdigest(), body
+        )
     )
     try:
         with open(path, "xb") as fh:
-            fh.write(header.encode("utf-8") + body)
+            fh.write(b"".join(chunks))
     except FileExistsError as exc:
         raise RecordExists(
             f"{path} already exists; append-only evidence is never rewritten"
@@ -775,15 +859,437 @@ def _coverage_line(record: dict) -> str:
             f"{cov['expected']} combinations absent (e.g. {shown}).")
 
 
+def _family_sections(corners: list[dict]) -> dict[str, list[str]]:
+    """``{family: [sections used, in first-seen order]}`` over a record's
+    corners, one entry per device family the corner bundles name
+    (:data:`corners.FAMILIES` order)."""
+    out: dict[str, list[str]] = {}
+    for index, family in enumerate(FAMILIES):
+        for corner in corners:
+            sections = corner.get("sections") or []
+            if index >= len(sections):
+                continue
+            out.setdefault(family, [])
+            if sections[index] not in out[family]:
+                out[family].append(sections[index])
+    return out
+
+
+def _sweep_level_lines(grid: dict) -> list[str]:
+    """One bullet per swept axis of a grid: its levels, and -- where the axis
+    sets parameters other than its own name, as a code resolved into bits --
+    what each level assigns."""
+    lines: list[str] = []
+    for axis in grid.get("sweep") or []:
+        levels = axis["levels"]
+        names = {name for level in levels for name in level["params"]}
+        if names == {axis["name"]}:
+            text = ", ".join(level["label"] for level in levels)
+        else:
+            text = "; ".join(
+                f"{level['label']} ("
+                + ", ".join(f"{name}={value}" for name, value in level["params"].items()) + ")"
+                for level in levels
+            )
+        lines.append(
+            f"  - Swept parameter `{axis['name']}` ({len(levels)} level(s)): {text}"
+        )
+    return lines
+
+
+def _corner_matrix_lines(record: dict) -> list[str]:
+    """The "Corner matrix run" block: what was swept, in the layout of
+    ``gf180-ldo``'s records (process, temperature, supply, coverage, and the
+    full-matrix verdict with its justification when it is a subset)."""
+    grid = record["grid"]
+    lines = [
+        "- **Corner matrix run**:",
+        f"  - Process ({len(grid['corners'])} corner(s)): "
+        + ", ".join(c["name"] for c in grid["corners"]),
+    ]
+    for family, sections in _family_sections(grid["corners"]).items():
+        lines.append(f"  - {family} sections: " + ", ".join(sections))
+    lines += [
+        "  - Temperature: " + ", ".join(f"{t:g} C" for t in grid["temperatures_c"]),
+        "  - Supply: " + ", ".join(f"{v:.2f} V" for v in grid["supplies_v"]),
+        *_sweep_level_lines(grid),
+        f"  - Requested matrix coverage: {grid['points']} points requested",
+        (f"  - Completed result coverage: {grid['points_ok']} of "
+         f"{grid['points']} requested points completed"
+         + (f" ({grid['results']} results supplied)" if "results" in grid else "")),
+        "  - " + _coverage_line(record),
+    ]
+    if record["matrix"]["full"]:
+        lines.append("  - Full PVT matrix.")
+    else:
+        lines.append("  - **Subset of the mandated PVT matrix.** Gaps: "
+                     + "; ".join(record["matrix"]["missing"]) + ".")
+        lines.append("  - Justification: " + (record["subset_reason"] or "(none given)"))
+    return lines
+
+
+def _stress_devices(record: dict) -> list[dict]:
+    return list((record.get("evidence") or {}).get("stress_devices") or [])
+
+
+def _stress_measurement_names(devices: list[dict]) -> set[str]:
+    names: set[str] = set()
+    for dev in devices:
+        prefix = dev["name"]
+        if dev["kind"] in ("nmos", "pmos"):
+            names.update(
+                f"{prefix}_{suffix}" for suffix in ("vds", "vgs", "vgd", "vdb", "vdb_fwd")
+            )
+        else:
+            names.update((f"{prefix}_vres", f"{prefix}_vsub"))
+            if "current_max_a" in dev:
+                names.add(f"{prefix}_ires")
+    return names
+
+
+def _stress_ratings_lines(devices: list[dict]) -> list[str]:
+    """Authoritative PDK device ratings and document sources for monitored models."""
+    models = sorted({dev["model"] for dev in devices})
+    lines = ["", "## Device ratings and PDK sources", ""]
+    lines += [
+        "| Device model | Operating rating | Reference breakdowns / notes |",
+        "|---|---|---|",
+    ]
+    for model in models:
+        rating = PDK_RATINGS.get(model)
+        if rating is None:
+            continue
+        summary_md = rating.summary.replace("|", "\\|")
+        note_md = rating.breakdown_note.replace("|", "\\|")
+        lines.append(f"| `{model}` | {summary_md} | {note_md} |")
+    lines += ["", "Sources:", ""]
+    seen_urls: set[tuple[str, str]] = set()
+    for model in models:
+        rating = PDK_RATINGS.get(model)
+        if rating is None:
+            continue
+        for src in rating.sources:
+            key = (src.document, src.section)
+            if key in seen_urls:
+                continue
+            seen_urls.add(key)
+            lines.append(
+                f"- **{src.document}**, §{src.section} ({src.url}): {src.statement}"
+            )
+    return lines
+
+
+def _stress_per_device_lines(record: dict, devices: list[dict]) -> list[str]:
+    """Per-device worst-case table across the record's completed points."""
+    ok_points = [p for p in record.get("points", []) if p.get("status") == "ok"]
+    mos_devs = [d for d in devices if d["kind"] in ("nmos", "pmos")]
+    res_devs = [d for d in devices if d["kind"] == "resistor"]
+    lines = ["", "## Per-device worst-case stress"]
+
+    def _worst(metric: str) -> tuple[float | None, str]:
+        best_val: float | None = None
+        best_at = ""
+        for p in ok_points:
+            m = p.get("measurements") or {}
+            if metric not in m:
+                continue
+            val = m[metric]
+            if best_val is None or val > best_val:
+                best_val = val
+                best_at = p["corner_id"]
+        return best_val, best_at
+
+    if mos_devs:
+        lines += [
+            "",
+            "### MOSFETs (`nfet_03v3`, `pfet_03v3`)",
+            "",
+            (
+                "| Device | Model | Role | Worst \\|Vds\\| (V) | Worst \\|Vgs\\| (V) | "
+                "Worst \\|Vgd\\| (V) | Worst \\|Vdb\\| (V) | Worst Vdb_fwd (V) | Rating (V) | "
+                "V Margin (V) | Worst at | Verdict |"
+            ),
+            "|---|---|---|---|---|---|---|---|---|---|---|---|",
+        ]
+        for dev in mos_devs:
+            name = dev["name"]
+            vmax = dev["voltage_max_v"]
+            fwd_max = dev.get("vdb_fwd_max_v", 0.0)
+            vds, at_ds = _worst(f"{name}_vds")
+            vgs, at_gs = _worst(f"{name}_vgs")
+            vgd, at_gd = _worst(f"{name}_vgd")
+            vdb, at_db = _worst(f"{name}_vdb")
+            fwd, at_fwd = _worst(f"{name}_vdb_fwd")
+            v_entries = [(v, at) for v, at in ((vds, at_ds), (vgs, at_gs), (vgd, at_gd), (vdb, at_db)) if v is not None]
+            if not v_entries:
+                lines.append(
+                    f"| `{name}` | `{dev['model']}` | {dev['role']} | n/a | n/a | n/a | n/a | n/a | "
+                    f"<= {vmax:g} | n/a | n/a | ERROR |"
+                )
+                continue
+            peak_v, peak_at = max(v_entries, key=lambda x: x[0])
+            margin = vmax - peak_v
+            failed_v = peak_v > vmax
+            failed_fwd = fwd is not None and fwd > fwd_max
+            if failed_v and failed_fwd:
+                verdict = "FAIL (V, fwd)"
+            elif failed_v:
+                verdict = "FAIL (V)"
+            elif failed_fwd:
+                verdict = "FAIL (fwd)"
+                peak_at = at_fwd
+            else:
+                verdict = "PASS"
+            lines.append(
+                f"| `{name}` | `{dev['model']}` | {dev['role']} "
+                f"| {_fmt(vds)} | {_fmt(vgs)} | {_fmt(vgd)} | {_fmt(vdb)} | {_fmt(fwd)} "
+                f"| <= {vmax:g} | {margin:.4f} | `{peak_at}` | {verdict} |"
+            )
+
+    if res_devs:
+        has_i = any("current_max_a" in d for d in res_devs)
+        lines += ["", "### Resistors (`ppolyf_u_1k`)", ""]
+        if has_i:
+            lines += [
+                (
+                    "| Device | Model | Role | Worst \\|Vres\\| (V) | Worst \\|Vsub\\| (V) | "
+                    "Worst \\|Ires\\| (mA) | V Rating (V) | V Margin (V) | I Rating (mA) | Worst at | Verdict |"
+                ),
+                "|---|---|---|---|---|---|---|---|---|---|---|",
+            ]
+        else:
+            lines += [
+                (
+                    "| Device | Model | Role | Worst \\|Vres\\| (V) | Worst \\|Vsub\\| (V) | "
+                    "V Rating (V) | V Margin (V) | Worst at | Verdict |"
+                ),
+                "|---|---|---|---|---|---|---|---|---|",
+            ]
+        for dev in res_devs:
+            name = dev["name"]
+            vmax = dev["voltage_max_v"]
+            vres, at_r = _worst(f"{name}_vres")
+            vsub, at_s = _worst(f"{name}_vsub")
+            ires, at_i = _worst(f"{name}_ires") if "current_max_a" in dev else (None, "")
+            v_entries = [(v, at) for v, at in ((vres, at_r), (vsub, at_s)) if v is not None]
+            if not v_entries:
+                extra = " | n/a | n/a" if has_i else ""
+                lines.append(
+                    f"| `{name}` | `{dev['model']}` | {dev['role']} | n/a | n/a{extra} | "
+                    f"<= {vmax:g} | n/a | n/a | ERROR |"
+                )
+                continue
+            peak_v, peak_at = max(v_entries, key=lambda x: x[0])
+            v_margin = vmax - peak_v
+            failed_v = peak_v > vmax
+            imax_a = dev.get("current_max_a")
+            failed_i = imax_a is not None and ires is not None and ires > imax_a
+            if failed_v and failed_i:
+                verdict = "FAIL (V, I)"
+            elif failed_v:
+                verdict = "FAIL (V)"
+            elif failed_i:
+                verdict = "FAIL (I)"
+                peak_at = at_i
+            else:
+                verdict = "PASS"
+            if has_i:
+                ires_ma = f"{ires * 1e3:.4f}" if ires is not None else "n/a"
+                imax_ma = f"<= {imax_a * 1e3:g}" if imax_a is not None else "n/a"
+                lines.append(
+                    f"| `{name}` | `{dev['model']}` | {dev['role']} "
+                    f"| {_fmt(vres)} | {_fmt(vsub)} | {ires_ma} "
+                    f"| <= {vmax:g} | {v_margin:.4f} | {imax_ma} | `{peak_at}` | {verdict} |"
+                )
+            else:
+                lines.append(
+                    f"| `{name}` | `{dev['model']}` | {dev['role']} "
+                    f"| {_fmt(vres)} | {_fmt(vsub)} "
+                    f"| <= {vmax:g} | {v_margin:.4f} | `{peak_at}` | {verdict} |"
+                )
+    return lines
+
+
+def _input_provenance_lines(record: dict) -> list[str]:
+    """The "Input provenance" block: what was simulated and how it was
+    measured -- every netlist with its sha256, the analysis and measurement
+    commands of the deck, and the model sections each corner selected."""
+    tbp = record.get("testbench") or {}
+    lines: list[str] = []
+    if not (tbp.get("manifest_sha256") or tbp.get("netlist_sha256")):
+        return lines
+    lines += ["", "## Input provenance"]
+    if tbp.get("netlist_provenance"):
+        lines.append(f"- **Netlist provenance**: {tbp['netlist_provenance']}")
+    for entry in tbp.get("dut") or []:
+        lines.append(f"- **DUT netlist**: `{entry['path']}` (sha256 `{entry['sha256']}`)")
+    lines.append(f"- **Bench fragment**: `{tbp['netlist']}` "
+                 f"(sha256 `{tbp.get('netlist_sha256')}`)")
+    lines.append(f"- **Manifest sha256**: `{tbp.get('manifest_sha256')}`")
+    if tbp.get("frozen_manifest") and tbp.get("frozen_netlist"):
+        lines.append(f"- **Retained manifest**: `{tbp['frozen_manifest']}`")
+        lines.append(f"- **Retained netlist fragment**: `{tbp['frozen_netlist']}`")
+    if tbp.get("frozen_dut"):
+        lines.append("- **Retained DUT netlist(s)**: "
+                     + ", ".join(f"`{ref}`" for ref in tbp["frozen_dut"]))
+    if tbp.get("analyses"):
+        lines.append("- **Analysis and measurement commands**:")
+        lines += [f"  - `{command}`" for command in tbp["analyses"]]
+    if record.get("measure"):
+        stress_devs = _stress_devices(record)
+        stress_names = _stress_measurement_names(stress_devs)
+        non_stress = [(k, v) for k, v in record["measure"].items() if k not in stress_names]
+        lines.append("- **Measurements**:")
+        lines += [f"  - `{name} = {expr}`" for name, expr in non_stress]
+        if stress_devs:
+            n_stress = len(record["measure"]) - len(non_stress)
+            lines.append(
+                f"  - plus {n_stress} whole-transient per-device stress measurements "
+                f"over {len(stress_devs)} monitored devices (derived from `stress.devices`)"
+            )
+    params = tbp.get("params") or {}
+    if params:
+        lines.append("- **Operating conditions** (deck parameters): "
+                     + ", ".join(f"`{key} = {value}`" for key, value in params.items()))
+    lines += ["", "Per-corner model sections used:", ""]
+    for corner in record["grid"]["corners"]:
+        lines.append(f"- `{corner['name']}`: {' '.join(corner['sections'])}")
+    return lines
+
+
+def _limits_text(spec: dict) -> str:
+    return ", ".join(
+        f"{key}={_fmt(spec[key])}"
+        for key in ("min", "max", "max_spread_pct", "min_spread_pct")
+        if key in spec
+    ) or "none"
+
+
+def _point_verdict(point: dict, failures_at: dict[str, list[str]]) -> str:
+    if point["status"] != "ok":
+        return f"ERROR - {point.get('message', point['status'])}"
+    problems = failures_at.get(point["corner_id"], [])
+    return "FAIL - " + "; ".join(problems) if problems else "PASS"
+
+
+def _corner_table_lines(record: dict) -> list[str]:
+    """Every point as a row: its corner, the model section of each device
+    family, temperature, supply, one column per swept parameter axis, each
+    measurement, and its verdict. This is ``gf180-ldo``'s corner table, with
+    one column per device family so a MOS x resistor run can be read axis by
+    axis.
+
+    For a device-stress record, per-device stress measurements are rolled up
+    into worst-across-devices columns here and broken out in full by
+    :func:`_stress_per_device_lines` immediately below."""
+    stress_devs = _stress_devices(record)
+    families = _family_sections(record["grid"]["corners"])
+    swept = [axis["name"] for axis in record["grid"].get("sweep") or []]
+    failures_at: dict[str, list[str]] = {}
+    for failure in record["checks"]["failures"]:
+        failures_at.setdefault(failure["at"], []).append(describe_failure(failure))
+
+    if not stress_devs:
+        names = list(record["measure"])
+        header = ["corner-id", *families, "temp (C)", "supply (V)", *swept, *names, "verdict"]
+        lines = ["", "  | " + " | ".join(header) + " |",
+                 "  |" + "---|" * len(header)]
+        for point in record.get("points", []):
+            sections = point.get("corner_sections") or []
+            cells = [f"`{point['corner_id']}`"]
+            cells += [sections[list(families).index(family)] if len(sections) > list(families).index(family) else ""
+                      for family in families]
+            cells += [f"{point['temp_c']:g}", f"{point['vdd']:.2f}"]
+            level = point.get("sweep") or {}
+            cells += [level.get(axis, "") for axis in swept]
+            measured = point.get("measurements") or {}
+            cells += [_fmt(measured[name]) if name in measured else "" for name in names]
+            cells.append(_point_verdict(point, failures_at))
+            lines.append("  | " + " | ".join(cells) + " |")
+        return lines
+
+    stress_names = _stress_measurement_names(stress_devs)
+    non_stress = [k for k in record["measure"] if k not in stress_names]
+    mos_names = [d["name"] for d in stress_devs if d["kind"] in ("nmos", "pmos")]
+    res_names = [d["name"] for d in stress_devs if d["kind"] == "resistor"]
+    res_i_names = [d["name"] for d in stress_devs if d["kind"] == "resistor" and "current_max_a" in d]
+
+    rollups: list[tuple[str, list[str], float]] = []
+    if mos_names:
+        rollups += [
+            ("max \\|Vds\\| (V)", [f"{n}_vds" for n in mos_names], 1.0),
+            ("max \\|Vgs\\| (V)", [f"{n}_vgs" for n in mos_names], 1.0),
+            ("max \\|Vgd\\| (V)", [f"{n}_vgd" for n in mos_names], 1.0),
+            ("max \\|Vdb\\| (V)", [f"{n}_vdb" for n in mos_names], 1.0),
+            ("max Vdb_fwd (V)", [f"{n}_vdb_fwd" for n in mos_names], 1.0),
+        ]
+    if res_names:
+        rollups.append(("max \\|Vres\\| (V)", [f"{n}_vres" for n in res_names], 1.0))
+    if res_i_names:
+        rollups.append(("max \\|Ires\\| (mA)", [f"{n}_ires" for n in res_i_names], 1e3))
+
+    header = ["corner-id", *families, "temp (C)", "supply (V)", *swept, *non_stress,
+              *(label for label, _, _ in rollups), "verdict"]
+    lines = ["", "  | " + " | ".join(header) + " |",
+             "  |" + "---|" * len(header)]
+    for point in record.get("points", []):
+        sections = point.get("corner_sections") or []
+        cells = [f"`{point['corner_id']}`"]
+        cells += [sections[list(families).index(family)] if len(sections) > list(families).index(family) else ""
+                  for family in families]
+        cells += [f"{point['temp_c']:g}", f"{point['vdd']:.2f}"]
+        level = point.get("sweep") or {}
+        cells += [level.get(axis, "") for axis in swept]
+        measured = point.get("measurements") or {}
+        cells += [_fmt(measured[name]) if name in measured else "" for name in non_stress]
+        for _, keys, scale in rollups:
+            vals = [measured[k] * scale for k in keys if k in measured]
+            cells.append(_fmt(max(vals)) if vals else "")
+        cells.append(_point_verdict(point, failures_at))
+        lines.append("  | " + " | ".join(cells) + " |")
+    return lines
+
+
+def _summary_lines(record: dict) -> list[str]:
+    """The "Summary" table: each measurement's min, max, mean and spread
+    across the completed points, beside the limits it was checked against."""
+    stress_devs = _stress_devices(record)
+    stress_names = _stress_measurement_names(stress_devs)
+    items = [
+        (name, stats)
+        for name, stats in record["summary"].items()
+        if not stress_devs or name not in stress_names
+    ]
+    if stress_devs and not items:
+        return []
+    lines = ["", "## Summary", ""]
+    lines += ["| measurement | min | max | mean | spread % | limits |",
+              "|---|---|---|---|---|---|"]
+    for name, stats in items:
+        limits = _limits_text((record["checks"].get("spec") or {}).get(name, {}))
+        if not stats.get("n", 0):
+            lines.append(f"| `{name}` | no successful measurements | | | | {limits} |")
+            continue
+        lines.append(
+            f"| `{name}` | {_fmt(stats['min'])} (`{stats['min_at']}`) "
+            f"| {_fmt(stats['max'])} (`{stats['max_at']}`) "
+            f"| {_fmt(stats['mean'])} | {_fmt(stats['spread_pct'])} | {limits} |"
+        )
+    return lines
+
+
 def render_markdown(record: dict) -> str:
     """Render a built record as a Markdown evidence record.
 
-    Deliberately plain: a block-specific evidence convention typically wants
-    a more elaborate layout (see gf180-sar-adc's harness/report.py for one
-    example, with a toolchain-drift banner and a rendered sensitivity
-    table). Replace this function once that convention is ratified; the
-    dict :func:`build_record` returns already carries everything it needs.
+    The layout follows ``2AMLogic/gf180-ldo``'s corner records (issue #3):
+    a "Corner matrix run" block, input provenance with every netlist hash and
+    the deck's own analysis and measurement commands, a per-point corner
+    table with a PASS / FAIL / ERROR verdict per row, a summary table with
+    the limits beside the spread, and the environment. The block's own
+    evidence fields (``evidence.render_lines``) render between provenance
+    and result.
     """
+    grid = record["grid"]
     lines = [
         f"# {record['record_id']}",
         "",
@@ -798,40 +1304,15 @@ def render_markdown(record: dict) -> str:
 
     if record["statistical_convention"]:
         lines.append(f"- **Statistical convention**: {record['statistical_convention']}")
-    grid = record["grid"]
-    lines += [
-        "- **Corner matrix run**:",
-        "  - Process: " + ", ".join(c["name"] for c in grid["corners"]),
-        "  - Temperature: " + ", ".join(f"{t:g} C" for t in grid["temperatures_c"]),
-        "  - Supply: " + ", ".join(f"{v:.2f} V" for v in grid["supplies_v"]),
-        f"  - Requested matrix coverage: {grid['points']} points requested",
-        (f"  - Completed result coverage: {grid['points_ok']} of "
-         f"{grid['points']} requested points completed"
-         + (f" ({grid['results']} results supplied)" if "results" in grid else "")),
-        "  - " + _coverage_line(record),
-    ]
-    if record["matrix"]["full"]:
-        lines.append("  - Full PVT matrix.")
-    else:
-        lines.append("  - **Subset of the mandated PVT matrix.** Gaps: "
-                     + "; ".join(record["matrix"]["missing"]) + ".")
-        lines.append("  - Justification: " + (record["subset_reason"] or "(none given)"))
-
-    tbp = record.get("testbench") or {}
-    if tbp.get("manifest_sha256") or tbp.get("netlist_sha256"):
-        lines += ["", "## Input provenance"]
-        if tbp.get("netlist_provenance"):
-            lines.append(f"- **Netlist provenance**: {tbp['netlist_provenance']}")
-        if tbp.get("manifest_sha256"):
-            lines.append(f"- **Manifest SHA-256**: `{tbp['manifest_sha256']}`")
-        if tbp.get("netlist_sha256"):
-            lines.append(f"- **Netlist fragment SHA-256**: `{tbp['netlist_sha256']}`")
-        if tbp.get("frozen_manifest") and tbp.get("frozen_netlist"):
-            lines.append(f"- **Retained manifest**: `{tbp['frozen_manifest']}`")
-            lines.append(f"- **Retained netlist fragment**: `{tbp['frozen_netlist']}`")
+    lines += _corner_matrix_lines(record)
+    lines += _input_provenance_lines(record)
 
     lines += ["", "## Evidence"]
     lines += record.get("_evidence_lines", []) or ["- (no extension fields)"]
+
+    stress_devs = _stress_devices(record)
+    if stress_devs:
+        lines += _stress_ratings_lines(stress_devs)
 
     lines += ["", "## Result"]
     # The overall verdict follows the record's own status (build_record), never
@@ -845,13 +1326,13 @@ def render_markdown(record: dict) -> str:
         recon = record.get("reconciliation") or {}
         if bad or recon.get("complete", True):
             lines.append(
-                f"**ERROR** — {len(bad) or total - grid['points_ok']} of {total} simulation "
+                f"**ERROR** - {len(bad) or total - grid['points_ok']} of {total} simulation "
                 "points did not complete successfully; results are incomplete and no "
                 "overall pass is claimed."
             )
         else:
             lines.append(
-                "**ERROR** — supplied results do not match the requested grid; "
+                "**ERROR** - supplied results do not match the requested grid; "
                 "no overall pass is claimed."
             )
         if not recon.get("complete", True):
@@ -867,54 +1348,54 @@ def render_markdown(record: dict) -> str:
                     lines.append(f"- {label} ({recon[key]}): {shown}"
                                  + (f", and {more} more" if more > 0 else ""))
             lines.append("")
-        for point in bad:
-            line = f"- `{point['corner_id']}` {point['status']}"
-            if point.get("message"):
-                line += f": {point['message']}"
-            lines.append(line)
-        lines += ["", "### Limit checks (completed points only)"]
-        if failures:
-            lines += [f"- {describe_failure(f)}" for f in failures]
+        grid_failures = [f for f in failures if f.get("at") in (None, "grid")
+                         or str(f.get("at", "")).startswith("axis:")]
+        lines.append("### Limit checks (completed points only)")
+        if grid_failures:
+            lines += [f"- {describe_failure(f)}" for f in grid_failures]
         else:
-            lines.append("- No limit violations among completed points (not a pass: "
+            lines.append("- No grid-level limit violation among completed points (not a pass: "
                          "unsuccessful points were not evaluated).")
     elif status == "characterized":
         lines.append(
-            "**CHARACTERIZED** — all simulation points completed; values are measured "
+            "**CHARACTERIZED** - all simulation points completed; values are measured "
             "characterization, not verification of a specification (see Summary)."
         )
     elif status == "pass":
-        lines.append("**PASS** — all spec checks satisfied.")
+        lines.append("**PASS** - all spec checks satisfied.")
     else:
         lines.append("**FAIL**")
-        for failure in failures:
+        at_points = {p["corner_id"] for p in record.get("points", [])}
+        grid_failures = [f for f in failures if f.get("at") not in at_points]
+        n_failing = len({f["at"] for f in failures if f.get("at") in at_points})
+        if n_failing:
+            lines.append(f"- {n_failing} of {len(record.get('points', []))} points violate "
+                         "a limit; each is marked FAIL in the corner table below.")
+        for failure in grid_failures:
             lines.append(f"- {describe_failure(failure)}")
+
+    lines += _corner_table_lines(record)
+    if stress_devs:
+        lines += _stress_per_device_lines(record, stress_devs)
 
     if record.get("evidence_dir"):
         lines += [
             "",
             "## Raw evidence",
-            f"Per-point raw simulator logs and composed decks, relative to "
-            f"`sim/{record['experiment']}/`: `{record['evidence_dir']}/`",
+            f"Per-point raw simulator logs, relative to `sim/{record['experiment']}/`: "
+            f"`{record['evidence_dir']}/`. Each log's composed deck sits beside it but is "
+            "not committed -- it names absolute paths of the host that ran it -- and is "
+            "regenerated from the committed frozen inputs by `harness.runner.compose_deck`.",
             "",
         ]
         for point in record.get("points", []):
             line = (f"- `{point['corner_id']}` {point['status']}: "
                     f"log `{point['log']}`, deck `{point['deck']}`")
             if point.get("message"):
-                line += f" — {point['message']}"
+                line += f" - {point['message']}"
             lines.append(line)
 
-    lines += ["", "## Summary"]
-    for name, stats in record["summary"].items():
-        if stats.get("n", 0) == 0:
-            lines.append(f"- `{name}`: no successful measurements")
-            continue
-        lines.append(
-            f"- `{name}`: min {_fmt(stats['min'])} (@{stats['min_at']}), "
-            f"max {_fmt(stats['max'])} (@{stats['max_at']}), "
-            f"mean {_fmt(stats['mean'])}, spread {_fmt(stats['spread_pct'])}%"
-        )
+    lines += _summary_lines(record)
 
     env = record["environment"]
     lines += [
@@ -954,3 +1435,149 @@ def write_record(record: dict, experiment_dir: Path) -> Path:
             f"{path} already exists; append-only evidence is never rewritten"
         ) from exc
     return path
+
+
+class RecordMismatch(ValueError):
+    """Two records cannot be compared: an id that names no finished record,
+    or two bundles with no point in common."""
+
+
+def _bundle_measurements(bundle: Path) -> dict[str, dict[str, float]]:
+    """``{artifact id: {measurement: value}}`` for one record's bundle, read
+    from its committed raw logs (``corners/<record-id>/<corner-id>.log``):
+    the ``m_<name> = <value>`` lines the runner printed from the deck's own
+    control block, at the ten significant digits the deck asked for. A log
+    with no measurement in it (the deck never got to the control block) is
+    left out, as it has nothing to compare."""
+    found: dict[str, dict[str, float]] = {}
+    for log in sorted(bundle.glob("*.log")):
+        measurements = parse_measurements(log.read_text(errors="replace"))
+        if measurements:
+            found[log.stem] = measurements
+    return found
+
+
+def compare_records(experiment_dir: Path, first: str, second: str) -> dict:
+    """Point-by-point comparison of two finished records of one experiment.
+
+    Both records' bundles are read (:func:`_bundle_measurements`) and their
+    points matched by artifact id, which names the corner, the temperature,
+    the supply and every swept level of a point -- so a point is only ever
+    compared with the same point. For each matched point and each measurement
+    both logs hold, ``delta_pct`` is ``(second - first) / |first| x 100``;
+    ``None`` when the first value is zero or either is not finite, which is
+    reported rather than read as 0.
+
+    The summary gives, per measurement, how many matched points carry it and
+    the largest absolute change with the point it occurred at. Points in one
+    bundle only are listed, never silently dropped. What the two records are
+    -- a time-step check, a re-run after a fix, two benches -- is the
+    caller's to say; nothing here judges the sizes.
+
+    Raises :class:`RecordMismatch` for an id that names no finished record
+    (so a typo is not a comparison with an empty bundle) or when no point is
+    shared.
+    """
+    records_dir = experiment_dir / RECORDS_DIR
+    for record_id in (first, second):
+        if not record_exists(experiment_dir, record_id):
+            raise RecordMismatch(
+                f"{record_id!r} does not name a finished record in {records_dir}"
+            )
+    evidence_dir = experiment_dir / EVIDENCE_DIR
+    before = _bundle_measurements(evidence_dir / first)
+    after = _bundle_measurements(evidence_dir / second)
+    shared = sorted(before.keys() & after.keys())
+    rows: list[dict] = []
+    for stem in shared:
+        cells: dict[str, dict] = {}
+        for name in sorted(before[stem].keys() & after[stem].keys()):
+            x, y = before[stem][name], after[stem][name]
+            delta = (
+                (y - x) / abs(x) * 100.0
+                if x != 0 and math.isfinite(x) and math.isfinite(y)
+                else None
+            )
+            cells[name] = {"first": x, "second": y, "delta_pct": delta}
+        rows.append({"point": stem, "measurements": cells})
+
+    summary: dict[str, dict] = {}
+    for name in sorted({name for row in rows for name in row["measurements"]}):
+        changes = [
+            (abs(row["measurements"][name]["delta_pct"]), row["point"])
+            for row in rows
+            if name in row["measurements"] and row["measurements"][name]["delta_pct"] is not None
+        ]
+        summary[name] = {
+            "points": sum(1 for row in rows if name in row["measurements"]),
+            "max_abs_delta_pct": max(changes)[0] if changes else None,
+            "max_at": max(changes)[1] if changes else None,
+        }
+    if not rows:
+        raise RecordMismatch(
+            f"records {first!r} and {second!r} share no point: "
+            f"{len(before)} and {len(after)} log(s) with measurements, none by the same artifact id"
+        )
+    return {
+        "first": first,
+        "second": second,
+        "matched": len(shared),
+        "only_first": sorted(before.keys() - after.keys()),
+        "only_second": sorted(after.keys() - before.keys()),
+        "rows": rows,
+        "summary": summary,
+    }
+
+
+def _delta_text(value) -> str:
+    if value is None:
+        return "n/a"
+    sign = "+" if value >= 0 else ""
+    return f"{sign}{value:.4g} %"
+
+
+def render_comparison(comparison: dict) -> str:
+    """A comparison as Markdown: one row per matched point with each
+    measurement's two values and the change from the first record to the
+    second, under a summary row per measurement."""
+    first, second = comparison["first"], comparison["second"]
+    lines = [
+        f"# Records `{first}` and `{second}` compared",
+        "",
+        (
+            f"{comparison['matched']} point(s) matched by artifact id; "
+            f"{len(comparison['only_first'])} only in `{first}`, "
+            f"{len(comparison['only_second'])} only in `{second}`."
+        ),
+        "",
+        (
+            "Change is `(second - first) / |first| x 100 %`, read from each record's committed "
+            "raw logs."
+        ),
+        "",
+        "| measurement | matched points | largest abs. change | at |",
+        "|---|---|---|---|",
+    ]
+    for name, stats in comparison["summary"].items():
+        largest = stats["max_abs_delta_pct"]
+        lines.append(
+            f"| `{name}` | {stats['points']} | "
+            + ("n/a" if largest is None else f"{largest:.4g} %")
+            + f" | `{stats['max_at'] or ''}` |"
+        )
+    names = list(comparison["summary"])
+    header = ["point"]
+    for name in names:
+        header += [f"{name} first", f"{name} second", "change"]
+    lines += ["", "| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
+    for row in comparison["rows"]:
+        cells = [f"`{row['point']}`"]
+        for name in names:
+            cell = row["measurements"].get(name)
+            cells += (
+                ["", "", ""] if cell is None
+                else [_fmt(cell["first"]), _fmt(cell["second"]), _delta_text(cell["delta_pct"])]
+            )
+        lines.append("| " + " | ".join(cells) + " |")
+    lines.append("")
+    return "\n".join(lines)

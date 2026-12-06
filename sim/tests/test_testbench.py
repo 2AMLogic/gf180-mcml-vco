@@ -1,0 +1,376 @@
+#!/usr/bin/env python3
+"""Unit tests for the loader's ``dut`` key and ``derive`` hook: a committed
+DUT netlist composed ahead of the bench fragment, frozen and snapshotted
+with it. No PDK and no ngspice required.
+
+    python3 -m unittest sim/tests/test_testbench.py -v
+"""
+
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # _fixtures, when run by path
+SIM_DIR = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SIM_DIR))
+
+from _fixtures import ExperimentFixture, fake_pdk  # noqa: E402
+from harness import corners, report, runner, testbench  # noqa: E402
+
+POINT = corners.PvtPoint(corners.CORNERS["ss_res_max"], 25.0, 3.3)
+
+
+def manifest(**overrides) -> dict:
+    base = {
+        "netlist": "x.spice",
+        "analyses": ["op"],
+        "measure": {"vout": "v(a)"},
+        "checks": {"vout": {"min": 0}},
+        "params": {"i_tail": "128u", "load_code": 30},
+    }
+    base.update(overrides)
+    return base
+
+
+class DutCompositionTests(ExperimentFixture):
+    def deck(self, tb):
+        return runner.compose_deck(tb, fake_pdk(self.root / "pdk"), POINT)
+
+    def test_dut_files_are_composed_after_the_models_ahead_of_the_fragment(self):
+        tb = self.load(manifest(dut=["design/netlist/a.spice", "design/netlist/b.spice"]),
+                       fragment="XDUT a b dut\n")
+        deck = self.deck(tb)
+        models = deck.index(".lib ")
+        first = deck.index(f'.include "{tb.dut[0]}"')
+        second = deck.index(f'.include "{tb.dut[1]}"')
+        fragment = deck.index(f'.include "{tb.netlist}"')
+        self.assertLess(models, first)
+        self.assertLess(first, second)
+        self.assertLess(second, fragment)
+
+    def test_no_dut_means_no_extra_include(self):
+        tb = self.load(manifest())
+        self.assertEqual(tb.dut, ())
+        self.assertEqual(self.deck(tb).count(".include"), 2)  # design include + fragment
+
+    def test_freeze_copies_the_dut_beside_the_fragment_and_decks_use_the_copies(self):
+        tb = self.load(manifest(dut=["design/netlist/a.spice"]))
+        frozen = testbench.freeze(tb, self.root / "frozen")
+        self.assertEqual(sorted(p.name for p in frozen.iterdir()),
+                         ["a.spice", "tb.json", "x.spice"])
+        self.assertEqual([p.parent for p in tb.dut_paths], [frozen])
+        self.assertEqual(tb.include_path.parent, frozen)
+        self.assertIn(f'.include "{frozen / "a.spice"}"', self.deck(tb))
+        self.assertNotIn(f'.include "{self.root / "design" / "netlist" / "a.spice"}"', self.deck(tb))
+
+    def test_freeze_refuses_a_dut_named_like_the_fragment(self):
+        """The loader refuses this pair at load; freeze guards it again for a
+        hand-built Testbench, because both copies land in one directory."""
+        fragment = self.write("x.spice", "XDUT a b dut\n")
+        twin = self.write_dut("design/netlist/x.spice")
+        tb = testbench.Testbench(directory=self.tb_dir, name="x", netlist=fragment, dut=(twin,))
+        with self.assertRaisesRegex(OSError, r"share a file\s+name"):
+            testbench.freeze(tb, self.root / "frozen")
+
+    def test_snapshot_holds_every_file_behind_its_sha256(self):
+        tb = self.load(manifest(dut=["design/netlist/a.spice"]), fragment="XDUT a b dut\n")
+        path = report.write_netlist_snapshot(tb, tb.experiment_dir, "20260101-000000-abcdef0")
+        text = path.read_text()
+        dut_sha = tb.dut_sha256()[0]
+        self.assertLess(text.index("DUT netlist          : design/netlist/a.spice"),
+                        text.index("testbench fragment   : sim/an-experiment/testbench/x.spice"))
+        self.assertIn(f"sha256               : {dut_sha}", text)
+        self.assertIn(f"sha256               : {tb.netlist_sha256}", text)
+        self.assertIn(".subckt dut a b", text)
+        self.assertIn("XDUT a b dut", text)
+        with self.assertRaises(report.RecordExists):
+            report.write_netlist_snapshot(tb, tb.experiment_dir, "20260101-000000-abcdef0")
+
+    def test_provenance_names_the_dut_its_hash_the_parameters_and_the_analysis(self):
+        tb = self.load(manifest(dut=["design/netlist/a.spice"]))
+        prov = tb.provenance()
+        self.assertEqual(prov["dut"], [{"path": "design/netlist/a.spice", "sha256": tb.dut_sha256()[0]}])
+        self.assertEqual(prov["params"], {"i_tail": "128u", "load_code": 30})
+        self.assertEqual(prov["analyses"], ["op"])
+        testbench.freeze(tb, tb.experiment_dir / "frozen")
+        self.assertEqual(tb.provenance()["frozen_dut"], ["frozen/a.spice"])
+
+
+class DutRefusalTests(ExperimentFixture):
+    def attempt(self, dut):
+        """Load a bench naming ``dut``; files are never created on its behalf."""
+        self.write("x.spice", "XDUT a b dut\n")
+        self.write_manifest(manifest(dut=dut))
+        return testbench.load(self.tb_dir)
+
+    def test_each_malformed_dut_is_refused_with_its_reason(self):
+        self.write_dut("design/netlist/a.spice")
+        self.write_dut("design/other/a.spice")
+        self.write_dut("design/netlist/x.spice")
+        cases = {
+            "absolute": (["/etc/passwd"], "repository-relative"),
+            "escapes": (["../outside.spice"], "escapes the repository"),
+            "missing file": (["design/netlist/none.spice"], "does not name a file"),
+            "directory": (["design/netlist"], "does not name a file"),
+            "not a list": ("design/netlist/a.spice", "JSON array"),
+            "empty": ([], "'dut' is empty"),
+            "blank entry": (["  "], "non-blank string"),
+            "number entry": ([1], "non-blank string"),
+            "same basename": (["design/netlist/a.spice", "design/other/a.spice"], "share the file name"),
+            "fragment's basename": (["design/netlist/x.spice"], r"share a\s+file name"),
+        }
+        for label, (dut, message) in cases.items():
+            # a bad path raises FileNotFoundError, a bad shape ValueError
+            with self.subTest(case=label), self.assertRaisesRegex((ValueError, OSError), message):
+                self.attempt(dut)
+
+    def test_dut_holds_the_fragment_discipline(self):
+        body = ".subckt dut a b\n{}\n.ends dut\n"
+        top_level = "{}\n.subckt dut a b\nR1 a b 1k\n.ends dut\n"
+        cases = {
+            "relative include": (body.format(".include 'cells.spice'"), "self-contained"),
+            "library": (body.format(".lib 'models' typical"), "self-contained"),
+            "temperature": (body.format(".temp 27"), "self-contained"),
+            "control block": (body.format(".control\nquit\n.endc"), "self-contained"),
+            "end": (body.format(".end"), "self-contained"),
+            "reserved PVT param": (top_level.format(".param vdd_val=3.0"),
+                                   "harness-owned PVT parameters"),
+        }
+        for label, (text, message) in cases.items():
+            with self.subTest(case=label):
+                self.write_dut("design/netlist/d.spice", text)
+                with self.assertRaisesRegex(ValueError, f"dut 'd\\.spice'.*{message}"):
+                    self.attempt(["design/netlist/d.spice"])
+
+    def test_subcircuit_local_parameters_are_fine_in_a_dut(self):
+        self.write_dut("design/netlist/d.spice",
+                       ".subckt dut a b vdd_val=3.0\n.param ratio='vdd_val/2'\nR1 a b 1k\n.ends dut\n")
+        self.assertEqual(len(self.attempt(["design/netlist/d.spice"]).dut), 1)
+
+
+SWEEP = [
+    {"name": "tail_current", "values": ["64u", "128u"]},
+    {"name": "load_code", "values": [
+        {"label": "0", "params": {"bit_0": 0, "bit_1": "0"}},
+        {"label": "1", "params": {"bit_0": 1, "bit_1": 0}},
+    ]},
+]
+
+
+class SweepManifestTests(ExperimentFixture):
+    """The ``sweep`` key: design-parameter axes crossed with the PVT grid."""
+
+    def attempt(self, sweep, **overrides):
+        data = manifest(**overrides)
+        if sweep is not None:
+            data["sweep"] = sweep
+        self.write("x.spice", "XDUT a b dut\n")
+        self.write_manifest(data)
+        return testbench.load(self.tb_dir)
+
+    def test_axes_load_with_their_levels_and_what_each_level_assigns(self):
+        sweep = self.attempt(SWEEP).sweep
+        self.assertEqual([axis.name for axis in sweep], ["tail_current", "load_code"])
+        tail, code = sweep
+        self.assertEqual(tail.labels, ("64u", "128u"))
+        self.assertEqual(tail.values[1].params, (("tail_current", "128u"),))
+        self.assertEqual(code.labels, ("0", "1"))
+        self.assertEqual(code.values[1].params, (("bit_0", "1"), ("bit_1", "0")))  # numbers as text
+        self.assertEqual(code.param_names, ("bit_0", "bit_1"))
+
+    def test_absent_means_no_sweep(self):
+        self.assertEqual(self.attempt(None).sweep, ())
+
+    def test_a_number_level_is_its_own_label_and_value(self):
+        (axis,) = self.attempt([{"name": "offset", "values": [-0.5, "1e-3"]}]).sweep
+        self.assertEqual(axis.labels, ("-0.5", "1e-3"))
+        self.assertEqual(axis.values[0].params, (("offset", "-0.5"),))
+
+    def test_each_malformed_sweep_is_refused_with_its_place(self):
+        good = SWEEP[0]["values"]
+        cases = {
+            "not a list": ("tail_current", "'sweep' must be a JSON array"),
+            "empty": ([], "'sweep' is empty"),
+            "axis not an object": (["tail_current"], "'sweep'\\[0\\] must be a JSON object"),
+            "axis unknown key": ([{"name": "a", "values": good, "unit": "A"}], "unknown key\\(s\\) unit"),
+            "axis name not an identifier": ([{"name": "2x", "values": good}], "'name' must be an ngspice identifier"),
+            "axis twice": ([{"name": "a", "values": good}, {"name": "A", "values": good}],
+                           "declares the axis 'A' twice"),
+            "values missing": ([{"name": "a"}], "'values' must be a non-empty JSON array"),
+            "values empty": ([{"name": "a", "values": []}], "'values' must be a non-empty JSON array"),
+            "level is a list": ([{"name": "a", "values": [good, ["1u"]]}],
+                                r"a swept level is a string .* got list"),
+            "level is a bool": ([{"name": "a", "values": [True]}],
+                                r"a swept level is a string .* got bool True"),
+            "label with a space": ([{"name": "a", "values": [{"label": "1 u", "params": {"p": "1u"}}]}],
+                                   "the label '1 u' must be"),
+            "label is a path": ([{"name": "a", "values": [{"label": "../x", "params": {"p": "1u"}}]}],
+                                r"the label '\.\./x' must be"),
+            "label only dots": ([{"name": "a", "values": [{"label": "..", "params": {"p": "1u"}}]}],
+                                r"the label '\.\.' must be"),
+            "label twice": ([{"name": "a", "values": ["1u", "1u"]}], "level '1u' twice"),
+            "params missing": ([{"name": "a", "values": [{"label": "1u"}]}], "'params' must be a non-empty JSON object"),
+            "params empty": ([{"name": "a", "values": [{"label": "1u", "params": {}}]}],
+                             "'params' must be a non-empty JSON object"),
+            "level unknown key": ([{"name": "a", "values": [{"label": "1u", "params": {"p": "1u"}, "w": 1}]}],
+                                  "unknown key\\(s\\) w"),
+            "param not an identifier": ([{"name": "a", "values": [{"label": "1u", "params": {"p-q": "1u"}}]}],
+                                        "parameter name 'p-q' must be an ngspice identifier"),
+            "param is a PVT name": ([{"name": "a", "values": [{"label": "1u", "params": {"TEMP_C": "27"}}]}],
+                                    "harness-owned PVT parameter name 'TEMP_C'"),
+            "value blank": ([{"name": "a", "values": [{"label": "1u", "params": {"p": "  "}}]}],
+                            "non-blank single-line string"),
+            "value newline": ([{"name": "a", "values": [{"label": "1u", "params": {"p": "1u\n.param q=2"}}]}],
+                              "non-blank single-line string"),
+        }
+        for label, (sweep, message) in cases.items():
+            with self.subTest(case=label), self.assertRaisesRegex(ValueError, message):
+                self.attempt(sweep)
+
+    def test_a_parameter_has_exactly_one_source(self):
+        cases = {
+            "params": ([{"name": "a", "values": [{"label": "1", "params": {"load_code": "1"}}]}],
+                       "'params'"),
+            "another axis": ([{"name": "a", "values": ["1u"]},
+                              {"name": "b", "values": [{"label": "1", "params": {"a": "1u"}}]}],
+                             "by 'sweep' axis 'b' and by 'sweep' axis 'a'"),
+        }
+        for label, (sweep, message) in cases.items():
+            with self.subTest(case=label), self.assertRaisesRegex(ValueError, message):
+                self.attempt(sweep)
+        # the same parameter across the levels of one axis is the ordinary case
+        self.assertEqual(len(self.attempt(SWEEP).sweep), 2)
+
+    def test_every_level_of_an_axis_sets_the_same_parameters(self):
+        sweep = [{"name": "code", "values": [{"label": "0", "params": {"bit_0": 0, "bit_1": 0}},
+                                             {"label": "1", "params": {"bit_0": 1}}]}]
+        with self.assertRaisesRegex(ValueError, r"assigns \['bit_0'\] where the axis' first level assigns"):
+            self.attempt(sweep)
+
+    def test_provenance_states_the_whole_sweep(self):
+        prov = self.attempt(SWEEP).provenance()
+        self.assertEqual(prov["sweep"], [
+            {"name": "tail_current", "levels": [
+                {"label": "64u", "params": {"tail_current": "64u"}},
+                {"label": "128u", "params": {"tail_current": "128u"}}]},
+            {"name": "load_code", "levels": [
+                {"label": "0", "params": {"bit_0": "0", "bit_1": "0"}},
+                {"label": "1", "params": {"bit_0": "1", "bit_1": "0"}}]},
+        ])
+        self.assertNotIn("sweep", self.attempt(None).provenance())
+
+
+class SweptParamOwnershipTests(ExperimentFixture):
+    """A swept parameter the fragment or a DUT also assigns at its top level
+    would win over the harness's line: every level would simulate the same
+    value while the record claimed a sweep."""
+
+    def test_the_exported_vco_netlist_declares_the_tail_current_the_bench_sweeps(self):
+        """The shape of the real hazard (design/netlist/*.spice declare
+        ``.param vco_tail_current=128u`` and size no device with it)."""
+        self.write_dut("design/netlist/d.spice",
+                       ".param vco_tail_current=128u\n.subckt dut a b\nR1 a b 1k\n.ends dut\n")
+        self.write("x.spice", "XDUT a b dut\n")
+        self.write_manifest(manifest(sweep=[{"name": "vco_tail_current", "values": ["64u"]}],
+                                     dut=["design/netlist/d.spice"]))
+        with self.assertRaisesRegex(ValueError, "a swept parameter is also assigned") as caught:
+            testbench.load(self.tb_dir)
+        self.assertIn("dut 'd.spice': line 1: assigns 'vco_tail_current'", str(caught.exception))
+        self.assertIn("silently simulate the assigned value", str(caught.exception))
+
+    def test_a_fragment_assignment_is_caught_too(self):
+        self.write("x.spice", "XDUT a b dut\n.param tail_current=128u\n")
+        self.write_manifest(manifest(sweep=[{"name": "tail_current", "values": ["64u"]}]))
+        with self.assertRaisesRegex(
+            ValueError, r"netlist fragment 'x\.spice': line 2: assigns 'tail_current'"
+        ):
+            testbench.load(self.tb_dir)
+
+    def test_subcircuit_local_and_unswept_assignments_are_fine(self):
+        self.write_dut("design/netlist/d.spice",
+                       ".param vco_tail_current=128u\n"
+                       ".subckt dut a b tail_current=1u\n.param ratio='tail_current*2'\n"
+                       "R1 a b 'tail_current'\n.ends dut\n")
+        tb = self.attempt([{"name": "tail_current", "values": ["64u"]}])
+        self.assertEqual(tb.sweep[0].labels, ("64u",))
+        self.assertEqual(self.attempt(None, dut=["design/netlist/d.spice"]).sweep, ())
+
+    def attempt(self, sweep, **overrides):
+        data = manifest(**overrides)
+        if sweep is not None:
+            data["sweep"] = sweep
+        self.write("x.spice", "XDUT a b dut\n")
+        self.write_manifest(data)
+        return testbench.load(self.tb_dir)
+
+
+class SweptDeckTests(ExperimentFixture):
+    def test_the_levels_parameters_are_composed_next_to_the_manifest_params(self):
+        tb = self.load(manifest(sweep=SWEEP, dut=["design/netlist/d.spice"]), fragment="XDUT a b dut\n")
+        pvt = corners.build_grid(corners.resolve_corners(["tt"]), [25.0], [3.3])
+        point = corners.expand_sweep(pvt, [axis.values for axis in tb.sweep])[-1]
+        deck = runner.compose_deck(tb, fake_pdk(self.root / "pdk"), point)
+        self.assertIn("* swept: tail_current=128u bit_0=1 bit_1=0", deck.splitlines()[3])
+        lines = deck.splitlines()
+        self.assertLess(
+            lines.index(".param load_code=30"),
+            lines.index(".param tail_current=128u"),
+        )
+        self.assertLess(
+            lines.index(".param bit_1=0"),
+            lines.index(f'.include "{tb.dut[0]}"'),
+        )
+        self.assertLess(lines.index(f'.include "{tb.dut[0]}"'), lines.index(f'.include "{tb.netlist}"'))
+
+    def test_an_unswept_deck_has_no_swept_lines(self):
+        tb = self.load(manifest(dut=["design/netlist/d.spice"]), fragment="XDUT a b dut\n")
+        deck = runner.compose_deck(tb, fake_pdk(self.root / "pdk"), POINT)
+        self.assertNotIn("* swept:", deck)
+        self.assertIn(".param load_code=30", deck)
+
+    def test_a_hand_built_point_cannot_sweep_a_pvt_name(self):
+        tb = self.load(manifest(), fragment="XDUT a b dut\n")
+        point = corners.PvtPoint(POINT.corner, 25.0, 3.3,
+                                 sweep=(corners.SweepValue("x", "1", (("vdd_val", "5"),)),))
+        with self.assertRaisesRegex(ValueError, "sweep.vdd_val uses the harness-owned PVT parameter"):
+            runner.compose_deck(tb, fake_pdk(self.root / "pdk"), point)
+
+
+class DeriveHookTests(ExperimentFixture):
+    def test_the_hook_may_fill_an_empty_measure(self):
+        def derive(manifest, path):
+            manifest["measure"] = {"vout": "v(a)", "extra": "1"}
+
+        self.write("x.spice", "V1 a 0 1\n")
+        self.write_manifest({"netlist": "x.spice", "measure": {}, "checks": {"vout": {"min": 0}}})
+        tb = testbench.load(self.tb_dir, derive=derive)
+        self.assertEqual(tb.measure, {"vout": "v(a)", "extra": "1"})
+
+    def test_without_the_hook_an_empty_measure_is_still_refused(self):
+        self.write("x.spice", "V1 a 0 1\n")
+        self.write_manifest({"netlist": "x.spice", "measure": {}})
+        with self.assertRaisesRegex(ValueError, "at least one measurement"):
+            testbench.load(self.tb_dir)
+
+    def test_a_hook_cannot_smuggle_a_bad_measurement_name_past_validation(self):
+        self.write("x.spice", "V1 a 0 1\n")
+        self.write_manifest({"netlist": "x.spice", "checks": {"vout": {"min": 0}}})
+        with self.assertRaisesRegex(ValueError, "must be lower case"):
+            testbench.load(self.tb_dir, derive=lambda m, p: m.update(measure={"Vout": "v(a)"}))
+
+    def test_the_manifest_hash_is_of_the_file_as_written(self):
+        import hashlib
+
+        def derive(manifest, path):
+            manifest["measure"] = {"vout": "v(a)"}
+
+        self.write("x.spice", "V1 a 0 1\n")
+        path = self.write_manifest({"netlist": "x.spice", "checks": {"vout": {"min": 0}}})
+        tb = testbench.load(self.tb_dir, derive=derive)
+        self.assertEqual(tb.manifest_sha256, hashlib.sha256(path.read_bytes()).hexdigest())
+
+
+if __name__ == "__main__":
+    unittest.main()
