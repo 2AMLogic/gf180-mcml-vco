@@ -195,7 +195,7 @@ class FrozenRunTests(unittest.TestCase):
             frozen = testbench.freeze(tb, Path(tmp) / "frozen")
             self.assertEqual(sorted(path.name for path in frozen.iterdir()), [
                 "tb.json", "tb_vco_core_pfet_fingers.spice",
-                SHARED.name, "vco_core_pfet_fingers.spice",
+                SHARED.name, "vco_core_pfet_fingers.devices.json", "vco_core_pfet_fingers.spice",
             ])
             self.assertEqual((frozen / SHARED.name).read_bytes(), SHARED.read_bytes())
             self.assertEqual([path.parent for path in tb.dut_paths], [frozen, frozen])

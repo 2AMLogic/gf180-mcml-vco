@@ -562,11 +562,21 @@ class CommittedBenchCoverageTests(unittest.TestCase):
                     (card[0], card[5], card[1:5]) if card[0].startswith("xm") else (card[0], card[4], card[1:4])
                 )
                 wired[f"{stage}_{inst}"] = (model, tuple(hier(n, stage, given) for n in nodes))
-        # The bias mirrors sit in the fragment, diode-connected on their bias node.
-        for tokens in map(str.split, fragment.splitlines()):
-            if tokens and tokens[0].startswith("xm") and tokens[1] in ("tail_bias", "takeoff_tail_bias"):
+        # The bias mirrors sit in the shared vco_bias_mirrors block, composed after the
+        # ring and instantiated once by the fragment; each is diode-connected on its
+        # bias node, which the instance wires to the bench's node of that name.
+        block = tb.captured_dut()[1].decode("utf-8").lower()
+        block_ports, block_cards = self._subckt(block, "vco_bias_mirrors", ("xm",))
+        instance = next(
+            tokens for tokens in map(str.split, fragment.splitlines())
+            if tokens and tokens[0].startswith("xb") and "vco_bias_mirrors" in tokens
+        )
+        outer = dict(zip(block_ports, instance[1:1 + len(block_ports)], strict=True))
+        self.assertEqual(instance[1 + len(block_ports)], "vco_bias_mirrors")
+        for tokens in block_cards:
+            if tokens[1] in block_ports:
                 name = "xm_tail" if tokens[1] == "tail_bias" else "xm_takeoff_tail"
-                wired[name] = (tokens[5], tuple(tokens[1:5]))
+                wired[name] = (tokens[5], tuple(outer.get(n, n) for n in tokens[1:5]))
         return wired
 
 
