@@ -49,8 +49,10 @@ This repo's first simulation of the oscillator is recorded under
 exported netlist at the same corner in ngspice, which reads about a fifth
 slower than the upstream's figures, for a cause traced to how the two
 simulators read a multi-finger PMOS device. The other records under `sim/` are the
-simulation harness's own self-tests and the schematic-level checks of issues #9 and #10
-(see [`sim/README.md`](sim/README.md)).
+simulation harness's own self-tests, the schematic-level checks of issues #9 and #10, and
+the coarse-code sweep of issue #7 at six of its 135 corners
+([`sim/coarse-code-continuity/`](sim/coarse-code-continuity/README.md)); see
+[`sim/README.md`](sim/README.md).
 
 The same netlists have since been swept at every corner of the matrix, at schematic
 level ([`sim/max-frequency-supply-load/`](sim/max-frequency-supply-load/README.md) and
@@ -60,6 +62,12 @@ reads 2.5670 GHz, −0.5 % against the target; with the switched PMOS
 fingers the schematic adds, it reads 1.3183 GHz, −48.9 %. Those are ngspice's
 numbers for a schematic with no layout parasitics, and not a spec result: the row asks
 for the extracted netlist.
+
+Every coarse code has been swept the same way at six of the 135 corners
+([`sim/coarse-code-continuity/`](sim/coarse-code-continuity/README.md)). At the
+typical corner the codes' lock ranges form one unbroken interval from 2.3152 GHz
+down to 0.1559 GHz; at five of the six corners the two slowest codes leave a gap
+of 5 to 28 MHz between them.
 
 Deliberately not being built yet:
 

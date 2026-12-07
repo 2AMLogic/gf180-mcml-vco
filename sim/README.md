@@ -143,6 +143,10 @@ currents (1.0 mA and 1.5 mA programmed; not measured peak-frequency points: thos
 matrix on each committed netlist and carry the stress block at every point; every later
 maximum-frequency bench (#8) must either carry its own `stress` block or cite a passing
 stress record at the same operating point via `evidence.stress_record` (DR-008).
+The `coarse-code-continuity` bench (issue #7) sweeps every load code at six of the
+135 corners so far, one record per corner; [its README](coarse-code-continuity/README.md)
+states which corners, and what the records say about each code's lock range and the gaps
+between the codes.
 
 ## Device stress ratings and evidence (issue #9)
 

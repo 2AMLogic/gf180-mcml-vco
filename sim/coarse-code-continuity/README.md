@@ -1,0 +1,394 @@
+# coarse-code-continuity
+
+Whether the coarse load codes give continuous tuning, and whether the tuning slope keeps one sign over the range a loop would use, at the corners of the matrix recorded so far (issue #7), at schematic level: the exported netlist with the switched PMOS load fingers ([`design/netlist/vco_core_pfet_fingers.spice`](../../design/netlist/vco_core_pfet_fingers.spice), the upstream schematic as drawn) at every load code from 0 to 31, each over 46 tail currents. 6 of the 135 corners are recorded, one record each: tt, typical resistors, 25 °C, 3.30 V; ss, high resistors, 125 °C, 2.97 V; ff, low resistors, −40 °C, 3.63 V; ss, high resistors, −40 °C, 2.97 V; ff, low resistors, 125 °C, 3.63 V; tt, typical resistors, 125 °C, 2.97 V. The other 129 are not yet run, and nothing on this page says anything about them. Everything here is schematic level, with no layout parasitics, and not a spec result: the [spec](../../spec/target-spec.md) rows 4 and 5 name the extracted netlist, which is issue #8. [`diagnostics/tuning_continuity.py`](diagnostics/tuning_continuity.py) reads each record into every code's lock ranges (DR-006), the tail currents between which the slope changes sign, whether the codes' frequency spans meet, and the lowest frequency reached without a gap from the corner's top (DR-005).
+
+**In two lines.** At six corners -- the typical, the slowest, the fastest, the slow process cold, the fast process hot and the typical process hot -- every code from 0 to 30 has a lock range, with a minimum and a maximum in tail current, and code 31 never oscillates. The typical corner is continuous from 2.3152 GHz down to 0.1559 GHz with no gap. At each of the other five, codes 30 and 29 do not meet: by 5 to 28 MHz at the three slow and typical-process corners, where the lowest frequency reached without a gap from the top is 0.1677 to 0.2268 GHz, and by more at the two fast corners, where 235 and 297 points of codes 14 to 30 are outside the ratings -- the take-off outputs ring up to 8 mV above the 3.63 V supply -- and the lowest such frequency is 0.8809 and 0.8806 GHz; counting those points, the fast corners are continuous down to 0.2635 and 0.1946 GHz. The nominal 2.578125 GHz is inside the interval only at the two fast corners.
+
+## The records
+
+| Record | Corner | Points | Status | What it is |
+|---|---|---|---|---|
+| [`20261207-010914-d87033f`](records/20261207-010914-d87033f.md) | tt transistors, typical resistors, 25 °C, 3.30 V | 1472 | fail | The typical corner, the upstream author's. |
+| [`20261207-010916-d87033f`](records/20261207-010916-d87033f.md) | ss transistors, high resistors, 125 °C, 2.97 V | 1472 | fail | The slowest corner of the top-frequency bench. |
+| [`20261207-010915-d87033f`](records/20261207-010915-d87033f.md) | ff transistors, low resistors, −40 °C, 3.63 V | 1472 | fail | The fastest corner of the top-frequency bench. |
+| [`20261207-012202-4ace1cb`](records/20261207-012202-4ace1cb.md) | ss transistors, high resistors, −40 °C, 2.97 V | 1472 | fail | The slow process at the other end of the temperature range. |
+| [`20261207-012201-4ace1cb`](records/20261207-012201-4ace1cb.md) | ff transistors, low resistors, 125 °C, 3.63 V | 1472 | fail | The fast process, hot, at the high supply. |
+| [`20261207-012200-4ace1cb`](records/20261207-012200-4ace1cb.md) | tt transistors, typical resistors, 125 °C, 2.97 V | 1472 | fail | The typical process, hot, at the low supply. |
+
+Every record's status is `fail`, and that is a result, not a broken run: each corner has points where a device is outside its PDK rating (DR-008), and a point outside a rating fails the record. They are of two kinds. Code 31, every finger off, never oscillates at any corner: with no path from the loop loads to the supply its loop nodes float, and the solver leaves stage 2's outputs 3 to 19 mV below ground, which forward-biases two of its junctions by that much against a rating of 0 V (the harness allows 1 µV). Its 46 points fail at every corner; they are not operating points. The others are oscillating points, listed per corner below and left out of every lock range; each corner's reading says what counting them would change.
+
+To append a record, from `sim/` (one corner, two fleet jobs of 736 points):
+
+```
+python3 -m harness.cli point coarse-code-continuity ss_res_max -40 2.97 --backend batch \
+    --wait-for-capacity 600 --units-per-job 736 --max-in-flight 2 --capacity-retries 2
+python3 coarse-code-continuity/diagnostics/tuning_continuity.py --write
+```
+
+`diagnostics/tuning_continuity.py` prints every table on this page and, with
+`--write`, puts each corner's full reading under `tuning/`: one document per
+corner and record, with every lock range, every sign change and every note.
+It reads the records it is named (`--record <id>`, repeatable) or every
+finished record of the bench; it writes no record. A record taken at another
+maximum time step (`--tmax-scale 0.5`) is read as its corner's time-step
+check.
+
+## How a corner is read
+
+A point counts toward a lock range only when the oscillation is sustained there and every device is inside its rating over the whole transient (the record's verdict is PASS): an operating point outside the ratings is not a result (DR-004 item 5). The tuning slope is read between two neighbouring grid points, as the change in frequency from one to the next; a change larger than DR-004's 129 kHz has a sign, a smaller one is within the measurement uncertainty and has none. A lock range is a connected run of grid points on which every signed change has the same sign: steps without a sign at a run's ends, or between two signed steps of one sign, belong to it, and steps without a sign between a falling and a rising step belong to neither but bracket the sign change, from the last point before it to the first point after it (at the one point, when the two are the same). A run of points whose changes never have a sign has no lock range, and so has a single point: the code fails row 5 there and contributes no frequency. A code's frequency span is the union of its lock ranges' spans. A corner's spans, over every code that has one, are merged; a gap is a stretch between two merged spans that no code reaches on a lock range, and the lowest frequency reached without a gap from the top is the lower edge of the merged span holding the corner's top frequency. A point with an amplitude in the window and no frequency there (slower than the window counts, or still starting) is listed, never read as a stopped oscillation.
+
+## Result: one line per corner
+
+The top frequency is the highest frequency on any code's lock range; it equals the top-frequency bench's at every corner to within the time step. The last three columns are about the oscillating points outside the PDK ratings.
+
+| Transistor | Resistor | Temp (C) | Supply (V) | Top frequency (GHz) | Code | Lowest without a gap (GHz) | Code | Gaps | Widest gap (MHz) | Contains 2.578125 GHz | Reaches 1.25 GHz | Points outside the ratings | Lowest without a gap, those counted (GHz) | Code |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| tt | typical | 25 | 3.30 | 2.3152 | 0 | 0.1559 | 30 | 0 | -- | no | yes | 8 | 0.1559 | 30 |
+| ss | max | 125 | 2.97 | 1.3186 | 0 | 0.1677 | 29 | 1 | 16.2615 | no | yes | 15 | 0.1677 | 29 |
+| ff | min | −40 | 3.63 | 3.6599 | 0 | 0.8809 | 28 | 2 | 267.3815 | yes | yes | 235 | 0.2635 | 30 |
+| ss | max | −40 | 2.97 | 1.6458 | 0 | 0.2268 | 29 | 1 | 28.3928 | no | yes | 38 | 0.2268 | 29 |
+| ff | min | 125 | 3.63 | 3.0352 | 0 | 0.8806 | 22 | 4 | 200.0977 | yes | yes | 297 | 0.1946 | 30 |
+| tt | typical | 125 | 2.97 | 1.8097 | 0 | 0.2232 | 29 | 1 | 4.9724 | no | yes | 3 | 0.2232 | 29 |
+
+### tt transistors, typical resistors, 25 °C, 3.30 V
+
+Record [`20261207-010914-d87033f`](records/20261207-010914-d87033f.md), 1472 points, 2526 s on the fleet.
+
+- Top frequency on a lock range: **2.3152 GHz**, at load code 0.
+- Lowest frequency reached without a gap from the top: **0.1559 GHz**, at load code 30.
+- Gaps: none. Every frequency from the top down to the lowest above lies on some code's lock range.
+- Contains 2.578125 GHz: no; reaches down to 1.25 GHz: yes.
+
+Every code from 0 to 30 oscillates and has a lock range; 1052 of the 1472 points sustain the oscillation. The top, 2.3152 GHz at code 0 and 724 µA, is the top-frequency bench's 2.3136 GHz at 645 µA to within the time step. From there the codes' spans meet neighbour to neighbour down to 0.1559 GHz, the minimum of code 30 at 20.16 µA: there is no gap, the stretch's 1.25 GHz is inside the interval, and the nominal 2.578125 GHz is not, the top being 10 % under it. Each code's frequency falls from its onset to a minimum and rises to a maximum: the minima lie between 20.16 µA (code 30) and 181 µA (codes 1 and 2), the maxima between 57 µA (code 30) and 724 µA (code 0), and above its maximum a code's frequency falls by under 2 % per octave. The 8 points outside the ratings are code 30's from 645 µA up, where the tail node rings below ground and forward-biases the tail device's junction by up to 0.73 mV; counting them changes nothing.
+
+| Code | Oscillates from (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings |
+|---|---|---|---|---|---|---|---|
+| 0 | 57.01752 | 161.2699 | 1.5582 | 724.0773 | 2.3152 | 1.5582 to 2.3152 | 0 |
+| 1 | 57.01752 | 181.0193 | 1.5099 | 645.0796 | 2.2523 | 1.5099 to 2.2523 | 0 |
+| 2 | 50.79683 | 181.0193 | 1.4567 | 645.0796 | 2.1853 | 1.4567 to 2.1853 | 0 |
+| 3 | 50.79683 | 161.2699 | 1.3986 | 645.0796 | 2.1122 | 1.3986 to 2.1122 | 0 |
+| 4 | 50.79683 | 161.2699 | 1.3550 | 574.7006 | 2.0551 | 1.3550 to 2.0551 | 0 |
+| 5 | 45.25483 | 161.2699 | 1.2859 | 574.7006 | 1.9723 | 1.2859 to 1.9723 | 0 |
+| 6 | 45.25483 | 161.2699 | 1.2106 | 512 | 1.8802 | 1.2106 to 1.8802 | 0 |
+| 7 | 40.31747 | 143.6751 | 1.1293 | 512 | 1.7798 | 1.1293 to 1.7798 | 0 |
+| 8 | 50.79683 | 161.2699 | 1.3941 | 645.0796 | 2.0940 | 1.3941 to 2.0940 | 0 |
+| 9 | 50.79683 | 161.2699 | 1.3291 | 574.7006 | 2.0130 | 1.3291 to 2.0130 | 0 |
+| 10 | 45.25483 | 161.2699 | 1.2578 | 574.7006 | 1.9218 | 1.2578 to 1.9218 | 0 |
+| 11 | 45.25483 | 161.2699 | 1.1815 | 512 | 1.8242 | 1.1815 to 1.8242 | 0 |
+| 12 | 40.31747 | 143.6751 | 1.1233 | 456.1401 | 1.7438 | 1.1233 to 1.7438 | 0 |
+| 13 | 35.91879 | 143.6751 | 1.0334 | 456.1401 | 1.6251 | 1.0334 to 1.6251 | 0 |
+| 14 | 35.91879 | 128 | 0.9340 | 406.3747 | 1.4972 | 0.9340 to 1.4972 | 0 |
+| 15 | 32 | 114.035 | 0.8274 | 362.0387 | 1.3575 | 0.8274 to 1.3575 | 0 |
+| 16 | 40.31747 | 143.6751 | 1.1787 | 512 | 1.7895 | 1.1787 to 1.7895 | 0 |
+| 17 | 40.31747 | 143.6751 | 1.0919 | 456.1401 | 1.6750 | 1.0919 to 1.6750 | 0 |
+| 18 | 35.91879 | 128 | 0.9993 | 406.3747 | 1.5490 | 0.9993 to 1.5490 | 0 |
+| 19 | 32 | 114.035 | 0.8991 | 362.0387 | 1.4120 | 0.8991 to 1.4120 | 0 |
+| 20 | 28.50876 | 114.035 | 0.8239 | 322.5398 | 1.3036 | 0.8239 to 1.3036 | 0 |
+| 21 | 25.39842 | 90.50967 | 0.7099 | 287.3503 | 1.1477 | 0.7099 to 1.1477 | 0 |
+| 22 | 20.15874 | 80.63495 | 0.5843 | 228.0701 | 0.9850 | 0.5843 to 0.9850 | 0 |
+| 23 | 16 | 64 | 0.4546 | 181.0193 | 0.8085 | 0.4546 to 0.8085 | 0 |
+| 24 | 32 | 114.035 | 0.8961 | 322.5398 | 1.3555 | 0.8961 to 1.3555 | 0 |
+| 25 | 28.50876 | 101.5937 | 0.7850 | 287.3503 | 1.2058 | 0.7850 to 1.2058 | 0 |
+| 26 | 22.62742 | 90.50967 | 0.6664 | 256 | 1.0425 | 0.6664 to 1.0425 | 0 |
+| 27 | 17.95939 | 71.83757 | 0.5376 | 203.1873 | 0.8713 | 0.5376 to 0.8713 | 0 |
+| 28 | 14.25438 | 57.01752 | 0.4448 | 161.2699 | 0.7345 | 0.4448 to 0.7345 | 0 |
+| 29 | 10.07937 | 40.31747 | 0.3042 | 114.035 | 0.5344 | 0.3042 to 0.5344 | 0 |
+| 30 | 8 | 20.15874 | 0.1559 | 57.01752 | 0.3059 | 0.1559 to 0.3059 | 8 |
+| 31 | none | -- | -- | -- | -- | -- | 0 |
+
+### ss transistors, high resistors, 125 °C, 2.97 V
+
+Record [`20261207-010916-d87033f`](records/20261207-010916-d87033f.md), 1472 points, 2502 s on the fleet.
+
+- Top frequency on a lock range: **1.3186 GHz**, at load code 0.
+- Lowest frequency reached without a gap from the top: **0.1677 GHz**, at load code 29.
+- Gaps: 1.
+  - From 0.1514 GHz (code 30) up to 0.1677 GHz (code 29): 16.2615 MHz that no code reaches on a lock range.
+- Contains 2.578125 GHz: no; reaches down to 1.25 GHz: yes.
+
+Every code from 0 to 30 has a lock range; 1100 points sustain the oscillation. The top is 1.3186 GHz at code 0 and 456 µA (the top-frequency bench: 1.3183 GHz at 512 µA). The minima lie between 11.3 µA (code 30) and 161 µA (code 0), the maxima between 28.5 µA (code 30) and 456 µA (code 0); the slowest frequency measured is code 30's minimum, 0.0845 GHz, above the window's floor of 71.4 MHz. Here the two lowest codes do not meet: code 30's span ends at 0.1514 GHz and code 29's begins at 0.1677 GHz, a gap of 16.3 MHz, so the lowest frequency reached without a gap from the top is 0.1677 GHz, code 29's minimum, and code 30's span, 0.0845 to 0.1514 GHz, is an island below the gap. The 15 points outside the ratings are codes 29 and 30 above 322 µA, the tail junctions forward-biased by up to 0.68 mV; counting them leaves the gap.
+
+| Code | Oscillates from (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings |
+|---|---|---|---|---|---|---|---|
+| 0 | 57.01752 | 161.2699 | 1.0172 | 456.1401 | 1.3186 | 1.0172 to 1.3186 | 0 |
+| 1 | 50.79683 | 143.6751 | 0.9741 | 406.3747 | 1.2695 | 0.9741 to 1.2695 | 0 |
+| 2 | 50.79683 | 143.6751 | 0.9261 | 406.3747 | 1.2171 | 0.9261 to 1.2171 | 0 |
+| 3 | 45.25483 | 143.6751 | 0.8770 | 362.0387 | 1.1622 | 0.8770 to 1.1622 | 0 |
+| 4 | 45.25483 | 128 | 0.8417 | 322.5398 | 1.1189 | 0.8417 to 1.1189 | 0 |
+| 5 | 40.31747 | 128 | 0.7859 | 322.5398 | 1.0583 | 0.7859 to 1.0583 | 0 |
+| 6 | 40.31747 | 114.035 | 0.7292 | 287.3503 | 0.9948 | 0.7292 to 0.9948 | 0 |
+| 7 | 35.91879 | 114.035 | 0.6696 | 256 | 0.9279 | 0.6696 to 0.9279 | 0 |
+| 8 | 45.25483 | 143.6751 | 0.8780 | 362.0387 | 1.1474 | 0.8780 to 1.1474 | 0 |
+| 9 | 40.31747 | 128 | 0.8247 | 322.5398 | 1.0877 | 0.8247 to 1.0877 | 0 |
+| 10 | 40.31747 | 128 | 0.7706 | 287.3503 | 1.0245 | 0.7706 to 1.0245 | 0 |
+| 11 | 35.91879 | 114.035 | 0.7110 | 256 | 0.9572 | 0.7110 to 0.9572 | 0 |
+| 12 | 35.91879 | 101.5937 | 0.6707 | 256 | 0.9073 | 0.6707 to 0.9073 | 0 |
+| 13 | 32 | 101.5937 | 0.6070 | 228.0701 | 0.8364 | 0.6070 to 0.8364 | 0 |
+| 14 | 28.50876 | 90.50967 | 0.5408 | 203.1873 | 0.7625 | 0.5408 to 0.7625 | 0 |
+| 15 | 22.62742 | 71.83757 | 0.4721 | 181.0193 | 0.6854 | 0.4721 to 0.6854 | 0 |
+| 16 | 35.91879 | 114.035 | 0.7133 | 256 | 0.9388 | 0.7133 to 0.9388 | 0 |
+| 17 | 32 | 101.5937 | 0.6518 | 228.0701 | 0.8679 | 0.6518 to 0.8679 | 0 |
+| 18 | 28.50876 | 90.50967 | 0.5876 | 203.1873 | 0.7941 | 0.5876 to 0.7941 | 0 |
+| 19 | 25.39842 | 80.63495 | 0.5201 | 181.0193 | 0.7183 | 0.5201 to 0.7183 | 0 |
+| 20 | 22.62742 | 71.83757 | 0.4722 | 181.0193 | 0.6592 | 0.4722 to 0.6592 | 0 |
+| 21 | 20.15874 | 64 | 0.4003 | 143.6751 | 0.5786 | 0.4003 to 0.5786 | 0 |
+| 22 | 16 | 50.79683 | 0.3254 | 128 | 0.4911 | 0.3254 to 0.4911 | 0 |
+| 23 | 11.31371 | 35.91879 | 0.2499 | 90.50967 | 0.4004 | 0.2499 to 0.4004 | 0 |
+| 24 | 25.39842 | 80.63495 | 0.5227 | 181.0193 | 0.6947 | 0.5227 to 0.6947 | 0 |
+| 25 | 20.15874 | 71.83757 | 0.4532 | 161.2699 | 0.6133 | 0.4532 to 0.6133 | 0 |
+| 26 | 17.95939 | 57.01752 | 0.3781 | 128 | 0.5292 | 0.3781 to 0.5292 | 0 |
+| 27 | 14.25438 | 45.25483 | 0.3018 | 101.5937 | 0.4395 | 0.3018 to 0.4395 | 0 |
+| 28 | 11.31371 | 35.91879 | 0.2472 | 90.50967 | 0.3691 | 0.2472 to 0.3691 | 0 |
+| 29 | 8 | 22.62742 | 0.1677 | 57.01752 | 0.2677 | 0.1677 to 0.2677 | 1 |
+| 30 | 8 | 11.31371 | 0.0845 | 28.50876 | 0.1513 | 0.0845 to 0.1514 | 14 |
+| 31 | none | -- | -- | -- | -- | -- | 0 |
+
+### ff transistors, low resistors, −40 °C, 3.63 V
+
+Record [`20261207-010915-d87033f`](records/20261207-010915-d87033f.md), 1472 points, 2502 s on the fleet.
+
+- Top frequency on a lock range: **3.6599 GHz**, at load code 0.
+- Lowest frequency reached without a gap from the top: **0.8809 GHz**, at load code 28.
+- Gaps: 2.
+  - From 0.3880 GHz (code 30) up to 0.6553 GHz (code 29): 267.3815 MHz that no code reaches on a lock range.
+  - From 0.7126 GHz (code 29) up to 0.8809 GHz (code 28): 168.2620 MHz that no code reaches on a lock range.
+- Contains 2.578125 GHz: yes; reaches down to 1.25 GHz: yes.
+
+Every code from 0 to 30 has a lock range; 1024 points sustain the oscillation. The top is 3.6599 GHz at code 0 and 912 µA (the top-frequency bench: 3.6596 GHz at 1024 µA), and the nominal frequency is inside the interval. The minima lie between 128 µA (codes 0 to 4, 8 and 9) and 161 µA (codes 7, 11 to 13, 17 and 18); the maxima between 362 µA (code 27) and 912 µA (codes 0 to 4 and 8). Here the ratings bite. At 235 oscillating points of codes 14 to 30, from about 100 µA up, the take-off pair's drains -- the `clk` outputs -- reach 3.638 V, 8 mV above the 3.63 V supply, which is also the rating, and their |Vds| reaches 3.633 V; the tail junctions are forward-biased by up to 0.4 mV. Those points are left out, and with them most of these codes' rising ranges: inside the ratings the spans break between codes 30 and 29 (0.3880 to 0.6553 GHz) and between codes 29 and 28 (0.7126 to 0.8809 GHz), and the lowest frequency reached without a gap from the top is 0.8809 GHz. Counting the 235 points, the spans meet all the way down to 0.2635 GHz with no gap.
+
+| Code | Oscillates from (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings |
+|---|---|---|---|---|---|---|---|
+| 0 | 57.01752 | 128 | 2.1607 | 912.2803 | 3.6599 | 2.1607 to 3.6599 | 0 |
+| 1 | 57.01752 | 128 | 2.1134 | 912.2803 | 3.5932 | 2.1134 to 3.5932 | 0 |
+| 2 | 57.01752 | 128 | 2.0612 | 912.2803 | 3.5164 | 2.0612 to 3.5164 | 0 |
+| 3 | 50.79683 | 128 | 2.0032 | 912.2803 | 3.4287 | 2.0032 to 3.4287 | 0 |
+| 4 | 50.79683 | 128 | 1.9593 | 912.2803 | 3.3572 | 1.9593 to 3.3572 | 0 |
+| 5 | 50.79683 | 143.6751 | 1.8880 | 812.7493 | 3.2551 | 1.8880 to 3.2551 | 0 |
+| 6 | 45.25483 | 143.6751 | 1.8068 | 812.7493 | 3.1397 | 1.8068 to 3.1397 | 0 |
+| 7 | 45.25483 | 161.2699 | 1.7123 | 812.7493 | 3.0073 | 1.7123 to 3.0073 | 0 |
+| 8 | 50.79683 | 128 | 1.9949 | 912.2803 | 3.4006 | 1.9949 to 3.4006 | 0 |
+| 9 | 50.79683 | 128 | 1.9290 | 812.7493 | 3.2995 | 1.9290 to 3.2995 | 0 |
+| 10 | 50.79683 | 143.6751 | 1.8535 | 812.7493 | 3.1903 | 1.8535 to 3.1903 | 0 |
+| 11 | 45.25483 | 161.2699 | 1.7672 | 812.7493 | 3.0625 | 1.7672 to 3.0625 | 0 |
+| 12 | 45.25483 | 161.2699 | 1.6993 | 724.0773 | 2.9618 | 1.6993 to 2.9618 | 0 |
+| 13 | 40.31747 | 161.2699 | 1.5889 | 724.0773 | 2.8087 | 1.5889 to 2.8087 | 0 |
+| 14 | 40.31747 | -- | -- | 645.0796 | 2.6386 | 1.4717 to 2.6386 | 3 |
+| 15 | 35.91879 | -- | -- | 574.7006 | 2.4415 | 1.3641 to 2.4415 | 8 |
+| 16 | 45.25483 | 143.6751 | 1.7582 | 724.0773 | 3.0180 | 1.7582 to 3.0180 | 0 |
+| 17 | 40.31747 | 161.2699 | 1.6563 | 724.0773 | 2.8723 | 1.6563 to 2.8723 | 0 |
+| 18 | 40.31747 | 161.2699 | 1.5402 | 645.0796 | 2.7032 | 1.5402 to 2.7032 | 0 |
+| 19 | 35.91879 | -- | -- | 574.7006 | 2.5063 | 1.4350 to 2.5063 | 6 |
+| 20 | 35.91879 | -- | -- | 574.7006 | 2.3353 | 1.3610 to 2.3353 | 9 |
+| 21 | 28.50876 | -- | -- | 456.1401 | 2.0903 | 1.2276 to 2.0903 | 12 |
+| 22 | 25.39842 | -- | -- | 406.3747 | 1.8159 | 1.0887 to 1.8159 | 15 |
+| 23 | 20.15874 | -- | -- | -- | -- | 0.9130 to 1.4774 | 21 |
+| 24 | 35.91879 | -- | -- | 574.7006 | 2.4134 | 1.4231 to 2.4134 | 6 |
+| 25 | 32 | -- | -- | 512 | 2.1662 | 1.3119 to 2.1662 | 10 |
+| 26 | 28.50876 | -- | -- | 406.3747 | 1.8966 | 1.1873 to 1.8966 | 14 |
+| 27 | 22.62742 | -- | -- | 362.0387 | 1.5922 | 1.0134 to 1.5922 | 17 |
+| 28 | 17.95939 | -- | -- | 20.15874 | 0.9670 | 0.8809 to 0.9670 | 33 |
+| 29 | 12.69921 | -- | -- | -- | -- | 0.6553 to 0.7126 | 37 |
+| 30 | 8 | -- | -- | -- | -- | 0.3761 to 0.3880 | 44 |
+| 31 | none | -- | -- | -- | -- | -- | 0 |
+
+### ss transistors, high resistors, −40 °C, 2.97 V
+
+Record [`20261207-012202-4ace1cb`](records/20261207-012202-4ace1cb.md), 1472 points, 3672 s on the fleet.
+
+- Top frequency on a lock range: **1.6458 GHz**, at load code 0.
+- Lowest frequency reached without a gap from the top: **0.2268 GHz**, at load code 29.
+- Gaps: 1.
+  - From 0.1984 GHz (code 30) up to 0.2268 GHz (code 29): 28.3928 MHz that no code reaches on a lock range.
+- Contains 2.578125 GHz: no; reaches down to 1.25 GHz: yes.
+
+Every code from 0 to 30 has a lock range; 1158 points sustain the oscillation, the most of the six corners. The top is 1.6458 GHz at code 0 and 512 µA (the top-frequency bench: 1.6458 GHz at 512 µA). Cold, the slow process oscillates from lower currents than hot: 36 µA for code 0 and 32 µA for codes 1 to 4, 8 and 9. The minima lie between 17.96 µA (code 30) and 161 µA (codes 0 to 2), the maxima between 45.25 µA (code 30) and 512 µA (code 0). Codes 30 and 29 leave a gap of 28.4 MHz, from 0.1984 to 0.2268 GHz, so the lowest frequency reached without a gap from the top is 0.2268 GHz, code 29's minimum. The 38 points outside the ratings are codes 22 to 30 at their highest currents, the tail and take-off-tail junctions forward-biased by up to 2.1 mV; counting them leaves the gap.
+
+| Code | Oscillates from (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings |
+|---|---|---|---|---|---|---|---|
+| 0 | 35.91879 | 161.2699 | 1.0935 | 512 | 1.6458 | 1.0935 to 1.6458 | 0 |
+| 1 | 32 | 161.2699 | 1.0531 | 456.1401 | 1.5938 | 1.0531 to 1.5938 | 0 |
+| 2 | 32 | 161.2699 | 1.0102 | 456.1401 | 1.5390 | 1.0102 to 1.5390 | 0 |
+| 3 | 32 | 143.6751 | 0.9638 | 456.1401 | 1.4773 | 0.9638 to 1.4773 | 0 |
+| 4 | 32 | 143.6751 | 0.9287 | 406.3747 | 1.4307 | 0.9287 to 1.4307 | 0 |
+| 5 | 28.50876 | 143.6751 | 0.8741 | 406.3747 | 1.3573 | 0.8741 to 1.3573 | 0 |
+| 6 | 28.50876 | 128 | 0.8148 | 362.0387 | 1.2777 | 0.8148 to 1.2777 | 0 |
+| 7 | 25.39842 | 128 | 0.7510 | 322.5398 | 1.1895 | 0.7510 to 1.1895 | 0 |
+| 8 | 32 | 143.6751 | 0.9802 | 456.1401 | 1.4851 | 0.9802 to 1.4851 | 0 |
+| 9 | 32 | 143.6751 | 0.9280 | 406.3747 | 1.4172 | 0.9280 to 1.4172 | 0 |
+| 10 | 28.50876 | 143.6751 | 0.8742 | 362.0387 | 1.3398 | 0.8742 to 1.3398 | 0 |
+| 11 | 28.50876 | 128 | 0.8134 | 362.0387 | 1.2555 | 0.8134 to 1.2555 | 0 |
+| 12 | 25.39842 | 128 | 0.7714 | 322.5398 | 1.1917 | 0.7714 to 1.1917 | 0 |
+| 13 | 25.39842 | 114.035 | 0.7020 | 287.3503 | 1.0946 | 0.7020 to 1.0946 | 0 |
+| 14 | 22.62742 | 101.5937 | 0.6283 | 256 | 0.9910 | 0.6283 to 0.9910 | 0 |
+| 15 | 20.15874 | 90.50967 | 0.5485 | 228.0701 | 0.8807 | 0.5485 to 0.8807 | 0 |
+| 16 | 28.50876 | 128 | 0.8348 | 362.0387 | 1.2591 | 0.8348 to 1.2591 | 0 |
+| 17 | 25.39842 | 128 | 0.7725 | 322.5398 | 1.1667 | 0.7725 to 1.1667 | 0 |
+| 18 | 22.62742 | 114.035 | 0.7018 | 287.3503 | 1.0669 | 0.7018 to 1.0669 | 0 |
+| 19 | 22.62742 | 101.5937 | 0.6269 | 256 | 0.9601 | 0.6269 to 0.9601 | 0 |
+| 20 | 20.15874 | 90.50967 | 0.5746 | 228.0701 | 0.8803 | 0.5746 to 0.8803 | 0 |
+| 21 | 17.95939 | 80.63495 | 0.4895 | 203.1873 | 0.7605 | 0.4895 to 0.7605 | 0 |
+| 22 | 14.25438 | 64 | 0.3996 | 161.2699 | 0.6373 | 0.3996 to 0.6373 | 1 |
+| 23 | 10.07937 | 50.79683 | 0.3036 | 128 | 0.5030 | 0.3036 to 0.5030 | 2 |
+| 24 | 22.62742 | 101.5937 | 0.6530 | 256 | 0.9607 | 0.6530 to 0.9607 | 0 |
+| 25 | 20.15874 | 90.50967 | 0.5732 | 228.0701 | 0.8453 | 0.5732 to 0.8453 | 0 |
+| 26 | 16 | 80.63495 | 0.4889 | 181.0193 | 0.7275 | 0.4889 to 0.7275 | 0 |
+| 27 | 14.25438 | 64 | 0.3955 | 143.6751 | 0.6000 | 0.3955 to 0.6108 | 1 |
+| 28 | 11.31371 | 50.79683 | 0.3306 | 12.69921 | 0.5238 | 0.3306 to 0.5238 | 2 |
+| 29 | 8 | 35.91879 | 0.2268 | 80.63495 | 0.3595 | 0.2268 to 0.3867 | 10 |
+| 30 | 8 | 17.95939 | 0.1172 | 45.25483 | 0.1984 | 0.1172 to 0.1984 | 22 |
+| 31 | none | -- | -- | -- | -- | -- | 0 |
+
+### ff transistors, low resistors, 125 °C, 3.63 V
+
+Record [`20261207-012201-4ace1cb`](records/20261207-012201-4ace1cb.md), 1472 points, 3655 s on the fleet.
+
+- Top frequency on a lock range: **3.0352 GHz**, at load code 0.
+- Lowest frequency reached without a gap from the top: **0.8806 GHz**, at load code 22.
+- Gaps: 4.
+  - From 0.2537 GHz (code 30) up to 0.4538 GHz (code 29): 200.0977 MHz that no code reaches on a lock range.
+  - From 0.4925 GHz (code 29) up to 0.6417 GHz (code 28): 149.2358 MHz that no code reaches on a lock range.
+  - From 0.7000 GHz (code 28) up to 0.7321 GHz (code 23): 32.1671 MHz that no code reaches on a lock range.
+  - From 0.8318 GHz (code 27) up to 0.8806 GHz (code 22): 48.7854 MHz that no code reaches on a lock range.
+- Contains 2.578125 GHz: yes; reaches down to 1.25 GHz: yes.
+
+Every code from 0 to 30 has a lock range; 920 points sustain the oscillation, the fewest of the six corners, because hot the fast process needs the most current to start: 114 µA for code 0. The top is 3.0352 GHz at code 0 and 2048 µA, the grid's last current, where the frequency has not stopped rising (the top-frequency bench: 3.0352 GHz at 2048 µA); the nominal frequency is inside the interval. The minima lie between 143.7 µA (codes 10, 11, 16 and 17) and 203.2 µA (codes 0 and 1), and codes 0 to 4 have no maximum inside the grid. This corner is the one where the ratings bite hardest: 297 oscillating points of codes 14 to 30, from 161 µA up, are outside them, the take-off outputs reaching 3.6369 V, 7 mV above the supply. Left out, they cut these codes to their falling stretches, and the spans break four times between codes 30 and 22: the lowest frequency reached without a gap from the top is 0.8806 GHz. Counted, the spans meet all the way down to 0.1946 GHz with no gap.
+
+| Code | Oscillates from (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings |
+|---|---|---|---|---|---|---|---|
+| 0 | 114.035 | 203.1873 | 2.1261 | -- | -- | 2.1261 to 3.0352 | 0 |
+| 1 | 101.5937 | 203.1873 | 2.0651 | -- | -- | 2.0651 to 2.9593 | 0 |
+| 2 | 101.5937 | 181.0193 | 1.9999 | -- | -- | 1.9999 to 2.8792 | 0 |
+| 3 | 101.5937 | 181.0193 | 1.9284 | -- | -- | 1.9284 to 2.7945 | 0 |
+| 4 | 90.50967 | 181.0193 | 1.8737 | -- | -- | 1.8737 to 2.7252 | 0 |
+| 5 | 90.50967 | 181.0193 | 1.7933 | 812.7493 | 2.6238 | 1.7933 to 2.6302 | 0 |
+| 6 | 80.63495 | 161.2699 | 1.7071 | 812.7493 | 2.5261 | 1.7071 to 2.5277 | 0 |
+| 7 | 80.63495 | 161.2699 | 1.6118 | 724.0773 | 2.4227 | 1.6118 to 2.4227 | 0 |
+| 8 | 90.50967 | 181.0193 | 1.8806 | 812.7493 | 2.7145 | 1.8806 to 2.7210 | 0 |
+| 9 | 90.50967 | 181.0193 | 1.8017 | 812.7493 | 2.6222 | 1.8017 to 2.6238 | 0 |
+| 10 | 80.63495 | 161.2699 | 1.7163 | 724.0773 | 2.5234 | 1.7163 to 2.5234 | 0 |
+| 11 | 71.83757 | 161.2699 | 1.6228 | 724.0773 | 2.4168 | 1.6228 to 2.4168 | 0 |
+| 12 | 71.83757 | 161.2699 | 1.5519 | 645.0796 | 2.3282 | 1.5519 to 2.3282 | 0 |
+| 13 | 64 | 143.6751 | 1.4452 | 574.7006 | 2.2036 | 1.4452 to 2.2036 | 0 |
+| 14 | 57.01752 | -- | -- | 574.7006 | 2.0685 | 1.3291 to 2.0685 | 4 |
+| 15 | 50.79683 | -- | -- | 512 | 1.9222 | 1.2189 to 1.9222 | 8 |
+| 16 | 71.83757 | 161.2699 | 1.5676 | 645.0796 | 2.3218 | 1.5676 to 2.3218 | 0 |
+| 17 | 64 | 143.6751 | 1.4625 | 574.7006 | 2.1946 | 1.4625 to 2.1946 | 0 |
+| 18 | 57.01752 | -- | -- | 512 | 2.0548 | 1.3488 to 2.0548 | 4 |
+| 19 | 50.79683 | -- | -- | 456.1401 | 1.9030 | 1.2399 to 1.9030 | 8 |
+| 20 | 45.25483 | -- | -- | 456.1401 | 1.7737 | 1.1511 to 1.7737 | 10 |
+| 21 | 40.31747 | -- | -- | -- | -- | 1.0241 to 1.6001 | 13 |
+| 22 | 32 | -- | -- | -- | -- | 0.8806 to 1.3609 | 24 |
+| 23 | 25.39842 | -- | -- | -- | -- | 0.7321 to 0.7977 | 31 |
+| 24 | 45.25483 | -- | -- | 406.3747 | 1.7533 | 1.1769 to 1.7533 | 10 |
+| 25 | 40.31747 | -- | -- | -- | -- | 1.0523 to 1.5675 | 14 |
+| 26 | 32 | -- | -- | -- | -- | 0.9112 to 1.3184 | 26 |
+| 27 | 25.39842 | -- | -- | -- | -- | 0.7652 to 0.8318 | 31 |
+| 28 | 20.15874 | -- | -- | -- | -- | 0.6417 to 0.7000 | 33 |
+| 29 | 12.69921 | -- | -- | 14.25438 | 0.4925 | 0.4538 to 0.4925 | 37 |
+| 30 | 8 | -- | -- | -- | -- | 0.2451 to 0.2537 | 44 |
+| 31 | none | -- | -- | -- | -- | -- | 0 |
+
+### tt transistors, typical resistors, 125 °C, 2.97 V
+
+Record [`20261207-012200-4ace1cb`](records/20261207-012200-4ace1cb.md), 1472 points, 3078 s on the fleet.
+
+- Top frequency on a lock range: **1.8097 GHz**, at load code 0.
+- Lowest frequency reached without a gap from the top: **0.2232 GHz**, at load code 29.
+- Gaps: 1.
+  - From 0.2182 GHz (code 30) up to 0.2232 GHz (code 29): 4.9724 MHz that no code reaches on a lock range.
+- Contains 2.578125 GHz: no; reaches down to 1.25 GHz: yes.
+
+Every code from 0 to 30 has a lock range; 1041 points sustain the oscillation. The top is 1.8097 GHz at code 0, whose maximum lies at 1625 µA (the top-frequency bench: 1.8097 GHz at 1625 µA). The minima lie between 12.7 µA (code 30) and 161 µA (codes 0 to 3), the maxima between 35.9 µA (code 30) and 1625 µA (code 0). As at the two slow corners, codes 30 and 29 do not meet: code 30's span ends at 0.2182 GHz and code 29's begins at 0.2232 GHz, a gap of 5.0 MHz, so the lowest frequency reached without a gap from the top is 0.2232 GHz, code 29's minimum. The 3 points outside the ratings are code 30's from 1290 µA up, the tail junction forward-biased by up to 0.19 mV; counting them leaves the gap.
+
+| Code | Oscillates from (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings |
+|---|---|---|---|---|---|---|---|
+| 0 | 71.83757 | 161.2699 | 1.3554 | 1625.499 | 1.8097 | 1.3554 to 1.8097 | 0 |
+| 1 | 64 | 161.2699 | 1.3030 | 1290.159 | 1.7478 | 1.3030 to 1.7478 | 0 |
+| 2 | 64 | 161.2699 | 1.2476 | 912.2803 | 1.6823 | 1.2476 to 1.6824 | 0 |
+| 3 | 57.01752 | 161.2699 | 1.1898 | 512 | 1.6163 | 1.1898 to 1.6163 | 0 |
+| 4 | 57.01752 | 143.6751 | 1.1465 | 456.1401 | 1.5659 | 1.1465 to 1.5659 | 0 |
+| 5 | 57.01752 | 143.6751 | 1.0802 | 406.3747 | 1.4926 | 1.0802 to 1.4926 | 0 |
+| 6 | 50.79683 | 128 | 1.0119 | 406.3747 | 1.4142 | 1.0119 to 1.4142 | 0 |
+| 7 | 45.25483 | 128 | 0.9364 | 362.0387 | 1.3320 | 0.9364 to 1.3320 | 0 |
+| 8 | 57.01752 | 143.6751 | 1.1736 | 456.1401 | 1.5844 | 1.1736 to 1.5844 | 0 |
+| 9 | 57.01752 | 143.6751 | 1.1093 | 406.3747 | 1.5109 | 1.1093 to 1.5109 | 0 |
+| 10 | 50.79683 | 143.6751 | 1.0435 | 406.3747 | 1.4321 | 1.0435 to 1.4321 | 0 |
+| 11 | 45.25483 | 128 | 0.9698 | 362.0387 | 1.3498 | 0.9698 to 1.3498 | 0 |
+| 12 | 45.25483 | 128 | 0.9198 | 322.5398 | 1.2857 | 0.9198 to 1.2857 | 0 |
+| 13 | 40.31747 | 114.035 | 0.8390 | 287.3503 | 1.1938 | 0.8390 to 1.1938 | 0 |
+| 14 | 35.91879 | 101.5937 | 0.7551 | 256 | 1.0973 | 0.7551 to 1.0973 | 0 |
+| 15 | 32 | 90.50967 | 0.6671 | 228.0701 | 0.9972 | 0.6671 to 0.9972 | 0 |
+| 16 | 45.25483 | 128 | 0.9547 | 322.5398 | 1.3044 | 0.9547 to 1.3044 | 0 |
+| 17 | 40.31747 | 114.035 | 0.8769 | 287.3503 | 1.2117 | 0.8769 to 1.2117 | 0 |
+| 18 | 35.91879 | 101.5937 | 0.7956 | 287.3503 | 1.1155 | 0.7956 to 1.1155 | 0 |
+| 19 | 32 | 90.50967 | 0.7094 | 256 | 1.0150 | 0.7094 to 1.0150 | 0 |
+| 20 | 28.50876 | 80.63495 | 0.6491 | 228.0701 | 0.9387 | 0.6491 to 0.9387 | 0 |
+| 21 | 25.39842 | 71.83757 | 0.5538 | 181.0193 | 0.8293 | 0.5538 to 0.8293 | 0 |
+| 22 | 20.15874 | 57.01752 | 0.4570 | 161.2699 | 0.7154 | 0.4570 to 0.7154 | 0 |
+| 23 | 14.25438 | 45.25483 | 0.3553 | 128 | 0.5931 | 0.3553 to 0.5931 | 0 |
+| 24 | 32 | 90.50967 | 0.6920 | 228.0701 | 0.9581 | 0.6920 to 0.9581 | 0 |
+| 25 | 25.39842 | 71.83757 | 0.6016 | 203.1873 | 0.8485 | 0.6015 to 0.8485 | 0 |
+| 26 | 20.15874 | 64 | 0.5024 | 161.2699 | 0.7355 | 0.5024 to 0.7355 | 0 |
+| 27 | 16 | 50.79683 | 0.4015 | 128 | 0.6142 | 0.4015 to 0.6142 | 0 |
+| 28 | 12.69921 | 40.31747 | 0.3297 | 114.035 | 0.5183 | 0.3297 to 0.5183 | 0 |
+| 29 | 8.979696 | 25.39842 | 0.2232 | 71.83757 | 0.3794 | 0.2232 to 0.3794 | 0 |
+| 30 | 8 | 12.69921 | 0.1127 | 35.91879 | 0.2182 | 0.1127 to 0.2182 | 3 |
+| 31 | none | -- | -- | -- | -- | -- | 0 |
+
+## What the codes do
+
+- **The codes are not in frequency order.** Codes 8, 16 and 24 are faster than codes 7, 15 and 23 at every corner recorded: at the typical corner code 7's span tops out at 1.7798 GHz and code 8's at 2.0940 GHz, code 15's at 1.3575 and code 16's at 1.7895, code 23's at 0.8085 and code 24's at 1.3555. A code turns the fingers of its set bits off, and turning off the eight fingers of bit 3 or the sixteen of bit 4 costs less resistance than turning off the lighter fingers of the bits below it, because in ngspice the multi-finger PMOS devices conduct about half of what the same fingers conduct as single-finger devices ([`upstream-typical-point`](../upstream-typical-point/README.md)). The spans still meet across those three pairs at every corner where all their points are inside the ratings, but a loop cannot walk the code in one direction to move the frequency in one direction across them.
+- **Every code has a minimum and a maximum in tail current.** From its onset a code's frequency falls to a minimum, rises to a maximum, and falls slowly above it. The minimum lies between 11.3 µA (code 30, at the slowest corner) and 203 µA (codes 0 and 1, at the fast process hot); the maximum between 28.5 µA (code 30, at the slowest corner) and 1625 µA (code 0, at the typical process hot), and at the fast process hot codes 0 to 4 have no maximum inside the grid: their frequency is still rising at 2048 µA. The lock range a loop would use is the rising stretch between the two; the falling stretch below the minimum lies under the code's maximum in frequency at every corner recorded, so it adds nothing to the span.
+- **The onset moves with the corner more than the minimum does.** The lowest current at which code 0 oscillates is 36 µA at the slow process cold, 57 µA at the typical, the slowest and the fastest corners, and 114 µA at the fast process hot; its minimum moves only between 128 µA and 203 µA over the same corners. Code 30 oscillates at 8 µA, the grid's lowest current, at every corner; codes 28 and 29, and at the slowest corner code 23, oscillate below 14.25 µA, and no other code does. The oscillation starts with a differential amplitude of between 1 and 138 mV and grows with the current.
+- **Codes 30 and 29 part at five of the six corners.** Their spans overlap at the typical corner and miss each other by 5.0 MHz (typical process hot), 16.3 MHz (slowest corner) and 28.4 MHz (slow process cold). At the two fast corners their rising ranges are among the points outside the ratings (next bullet), and what is left of them misses by 200 MHz and more. Everywhere else the codes' spans form one unbroken interval from the top: at the slow and typical-process corners down to code 29's minimum, and at the fast corners down to 0.8809 and 0.8806 GHz inside the ratings, or to 0.2635 and 0.1946 GHz with every oscillating point counted.
+- **The take-off outputs exceed the supply on the fast process.** At both fast corners the drains of the take-off pair, the `clk` outputs, reach 3.637 to 3.638 V on the codes whose loop swing is largest, 7 to 8 mV above the 3.63 V supply, which is also the rating (DR-008); at the four other corners no take-off output exceeds 3.63 V. At the typical, the slow and the typical-process corners the tail node's junction is forward-biased by 0.07 to 2.1 mV at the highest currents of codes 22 to 30, and at the fastest corner by up to 0.4 mV.
+- **Code 31 never oscillates.** With every finger off the loop loads have no path to the supply; its differential output stays within a nanovolt of itself at all 46 currents of every corner.
+
+## The typical corner repeats `upstream-typical-point`
+
+Load codes 0 and 1 at tt, typical resistors, 25 °C and 3.3 V: this bench against record [`20261205-120106-a62e0e9`](../upstream-typical-point/records/20261205-120106-a62e0e9.md) of issue #5, which measures 50 periods in 20 ns to 60 ns at a 4.166666666 ps step; this bench measures 5 periods in 20 ns to 90 ns at a 3.125 ps step.
+
+| Load code | Tail current set | `upstream-typical-point` (GHz) | This bench (GHz) | Change |
+|---|---|---|---|---|
+| 0 | 64u | 1.6552 | 1.6553 | +66 ppm |
+| 0 | 80.63495u | 1.6139 | 1.6140 | +60 ppm |
+| 0 | 101.5937u | 1.5841 | 1.5842 | +50 ppm |
+| 0 | 128u | 1.5662 | 1.5663 | +46 ppm |
+| 0 | 161.2699u | 1.5582 | 1.5582 | +39 ppm |
+| 0 | 203.1873u | 1.5648 | 1.5649 | +37 ppm |
+| 0 | 256u | 1.6278 | 1.6279 | +60 ppm |
+| 0 | 322.5398u | 1.7717 | 1.7719 | +89 ppm |
+| 0 | 406.3747u | 1.9631 | 1.9634 | +121 ppm |
+| 0 | 512u | 2.1806 | 2.1810 | +150 ppm |
+| 0 | 645.0796u | 2.3132 | 2.3136 | +150 ppm |
+| 0 | 812.7493u | 2.3128 | 2.3132 | +139 ppm |
+| 0 | 1024u | 2.3109 | 2.3112 | +129 ppm |
+| 1 | 64u | 1.6066 | 1.6067 | +62 ppm |
+| 1 | 80.63495u | 1.5664 | 1.5665 | +56 ppm |
+| 1 | 101.5937u | 1.5375 | 1.5375 | +50 ppm |
+| 1 | 128u | 1.5193 | 1.5194 | +42 ppm |
+| 1 | 161.2699u | 1.5100 | 1.5100 | +34 ppm |
+| 1 | 203.1873u | 1.5173 | 1.5174 | +35 ppm |
+| 1 | 256u | 1.5891 | 1.5892 | +58 ppm |
+| 1 | 322.5398u | 1.7383 | 1.7385 | +88 ppm |
+| 1 | 406.3747u | 1.9305 | 1.9308 | +115 ppm |
+| 1 | 512u | 2.1461 | 2.1464 | +145 ppm |
+| 1 | 645.0796u | 2.2520 | 2.2523 | +140 ppm |
+| 1 | 812.7493u | 2.2493 | 2.2495 | +128 ppm |
+| 1 | 1024u | 2.2473 | 2.2476 | +117 ppm |
+
+This bench reads 34 to 150 ppm higher at the 26 shared points. For code 0's six of them the top-frequency bench, with 10 periods at this same step, read 66 to 151 ppm higher ([`max-frequency-pfet-fingers`](../max-frequency-pfet-fingers/README.md)): five averaged periods read the same frequency as fifty, and the difference is the time step's, which raises a frequency when it is halved.
+
+## The grid and the window, and the scouting that chose them
+
+The grid and the window were chosen from a scouting run at the typical corner on 2026-12-07 that recorded nothing (`--no-write`: the fleet admitted one of its four jobs, 176 of 704 points, at three points per octave) and from single-point local probes below 16 µA. It showed that codes 23 to 30 oscillate at 16 µA, that code 30 still oscillates at 6.35 µA with an amplitude of 33 mV, that its frequency falls to 0.163 GHz at 16 µA, and that the envelope is settled by 10 ns for the slowest and the fastest points. From that the grid runs from 8 µA, where only code 30 still oscillates at the typical corner, in six steps per octave to 1024 µA, then in the upstream's three to 2048 µA; and the window counts five periods in 70 ns, a floor of 71.4 MHz, which the slowest frequency in the records, 0.0845 GHz, clears by 13 MHz. No point of the records holds an amplitude without a frequency, so nothing fell below the floor. The records confirm the scouting where they overlap it.
+
+## What is in the bench
+
+- **The circuit** is [`max-frequency-pfet-fingers`](../max-frequency-pfet-fingers/README.md)'s, card for card: the two diode-connected bias mirrors fed by current sources, the 5 µA start-up kick at 1 ns across stage 2's outputs, the four 1 GΩ resistors and the ring. The bias parameter is `tail_current`; a test pins each card to that bench.
+- **Every load code, 0 to 31**, applied as the five bits the export computes (`load_code_bits()` in `design/export_netlist.py`): a bit of 0 holds its PMOS fingers on, 1 holds them off.
+- **The sweep** is 46 tail currents: six points per octave from 8 µA to 1024 µA -- twice the resolution of the upstream's `.STEP OCT vco_tail_current 4u 1024u 3`, whose every point from 8 µA up is one of the six -- and then that step's own three points per octave on to 2048 µA.
+- **The measurement**: 5 averaged rising zero-crossing periods of `v(clk_0) − v(clk_2)` from the first crossing after 20 ns; amplitude is half the peak-to-peak over the same 20 ns to 90 ns window; each stage's delivered loop-tail current is averaged over it. A point is sustained with at least 6 crossings in the window and an amplitude of at least 1 mV; otherwise it is recorded without a frequency.
+- **The time step** is 3.125 ps, 80 steps per cycle at 4 GHz. The fastest point recorded is 3.6599 GHz at ff transistors, low resistors, −40 °C, 3.63 V, which gives 87 steps per cycle.
+- **One record per corner**, by `harness.cli point`: 1472 points, run as two fleet jobs.
+- **The stress block** is `upstream-typical-point`'s: 46 devices, each against its PDK rating over the whole transient, start-up and kick included (DR-008).
