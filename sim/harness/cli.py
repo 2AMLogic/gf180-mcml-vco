@@ -52,6 +52,20 @@ subcommand,
               point, from their committed raw logs; a time-step check is
               two records of one bench, the second run with --tmax-scale
 
+BLOCK ADDITION (gf180-mcml-vco, issue #7): a fifth subcommand,
+
+    point     run ONE named process corner of a testbench at ONE temperature
+              and ONE supply of its manifest -- one PVT point -- and append an
+              evidence record, e.g. ``harness.cli point max-frequency-pfet-fingers
+              ss_res_max 125 2.97``. It is ``corner`` with the temperature and
+              the supply fixed too, and the record's justification written for
+              it. ``run``, ``corner`` and ``point`` take three flags for the
+              batch backend: ``--units-per-job N`` cuts a grid too large for
+              the fleet's whole-job ceiling into jobs of at most N points,
+              ``--max-in-flight J`` bounds how many of them sit on the fleet at
+              once, and ``--capacity-retries R`` re-submits a job the fleet
+              refused for capacity (``runner.run_grid_batch``).
+
 BLOCK ADDITION (gf180-mcml-vco, issue #10): ``load`` also accepts the
 ``startup`` key (``startup.py``: the time to reach 90 % of the settled
 amplitude and the direct component of every oscillator output, on an
@@ -172,12 +186,57 @@ def load(experiment: str, tmax_scale: float | None = None) -> Testbench:
     )
 
 
-def _grid(tb: Testbench, corners: list[Corner]) -> list[PvtPoint]:
+def _grid(
+    tb: Testbench, corners: list[Corner], pvt: list[PvtPoint] | None = None
+) -> list[PvtPoint]:
     """Every ngspice invocation of a run: the PVT grid of the manifest's
-    temperatures and supplies, crossed with the bench's swept
-    design-parameter axes when it declares any (``corners.expand_sweep``)."""
-    pvt = build_grid(corners, tb.temperatures_c, supply_points(tb.nominal_supply_v, tb.supply_tolerance))
+    temperatures and supplies -- or the ``pvt`` points a ``point`` run
+    selected from it -- crossed with the bench's swept design-parameter axes
+    when it declares any (``corners.expand_sweep``)."""
+    if pvt is None:
+        pvt = build_grid(corners, tb.temperatures_c, supply_points(tb.nominal_supply_v, tb.supply_tolerance))
     return expand_sweep(pvt, [axis.values for axis in tb.sweep])
+
+
+class PointSelectionError(ValueError):
+    """``point`` named a temperature or a supply the manifest's grid does not hold."""
+
+
+def _point_pvt(
+    tb: Testbench, corners: list[Corner], temperature, supply
+) -> list[PvtPoint]:
+    """The PVT points of a ``point`` run: those of the manifest's own grid
+    that sit at ``temperature`` and ``supply``, in the grid's order.
+
+    The values are matched, to a micro-unit, against the temperatures the
+    manifest declares and the supplies its nominal supply and tolerance give:
+    a ``point`` selects among the points a full ``run`` would take, so its
+    decks, artifact ids and record rows are those of the full matrix's, never
+    a condition the manifest does not state. Anything else is a
+    :class:`PointSelectionError` naming what the manifest does hold.
+    """
+    try:
+        wanted_t = round(float(temperature), 6)
+        wanted_v = round(float(supply), 6)
+    except (TypeError, ValueError):
+        wanted_t = wanted_v = math.nan
+    temps = {round(t, 6) for t in tb.temperatures_c}
+    supplies = {round(v, 6) for v in supply_points(tb.nominal_supply_v, tb.supply_tolerance)}
+    if wanted_t not in temps:
+        raise PointSelectionError(
+            f"temperature {temperature!s} C is not one of the manifest's ("
+            + ", ".join(f"{t:g} C" for t in sorted(temps)) + ")"
+        )
+    if wanted_v not in supplies:
+        raise PointSelectionError(
+            f"supply {supply!s} V is not one of the manifest's ("
+            + ", ".join(f"{v:g} V" for v in sorted(supplies)) + ")"
+        )
+    return [
+        point
+        for point in build_grid(corners, tb.temperatures_c, supply_points(tb.nominal_supply_v, tb.supply_tolerance))
+        if round(point.temp_c, 6) == wanted_t and round(point.vdd, 6) == wanted_v
+    ]
 
 
 def cmd_list(args: argparse.Namespace) -> int:
@@ -384,6 +443,16 @@ def cmd_run(args: argparse.Namespace) -> int:
     corners = _select_corners(args, tb)
     if corners is None:
         return 2
+    # A `point` run fixes the temperature and the supply too: refused here,
+    # before the PDK is resolved or anything is created, when they are not
+    # the manifest's own.
+    pvt = None
+    if getattr(args, "temperature", None) is not None:
+        try:
+            pvt = _point_pvt(tb, corners, args.temperature, args.supply)
+        except PointSelectionError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
 
     pdk = _resolve_pdk()
     if pdk is None:
@@ -400,7 +469,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         corners = sabotage(corners)
         args.no_write = True  # a sabotaged run must never enter the evidence tree
 
-    points = _grid(tb, corners)
+    points = _grid(tb, corners, pvt)
     try:  # before any record/bundle is reserved or worker launched
         check_unique_artifact_ids(points)
     except DuplicateArtifactError as exc:
@@ -478,6 +547,9 @@ def _simulate_and_record(
                 num_threads=args.num_threads,
                 capacity_wait_s=getattr(args, "wait_for_capacity", 600),
                 max_workers=max(args.jobs, 4),
+                units_per_job=getattr(args, "units_per_job", None),
+                max_in_flight=getattr(args, "max_in_flight", 4),
+                capacity_retries=getattr(args, "capacity_retries", 0),
             )
         except BatchRunError as exc:
             print(f"error: {exc}", file=sys.stderr)
@@ -601,6 +673,31 @@ def cmd_corner(args: argparse.Namespace) -> int:
         f"single named process corner {name!r}: one transistor x resistor corner at every "
         "temperature and supply of the manifest, run by 'harness.cli corner'; not a "
         "process-corner matrix"
+    )
+    return cmd_run(args)
+
+
+def cmd_point(args: argparse.Namespace) -> int:
+    """Run one named process corner at one temperature and one supply of its
+    manifest -- one PVT point -- and append the evidence record (``run``
+    underneath; ``corner`` with the environment fixed too)."""
+    name = args.corner.strip()
+    if name in CORNER_SETS and name not in CORNERS:
+        names = CORNER_SETS[name]
+        print(f"error: {name!r} is a corner set ({len(names)} corners: {', '.join(names)}); "
+              "the 'point' command runs one corner -- name one of them, or use "
+              f"'run --corners {name}'", file=sys.stderr)
+        return 2
+    if "," in name:
+        print(f"error: {name!r} is a list of corners; the 'point' command runs one corner "
+              f"-- name one, or use 'run --corners {name}'", file=sys.stderr)
+        return 2
+    args.corners = name
+    args.sabotage = False
+    args.subset_reason = (
+        f"single PVT point {name!r} at {args.temperature:g} C and {args.supply:g} V: one "
+        "transistor x resistor corner at one temperature and one supply of the manifest, run "
+        "by 'harness.cli point'; not a process-corner matrix"
     )
     return cmd_run(args)
 
@@ -750,6 +847,18 @@ def _add_run_flags(parser: argparse.ArgumentParser) -> None:
                              "(tran tmax) by this factor for the whole run, e.g. 0.5 for "
                              "the time-step check; the record states the step taken and the "
                              "one the manifest states")
+    parser.add_argument("--units-per-job", type=_int_at_least(1), default=None,
+                        help="--backend batch: cut the grid, in order, into fleet jobs of at "
+                             "most this many points each when it is larger, and submit them "
+                             "as one set (the fleet kills a job at its whole-job ceiling); "
+                             "default: the whole grid is one job")
+    parser.add_argument("--max-in-flight", type=_int_at_least(1), default=4,
+                        help="with --units-per-job: how many of the run's jobs sit on the "
+                             "fleet at once (default 4)")
+    parser.add_argument("--capacity-retries", type=_int_at_least(0), default=0,
+                        help="with --units-per-job: re-submit a job the fleet refused for "
+                             "capacity up to this many more times, with doubling backoff "
+                             "(default 0)")
 
 
 def _experiment_dir(name: str) -> Path:
@@ -821,6 +930,20 @@ def build_parser() -> argparse.ArgumentParser:
                                "manifest is run at it")
     _add_run_flags(p_corner)
     p_corner.set_defaults(func=cmd_corner, subset_reason="", sabotage=False)
+
+    p_point = sub.add_parser(
+        "point",
+        help="run one named process corner at one temperature and one supply of its manifest, "
+             "and record it")
+    p_point.add_argument("experiment", help="sim/<experiment-slug>/ (or its testbench/ dir)")
+    p_point.add_argument("corner",
+                         help="one registered process corner, e.g. tt, ff or ss_res_max "
+                              "(not a corner set)")
+    p_point.add_argument("temperature", type=float,
+                         help="one temperature of the manifest, in C, e.g. 25")
+    p_point.add_argument("supply", type=float, help="one supply of the manifest, in V, e.g. 3.3")
+    _add_run_flags(p_point)
+    p_point.set_defaults(func=cmd_point, subset_reason="", sabotage=False)
 
     p_selftest = sub.add_parser("selftest", help="negative-control corner-switching self-test")
     p_selftest.add_argument("experiment")
