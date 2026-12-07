@@ -34,11 +34,11 @@ sees of all this is in [`../README.md`](../README.md).
 | `startup.py` | **Block-specific.** Start-up time and latch detector generated from one `startup` manifest block (`{"t90_fraction": 0.9}`, issue #10), on an `oscillator` block that declares `sustained`: per output `<o>_t90`, the time after `t = 0` at which the output's magnitude first reaches the declared fraction of its settled amplitude (−1 s where the oscillation is not sustained; the crossing is looked for at a level the padding certainly crosses when it is not), and `<o>_dc`, the direct component over the window. Enforces `tstart == 0`. |
 | `stress.py` | **Block-specific.** Whole-transient per-device stress checks (issue #9, DR-008) generated from one `stress` manifest block, plus the authoritative GF180MCU PDK ratings and document sources (`PDK_RATINGS`) for `nfet_03v3`, `pfet_03v3` and `ppolyf_u_1k`. Enforces `tstart == 0` so start-up and the kick pulse are never skipped, derives `vecmax` terminal-pair voltage and `HRES.11` resistor-current checks, and drives the per-device stress tables rendered by `report.py`. |
 | `testbench.py` | The `tb.json` manifest schema: netlist-fragment discipline (forbidden directives and reserved PVT parameter names the harness owns), `checks` validation, `netlist_provenance` semantics. Two generic additions made for this block: the `dut` key (netlist files composed ahead of the fragment, frozen and snapshotted with it, held to the fragment's discipline) and the `derive` hook of `load()` (a block generates deck lines and measurements from one declaration; the core validates what it adds; what a hook generates for `measure`, `checks` or `evidence` it merges through `merge_generated()`, which keeps the manifest's own entries ahead of the generated ones and refuses a restated generated name in the hook's own exception class and wording). Issue #5 added the `sweep` key (design-parameter axes crossed with the PVT grid) and `swept_param_redefinitions()` (a swept name that the fragment or a DUT also assigns at its top level is refused at load). |
-| `runner.py` | `compose_deck()` — assembles one complete ngspice deck from a testbench fragment, the resolved PDK's models, and one PVT point's corner sections, with the `dut` netlists included ahead of the fragment (and portable `$PDK_ROOT` / staged-include mode for off-host `klt sim` `decks` runs). `run_point()`, `run_grid()` and `run_grid_batch()` execute decks locally or on the Spot batch fleet via `klt sim --backend batch` and parse measurements. |
+| `runner.py` | `compose_deck()` — assembles one complete ngspice deck from a testbench fragment, the resolved PDK's models, and one PVT point's corner sections, with the `dut` netlists included ahead of the fragment (and portable `$PDK_ROOT` / staged-include mode for off-host `klt sim` `decks` runs). `run_point()`, `run_grid()` and `run_grid_batch()` execute decks locally or on the Spot batch fleet via `klt sim --backend batch` and parse measurements. With `units_per_job`, `run_grid_batch()` cuts the grid into consecutive slices, one request each, and submits them as one `klt sim --batch-set` (issue #7); every slice's worker must be at the pinned PDK revision. |
 | `evidence.py` | `BaseExtensions` — an open, unstructured evidence-record extension slot (`extra` dict + `notes`) — and this block's `OscillatorExtensions` subclass, whose named, all-or-nothing fields state every oscillator record's measurement window, averaged cycles, maximum time step and differential outputs, plus device-stress metadata and an optional `stress_record` citation. |
 | `report.py` | Record-id minting (`<YYYYMMDD>-<HHMMSS>-<short-sha>`) and exclusive reservation of the record's `corners/<record-id>/` evidence bundle (raw per-point logs and composed decks, `INCOMPLETE` until the record is written), grid summaries, per-axis sensitivity, spec-check evaluation, and an append-only Markdown writer. `matrix_conformance` demands all fifteen MOS x resistor bundles; `render_markdown` is the `gf180-ldo` corner-reporting layout, plus `Device ratings and PDK sources` and `Per-device worst-case stress` sections for stress benches. A swept grid reconciles and renders by swept level too, and `compare_records()` matches two finished records of one experiment point by point from their committed logs. |
 | `strict_json.py` | The `object_pairs_hook` both file loaders (`tb.json`, `toolchain.json`) decode through, refusing an object that declares the same key twice — the stdlib decoder would otherwise silently keep only the last value. Fully generic already — no block-specific content. |
-| `cli.py` | `list` / `run` / `corner` / `selftest` subcommands wiring the above together, with the block loader (`oscillator` and `stress` keys and their `derive` hooks), `--backend {local,batch}` / `--wait-for-capacity`, and the pre-run check of corner sections against the library. Issue #5 added the `compare` subcommand and `--tmax-scale`; every grid a command runs is `_grid()`, the PVT grid crossed with the bench's `sweep`. Issue #10 added the `startup` key to the block loader (`startup.derive`, run after `oscillator.derive`). |
+| `cli.py` | `list` / `run` / `corner` / `point` / `selftest` subcommands wiring the above together, with the block loader (`oscillator`, `startup` and `stress` keys and their `derive` hooks), `--backend {local,batch}` / `--wait-for-capacity`, and the pre-run check of corner sections against the library. Issue #5 added the `compare` subcommand and `--tmax-scale`; every grid a command runs is `_grid()`, the PVT grid crossed with the bench's `sweep`. Issue #10 added the `startup` key to the block loader (`startup.derive`, run after `oscillator.derive`). Issue #7 added the `point` subcommand (one process corner at one temperature and one supply of the manifest) and, on `run`, `corner` and `point`, `--units-per-job` / `--max-in-flight` / `--capacity-retries` for a batch grid too large for one fleet job. |
 
 Every module's docstring opens with a `GENERIC CORE` paragraph (what it is
 safe to use unmodified) and, where one exists, an `EXTENSION POINT`
@@ -221,12 +221,23 @@ From `sim/`:
 python3 -m harness.cli list
 python3 -m harness.cli run <experiment-slug> --corners mos
 python3 -m harness.cli corner <experiment-slug> <corner>
+python3 -m harness.cli point <experiment-slug> <corner> <temperature> <supply>
 python3 -m harness.cli selftest <experiment-slug>
 ```
 
 `corner` runs one named process corner at every temperature and supply of
 the manifest and appends the evidence record, writing the record's
-justification for it; it is `run` with the corner fixed.
+justification for it; it is `run` with the corner fixed. `point` fixes the
+temperature and the supply too: it is the manifest's own PVT point (any
+other value is refused), with the bench's sweep, and its record says it is
+one point.
+
+A `--backend batch` grid is one fleet job unless it is given
+`--units-per-job N`; then it is cut into consecutive slices of at most N
+points, one request each, submitted as one `klt sim --batch-set` with at
+most `--max-in-flight` jobs on the fleet at once and up to
+`--capacity-retries` re-submissions of a job refused for capacity. A slice
+that returns no report fails the run, naming the slice and the cause.
 
 ### Which corners a run uses
 

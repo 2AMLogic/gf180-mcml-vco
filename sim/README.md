@@ -25,12 +25,15 @@ python3 -m harness.cli run upstream-typical-point --subset-reason "<why>"
 python3 -m harness.cli run upstream-typical-point --tmax-scale 0.5 --subset-reason "<why>"
 python3 -m harness.cli compare upstream-typical-point <record> <record>
 python3 -m harness.cli corner startup-no-kick tt --backend batch --wait-for-capacity 600
+python3 -m harness.cli point coarse-code-continuity tt 25 3.3 --backend batch --wait-for-capacity 600 \
+    --units-per-job 736 --max-in-flight 2 --capacity-retries 2
 ```
 
 | Command | What it does |
 |---|---|
 | `list` | Benches that have a `testbench/tb.json`. |
 | `corner <bench> <corner>` | Runs **one** named process corner at every temperature and supply of the bench, and appends an evidence record. The record states that it is one corner, not a matrix. |
+| `point <bench> <corner> <temperature> <supply>` | Runs **one** named process corner of the bench at **one** temperature and **one** supply of its manifest -- one PVT point, with the bench's sweep -- and appends an evidence record. A temperature or a supply the manifest does not hold is refused before anything runs. The record states that it is one point, not a matrix. |
 | `run <bench> [--corners ...]` | Runs the bench's corner set (or the corners named), crossed with the bench's swept design parameters when it declares any, and appends a record. A recorded run that is not the full matrix is refused unless `--subset-reason` says why. `--no-write` simulates without recording. |
 | `selftest <bench>` | The negative control: runs the corners normally and once with every corner forced to typical, and fails unless the process sensitivity collapses. |
 | `compare <bench> <record> <record>` | Matches two finished records of a bench point by point, from their committed raw logs, and prints each measurement's two values and the change between them. |
@@ -38,6 +41,18 @@ python3 -m harness.cli corner startup-no-kick tt --backend batch --wait-for-capa
 `--jobs` is how many points run at once and `--num-threads 1` pins each
 ngspice to one thread; on a shared host take both, the second because an
 OpenMP ngspice otherwise starts one thread per processor.
+
+`--backend batch` sends every deck to the Spot batch fleet as one `klt sim`
+deck-list job. The fleet runs a job two units at a time and kills it at its
+whole-job ceiling, one hour, so a grid too large for one job is run as a
+set: `--units-per-job N` cuts it, in grid order, into consecutive slices of
+at most N points, each its own job, and one `klt sim --batch-set` invocation
+submits them -- at most `--max-in-flight J` (default 4) on the fleet at
+once, each waiting up to `--wait-for-capacity` seconds for capacity and
+re-submitted up to `--capacity-retries R` times after a capacity refusal --
+and collects one report per slice. Every slice's worker must be at the
+pinned PDK revision, and a job that returns no report fails the run, naming
+the job and the cause. Without `--units-per-job` the grid is one job.
 
 Before anything is simulated, the harness checks the selected corners' model
 sections against the resolved library (a corner naming a section the PDK does
@@ -113,6 +128,7 @@ without `--subset-reason`, or written by `corner` with its own justification.
 | [`startup-no-kick`](startup-no-kick/README.md) | the same netlist, with the kick removed: a supply ramp and a 1 µA asymmetry, or each of the four latched initial conditions of the two stages | Start-up without the kick at every corner (issue #10): three load codes and three tail currents from five starts, one record per transistor × resistor corner; a point that does not reach sustained oscillation is recorded and fails the `clk_sustained` check. |
 | [`max-frequency-pfet-fingers`](max-frequency-pfet-fingers/README.md) | `design/netlist/vco_core_pfet_fingers.spice` at load code 0 + bias mirrors (46 devices) | Maximum oscillation frequency at every corner of the matrix (issue #6), schematic level: nine tail currents from 64 µA to 2048 µA swept upward at each of the 135 corners; the top of a corner is read off its points that sustain the oscillation inside the PDK ratings. |
 | [`max-frequency-supply-load`](max-frequency-supply-load/README.md) | `design/netlist/vco_core_supply_load.spice` + bias mirrors (26 devices) | The same measurement on the supply-load netlist variant (issue #6), with fifteen tail currents to 8192 µA and a 2.403846153 ps step because that netlist is faster; the two benches differ in the fingers alone. |
+| [`coarse-code-continuity`](coarse-code-continuity/README.md) | `design/netlist/vco_core_pfet_fingers.spice` + bias mirrors (46 devices) | Coarse-code overlap and tuning-slope sign at every corner (issue #7), schematic level: every load code from 0 to 31 over 46 tail currents at six points per octave from 8 µA to 1024 µA, one record per PVT corner; from each record `diagnostics/tuning_continuity.py` reads each code's lock ranges, where the slope changes sign, and the gaps between the codes. |
 
 `reference-oscillator` and `corner-probe` are harness self-tests, not design
 results. `upstream-typical-point` is the first frequency characterization of
