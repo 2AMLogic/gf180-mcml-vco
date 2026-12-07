@@ -148,6 +148,14 @@ The `coarse-code-continuity` bench (issue #7) sweeps every load code at six of t
 states which corners, and what the records say about each code's lock range and the gaps
 between the codes.
 
+Each of the six benches names its DUT's stress device table instead of carrying a
+copy (issue #27): `design/netlist/vco_core_pfet_fingers.devices.json` (46 devices)
+for the four benches on the fingered netlist and
+`design/netlist/vco_core_supply_load.devices.json` (26 devices) for the two on the
+supply-load one, as `"stress": {"devices": "<repository path>"}`. A test checks
+each table against its netlist's own device cards, terminals included, so a new
+bench gains the block with one line and a table cannot drift from the netlist.
+
 ## Device stress ratings and evidence (issue #9)
 
 Authoritative operating limits recorded in [`harness/stress.py`](harness/stress.py)

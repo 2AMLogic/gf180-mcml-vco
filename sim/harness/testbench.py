@@ -136,6 +136,19 @@ is refused in the hook's own exception class and wording. The manifest hash
 and the frozen copy stay those of the file as written; the derived lines
 live in the composed decks a record retains.
 
+A HOOK'S INPUT FILES. A declaration a hook derives from may name a committed
+file rather than restate it (this block's: the ``stress`` block's device
+table, one file per DUT netlist that every bench of that DUT names). The
+hook resolves it with :func:`resolve_repo_file` -- the ``dut`` key's rules:
+repository-relative, an existing file, inside the repository -- reads it
+once, and returns what it read as :class:`InputFile` objects from the hook.
+The loader keeps them on ``Testbench.inputs``: frozen beside the manifest,
+fragment and DUT files (:func:`freeze`) and named with their sha256 in the
+record's provenance, as the DUT files are, since the derived measurements
+depend on their bytes. They are never included in a deck or the netlist
+snapshot: the deck carries only the lines derived from them. The bytes the
+hook parsed are the bytes frozen and hashed, as for the manifest.
+
 Booleans, strings, null, NaN and +/-Infinity are rejected; JSON ``NaN`` /
 ``Infinity`` constants are refused when the manifest is parsed. So is an
 object that declares the same key twice -- at the top level, in a
@@ -147,12 +160,11 @@ last value (see :mod:`strict_json`).
 from __future__ import annotations
 
 import hashlib
-import json
 import math
 import os
 import re
 import stat
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -166,7 +178,7 @@ from .corners import (
     SweepValue,
 )
 from .pdk import REPO_ROOT
-from .strict_json import no_duplicate_keys
+from .strict_json import load_strict
 
 MANIFEST_NAME = "tb.json"
 
@@ -536,6 +548,16 @@ def valid_netlist_provenance(value: str) -> bool:
     )
 
 
+@dataclass(frozen=True)
+class InputFile:
+    """A committed file a ``derive`` hook read to derive a bench's entries,
+    with the exact bytes it parsed: what the loader freezes and hashes for
+    the record, never a later read of the live file."""
+
+    path: Path  # absolute
+    data: bytes
+
+
 @dataclass
 class Testbench:
     directory: Path
@@ -578,6 +600,15 @@ class Testbench:
     #: Frozen copies of the DUT files, in :attr:`dut` order; empty until
     #: :func:`freeze` runs. When set, composed decks include these.
     frozen_dut: tuple[Path, ...] = field(default=(), repr=False, compare=False)
+    #: Committed files the block's ``derive`` hook read to generate its
+    #: entries (:class:`InputFile`), in the order the hook returned them.
+    #: Never part of a composed deck, but frozen beside it and named with
+    #: their sha256 in the provenance like the DUT files, since the
+    #: generated measurements and checks depend on their bytes.
+    inputs: tuple[InputFile, ...] = field(default=(), repr=False, compare=False)
+    #: Frozen copies of :attr:`inputs`, in its order; empty until
+    #: :func:`freeze` runs.
+    frozen_inputs: tuple[Path, ...] = field(default=(), repr=False, compare=False)
 
     @property
     def experiment(self) -> str:
@@ -635,6 +666,10 @@ class Testbench:
         """sha256 of each captured DUT file, in :attr:`dut` order."""
         return tuple(hashlib.sha256(data).hexdigest() for data in self.captured_dut())
 
+    def input_sha256(self) -> tuple[str, ...]:
+        """sha256 of each hook input file, in :attr:`inputs` order."""
+        return tuple(hashlib.sha256(f.data).hexdigest() for f in self.inputs)
+
     def _frozen_ref(self, path: Path | None) -> str:
         """``path`` relative to the experiment directory (POSIX form), or
         ``""`` if there is no frozen copy or it lies outside that directory
@@ -659,9 +694,16 @@ class Testbench:
         dut_refs = [ref for ref in map(self._frozen_ref, self.frozen_dut) if ref]
         if dut_refs:
             frozen["frozen_dut"] = dut_refs
+        input_refs = [ref for ref in map(self._frozen_ref, self.frozen_inputs) if ref]
+        if input_refs:
+            frozen["frozen_inputs"] = input_refs
         dut = [
             {"path": self.repo_rel(path), "sha256": digest}
             for path, digest in zip(self.dut, self.dut_sha256(), strict=True)
+        ]
+        inputs = [
+            {"path": self.repo_rel(source.path), "sha256": digest}
+            for source, digest in zip(self.inputs, self.input_sha256(), strict=True)
         ]
         # The swept axes with every level and the parameters it assigns, so a
         # record's provenance states the whole sweep, not just the axes' names.
@@ -690,6 +732,7 @@ class Testbench:
             "analyses": list(self.analyses),
             "params": dict(self.params),
             "dut": dut,
+            **({"inputs": inputs} if inputs else {}),
             **({"sweep": sweep} if sweep else {}),
         }
 
@@ -719,10 +762,6 @@ def _finite_number(value, where: str, path: Path) -> float:
     if not math.isfinite(number):
         raise ValueError(f"{path}: {where} must be a finite number, got {value!r}")
     return number
-
-
-def _reject_constant(name: str):
-    raise ValueError(f"non-finite JSON constant {name} is not allowed")
 
 
 def _pvt_axes(manifest: dict, path: Path) -> tuple[float, float, tuple[float, ...]]:
@@ -1022,15 +1061,42 @@ def _manifest_sweep(manifest: dict, path: Path, params: dict) -> tuple[SweepAxis
     return tuple(axes)
 
 
+def resolve_repo_file(entry, where: str, path: Path, error_cls: type[Exception] = ValueError) -> Path:
+    """The committed file a manifest entry names, as an absolute path.
+
+    ``entry`` must be a non-blank, repository-relative file name of an
+    existing regular file inside the repository -- the form a committed
+    record names it by. An absolute path or one that climbs out of the
+    repository is refused. ``where`` names the place (``'dut'[1]``) and
+    ``path`` the manifest; every refusal is raised as ``error_cls`` with
+    the manifest prefixed, so a block hook keeps its own exception class,
+    as it does for :func:`merge_generated`.
+    """
+    if not isinstance(entry, str) or not entry.strip():
+        raise error_cls(f"{path}: {where} must be a non-blank string, got {entry!r}")
+    if os.path.isabs(entry):
+        raise error_cls(
+            f"{path}: {where} must be repository-relative, got the absolute path {entry!r}"
+        )
+    repo_root = Path(os.path.abspath(REPO_ROOT))
+    resolved = Path(os.path.abspath(repo_root / entry))
+    if not resolved.is_relative_to(repo_root):
+        raise error_cls(f"{path}: {where} escapes the repository: {entry!r}")
+    if not resolved.is_file():
+        raise error_cls(f"{path}: {where} does not name a file in this repository: {entry!r}")
+    return resolved
+
+
 def _manifest_dut(manifest: dict, path: Path) -> tuple[Path, ...]:
     """The manifest's ``dut`` list as absolute paths, or ``()`` when absent.
 
     Present means a non-empty JSON array of non-blank, repository-relative
-    file names, each naming an existing regular file inside the repository.
-    An absolute path or one that climbs out of the repository is refused: a
-    DUT is a committed netlist, and a committed record names it by its
-    repository path. Basenames must be unique and differ from the fragment's
-    -- all of them are frozen into one directory beside it.
+    file names, each naming an existing regular file inside the repository
+    (:func:`resolve_repo_file`). An absolute path or one that climbs out of
+    the repository is refused: a DUT is a committed netlist, and a committed
+    record names it by its repository path. Basenames must be unique and
+    differ from the fragment's -- all of them are frozen into one directory
+    beside it.
     """
     if "dut" not in manifest:
         return ()
@@ -1042,28 +1108,7 @@ def _manifest_dut(manifest: dict, path: Path) -> tuple[Path, ...]:
         )
     if not raw:
         raise ValueError(f"{path}: 'dut' is empty; omit it when the bench has no DUT netlist")
-    repo_root = Path(os.path.abspath(REPO_ROOT))
-    files: list[Path] = []
-    for index, entry in enumerate(raw):
-        if not isinstance(entry, str) or not entry.strip():
-            raise ValueError(
-                f"{path}: 'dut'[{index}] must be a non-blank string, got {entry!r}"
-            )
-        if os.path.isabs(entry):
-            raise ValueError(
-                f"{path}: 'dut'[{index}] must be repository-relative, got the "
-                f"absolute path {entry!r}"
-            )
-        resolved = Path(os.path.abspath(repo_root / entry))
-        if not resolved.is_relative_to(repo_root):
-            raise ValueError(
-                f"{path}: 'dut'[{index}] escapes the repository: {entry!r}"
-            )
-        if not resolved.is_file():
-            raise FileNotFoundError(
-                f"{path}: 'dut'[{index}] does not name a file in this repository: {entry!r}"
-            )
-        files.append(resolved)
+    files = [resolve_repo_file(entry, f"'dut'[{index}]", path) for index, entry in enumerate(raw)]
     names = [p.name for p in files]
     clash = sorted({n for n in names if names.count(n) > 1})
     if clash:
@@ -1086,8 +1131,12 @@ def _check_manifest_keys(manifest: dict, path: Path, extra_keys: tuple[str, ...]
         )
 
 
-#: A block hook: ``(manifest, manifest_path) -> None``, free to add entries.
-Derive = Callable[[dict, Path], None]
+#: A block hook: ``(manifest, manifest_path) -> Iterable[InputFile] | None``,
+#: free to add entries. A hook that reads a committed file to derive them
+#: returns what it read (:class:`InputFile`), so the loader captures, freezes
+#: and hashes it for the record exactly as it does a ``dut`` file; a hook
+#: that reads nothing returns ``None``.
+Derive = Callable[[dict, Path], "Iterable[InputFile] | None"]
 
 
 def load(
@@ -1104,7 +1153,12 @@ def load(
     manifest (after the unknown-key check, before any validation) to add
     generated ``analyses`` lines, ``measure`` entries and ``evidence``
     fields. Everything it adds is validated as if written in the file; the
-    manifest hash and frozen copy stay those of the file.
+    manifest hash and frozen copy stay those of the file. A hook that read a
+    committed file to derive them returns it as an :class:`InputFile`; the
+    loader keeps what it returns on ``Testbench.inputs``, frozen and hashed
+    like a ``dut`` file. Their base names must differ from each other's, the
+    fragment's, ``tb.json``'s and every ``dut`` file's, since all of them
+    are frozen into one directory.
 
     Accepts the experiment directory (``sim/<slug>/``), its ``testbench/``
     subdirectory, or the ``tb.json`` path itself.
@@ -1123,18 +1177,15 @@ def load(
     # files cannot make them disagree.
     manifest_bytes = manifest_path.read_bytes()
     try:
-        manifest = json.loads(
-            manifest_bytes.decode("utf-8"),
-            parse_constant=_reject_constant,
-            object_pairs_hook=no_duplicate_keys,
-        )
+        manifest = load_strict(manifest_bytes.decode("utf-8"))
     except ValueError as exc:
         raise ValueError(f"{manifest_path}: {exc}") from exc
     if not isinstance(manifest, dict):
         raise ValueError(f"{manifest_path}: manifest must be a JSON object")
     _check_manifest_keys(manifest, manifest_path, tuple(extra_keys))
+    inputs: tuple[InputFile, ...] = ()
     if derive is not None:
-        derive(manifest, manifest_path)
+        inputs = tuple(derive(manifest, manifest_path) or ())
     nominal_supply_v, supply_tolerance, temperatures_c = _pvt_axes(manifest, manifest_path)
     params = _manifest_params(manifest, manifest_path)
     sweep = _manifest_sweep(manifest, manifest_path, params)
@@ -1152,6 +1203,16 @@ def load(
             "file name; DUT files are frozen beside the fragment, so the names must differ"
         )
     dut_bytes = tuple(p.read_bytes() for p in dut)
+    input_names = [source.path.name for source in inputs]
+    if len(set(input_names)) != len(input_names) or set(input_names) & {
+        netlist.name, MANIFEST_NAME, *(p.name for p in dut),
+    }:
+        raise ValueError(
+            f"{manifest_path}: the files the derive hook read share a file name with each "
+            "other, the fragment, a 'dut' entry or "
+            f"{MANIFEST_NAME} ({', '.join(sorted(input_names))}); they are frozen beside "
+            "them all, so their names must differ"
+        )
 
     raw_measure = _require(manifest, "measure", manifest_path)
     if not isinstance(raw_measure, dict):
@@ -1223,6 +1284,7 @@ def load(
         manifest_bytes=manifest_bytes,
         netlist_bytes=netlist_bytes,
         dut_bytes=dut_bytes,
+        inputs=inputs,
     )
     validate_netlist(tb)
     return tb
@@ -1281,11 +1343,14 @@ def _write_frozen(path: Path, data: bytes) -> None:
 
 
 def freeze(tb: Testbench, directory: str | Path) -> Path:
-    """Write the captured manifest, netlist fragment and DUT files into
-    ``directory`` (created if missing; files are created exclusively, never
-    overwritten) and point ``tb`` at them: every deck composed afterwards
-    includes the frozen copies, so editing the original files mid-run changes
-    nothing.
+    """Write the captured manifest, netlist fragment, DUT files and the
+    ``derive`` hook's input files into ``directory`` (created if missing;
+    files are created exclusively, never overwritten) and point ``tb`` at
+    the frozen manifest, fragment and DUT copies: every deck composed
+    afterwards includes those, so editing the original files mid-run changes
+    nothing. The input files are not composed into any deck; they are frozen
+    so the manifest beside them, which names them by repository path, points
+    inside the bundle too.
 
     Call before launching any point. A recorded run freezes into its reserved
     evidence bundle (``corners/<record-id>/frozen/``); a disposable run into
@@ -1299,19 +1364,24 @@ def freeze(tb: Testbench, directory: str | Path) -> Path:
     if netlist_dst == manifest_dst:  # a fragment literally named tb.json
         raise OSError(f"{tb.netlist}: fragment name collides with {MANIFEST_NAME}")
     dut_dst = tuple(out / path.name for path in tb.dut)
-    taken = {manifest_dst, netlist_dst, *dut_dst}
-    if len(taken) != 2 + len(dut_dst):
+    input_dst = tuple(out / source.path.name for source in tb.inputs)
+    taken = {manifest_dst, netlist_dst, *dut_dst, *input_dst}
+    if len(taken) != 2 + len(dut_dst) + len(input_dst):
         raise OSError(
-            f"{tb.netlist}: the fragment, a DUT file or {MANIFEST_NAME} share a file "
-            "name; frozen copies of one run live in a single directory"
+            f"{tb.netlist}: the fragment, a DUT file, a derive-hook input file or "
+            f"{MANIFEST_NAME} share a file name; frozen copies of one run live in a "
+            "single directory"
         )
     _write_frozen(manifest_dst, tb.captured_manifest())
     _write_frozen(netlist_dst, tb.captured_netlist())
     for dst, data in zip(dut_dst, tb.captured_dut(), strict=True):
         _write_frozen(dst, data)
+    for dst, source in zip(input_dst, tb.inputs, strict=True):
+        _write_frozen(dst, source.data)
     tb.frozen_manifest = manifest_dst
     tb.frozen_netlist = netlist_dst
     tb.frozen_dut = dut_dst
+    tb.frozen_inputs = input_dst
     return out
 
 
