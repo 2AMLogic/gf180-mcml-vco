@@ -139,27 +139,33 @@ from .runner import (
     run_grid,
     run_grid_batch,
 )
-from .testbench import Testbench, discover, freeze
+from .testbench import InputFile, Testbench, discover, freeze
 from .testbench import load as load_testbench
 
 SIM_DIR = Path(__file__).resolve().parent.parent
 
 
-def _derive_block(manifest: dict, path: Path, tmax_scale: float | None = None) -> None:
+def _derive_block(
+    manifest: dict, path: Path, tmax_scale: float | None = None
+) -> tuple[InputFile, ...]:
     """Block-specific manifest derivation hooks (oscillator, start-up and
     device stress), in the order their vectors depend on: the start-up lines
     read the oscillator's. ``tmax_scale`` is the oscillator's: the time-step
-    check (``oscillator.derive``)."""
+    check (``oscillator.derive``). Returns the committed files a hook read
+    (the stress block's device table, when it names one) for the loader to
+    freeze and hash."""
     oscillator.derive(manifest, path, tmax_scale=tmax_scale)
     startup.derive(manifest, path)
-    stress.derive(manifest, path)
+    return stress.derive(manifest, path)
 
 
 def load(experiment: str, tmax_scale: float | None = None) -> Testbench:
     """Load an experiment's manifest with this block's extensions: ``oscillator``,
     ``startup`` and ``stress`` keys are accepted and their deck lines,
     measurements, checks and evidence fields are generated. Everything else is
-    the generic loader's validation.
+    the generic loader's validation. A ``stress.devices`` that names a
+    committed table file puts it on ``tb.inputs``, frozen with the run and
+    named in the record's provenance.
 
     ``tmax_scale`` (``--tmax-scale``) is handed to the oscillator hook, which
     scales the ``tran`` line's maximum time step before anything is derived

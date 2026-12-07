@@ -159,8 +159,9 @@ class LoadCodeTests(unittest.TestCase):
         self.assertIn("vdd vdd 0 dc 'vdd_val'", fragment)
 
     def test_every_device_of_the_ring_and_the_bias_mirrors_is_checked_for_stress(self):
-        """DR-008: every simulation checks every node. The stress block is the
-        device-stress bench's own list, so the two benches cannot drift."""
+        """DR-008: every simulation checks every node. The stress block names
+        the same device table file as the device-stress bench, so the two
+        benches cannot drift."""
         stress_bench = json.loads((SIM_DIR / "device-stress-pfet-fingers/testbench/tb.json").read_text())
         manifest = json.loads((SIM_DIR / BENCH / "testbench/tb.json").read_text())
         self.assertEqual(manifest["stress"], stress_bench["stress"])

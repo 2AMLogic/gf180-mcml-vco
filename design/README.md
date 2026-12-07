@@ -8,7 +8,8 @@ lives in `upstream/xschem/`, which is vendored and read-only.
 design/
   export_netlist.py        exports the netlists from upstream/xschem and checks them
   xschemrc                 the library path that export runs with
-  netlist/                 the two generated netlists (committed, never edited by hand), and the
+  netlist/                 the two generated netlists (committed, never edited by hand), their
+                           hand-written stress device tables (.devices.json), and the
                            hand-written bias-mirror block beside them
   tests/                   unit tests, and the raw xschem export they run against
 ```
@@ -188,6 +189,27 @@ rows above only in where their far end goes:
 |---|---|---|---|---|---|---|
 | R1 | XR1 | `ppolyf_u_1k` | loop load tied straight to `VDD`, `out_n` side | `out_n` — `VDD` (well `VSS`) | `r_length='vco_load_l'`, `r_width='vco_load_w'` | L = 4 µm, W = 1 µm |
 | R2 | XR2 | `ppolyf_u_1k` | loop load tied straight to `VDD`, `out_p` side | `out_p` — `VDD` (well `VSS`) | `r_length='vco_load_l'`, `r_width='vco_load_w'` | L = 4 µm, W = 1 µm |
+
+## Stress device tables
+
+Beside the two netlists sit two hand-written companions, one per netlist:
+`netlist/vco_core_pfet_fingers.devices.json` (46 devices) and
+`netlist/vco_core_supply_load.devices.json` (26 devices). Each is a JSON
+array naming every device a simulation of that netlist checks for stress
+(DR-008): each device of both stages (22 per stage on the fingered netlist,
+12 on the supply-load one) under the hierarchical names a deck gives it
+(`x1_xm1`, `x2_xr3`, ...) with the node each terminal sits on, plus the two
+testbench bias mirrors (`xm_tail`, `xm_takeoff_tail`). Every bench under
+`sim/` that carries a `stress` block names its netlist's file by repository
+path instead of copying the array (issue #27), so a change to a table lands
+once and a new bench gains the block with one line.
+
+The tables are not written by `design/export_netlist.py`, and `--check`
+does not cover them: a netlist's header digest is of the netlist alone. A
+test in `sim/tests/test_stress.py` holds each table to its netlist's device
+cards, terminals included, so a re-export that moves a node fails that test
+until the table follows. Having the export emit the tables is a possible
+follow-up.
 
 ## Design parameters
 
