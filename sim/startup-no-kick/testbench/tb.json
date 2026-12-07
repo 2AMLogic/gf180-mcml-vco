@@ -4,7 +4,8 @@
   "claim": "One limit on a characterization. On the exported schematic netlist in ngspice, started without the kick, an operating point of the sweep reaches sustained oscillation -- at least 21 rising zero crossings of v(clk_0) - v(clk_2) between 60 ns and 100 ns with a differential amplitude of at least 1 mV -- if and only if clk_sustained reads 1; the record fails at every point where it reads 0, and that point's clk_freq, clk_t_first and clk_t_last read -1. Each point states the time to reach 90 % of the settled amplitude (clk_t90, from t = 0; -1 s where not sustained), the frequency, the settled differential amplitude, the direct component left in the output, the delivered tail currents and the worst terminal-pair voltage of each of the 46 devices over the whole transient. Whether the circuit needs the kick is read off the clk_sustained column; no spec row is checked here.",
   "netlist_provenance": "schematic",
   "dut": [
-    "design/netlist/vco_core_pfet_fingers.spice"
+    "design/netlist/vco_core_pfet_fingers.spice",
+    "design/netlist/vco_bias_mirrors.spice"
   ],
   "netlist": "tb_startup_no_kick.spice",
   "nominal_supply_v": 3.3,

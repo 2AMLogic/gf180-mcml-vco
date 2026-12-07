@@ -4,7 +4,8 @@
   "claim": "A characterization, not a limit. On the exported schematic netlist in ngspice, at every one of the 135 corners of the matrix (fifteen transistor x resistor bundles, three temperatures, three supplies) the tail current is swept upward over nine points from 64 uA to 2048 uA at load code 0, and each point states whether the oscillation is sustained and, with it, the frequency, the differential amplitude, the set and the delivered loop-tail current of each stage and the worst terminal-pair voltage of each of the 46 devices over the whole transient. The top frequency of a corner is the highest frequency among its points that sustain the oscillation and stay inside the PDK ratings; the summary against the target is in sim/max-frequency-pfet-fingers/README.md. The target row asks for the extracted netlist, so no spec row is checked here.",
   "netlist_provenance": "schematic",
   "dut": [
-    "design/netlist/vco_core_pfet_fingers.spice"
+    "design/netlist/vco_core_pfet_fingers.spice",
+    "design/netlist/vco_bias_mirrors.spice"
   ],
   "netlist": "tb_max_frequency_pfet_fingers.spice",
   "nominal_supply_v": 3.3,

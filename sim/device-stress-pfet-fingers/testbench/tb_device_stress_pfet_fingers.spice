@@ -1,24 +1,21 @@
 * Device-stress testbench fragment for vco_core_pfet_fingers (coarse code 0).
 *
-* A sim/harness netlist FRAGMENT: design/netlist/vco_core_pfet_fingers.spice is
-* composed ahead of this file by the manifest's `dut` key; the harness owns the
-* models, corner libraries, temperature, analysis and measurement block.
+* A sim/harness netlist FRAGMENT: design/netlist/vco_core_pfet_fingers.spice and
+* design/netlist/vco_bias_mirrors.spice are composed ahead of this file by the
+* manifest's `dut` key; the harness owns the models, corner libraries,
+* temperature, analysis and measurement block.
 *
 * From the harness: vdd_val, vdd_nom, temp_c, itail.
 *
-* Bias mirrors (XM_tail, XM_takeoff_tail), kick pulse (I2) and 1 GOhm DC
-* reference resistors (R1..R4) reproduce the upstream testbench conditions
-* (design/README.md). Load code 0 (all five bits 0) turns every PMOS finger on:
+* Bias mirrors (XB, the shared vco_bias_mirrors block at itail), kick pulse (I2)
+* and 1 GOhm DC reference resistors (R1..R4) reproduce the upstream testbench
+* conditions (design/README.md). Load code 0 (all five bits 0) turns every PMOS finger on:
 * the lowest total load resistance and the worst-case PMOS gate-to-source
 * voltage (|Vgs| = vdd_val). Which code gives the top frequency is a result
 * of #6, not assumed here.
 V1 vdd 0 dc 'vdd_val'
 
-XM_tail tail_bias tail_bias 0 0 nfet_03v3 L='vco_tail_l' W='vco_fwd_w * (1 + vco_pf_ratio) * vco_tail_ratio' nf='vco_tail_fingers' ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
-XM_takeoff_tail takeoff_tail_bias takeoff_tail_bias 0 0 nfet_03v3 L='vco_takeoff_tail_l' W='vco_fwd_w * (1 + vco_pf_ratio) * vco_tail_ratio * vco_takeoff_ratio' nf='vco_takeoff_tail_fingers' ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
-
-I0 0 tail_bias 'itail'
-I1 0 takeoff_tail_bias 'itail * vco_takeoff_ratio * vco_takeoff_tail_adjust'
+XB tail_bias takeoff_tail_bias vco_bias_mirrors ibias={itail}
 
 XVCO vdd 0 tail_bias takeoff_tail_bias clk_0 clk_1 clk_2 clk_3 vco_core_ring_pfet_fingers vco_load_pfet_bit_0=0 vco_load_pfet_bit_1=0 vco_load_pfet_bit_2=0 vco_load_pfet_bit_3=0 vco_load_pfet_bit_4=0
 

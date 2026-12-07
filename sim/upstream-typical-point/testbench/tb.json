@@ -4,7 +4,8 @@
   "claim": "A characterization, not a limit. On the exported schematic netlist in ngspice, at tt with typical resistors, 25 C and 3.3 V, the oscillator runs at both load codes at every one of the 26 points of the sweep, and at each of them every device of the ring and of its bias mirrors stays within its PDK ratings over the whole transient. Each record states its frequency, differential amplitude, set and delivered tail current, load code, measurement window and maximum time step. The comparison with the upstream author's Xyce figures, and the cause of their disagreement, are stated in sim/upstream-typical-point/README.md; no spec row is checked here.",
   "netlist_provenance": "schematic",
   "dut": [
-    "design/netlist/vco_core_pfet_fingers.spice"
+    "design/netlist/vco_core_pfet_fingers.spice",
+    "design/netlist/vco_bias_mirrors.spice"
   ],
   "netlist": "tb_vco_core_pfet_fingers.spice",
   "nominal_supply_v": 3.3,

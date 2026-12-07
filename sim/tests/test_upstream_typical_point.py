@@ -158,8 +158,8 @@ class LoadCodeTests(unittest.TestCase):
         instance = re.search(r"^XVCO (\S+ )+vco_core_ring_pfet_fingers(.*)$", fragment, re.MULTILINE)
         self.assertEqual(instance.group(2).split(),
                          [f"vco_load_pfet_bit_{k}={{vco_load_pfet_bit_{k}}}" for k in range(5)])
-        self.assertIn("I0 0 tail_bias 'tail_current'\n", fragment)
-        self.assertIn("I1 0 takeoff_tail_bias 'tail_current * vco_takeoff_ratio * vco_takeoff_tail_adjust'\n",
+        # The shared bias block takes the swept tail_current, not the DUT's own name.
+        self.assertIn("XB tail_bias takeoff_tail_bias vco_bias_mirrors ibias={tail_current}\n",
                       fragment)
         self.assertNotRegex(fragment, r"(?m)^\.param vco_tail_current")
 
@@ -184,7 +184,8 @@ class MeasurementTests(unittest.TestCase):
 
     def test_the_dut_is_the_schematic_as_drawn_not_the_layout_variant(self):
         tb = cli.load(BENCH)
-        self.assertEqual([path.name for path in tb.dut], ["vco_core_pfet_fingers.spice"])
+        self.assertEqual([path.name for path in tb.dut],
+                         ["vco_core_pfet_fingers.spice", "vco_bias_mirrors.spice"])
         self.assertEqual(tb.netlist_provenance, "schematic")
 
 

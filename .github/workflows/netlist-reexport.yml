@@ -1,7 +1,8 @@
 name: Netlist re-export
 
-# Re-derives design/netlist/*.spice from upstream/xschem on a real toolchain
-# and fails unless the committed files reproduce byte for byte:
+# Re-derives the two generated netlists under design/netlist/ (vco_core_*.spice)
+# from upstream/xschem on a real toolchain and fails unless the committed files
+# reproduce byte for byte:
 #
 #     design/export_netlist.py --check --require-tools
 #

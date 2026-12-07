@@ -179,13 +179,13 @@ class FragmentTests(unittest.TestCase):
 
     def test_the_pfet_fingers_fragment_is_the_upstream_typical_point_s_circuit(self):
         # Every card of that bench's fragment, byte for byte, in its order.
-        pattern = r"(?m)^(?:vdd|XM|I\d|R\d|XVCO)\S* .*$"
+        pattern = r"(?m)^(?:vdd|XB|I\d|R\d|XVCO)\S* .*$"
         self.assertEqual(re.findall(pattern, self.fingers), re.findall(pattern, self.upstream))
 
     def test_the_supply_load_fragment_differs_in_the_ring_instance_alone(self):
-        upstream_cards = re.findall(r"(?m)^(?:vdd|XM[12]|I[012]|R[1-4]) .*$", self.upstream)
+        upstream_cards = re.findall(r"(?m)^(?:vdd|XB|I2|R[1-4]) .*$", self.upstream)
         self.assertEqual(
-            re.findall(r"(?m)^(?:vdd|XM[12]|I[012]|R[1-4]) .*$", self.supply), upstream_cards
+            re.findall(r"(?m)^(?:vdd|XB|I2|R[1-4]) .*$", self.supply), upstream_cards
         )
         self.assertEqual(
             cards(self.supply, "XVCO"),
@@ -194,23 +194,21 @@ class FragmentTests(unittest.TestCase):
         )
         self.assertNotIn("vco_load_pfet_bit", self.supply)
 
-    def test_each_fragment_keeps_the_upstream_s_kick_bias_mirrors_and_1g_resistors(self):
+    def test_each_fragment_keeps_the_upstream_s_kick_and_1g_resistors(self):
         for text in (self.fingers, self.supply):
             with self.subTest(fragment=text.splitlines()[0]):
                 self.assertEqual(
                     cards(text, "I2"),
                     ["I2 xvco.stage2_out_n xvco.stage2_out_p PULSE(0 5u 1n 20p 20p 80p 0 1)"],
                 )
-                self.assertEqual(cards(text, "I0"), ["I0 0 tail_bias 'tail_current'"])
-                self.assertEqual(cards(text, "I1"), [
-                    ("I1 0 takeoff_tail_bias "
-                     "'tail_current * vco_takeoff_ratio * vco_takeoff_tail_adjust'")
-                ])
                 self.assertEqual(cards(text, "R[1-4]"), [
                     "R1 xvco.stage1_out_p 0 1G", "R2 xvco.stage1_out_n 0 1G",
                     "R3 xvco.stage2_out_p 0 1G", "R4 xvco.stage2_out_n 0 1G",
                 ])
                 self.assertEqual(cards(text, "vdd"), ["vdd vdd 0 dc 'vdd_val'"])
+                self.assertEqual(cards(text, "XB"), [
+                    "XB tail_bias takeoff_tail_bias vco_bias_mirrors ibias={tail_current}",
+                ])
 
     def test_no_fragment_declares_a_parameter_or_the_dut_s_own_tail_current(self):
         for text in (self.fingers, self.supply):
@@ -220,10 +218,12 @@ class FragmentTests(unittest.TestCase):
             live = [line for line in text.splitlines() if not line.startswith("*")]
             self.assertNotIn("vco_tail_current", "\n".join(live))
 
-    def test_each_bench_names_its_own_netlist_variant_at_schematic_level(self):
+    def test_each_bench_names_its_own_netlist_variant_and_the_shared_bias_mirrors(self):
         fingers, supply = cli.load(FINGERS), cli.load(SUPPLY)
-        self.assertEqual([path.name for path in fingers.dut], ["vco_core_pfet_fingers.spice"])
-        self.assertEqual([path.name for path in supply.dut], ["vco_core_supply_load.spice"])
+        self.assertEqual([path.name for path in fingers.dut],
+                         ["vco_core_pfet_fingers.spice", "vco_bias_mirrors.spice"])
+        self.assertEqual([path.name for path in supply.dut],
+                         ["vco_core_supply_load.spice", "vco_bias_mirrors.spice"])
         self.assertEqual(fingers.netlist_provenance, "schematic")
         self.assertEqual(supply.netlist_provenance, "schematic")
         self.assertIn("vco_core_ring_pfet_fingers vco_load_pfet_bit_0={vco_load_pfet_bit_0}",

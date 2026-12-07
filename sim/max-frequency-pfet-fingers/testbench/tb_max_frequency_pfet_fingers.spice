@@ -2,35 +2,32 @@
 * (sim/max-frequency-pfet-fingers, issue #6).
 *
 * A sim/harness netlist FRAGMENT: the DUT -- design/netlist/vco_core_pfet_fingers.spice,
-* the upstream schematic as drawn -- is composed ahead of this file by the
-* manifest's `dut` key; the harness owns the models, corner libraries,
+* the upstream schematic as drawn, with design/netlist/vco_bias_mirrors.spice,
+* the upstream testbench's two bias mirrors -- is composed ahead of this file by
+* the manifest's `dut` key; the harness owns the models, corner libraries,
 * temperature, analysis and measurement block.
 *
 * The circuit below the supply is sim/upstream-typical-point's, unchanged: the
-* upstream testbench's own elements, rebuilt on the exported ring's node names --
-* the two diode-connected mirrors that turn two current sources into the ring's
-* tail biases, the start-up kick, and four 1 G resistors (upstream/xschem/
-* vco_core_tb.sch; design/README.md). What this bench adds is the corner matrix
-* and a longer tail-current sweep, both in the manifest.
+* upstream testbench's own elements on the exported ring's node names -- the
+* two diode-connected mirrors that turn two current sources into the ring's
+* tail biases (the shared vco_bias_mirrors block), the start-up kick, and four
+* 1 G resistors (upstream/xschem/vco_core_tb.sch; design/README.md). What this
+* bench adds is the corner matrix and a longer tail-current sweep, both in the
+* manifest.
 *
 * From the harness: vdd_val, vdd_nom, temp_c. From the manifest's `sweep`:
 * tail_current, and the five vco_load_pfet_bit_* parameters.
 vdd vdd 0 dc 'vdd_val'
 
-* The loop-tail bias: XM1, with the W, L and nf of the ring's tail device M5,
-* diode-connected. I0 pushes tail_current through it, so each stage's tail
-* device sees the gate voltage that carries tail_current in its own geometry
-* and mirrors it one to one. The bias parameter is `tail_current`, not the
-* DUT's own `vco_tail_current`: the DUT declares that name at the top level,
-* sizes no device with it, and would override the sweep. (Upstream I0, XM1.)
-XM1 tail_bias tail_bias 0 0 nfet_03v3 L='vco_tail_l' W='vco_fwd_w * (1 + vco_pf_ratio) * vco_tail_ratio' nf='vco_tail_fingers' ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
-I0 0 tail_bias 'tail_current'
-
-* The take-off-tail bias: XM2, with the W, L and nf of the ring's M8, carrying
-* tail_current * vco_takeoff_ratio * vco_takeoff_tail_adjust, both the DUT's
-* own parameters. (Upstream I1, XM2.)
-XM2 takeoff_tail_bias takeoff_tail_bias 0 0 nfet_03v3 L='vco_takeoff_tail_l' W='vco_fwd_w * (1 + vco_pf_ratio) * vco_tail_ratio * vco_takeoff_ratio' nf='vco_takeoff_tail_fingers' ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
-I1 0 takeoff_tail_bias 'tail_current * vco_takeoff_ratio * vco_takeoff_tail_adjust'
+* The two bias mirrors, one instance of the shared block: the upstream's XM1,
+* with the W, L and nf of the ring's tail device M5, fed tail_current by I0, so
+* each stage's tail device sees the gate voltage that carries tail_current in
+* its own geometry and mirrors it one to one; and its XM2, with the W, L and nf
+* of M8, fed tail_current * vco_takeoff_ratio * vco_takeoff_tail_adjust. The
+* bias parameter is `tail_current`, not the DUT's own `vco_tail_current`: the
+* DUT declares that name at the top level, sizes no device with it, and would
+* override the sweep. (Upstream I0, XM1, I1, XM2.)
+XB tail_bias takeoff_tail_bias vco_bias_mirrors ibias={tail_current}
 
 * The start-up kick: 5 uA for 80 ps, at 1 ns, across stage 2's differential
 * outputs. (Upstream I2, between its top-level wires net1 and net2: x2's

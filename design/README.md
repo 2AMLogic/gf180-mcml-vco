@@ -8,8 +8,9 @@ lives in `upstream/xschem/`, which is vendored and read-only.
 design/
   export_netlist.py        exports the netlists from upstream/xschem and checks them
   xschemrc                 the library path that export runs with
-  netlist/                 the two generated netlists (committed, never edited by hand)
-                           and their hand-written stress device tables (.devices.json)
+  netlist/                 the two generated netlists (committed, never edited by hand), their
+                           hand-written stress device tables (.devices.json), and the
+                           hand-written bias-mirror block beside them
   tests/                   unit tests, and the raw xschem export they run against
 ```
 
@@ -17,7 +18,8 @@ design/
 
 `design/netlist/` holds two SPICE netlists of the two-stage MCML ring. Both
 are generated files: `design/export_netlist.py` derives them from the
-vendored schematic.
+vendored schematic. A third file in that directory, `vco_bias_mirrors.spice`,
+is not generated: see [The bias mirrors](#the-bias-mirrors).
 
 | File | Subcircuits | Circuit |
 |---|---|---|
@@ -74,9 +76,34 @@ generates no bias of its own. The upstream testbench produces them from
 currents. It pushes `vco_tail_current` into a diode-connected `nfet_03v3`
 with the W, L and nf of M5, and `vco_tail_current * vco_takeoff_ratio *
 vco_takeoff_tail_adjust` into one with the W, L and nf of M8, so by geometry
-each stage's tail device mirrors those currents one to one. A bench that
-wants the upstream's bias condition rebuilds those two devices and those two
-sources. None of them is part of the exported ring.
+each stage's tail device mirrors those currents one to one. None of them is
+part of the exported ring; they are the bias mirrors of the next section.
+
+### The bias mirrors
+
+`design/netlist/vco_bias_mirrors.spice` holds those two devices and their two
+current sources as one subcircuit, `vco_bias_mirrors`, so that every bench
+biases the ring the same way instead of carrying its own copy of the cards.
+It is written by hand, once, from the committed raw export
+(`design/tests/data/vco_core_tb.raw.spice`): the two device cards are the
+export's own, continuation lines joined, and `sim/tests/test_bias_mirrors.py`
+holds them equal.
+
+```
+.include design/netlist/vco_core_supply_load.spice
+.include design/netlist/vco_bias_mirrors.spice
+XB tail_bias takeoff_tail_bias vco_bias_mirrors ibias={tail_current}
+XVCO vdd 0 tail_bias takeoff_tail_bias clk_0 clk_1 clk_2 clk_3 vco_core_ring_supply_load
+```
+
+The block's ports are `tail_bias` and `takeoff_tail_bias`, the ring's two
+bias nodes, and its one parameter is `ibias`, the current pushed into the
+loop-tail mirror; the take-off mirror takes `ibias * vco_takeoff_ratio *
+vco_takeoff_tail_adjust`. The size expressions read the design parameters
+the ring netlist declares. A bench names both files under its manifest's
+`dut` key, the ring first, and instantiates the block with the current the
+bench programs: `tail_current` where that is swept, `itail` on the
+device-stress benches.
 
 ### The load code
 
