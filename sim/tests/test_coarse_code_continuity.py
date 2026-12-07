@@ -232,6 +232,9 @@ def row(code, tail, freq, *, sustained=1, verdict="PASS", amp=1.5, temp=25, supp
     )
 
 
+
+
+
 def spans(result):
     """A code's lock ranges as ``(sign, current from, current to)`` in whole
     microamps: the current is a float product of its label."""
@@ -257,10 +260,10 @@ class ReaderTests(unittest.TestCase):
         cls.work = Path(tempfile.mkdtemp(prefix="test-tuning-", dir=cls.scratch))
         cls.addClassCleanup(shutil.rmtree, cls.work, ignore_errors=True)
 
-    def read(self, rows, name="record"):
+    def read(self, rows, name="record", **options):
         path = self.work / f"{name}.md"
         path.write_text(record_text(rows))
-        return self.tuning.read_corner(self.tuning.parse_record(path))
+        return self.tuning.read_corner(self.tuning.parse_record(path), **options)
 
     def code(self, points, **what):
         (result,) = self.read(curve(7, points, **what)).codes.values()
@@ -383,6 +386,50 @@ class ReaderTests(unittest.TestCase):
         summary = self.tuning.summarise(self.read(curve(0, [("10u", None)]), "dead"))
         self.assertIsNone(summary.top)
         self.assertIsNone(summary.lowest_gap_free)
+
+    def test_counting_the_points_outside_the_ratings_is_a_second_reading(self):
+        rows = [row(0, "10u", 2.0e9), row(0, "20u", 2.1e9, verdict="FAIL - x1_xm6_vdb max=3.63 (got 3.635)"),
+                row(0, "30u", 2.2e9)]
+        strict = self.tuning.summarise(self.read(rows, "strict")).codes[0]
+        self.assertEqual(strict.ranges, [])
+        counted = self.tuning.summarise(self.read(rows, "counted", count_unrated=True)).codes[0]
+        self.assertEqual(spans(counted), [(1, 10, 30)])
+        self.assertEqual(counted.interval, (2.0e9, 2.2e9))
+        self.assertEqual([sample.label for sample in counted.outside_ratings], ["20u"])
+        self.assertEqual(counted.unrated, {"x1_xm6_vdb": 3.635})
+
+    def test_the_summary_table_counts_the_points_outside_the_ratings_and_their_reading(self):
+        rows = [row(0, "10u", 2.0e9), row(0, "20u", 2.1e9, verdict="FAIL - x1_xm6_vdb max=3.63 (got 3.635)"),
+                row(0, "30u", 2.2e9)]
+        reading = self.read(rows, "table-unrated")
+        strict = self.tuning.summarise(reading)
+        table = self.tuning.summary_table([strict])
+        self.assertIn("| tt | typical | 25 | 3.30 | none | -- | -- | -- | -- | -- | no | no | 1 | 2.0000 | 0 |", table)
+        text = "\n".join(self.tuning.summary_lines(strict))
+        self.assertIn("1 point is outside the PDK ratings", text)
+        self.assertIn("x1_xm6_vdb 3.6350 V", text)
+        self.assertIn("Those points counted, the top is 2.2000 GHz", text)
+
+    def test_the_code_table_gives_each_code_s_onset_extremes_and_span(self):
+        rows = (curve(0, [("10u", 2.0), ("20u", 1.9), ("30u", 2.1), ("40u", 2.0)])
+                + curve(1, [("10u", None), ("20u", 1.5), ("30u", 1.4)]) + curve(2, [("10u", None)])
+                + [row(3, "10u", 2.0e9), row(3, "20u", 2.1e9, verdict="FAIL - x1_xm6_vdb max=3.63 (got 3.635)")])
+        table = self.tuning.code_table(self.tuning.summarise(self.read(rows, "codes")))
+        self.assertIn("| Code | Oscillates from (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | "
+                      "There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings |", table)
+        self.assertIn("| 0 | 10 | 20 | 1.9000 | 30 | 2.1000 | 1.9000 to 2.1000 | 0 |", table)
+        self.assertIn("| 1 | 20 | -- | -- | -- | -- | 1.4000 to 1.5000 | 0 |", table)
+        self.assertIn("| 2 | none | -- | -- | -- | -- | -- | 0 |", table)
+        self.assertIn("| 3 | 10 | -- | -- | -- | -- | -- | 1 |", table)
+
+    def test_the_excursions_are_stated_in_millivolts_under_ten(self):
+        rows = [row(0, "10u", 2.0e9),
+                row(0, "20u", 2.0e9, verdict="FAIL - x1_xm5_vdb_fwd max=1.000000e-06 (got 0.0005)"),
+                row(0, "30u", 2.0e9, verdict="FAIL - x1_xm5_vdb_fwd max=1.000000e-06 (got 0.00025)"),
+                row(0, "40u", 2.1e9)]
+        text = "\n".join(self.tuning.summary_lines(self.tuning.summarise(self.read(rows, "two-unrated"))))
+        self.assertIn("2 points are outside the PDK ratings and are left out", text)
+        self.assertIn("x1_xm5_vdb_fwd 0.5 mV", text)   # the worst of the two, not the last
 
     def test_the_tables_name_the_corner_each_code_s_ranges_and_every_gap(self):
         rows = (curve(0, [("10u", 2.0), ("20u", 1.9), ("30u", 2.1)])

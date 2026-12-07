@@ -76,6 +76,7 @@ ALIVE_V = 10e-3
 _WINDOW_RE = re.compile(r"^- \*\*Measurement window\*\*: (.+?) to (.+?) after t = 0", re.MULTILINE)
 _STEP_RE = re.compile(r"^- \*\*Maximum time step\*\*: (.+?) \(tran tmax\)", re.MULTILINE)
 _TRAN_RE = re.compile(r"^tran\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)")
+_EXCURSION_RE = re.compile(r"(\S+) max=[-+0-9.e]+ \(got ([-+0-9.e]+)\)")
 _CYCLES_RE = re.compile(r"^- \*\*Averaged cycles\*\*: (\d+) ", re.MULTILINE)
 _SCALE = {"f": 1e-15, "p": 1e-12, "n": 1e-9, "u": 1e-6, "m": 1e-3, "": 1.0, "k": 1e3}
 
@@ -122,6 +123,19 @@ def mv(volts: float) -> str:
     return f"{volts * 1e3:.6g}"
 
 
+def volts(value: float) -> str:
+    """A voltage as a record states it: in volts to four decimals, or in
+    millivolts to three significant digits under 10 mV."""
+    if abs(value) < 0.01:
+        return f"{value * 1e3:.3g} mV"
+    return f"{value:.4f} V"
+
+
+def minus(text: str) -> str:
+    """``text`` with a true minus sign, as the records spell negative temperatures."""
+    return text.replace("-", "\u2212")
+
+
 @dataclass(frozen=True)
 class Sample:
     """One point of a load code: the tail current set, and what was measured."""
@@ -133,6 +147,7 @@ class Sample:
     amp: float                # V: half the peak-to-peak of the differential output in the window
     freq: float | None        # Hz, where the point is sustained; else None
     delivered: float | None   # A: the mean loop-tail current the two stages delivered
+    verdict: str = "PASS"     # the record's verdict: PASS, or the checks the point failed
 
     @property
     def valid(self) -> bool:
@@ -197,6 +212,7 @@ class CodeResult:
     outside_ratings: list[Sample] = field(default_factory=list)   # oscillating, a device outside its rating
     unmeasured: list[Sample] = field(default_factory=list)        # amplitude in the window, no frequency
     notes: list[str] = field(default_factory=list)
+    unrated: dict[str, float] = field(default_factory=dict)       # check -> the worst value a point reached
 
     @property
     def interval(self) -> tuple[float, float] | None:
@@ -212,10 +228,13 @@ class CodeResult:
 
 @dataclass
 class CornerReading:
-    """Every load code of one corner, as read from a record's rows."""
+    """Every load code of one corner, as read from a record's rows, and --
+    where some oscillating point is outside the ratings -- the same codes
+    read a second time with those points counted."""
 
     corner: tuple[str, str, float, float]   # (transistor, resistor, temperature C, supply V)
     codes: dict[int, CodeResult]
+    counted: dict[int, CodeResult] | None = None
 
 
 @dataclass
@@ -230,6 +249,9 @@ class CornerSummary:
     lowest_gap_free: tuple[float, int] | None # the lower edge of the merged span holding the top
     contains_nominal: bool
     reaches_stretch: bool
+    unrated: int = 0                           # the oscillating points outside the ratings
+    worst: dict[str, float] = field(default_factory=dict)   # check -> the worst value reached
+    counted: CornerSummary | None = None       # the same with those points counted
 
 
 def sample_of(point: dict) -> Sample:
@@ -247,6 +269,7 @@ def sample_of(point: dict) -> Sample:
         amp=float(point["clk_vdiff_amp"]),
         freq=freq if sustained and freq > 0 else None,
         delivered=delivered,
+        verdict=point["verdict"],
     )
 
 
@@ -351,12 +374,14 @@ def lock_ranges(run: list[tuple[int, Sample]], threshold: float = STEP_LIMIT_HZ
 
 
 def read_code(code: int, samples: list[Sample], *, threshold: float = STEP_LIMIT_HZ,
-              alive: float = ALIVE_V) -> CodeResult:
-    """One load code from its samples in current order."""
+              alive: float = ALIVE_V, count_unrated: bool = False) -> CodeResult:
+    """One load code from its samples in current order. With ``count_unrated``,
+    the oscillating points outside the ratings count toward lock ranges too."""
     ranges: list[LockRange] = []
     changes: list[SignChange] = []
     notes: list[str] = []
-    runs = _runs([(index, sample) for index, sample in enumerate(samples) if sample.valid])
+    runs = _runs([(index, sample) for index, sample in enumerate(samples)
+                  if sample.valid or (count_unrated and sample.freq is not None)])
     for run in runs:
         if len(run) == 1:
             continue
@@ -381,6 +406,10 @@ def read_code(code: int, samples: list[Sample], *, threshold: float = STEP_LIMIT
     outside = [sample for sample in samples if sample.sustained and not sample.usable]
     for sample in outside:
         notes.append(f"outside the PDK ratings at {sample.label}")
+    unrated: dict[str, float] = {}
+    for sample in outside:
+        for check, value in _EXCURSION_RE.findall(sample.verdict):
+            unrated[check] = max(unrated.get(check, float("-inf")), float(value))
     unmeasured = [sample for sample in samples if not sample.sustained and sample.amp >= alive]
     for sample in unmeasured:
         notes.append(f"no frequency in the window at {sample.label} (amplitude {mv(sample.amp)} mV: "
@@ -390,26 +419,45 @@ def read_code(code: int, samples: list[Sample], *, threshold: float = STEP_LIMIT
             if not sample.sustained and sample.amp < alive:
                 notes.append(f"not sustained at {sample.label}, between sustained points")
     return CodeResult(code=code, samples=tuple(samples), ranges=ranges, changes=changes,
-                      outside_ratings=outside, unmeasured=unmeasured, notes=notes)
+                      outside_ratings=outside, unmeasured=unmeasured, notes=notes, unrated=unrated)
 
 
-def read_corner(record: dict) -> CornerReading:
+def read_corner(record: dict, count_unrated: bool = False) -> CornerReading:
     """One corner's rows, grouped by load code and read; a record of this
-    bench holds one corner."""
+    bench holds one corner. The reading also carries, as ``counted``, the
+    codes read with the oscillating points outside the ratings counted, when
+    there are any."""
     by_code: dict[int, list[Sample]] = {}
     for point in record["points"]:
         by_code.setdefault(int(point["load_code"]), []).append(sample_of(point))
-    return CornerReading(
+    ordered = {code: sorted(found, key=lambda sample: sample.current) for code, found in by_code.items()}
+    reading = CornerReading(
         corner=corner_of(record["points"][0]),
-        codes={code: read_code(code, sorted(found, key=lambda sample: sample.current))
-               for code, found in sorted(by_code.items())},
+        codes={code: read_code(code, found, count_unrated=count_unrated)
+               for code, found in sorted(ordered.items())},
     )
+    if not count_unrated and any(result.outside_ratings for result in reading.codes.values()):
+        reading.counted = {code: read_code(code, found, count_unrated=True)
+                          for code, found in sorted(ordered.items())}
+    return reading
 
 
 def summarise(reading: CornerReading) -> CornerSummary:
     """A corner's codes together: the merged spans, the gaps between them,
-    the top, and the lowest frequency reached from it without a gap."""
-    spans = sorted((lo, hi, code) for code, result in reading.codes.items()
+    the top, and the lowest frequency reached from it without a gap -- and,
+    where points are outside the ratings, the same with those counted."""
+    summary = _summarise_codes(reading.corner, reading.codes)
+    summary.unrated = sum(len(result.outside_ratings) for result in reading.codes.values())
+    for result in reading.codes.values():
+        for check, value in result.unrated.items():
+            summary.worst[check] = max(summary.worst.get(check, float("-inf")), value)
+    if reading.counted is not None:
+        summary.counted = _summarise_codes(reading.corner, reading.counted)
+    return summary
+
+
+def _summarise_codes(corner: tuple[str, str, float, float], codes: dict[int, CodeResult]) -> CornerSummary:
+    spans = sorted((lo, hi, code) for code, result in codes.items()
                    if (interval := result.interval) for lo, hi in (interval,))
     components: list[dict] = []
     for lo, hi, code in spans:
@@ -434,7 +482,7 @@ def summarise(reading: CornerReading) -> CornerSummary:
         component = next(c for c in components if c["lo"] <= top[0] <= c["hi"])
         lowest = (component["lo"], component["at_lo"])
     return CornerSummary(
-        corner=reading.corner, codes=reading.codes, top=top, components=components, gaps=gaps,
+        corner=corner, codes=codes, top=top, components=components, gaps=gaps,
         lowest_gap_free=lowest,
         contains_nominal=lowest is not None and lowest[0] <= NOMINAL_HZ <= top[0],
         reaches_stretch=lowest is not None and lowest[0] <= STRETCH_HZ,
@@ -547,33 +595,77 @@ def corner_table(summary: CornerSummary) -> str:
     return "\n".join(lines)
 
 
+def code_table(summary: CornerSummary) -> str:
+    """One row per code: where it starts to oscillate, its deepest minimum and
+    its highest maximum (the grid point the sign change is at, and the
+    frequency there), the span of its lock ranges, and how many of its
+    oscillating points are outside the ratings."""
+    lines = [
+        "| Code | Oscillates from (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | "
+        "There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for code, result in sorted(summary.codes.items()):
+        oscillating = result.oscillating
+        onset = ua(oscillating[0].current) if oscillating else "none"
+        minima = [change for change in result.changes if change.kind == "minimum"]
+        maxima = [change for change in result.changes if change.kind == "maximum"]
+        if minima:
+            dip = min(minima, key=lambda change: change.before.freq)
+            minimum = f"{ua(dip.before.current)} | {ghz(dip.before.freq)}"
+        else:
+            minimum = "-- | --"
+        if maxima:
+            peak = max(maxima, key=lambda change: change.before.freq)
+            maximum = f"{ua(peak.before.current)} | {ghz(peak.before.freq)}"
+        else:
+            maximum = "-- | --"
+        span = (f"{ghz(result.interval[0])} to {ghz(result.interval[1])}"
+                if result.interval else "--")
+        lines.append(f"| {code} | {onset} | {minimum} | {maximum} | {span} | "
+                     f"{len(result.outside_ratings)} |")
+    return "\n".join(lines)
+
+
 def summary_table(summaries: list[CornerSummary]) -> str:
-    """One line per corner."""
+    """One line per corner. The last three columns are about the oscillating
+    points outside the PDK ratings: how many, and the lowest frequency reached
+    without a gap once they are counted."""
     lines = [
         "| Transistor | Resistor | Temp (C) | Supply (V) | Top frequency (GHz) | Code | "
         "Lowest without a gap (GHz) | Code | Gaps | Widest gap (MHz) | Contains 2.578125 GHz | "
-        "Reaches 1.25 GHz |",
-        "|---|---|---|---|---|---|---|---|---|---|---|---|",
+        "Reaches 1.25 GHz | Points outside the ratings | Lowest without a gap, those counted (GHz) | Code |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for s in summaries:
         mos, res, temp, supply = s.corner
         if s.top is None:
-            lines.append(f"| {mos} | {res} | {temp:g} | {supply:.2f} | none | -- | -- | -- | -- | -- "
-                         "| no | no |")
-            continue
-        widest = max((gap["width"] for gap in s.gaps), default=None)
-        lines.append(
-            f"| {mos} | {res} | {temp:g} | {supply:.2f} | {ghz(s.top[0])} | {s.top[1]} | "
-            f"{ghz(s.lowest_gap_free[0])} | {s.lowest_gap_free[1]} | {len(s.gaps)} | "
-            + (mhz(widest) if widest is not None else "--")
-            + f" | {'yes' if s.contains_nominal else 'no'} | {'yes' if s.reaches_stretch else 'no'} |")
+            top_cells = "none | -- | -- | -- | -- | -- | no | no"
+        else:
+            widest = max((gap["width"] for gap in s.gaps), default=None)
+            top_cells = (
+                f"{ghz(s.top[0])} | {s.top[1]} | {ghz(s.lowest_gap_free[0])} | {s.lowest_gap_free[1]} | "
+                f"{len(s.gaps)} | " + (mhz(widest) if widest is not None else "--")
+                + f" | {'yes' if s.contains_nominal else 'no'} | {'yes' if s.reaches_stretch else 'no'}")
+        counted = s.counted
+        if counted is None:
+            counted_cells = f"{s.unrated} | -- | --"
+        elif counted.top is None:
+            counted_cells = f"{s.unrated} | none | --"
+        else:
+            counted_cells = (f"{s.unrated} | {ghz(counted.lowest_gap_free[0])} | "
+                             f"{counted.lowest_gap_free[1]}")
+        lines.append(f"| {mos} | {res} | {minus(f'{temp:g}')} | {supply:.2f} | {top_cells} | {counted_cells} |")
     return "\n".join(lines)
 
 
 def summary_lines(summary: CornerSummary) -> list[str]:
+    if summary.unrated:
+        yield unrated_line(summary)
     if summary.top is None:
-        return ["No code has a lock range at this corner: none oscillates inside the ratings with "
-                "a slope of a determined sign on more than one point."]
+        yield ("No code has a lock range at this corner: none oscillates inside the ratings with "
+               "a slope of a determined sign on more than one point.")
+        return
     out = [
         f"- Top frequency on a lock range: **{ghz(summary.top[0])} GHz**, at load code {summary.top[1]}.",
         f"- Lowest frequency reached without a gap from the top: **{ghz(summary.lowest_gap_free[0])} GHz**, "
@@ -591,6 +683,22 @@ def summary_lines(summary: CornerSummary) -> list[str]:
     out.append(f"- Contains 2.578125 GHz: {'yes' if summary.contains_nominal else 'no'}; reaches down "
                f"to 1.25 GHz: {'yes' if summary.reaches_stretch else 'no'}.")
     return out
+
+
+def unrated_line(summary: CornerSummary) -> str:
+    """The oscillating points outside the PDK ratings: how many, the worst
+    excursion of each check, and what counting them would give."""
+    points = summary.unrated
+    worst = ", ".join(f"{check} {volts(value)}" for check, value in sorted(summary.worst.items()))
+    many = points != 1
+    text = (f"- {points} point{'s are' if many else ' is'} outside the PDK ratings and "
+            f"{'are' if many else 'is'} left out of every lock range; the worst excursions: {worst}.")
+    counted = summary.counted
+    if counted is not None and counted.top is not None:
+        gaps = f"{len(counted.gaps)} gap{'s' if len(counted.gaps) != 1 else ''}"
+        text += (f" Those points counted, the top is {ghz(counted.top[0])} GHz and the lowest frequency "
+                 f"reached without a gap {ghz(counted.lowest_gap_free[0])} GHz, with {gaps}.")
+    return text
 
 
 def render(reading: CornerReading, record: dict | None = None, name: str | None = None,
@@ -613,7 +721,8 @@ def render(reading: CornerReading, record: dict | None = None, name: str | None 
         )
         lines.append("")
     lines += summary_lines(summary)
-    lines += ["", corner_table(summary), ""]
+    lines += ["", "One row per code:", "", code_table(summary), "",
+              "Every lock range:", "", corner_table(summary), ""]
     if check is not None and record is not None:
         compared = compare_step(reading, read_corner(check))
         lines += ["## The time-step check", "",
