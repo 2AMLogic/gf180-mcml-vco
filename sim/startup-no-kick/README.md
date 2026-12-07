@@ -71,8 +71,10 @@ where the oscillation is not sustained.
 
 The deck runs to 102.4 ns at a 4.166666666 ps maximum time step, with 2.4 ns
 of padding after the window that lets the crossing count succeed at a point
-with no oscillation. The `stress` block is the device-stress bench's own: 46
-devices against their PDK ratings over the whole transient (DR-008).
+with no oscillation. The `stress` block names the fingered netlist's device
+table ([`design/netlist/vco_core_pfet_fingers.devices.json`](../../design/netlist/vco_core_pfet_fingers.devices.json)),
+as the device-stress bench does: 46 devices against their PDK ratings over
+the whole transient (DR-008).
 
 ## The records
 
