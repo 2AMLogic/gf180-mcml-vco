@@ -27,21 +27,6 @@ from _fixtures import ExperimentFixture, fake_pdk
 from harness import cli, corners, evidence, oscillator, runner
 
 
-def toolchain_ready() -> bool:
-    from harness import toolchain as toolchain_mod
-    from harness.pdk import PdkConfigError, PdkNotFound, find_pdk
-    from harness.runner import NgspiceMissing, ngspice_version
-
-    try:
-        ngspice = ngspice_version()
-        pdk = find_pdk(SIM_DIR)
-    except (NgspiceMissing, PdkNotFound, PdkConfigError):
-        return False
-    return not toolchain_mod.check(
-        pdk.version, ngspice, sys.version.split()[0], toolchain_mod.load_pins(SIM_DIR)
-    )
-
-
 def sustained_manifest(**overrides) -> dict:
     base = {
         "netlist": "x.spice",

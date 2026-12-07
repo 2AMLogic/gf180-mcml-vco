@@ -26,24 +26,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # _fixtures, when run 
 SIM_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SIM_DIR))
 
-from _fixtures import ExperimentFixture, fake_pdk  # noqa: E402
+from _fixtures import REQUIRES_TOOLS, ExperimentFixture, fake_pdk  # noqa: E402
 from harness import corners, evidence, oscillator, runner, testbench  # noqa: E402
-
-
-def toolchain_ready() -> bool:
-    """ngspice on PATH, the PDK resolvable, and ``sim/toolchain.json`` met."""
-    from harness import toolchain as toolchain_mod
-    from harness.pdk import PdkConfigError, PdkNotFound, find_pdk
-    from harness.runner import NgspiceMissing, ngspice_version
-
-    try:
-        ngspice = ngspice_version()
-        pdk = find_pdk(SIM_DIR)
-    except (NgspiceMissing, PdkNotFound, PdkConfigError):
-        return False
-    return not toolchain_mod.check(
-        pdk.version, ngspice, sys.version.split()[0], toolchain_mod.load_pins(SIM_DIR)
-    )
 
 
 def oscillator_manifest(**overrides) -> dict:
@@ -438,8 +422,7 @@ class OscillatorEvidenceTests(unittest.TestCase):
             evidence.from_manifest({"timestep": "1p"})
 
 
-@unittest.skipUnless(toolchain_ready(),
-                     "ngspice and the pinned gf180mcu PDK are required for the integration tests")
+@REQUIRES_TOOLS
 class BandAccuracyIntegrationTests(unittest.TestCase):
     """The measurement's accuracy across the band, on known-frequency sources.
 
