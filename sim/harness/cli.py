@@ -126,6 +126,7 @@ from .corners import (
 )
 from .pdk import Pdk, PdkConfigError, PdkNotFound, find_pdk
 from .report import (
+    COMPACT_FILENAME,
     RECORDS_DIR,
     RecordExists,
     RecordMismatch,
@@ -142,10 +143,14 @@ from .report import (
     record_exists,
     render_comparison,
     reserve_record_id,
+    write_compact_points,
     write_netlist_snapshot,
     write_record,
 )
 from .runner import (
+    COMPACT_FORM,
+    EVIDENCE_FORMS,
+    FULL_FORM,
     BatchRunError,
     NgspiceMissing,
     absolute_path,
@@ -153,7 +158,8 @@ from .runner import (
     run_grid,
     run_grid_batch,
 )
-from .testbench import InputFile, Testbench, discover, freeze
+from .strict_json import load_strict
+from .testbench import MANIFEST_NAME, InputFile, Testbench, discover, freeze
 from .testbench import load as load_testbench
 
 SIM_DIR = Path(__file__).resolve().parent.parent
@@ -539,6 +545,22 @@ def cmd_run(args: argparse.Namespace) -> int:
     return rc
 
 
+def _stress_groups(tb: Testbench) -> dict[str, tuple[str, str]]:
+    """``{stress measurement: (device model, metric)}`` the compact evidence
+    form reduces a point's stress block by, from the bench's own ``stress``
+    declaration: the spec :func:`stress.derive` parsed at load, read again
+    from the manifest bytes the loader froze, with the checks it generated
+    (``stress.compact_groups``). ``{}`` for a bench without a stress block,
+    whose compact records then keep every line."""
+    if tb.manifest_bytes is None or tb.directory is None:
+        return {}
+    manifest = load_strict(tb.manifest_bytes.decode("utf-8"))
+    if stress.MANIFEST_KEY not in manifest:
+        return {}
+    spec = stress.parse_stress(manifest, tb.directory / MANIFEST_NAME)
+    return stress.compact_groups(spec.devices, tb.checks)
+
+
 def _simulate_and_record(
     args, tb, pdk, points, workdir, log_dir, started, git, ngspice, tc_summary, record_id
 ) -> int | None:
@@ -546,10 +568,24 @@ def _simulate_and_record(
     snapshot and record. Returns the exit code, or ``None`` if a reserved
     record could not be written."""
     backend = getattr(args, "backend", "local")
+    evidence_form = getattr(args, "evidence_form", FULL_FORM)
+    # Under the compact form the bundle takes no per-point log: the raw logs
+    # and decks stay in the scratch workspace, and one file is written from
+    # them once the grid is in. A disposable run keeps everything in scratch
+    # whatever its form.
+    compact = record_id is not None and evidence_form == COMPACT_FORM
+    raw_dir = None if compact else log_dir
+    # Resolved before the grid, so a stress block the form cannot reduce stops
+    # the run with a clean error instead of after the whole grid.
+    try:
+        compact_groups = _stress_groups(tb) if compact else {}
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     if backend == "batch":
         try:
             results = run_grid_batch(
-                tb, pdk, points, workdir, log_dir=log_dir,
+                tb, pdk, points, workdir, log_dir=raw_dir,
                 num_threads=args.num_threads,
                 capacity_wait_s=getattr(args, "wait_for_capacity", 600),
                 max_workers=max(args.jobs, 4),
@@ -562,7 +598,7 @@ def _simulate_and_record(
             return None if record_id is not None else 1
     else:
         results = run_grid(
-            tb, pdk, points, workdir, jobs=args.jobs, log_dir=log_dir, num_threads=args.num_threads
+            tb, pdk, points, workdir, jobs=args.jobs, log_dir=raw_dir, num_threads=args.num_threads
         )
 
     if record_id is None:
@@ -579,11 +615,13 @@ def _simulate_and_record(
         return 0 if ok else 1
 
     wall_seconds = (_dt.datetime.now(_dt.timezone.utc) - started).total_seconds()
+    if compact:
+        write_compact_points(log_dir, record_id, results, compact_groups)
     record = build_record(
         tb, pdk, points, results, ngspice, SIM_DIR.parent, record_id,
         started.isoformat(), wall_seconds, claim=args.claim or tb.claim,
         supersedes=args.supersedes or "", subset_reason=getattr(args, "subset_reason", ""),
-        git=git, toolchain=tc_summary, evidence_dir=log_dir,
+        git=git, toolchain=tc_summary, evidence_dir=log_dir, evidence_form=evidence_form,
     )
     # The record already carries the run's one analysis (build_record ran
     # it); print its failures and reconciliation so the terminal output,
@@ -599,7 +637,11 @@ def _simulate_and_record(
         print(f"error: {exc}", file=sys.stderr)
         return None
     print(f"wrote {path}")
-    print(f"raw logs and decks: {log_dir}")
+    if record.get("evidence_form") == COMPACT_FORM:
+        print(f"compact evidence: {log_dir / COMPACT_FILENAME} "
+              f"(raw logs and decks kept in scratch: {workdir})")
+    else:
+        print(f"raw logs and decks: {log_dir}")
     # The exit status is the record's verdict, so the two cannot disagree.
     return 0 if record["status"] in PASSING_STATUSES else 1
 
@@ -848,6 +890,14 @@ def _add_run_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--no-write", action="store_true",
                         help="simulate but write no record")
     parser.add_argument("--allow-toolchain-drift", action="store_true")
+    parser.add_argument("--evidence-form", choices=EVIDENCE_FORMS, default=FULL_FORM,
+                        help="what a recorded run keeps per point in its bundle "
+                             "corners/<record-id>/: 'full' (default) the simulator's whole "
+                             "output as one log per point; 'compact' one file for the run "
+                             "(points.txt) holding, per point, its measurement, .meas and "
+                             "diagnostic lines verbatim and its stress block as the largest "
+                             "value per device model and metric with the device that printed "
+                             "it; the record states the form")
     parser.add_argument("--tmax-scale", type=_tmax_scale, default=None,
                         help="oscillator benches: multiply the manifest's maximum time step "
                              "(tran tmax) by this factor for the whole run, e.g. 0.5 for "
@@ -881,8 +931,9 @@ def _experiment_dir(name: str) -> Path:
 
 def cmd_compare(args: argparse.Namespace) -> int:
     """Compare two finished records of one experiment point by point, from
-    their committed raw logs, and print the table (a time-step check is two
-    records of one bench, the second run with ``--tmax-scale``)."""
+    their committed evidence (raw logs or the compact form's file), and
+    print the table (a time-step check is two records of one bench, the
+    second run with ``--tmax-scale``)."""
     try:
         comparison = compare_records(
             _experiment_dir(args.experiment), args.first.strip(), args.second.strip()

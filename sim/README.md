@@ -26,7 +26,7 @@ python3 -m harness.cli run upstream-typical-point --tmax-scale 0.5 --subset-reas
 python3 -m harness.cli compare upstream-typical-point <record> <record>
 python3 -m harness.cli corner startup-no-kick tt --backend batch --wait-for-capacity 600
 python3 -m harness.cli point coarse-code-continuity tt 25 3.3 --backend batch --wait-for-capacity 600 \
-    --units-per-job 736 --max-in-flight 2 --capacity-retries 2
+    --units-per-job 736 --max-in-flight 2 --capacity-retries 2 --evidence-form compact
 ```
 
 | Command | What it does |
@@ -36,7 +36,7 @@ python3 -m harness.cli point coarse-code-continuity tt 25 3.3 --backend batch --
 | `point <bench> <corner> <temperature> <supply>` | Runs **one** named process corner of the bench at **one** temperature and **one** supply of its manifest -- one PVT point, with the bench's sweep -- and appends an evidence record. A temperature or a supply the manifest does not hold is refused before anything runs. The record states that it is one point, not a matrix. |
 | `run <bench> [--corners ...]` | Runs the bench's corner set (or the corners named), crossed with the bench's swept design parameters when it declares any, and appends a record. A recorded run that is not the full matrix is refused unless `--subset-reason` says why. `--no-write` simulates without recording. |
 | `selftest <bench>` | The negative control: runs the corners normally and once with every corner forced to typical, and fails unless the process sensitivity collapses. |
-| `compare <bench> <record> <record>` | Matches two finished records of a bench point by point, from their committed raw logs, and prints each measurement's two values and the change between them. |
+| `compare <bench> <record> <record>` | Matches two finished records of a bench point by point, from their committed evidence (raw logs or the compact form's `points.txt`), and prints each measurement's two values and the change between them. |
 
 `--jobs` is how many points run at once and `--num-threads 1` pins each
 ngspice to one thread; on a shared host take both, the second because an
@@ -53,6 +53,17 @@ re-submitted up to `--capacity-retries R` times after a capacity refusal --
 and collects one report per slice. Every slice's worker must be at the
 pinned PDK revision, and a job that returns no report fails the run, naming
 the job and the cause. Without `--units-per-job` the grid is one job.
+
+`--evidence-form compact` (issue #7) records a run's per-point evidence as
+one file per bundle, `corners/<record-id>/points.txt`, instead of one raw
+log per point: each point's measurement, `.meas` and diagnostic lines
+verbatim, and its stress block as the largest value per device model and
+metric with the device that printed it, which every stress check is decided
+by. At the coarse-code bench that is 2.3 MB in one file against 25 MB in
+1472 (the whole 135-corner matrix: about 310 MB against 3.4 GB). The record
+states the form; the six records already committed hold raw logs and stay
+as they are (append-only). What is kept and what is not:
+[`harness/README.md`](harness/README.md#evidence-forms---evidence-form).
 
 Before anything is simulated, the harness checks the selected corners' model
 sections against the resolved library (a corner naming a section the PDK does

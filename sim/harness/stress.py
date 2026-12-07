@@ -421,6 +421,49 @@ class StressSpec:
         }
 
 
+def compact_groups(
+    devices: tuple[StressDevice, ...], checks: dict[str, dict]
+) -> dict[str, tuple[str, str]]:
+    """``{stress measurement: (device model, metric)}`` over ``devices``: the
+    map the compact evidence form reduces a point's stress block by
+    (:func:`runner.compact_block`), checked against ``checks``.
+
+    The devices are grouped by model because that is what a rating is stated
+    for: the check on ``<device>_<metric>`` reads the limit of the device's
+    model, so the largest value over that model's devices is the one a
+    point's verdict turns on. That holds only for a ``max`` check, which is
+    all :meth:`StressDevice.checks` writes, and only while every member of a
+    group has the *same* limit: the model's rating, except ``ires``, where it
+    is the rating scaled by the device's own ``width_um``. A stress check of
+    any other kind (a ``min``, a spread), or a group whose members' ``max``
+    limits differ, could not be verified from the summary, so it is refused
+    rather than silently reduced.
+    """
+    groups: dict[str, tuple[str, str]] = {}
+    limits: dict[tuple[str, str], tuple[float, str]] = {}
+    for dev in devices:
+        for name in dev.measurements():
+            spec = checks.get(name)
+            if spec is not None and ("max" not in spec or set(spec) - {"max", "description"}):
+                kinds = ", ".join(sorted(set(spec) - {"description"}))
+                raise ValueError(
+                    f"check on {name} is a {kinds} check: the compact evidence form keeps only "
+                    "the largest value per device model and metric, which cannot verify it"
+                )
+            group = (dev.model, name[len(dev.name) + 1:])
+            if spec is not None:
+                first = limits.setdefault(group, (spec["max"], name))
+                if first[0] != spec["max"]:
+                    raise ValueError(
+                        f"checks on {first[1]} and {name} ({group[0]} {group[1]}) have different "
+                        f"max limits ({first[0]:g} and {spec['max']:g}): the compact evidence form "
+                        "keeps only the largest value per device model and metric, which cannot "
+                        "verify them"
+                    )
+            groups[name] = group
+    return groups
+
+
 def _has_savecurrents(options) -> bool:
     if not isinstance(options, (list, tuple)):
         return False

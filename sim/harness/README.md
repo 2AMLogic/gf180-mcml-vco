@@ -32,13 +32,13 @@ sees of all this is in [`../README.md`](../README.md).
 | `toolchain.py` | Toolchain pin/drift checking against `sim/toolchain.json` (PDK version, ngspice floor, Python floor). Fully generic already — no block-specific content. |
 | `oscillator.py` | **Block-specific.** The averaged zero-crossing frequency and the sustained differential amplitude, generated from one `oscillator` manifest block: the deck's `meas` lines, the named measurements (`<o>_freq`, `<o>_vdiff_amp`, `<o>_t_first`, `<o>_t_last`) and the evidence fields. Its module docstring is the method definition, with the accuracy measured on ngspice-47 and the time step a bench should take. Issue #5 added the block's `window` map (further `meas` over the same window) and the `tmax_scale` of `derive()` -- the time-step check, a second run of the bench with the maximum step scaled. Issue #10 added the optional `sustained` sub-block: a missing oscillation recorded (`<o>_sustained` 0, the frequency and crossing times −1) instead of a failed point, the crossings counted on a copy of the signal padded beyond the window. |
 | `startup.py` | **Block-specific.** Start-up time and latch detector generated from one `startup` manifest block (`{"t90_fraction": 0.9}`, issue #10), on an `oscillator` block that declares `sustained`: per output `<o>_t90`, the time after `t = 0` at which the output's magnitude first reaches the declared fraction of its settled amplitude (−1 s where the oscillation is not sustained; the crossing is looked for at a level the padding certainly crosses when it is not), and `<o>_dc`, the direct component over the window. Enforces `tstart == 0`. |
-| `stress.py` | **Block-specific.** Whole-transient per-device stress checks (issue #9, DR-008) generated from one `stress` manifest block, plus the authoritative GF180MCU PDK ratings and document sources (`PDK_RATINGS`) for `nfet_03v3`, `pfet_03v3` and `ppolyf_u_1k`. Enforces `tstart == 0` so start-up and the kick pulse are never skipped, derives `vecmax` terminal-pair voltage and `HRES.11` resistor-current checks, and drives the per-device stress tables rendered by `report.py`. Issue #27 let `stress.devices` name a committed JSON table file (one per DUT netlist, `design/netlist/<netlist>.devices.json`) instead of carrying the array inline; the entries are validated the same way, and the file is the hook's input file. |
+| `stress.py` | **Block-specific.** Whole-transient per-device stress checks (issue #9, DR-008) generated from one `stress` manifest block, plus the authoritative GF180MCU PDK ratings and document sources (`PDK_RATINGS`) for `nfet_03v3`, `pfet_03v3` and `ppolyf_u_1k`. Enforces `tstart == 0` so start-up and the kick pulse are never skipped, derives `vecmax` terminal-pair voltage and `HRES.11` resistor-current checks, and drives the per-device stress tables rendered by `report.py`. Issue #27 let `stress.devices` name a committed JSON table file (one per DUT netlist, `design/netlist/<netlist>.devices.json`) instead of carrying the array inline; the entries are validated the same way, and the file is the hook's input file. Issue #7 added `compact_groups()`, the map a point's stress block is reduced by in the compact evidence form (each stress measurement to its device model and metric), which refuses any stress check that is not a `max` check, and any group of one model and metric whose devices have different limits. |
 | `testbench.py` | The `tb.json` manifest schema: netlist-fragment discipline (forbidden directives and reserved PVT parameter names the harness owns), `checks` validation, `netlist_provenance` semantics. Two generic additions made for this block: the `dut` key (netlist files composed ahead of the fragment, frozen and snapshotted with it, held to the fragment's discipline) and the `derive` hook of `load()` (a block generates deck lines and measurements from one declaration; the core validates what it adds; what a hook generates for `measure`, `checks` or `evidence` it merges through `merge_generated()`, which keeps the manifest's own entries ahead of the generated ones and refuses a restated generated name in the hook's own exception class and wording). Issue #5 added the `sweep` key (design-parameter axes crossed with the PVT grid) and `swept_param_redefinitions()` (a swept name that the fragment or a DUT also assigns at its top level is refused at load). Issue #27 let a `derive` hook return the committed files it read (`InputFile`, kept on `Testbench.inputs`): resolved by the `dut` key's rules (`resolve_repo_file()`), frozen beside the fragment and named with their sha256 in the provenance like a `dut` file, never composed into a deck. |
-| `runner.py` | `compose_deck()` — assembles one complete ngspice deck from a testbench fragment, the resolved PDK's models, and one PVT point's corner sections, with the `dut` netlists included ahead of the fragment (and portable `$PDK_ROOT` / staged-include mode for off-host `klt sim` `decks` runs). `run_point()`, `run_grid()` and `run_grid_batch()` execute decks locally or on the Spot batch fleet via `klt sim --backend batch` and parse measurements. With `units_per_job`, `run_grid_batch()` cuts the grid into consecutive slices, one request each, and submits them as one `klt sim --batch-set` (issue #7); every slice's worker must be at the pinned PDK revision. |
+| `runner.py` | `compose_deck()` — assembles one complete ngspice deck from a testbench fragment, the resolved PDK's models, and one PVT point's corner sections, with the `dut` netlists included ahead of the fragment (and portable `$PDK_ROOT` / staged-include mode for off-host `klt sim` `decks` runs). `run_point()`, `run_grid()` and `run_grid_batch()` execute decks locally or on the Spot batch fleet via `klt sim --backend batch` and parse measurements. With `units_per_job`, `run_grid_batch()` cuts the grid into consecutive slices, one request each, and submits them as one `klt sim --batch-set` (issue #7); every slice's worker must be at the pinned PDK revision. Issue #7 added the `compact` evidence form: `compact_block()` renders one point's ngspice output without its chatter -- the stress block reduced to the largest value per device model and metric with the device that printed it -- and `parse_compact()` reads such a file back by artifact id. |
 | `evidence.py` | `BaseExtensions` — an open, unstructured evidence-record extension slot (`extra` dict + `notes`) — and this block's `OscillatorExtensions` subclass, whose named, all-or-nothing fields state every oscillator record's measurement window, averaged cycles, maximum time step and differential outputs, plus device-stress metadata and an optional `stress_record` citation. |
-| `report.py` | Record-id minting (`<YYYYMMDD>-<HHMMSS>-<short-sha>`) and exclusive reservation of the record's `corners/<record-id>/` evidence bundle (raw per-point logs and composed decks, `INCOMPLETE` until the record is written), grid summaries, per-axis sensitivity, spec-check evaluation, and an append-only Markdown writer. `matrix_conformance` demands all fifteen MOS x resistor bundles; `render_markdown` is the `gf180-ldo` corner-reporting layout, plus `Device ratings and PDK sources` and `Per-device worst-case stress` sections for stress benches. A swept grid reconciles and renders by swept level too, and `compare_records()` matches two finished records of one experiment point by point from their committed logs. |
+| `report.py` | Record-id minting (`<YYYYMMDD>-<HHMMSS>-<short-sha>`) and exclusive reservation of the record's `corners/<record-id>/` evidence bundle (raw per-point logs and composed decks, `INCOMPLETE` until the record is written), grid summaries, per-axis sensitivity, spec-check evaluation, and an append-only Markdown writer. `matrix_conformance` demands all fifteen MOS x resistor bundles; `render_markdown` is the `gf180-ldo` corner-reporting layout, plus `Device ratings and PDK sources` and `Per-device worst-case stress` sections for stress benches. A swept grid reconciles and renders by swept level too, and `compare_records()` matches two finished records of one experiment point by point from their committed evidence, raw logs or the compact form's file (`_bundle_measurements()` reads either; `write_compact_points()` writes the compact one). |
 | `strict_json.py` | The `object_pairs_hook` both file loaders (`tb.json`, `toolchain.json`) decode through, refusing an object that declares the same key twice — the stdlib decoder would otherwise silently keep only the last value. `load_strict` adds the refusal of a `NaN` / `Infinity` constant in the same decode; `tb.json` and a `derive` hook's input file read through it. Fully generic already — no block-specific content. |
-| `cli.py` | `list` / `run` / `corner` / `point` / `selftest` subcommands wiring the above together, with the block loader (`oscillator` and `stress` keys and their `derive` hooks), `--backend {local,batch}` / `--wait-for-capacity`, and the pre-run check of corner sections against the library. Issue #5 added the `compare` subcommand and `--tmax-scale`; every grid a command runs is `_grid()`, the PVT grid crossed with the bench's `sweep`. Issue #10 added the `startup` key to the block loader (`startup.derive`, run after `oscillator.derive`). Issue #7 added the `point` subcommand (one process corner at one temperature and one supply of the manifest) and, on `run`, `corner` and `point`, `--units-per-job` / `--max-in-flight` / `--capacity-retries` for a batch grid too large for one fleet job. |
+| `cli.py` | `list` / `run` / `corner` / `point` / `selftest` subcommands wiring the above together, with the block loader (`oscillator` and `stress` keys and their `derive` hooks), `--backend {local,batch}` / `--wait-for-capacity`, and the pre-run check of corner sections against the library. Issue #5 added the `compare` subcommand and `--tmax-scale`; every grid a command runs is `_grid()`, the PVT grid crossed with the bench's `sweep`. Issue #10 added the `startup` key to the block loader (`startup.derive`, run after `oscillator.derive`). Issue #7 added the `point` subcommand (one process corner at one temperature and one supply of the manifest) and, on `run`, `corner` and `point`, `--units-per-job` / `--max-in-flight` / `--capacity-retries` for a batch grid too large for one fleet job, and `--evidence-form {full,compact}` for what a recorded run keeps per point (see Evidence forms). |
 
 Every module's docstring opens with a `GENERIC CORE` paragraph (what it is
 safe to use unmodified) and, where one exists, an `EXTENSION POINT`
@@ -340,6 +340,7 @@ nearest existing ids). Blank means no supersession; `--no-write` and
 |---|---|
 | Recorded run's record, netlist snapshot | `sim/<slug>/records/`, `sim/<slug>/netlist-snapshots/` (append-only) |
 | Recorded run's per-point logs and retained decks | `sim/<slug>/corners/<record-id>/` (the evidence bundle; `INCOMPLETE` until the record is written) |
+| Recorded run under `--evidence-form compact`: every point's compact record, in one file | `sim/<slug>/corners/<record-id>/points.txt` (the raw logs and decks stay in that invocation's scratch workspace) |
 | Frozen inputs of a recorded run (exact `tb.json` and netlist fragment bytes) | `sim/<slug>/corners/<record-id>/frozen/` (read-only where the platform allows) |
 | Frozen inputs of a `--no-write` / `--sabotage` run and of `selftest` | `frozen/` inside that invocation's scratch workspace (nothing permanent) |
 | Executed decks and simulator scratch (`run`) | `<parent>/run-<UTC>-<random>/`, parent = `--workdir` or `sim/<slug>/_build/` |
@@ -380,6 +381,48 @@ when no run is active. Scaffolded repos git-ignore `sim/*/_build/` and
 `sim/*/_selftest/`. (Earlier versions reused one `_build/` / `_selftest/`
 directory for every run, and wrote disposable logs to `corners/_scratch/`;
 those leftovers can be deleted.)
+
+### Evidence forms (`--evidence-form`)
+
+A recorded run keeps one of two forms of per-point evidence in its bundle,
+and its record says which (`Evidence form` under **Evidence**, and the Raw
+evidence section). Both are append-only and both are read by `compare`.
+
+- **`full`** (the default): the simulator's whole output for a point as one
+  committed log, `corners/<record-id>/<corner-id>.log`. At the
+  `coarse-code-continuity` bench a point prints 17 KB -- the deck title, the
+  initial-transient solution table, one `Reference value` notice per `.meas`
+  line of the deck, the `.meas` results, the measurements and the notes --
+  so a record of 1472 points is 25 MB in 1472 files, and the 135-corner
+  matrix about 3.4 GB in 200,000 (issue #7's brake on the remaining corners).
+- **`compact`**: one committed file per bundle, `corners/<record-id>/points.txt`,
+  with a block per point opened by `## <artifact id>` (`runner.compact_block`).
+  A block is that point's output verbatim and in order without what carries
+  nothing: blank lines, the `Reference value` notices, the solver and
+  data-row notices and the solution table (from its title to the first line
+  that is not a rule, a column title or a `<node> <value>` row). Every
+  measurement line (`m_<name> = <value>`), every `.meas` result and every
+  `Note` / `Warning` / `Error` line is kept, and a line of a shape the
+  runner has never seen is kept too: only known chatter is dropped. The
+  stress block's per-device lines -- 214 of the bench's 221 measurement
+  lines -- are replaced, where the first of them stood, by the largest value
+  per device model and metric with the device that printed it,
+  `s_<model>_<metric> = <value> <device>`, the value as printed. Every stress
+  check is a `max` check against a limit the device model's rating sets (for
+  `ires`, the rating scaled by the device's own `width_um`), so a point's
+  verdict follows from these lines as it does from the per-device ones
+  (`stress.compact_groups` refuses any stress check of another kind, and any
+  group whose devices have different limits, rather than reduce under it); a point whose measurements are incomplete keeps all
+  of its lines. The same record is 2.3 MB in one file, about a tenth, and
+  `sim/tests/test_evidence_form.py` checks over the committed logs that
+  every sampled point's summary reproduces the verdict its record carries.
+
+Under `compact` the raw logs and decks stay in the invocation's scratch
+workspace (`raw logs and decks kept in scratch: …`), disposable as ever; a
+point's full output is regenerated from the committed frozen inputs by
+`harness.runner.compose_deck`. The record's Raw evidence section names the
+one file and lists only the points whose status is not `ok`, whose
+diagnostics are in their blocks. `--no-write` records nothing in either form.
 
 `harness/` needs no third-party dependencies — everything above is Python
 standard library, so it runs the same way in a fresh agent container as on a
