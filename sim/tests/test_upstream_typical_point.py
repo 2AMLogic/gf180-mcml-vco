@@ -25,6 +25,7 @@ sys.path.insert(0, str(SIM_DIR))
 sys.path.insert(0, str(REPO_ROOT / "design"))
 
 import export_netlist as en  # noqa: E402
+from _fixtures import REQUIRES_TOOLS  # noqa: E402
 from harness import cli, corners, oscillator, runner  # noqa: E402
 
 # Bench slugs resolve against the caller's directory: the tests name the directory.
@@ -40,26 +41,6 @@ def diagnostic():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
-
-
-def toolchain_ready() -> bool:
-    from harness import toolchain as toolchain_mod
-    from harness.pdk import PdkConfigError, PdkNotFound, find_pdk
-    from harness.runner import NgspiceMissing, ngspice_version
-
-    try:
-        ngspice = ngspice_version()
-        pdk = find_pdk(SIM_DIR)
-    except (NgspiceMissing, PdkNotFound, PdkConfigError):
-        return False
-    return not toolchain_mod.check(
-        pdk.version, ngspice, sys.version.split()[0], toolchain_mod.load_pins(SIM_DIR)
-    )
-
-
-REQUIRES_TOOLS = unittest.skipUnless(
-    toolchain_ready(), "ngspice and the pinned gf180mcu PDK are required"
-)
 
 
 class SweepTests(unittest.TestCase):

@@ -35,7 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # _fixtures, when run 
 SIM_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SIM_DIR))
 
-from _fixtures import ExperimentFixture, fake_pdk  # noqa: E402
+from _fixtures import REQUIRES_TOOLS, ExperimentFixture, fake_pdk  # noqa: E402
 from harness import cli, corners  # noqa: E402
 
 
@@ -46,31 +46,10 @@ def run_cli(*argv) -> tuple[int, str, str]:
     return code, out.getvalue(), err.getvalue()
 
 
-def toolchain_ready() -> bool:
-    """ngspice on PATH, the PDK resolvable, and ``sim/toolchain.json`` met."""
-    from harness import toolchain as toolchain_mod
-    from harness.pdk import PdkConfigError, PdkNotFound, find_pdk
-    from harness.runner import NgspiceMissing, ngspice_version
-
-    try:
-        ngspice = ngspice_version()
-        pdk = find_pdk(SIM_DIR)
-    except (NgspiceMissing, PdkNotFound, PdkConfigError):
-        return False
-    return not toolchain_mod.check(
-        pdk.version, ngspice, sys.version.split()[0], toolchain_mod.load_pins(SIM_DIR)
-    )
-
-
 # Bench slugs resolve against the caller's directory (the README runs from
 # sim/); the tests name the directories outright.
 REFERENCE = str(SIM_DIR / "reference-oscillator")
 PROBE = str(SIM_DIR / "corner-probe")
-
-READY = toolchain_ready()
-REQUIRES_TOOLS = unittest.skipUnless(
-    READY, "ngspice and the pinned gf180mcu PDK are required for the integration tests"
-)
 
 
 class ParserTests(unittest.TestCase):

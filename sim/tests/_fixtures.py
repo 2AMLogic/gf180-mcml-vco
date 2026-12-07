@@ -2,8 +2,9 @@
 """Shared fixtures for ``sim/tests/``.
 
 Not itself a ``test_*.py`` module, so ``unittest discover`` never collects it
--- it exists to be imported by the test modules that need a stand-in PDK or a
-throwaway ``sim/<slug>/testbench/`` layout.
+-- it exists to be imported by the test modules that need a stand-in PDK, a
+throwaway ``sim/<slug>/testbench/`` layout, or the toolchain-readiness gate on
+their integration tests.
 """
 
 from __future__ import annotations
@@ -34,6 +35,27 @@ def fake_pdk(root: Path) -> Pdk:
         model_lib_rel="libs.tech/ngspice/sm141064.ngspice",
         design_include_rel="libs.tech/ngspice/design.ngspice",
     )
+
+
+def toolchain_ready() -> bool:
+    """ngspice on PATH, the PDK resolvable, and ``sim/toolchain.json`` met."""
+    from harness import toolchain as toolchain_mod
+    from harness.pdk import PdkConfigError, PdkNotFound, find_pdk
+    from harness.runner import NgspiceMissing, ngspice_version
+
+    try:
+        ngspice = ngspice_version()
+        pdk = find_pdk(SIM_DIR)
+    except (NgspiceMissing, PdkNotFound, PdkConfigError):
+        return False
+    return not toolchain_mod.check(
+        pdk.version, ngspice, sys.version.split()[0], toolchain_mod.load_pins(SIM_DIR)
+    )
+
+
+REQUIRES_TOOLS = unittest.skipUnless(
+    toolchain_ready(), "ngspice and the pinned gf180mcu PDK are required"
+)
 
 
 class ExperimentFixture(unittest.TestCase):

@@ -27,6 +27,7 @@ sys.path.insert(0, str(SIM_DIR))
 sys.path.insert(0, str(REPO_ROOT / "design"))
 
 import export_netlist as en
+from _fixtures import REQUIRES_TOOLS
 from harness import cli, corners, oscillator, runner, stress
 
 # Bench slugs resolve against the caller's directory: the tests name the directory.
@@ -55,26 +56,6 @@ TAILS = {FINGERS: FINGER_TAILS, SUPPLY: SUPPLY_TAILS}
 #: The maximum time step of each bench and the frequency it gives 80 steps a cycle at.
 TMAX_PS = {FINGERS: 3.125, SUPPLY: 2.403846153}
 FASTEST_HZ = {FINGERS: 3.659e9, SUPPLY: 4.88e9}
-
-
-def toolchain_ready() -> bool:
-    from harness import toolchain as toolchain_mod
-    from harness.pdk import PdkConfigError, PdkNotFound, find_pdk
-    from harness.runner import NgspiceMissing, ngspice_version
-
-    try:
-        ngspice = ngspice_version()
-        pdk = find_pdk(SIM_DIR)
-    except (NgspiceMissing, PdkNotFound, PdkConfigError):
-        return False
-    return not toolchain_mod.check(
-        pdk.version, ngspice, sys.version.split()[0], toolchain_mod.load_pins(SIM_DIR)
-    )
-
-
-REQUIRES_TOOLS = unittest.skipUnless(
-    toolchain_ready(), "ngspice and the pinned gf180mcu PDK are required"
-)
 
 
 def si(label: str) -> float:

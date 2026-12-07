@@ -25,6 +25,7 @@ sys.path.insert(0, str(SIM_DIR))
 sys.path.insert(0, str(REPO_ROOT / "design"))
 
 import export_netlist as en
+from _fixtures import REQUIRES_TOOLS
 from harness import cli, corners, oscillator, runner, startup
 
 # Bench slugs resolve against the caller's directory: the tests name the directory.
@@ -33,26 +34,6 @@ UPSTREAM_BENCH = str(SIM_DIR / "upstream-typical-point")
 DUT = REPO_ROOT / "design/netlist/vco_core_pfet_fingers.spice"
 FRAGMENT = SIM_DIR / BENCH / "testbench/tb_startup_no_kick.spice"
 UPSTREAM_FRAGMENT = SIM_DIR / UPSTREAM_BENCH / "testbench/tb_vco_core_pfet_fingers.spice"
-
-
-def toolchain_ready() -> bool:
-    from harness import toolchain as toolchain_mod
-    from harness.pdk import PdkConfigError, PdkNotFound, find_pdk
-    from harness.runner import NgspiceMissing, ngspice_version
-
-    try:
-        ngspice = ngspice_version()
-        pdk = find_pdk(SIM_DIR)
-    except (NgspiceMissing, PdkNotFound, PdkConfigError):
-        return False
-    return not toolchain_mod.check(
-        pdk.version, ngspice, sys.version.split()[0], toolchain_mod.load_pins(SIM_DIR)
-    )
-
-
-REQUIRES_TOOLS = unittest.skipUnless(
-    toolchain_ready(), "ngspice and the pinned gf180mcu PDK are required"
-)
 
 
 def level(axis, label):
