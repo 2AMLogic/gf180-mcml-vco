@@ -423,13 +423,14 @@ class ReaderTests(unittest.TestCase):
         self.assertIn("| 3 | 10 | -- | -- | -- | -- | -- | 1 |", table)
 
     def test_the_excursions_are_stated_in_millivolts_under_ten(self):
-        rows = [row(0, "10u", 2.0e9),
-                row(0, "20u", 2.0e9, verdict="FAIL - x1_xm5_vdb_fwd max=1.000000e-06 (got 0.0005)"),
-                row(0, "30u", 2.0e9, verdict="FAIL - x1_xm5_vdb_fwd max=1.000000e-06 (got 0.00025)"),
-                row(0, "40u", 2.1e9)]
+        rows = [row(0, "10u", 2.0e9), row(0, "20u", 2.1e9), row(0, "30u", 2.2e9),
+                row(1, "10u", 1.5e9, verdict="FAIL - x1_xm5_vdb_fwd max=1.000000e-06 (got 0.0005)"),
+                row(1, "20u", 1.6e9, verdict="FAIL - x1_xm5_vdb_fwd max=1.000000e-06 (got 0.00025)")]
         text = "\n".join(self.tuning.summary_lines(self.tuning.summarise(self.read(rows, "two-unrated"))))
         self.assertIn("2 points are outside the PDK ratings and are left out", text)
         self.assertIn("x1_xm5_vdb_fwd 0.5 mV", text)   # the worst of the two, not the last
+        self.assertIn("- Top frequency on a lock range: **2.2000 GHz**, at load code 0.", text)
+        self.assertIn("- Contains 2.578125 GHz: no; reaches down to 1.25 GHz: no.", text)
 
     def test_the_tables_name_the_corner_each_code_s_ranges_and_every_gap(self):
         rows = (curve(0, [("10u", 2.0), ("20u", 1.9), ("30u", 2.1)])

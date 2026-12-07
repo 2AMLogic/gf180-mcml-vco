@@ -660,13 +660,14 @@ def summary_table(summaries: list[CornerSummary]) -> str:
 
 
 def summary_lines(summary: CornerSummary) -> list[str]:
+    out: list[str] = []
     if summary.unrated:
-        yield unrated_line(summary)
+        out.append(unrated_line(summary))
     if summary.top is None:
-        yield ("No code has a lock range at this corner: none oscillates inside the ratings with "
-               "a slope of a determined sign on more than one point.")
-        return
-    out = [
+        out.append("No code has a lock range at this corner: none oscillates inside the ratings with "
+                   "a slope of a determined sign on more than one point.")
+        return out
+    out += [
         f"- Top frequency on a lock range: **{ghz(summary.top[0])} GHz**, at load code {summary.top[1]}.",
         f"- Lowest frequency reached without a gap from the top: **{ghz(summary.lowest_gap_free[0])} GHz**, "
         f"at load code {summary.lowest_gap_free[1]}.",
