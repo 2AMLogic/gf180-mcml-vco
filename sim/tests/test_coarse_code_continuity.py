@@ -507,7 +507,9 @@ class CommittedEvidenceTests(unittest.TestCase):
 
     def test_a_record_at_another_time_step_is_its_corner_s_check(self):
         tuning = load_tuning()
-        work = Path(tempfile.mkdtemp(prefix="test-split-", dir=SIM_DIR / BENCH / "_build"))
+        scratch = SIM_DIR / BENCH / "_build"   # the harness's scratch root, absent in a fresh checkout
+        scratch.mkdir(exist_ok=True)
+        work = Path(tempfile.mkdtemp(prefix="test-split-", dir=scratch))
         self.addCleanup(shutil.rmtree, work, ignore_errors=True)
         rows = curve(0, [("10u", 2.0)])
         (work / "20261207-000000-aaaaaaa.md").write_text(record_text(rows))
