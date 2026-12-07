@@ -47,6 +47,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import json
 import re
 import sys
 from math import isclose
@@ -73,6 +74,8 @@ STRETCH_HZ = 1.25e9
 ALIVE_V = 10e-3
 
 _WINDOW_RE = re.compile(r"^- \*\*Measurement window\*\*: (.+?) to (.+?) after t = 0", re.MULTILINE)
+_STEP_RE = re.compile(r"^- \*\*Maximum time step\*\*: (.+?) \(tran tmax\)", re.MULTILINE)
+_TRAN_RE = re.compile(r"^tran\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)")
 _CYCLES_RE = re.compile(r"^- \*\*Averaged cycles\*\*: (\d+) ", re.MULTILINE)
 _SCALE = {"f": 1e-15, "p": 1e-12, "n": 1e-9, "u": 1e-6, "m": 1e-3, "": 1.0, "k": 1e3}
 
@@ -110,7 +113,9 @@ def mhz(hz: float) -> str:
 
 
 def ua(current: float) -> str:
-    return f"{current * 1e6:.6g}"
+    """A current in microamps with the sweep labels' seven significant digits
+    (``161.2699``), so a table reads the same number as the record's rows."""
+    return f"{current * 1e6:.7g}"
 
 
 def mv(volts: float) -> str:
@@ -259,6 +264,41 @@ def measurement_floor(record: dict) -> float:
     return int(cycles.group(1)) / span
 
 
+def stated_step(record: dict) -> float:
+    """The maximum time step a record says its decks took, in seconds."""
+    found = _STEP_RE.search(record["path"].read_text())
+    if found is None:
+        raise RecordError(f"{record['path']}: no maximum-time-step line")
+    return seconds(found.group(1))
+
+
+def manifest_step() -> float:
+    """The maximum time step the committed manifest states: the fourth
+    operand of its one ``tran`` line."""
+    manifest = json.loads((SIM_DIR / BENCH / "testbench/tb.json").read_text())
+    found = _TRAN_RE.search(manifest["analyses"][0])
+    if found is None:
+        raise RecordError("tb.json: no four-operand tran line")
+    return seconds(found.group(4))
+
+
+def split_records(records: list[dict]) -> tuple[list[dict], dict[str, dict]]:
+    """A bench's records as ``(records at the manifest's own maximum time
+    step, {{corner id: its newest record at another step}})``: a record whose
+    decks took another step is the time-step check of its corner."""
+    base: list[dict] = []
+    checks: dict[str, dict] = {}
+    own = manifest_step()
+    for record in records:
+        if isclose(stated_step(record), own, rel_tol=1e-6):
+            base.append(record)
+            continue
+        name = corner_id(record["points"][0])
+        if name not in checks or record["id"] > checks[name]["id"]:
+            checks[name] = record
+    return base, checks
+
+
 def corner_id(point: dict) -> str:
     """The PVT artifact id of a row -- its process corner, temperature and
     supply -- without the swept tags that follow its load code."""
@@ -346,7 +386,7 @@ def read_code(code: int, samples: list[Sample], *, threshold: float = STEP_LIMIT
         notes.append(f"no frequency in the window at {sample.label} (amplitude {mv(sample.amp)} mV: "
                      "slower than the window counts, or still starting)")
     if oscillating:
-        for sample in samples[1:samples.index(oscillating[-1])]:
+        for sample in samples[samples.index(oscillating[0]) + 1:samples.index(oscillating[-1])]:
             if not sample.sustained and sample.amp < alive:
                 notes.append(f"not sustained at {sample.label}, between sustained points")
     return CodeResult(code=code, samples=tuple(samples), ranges=ranges, changes=changes,
@@ -399,6 +439,92 @@ def summarise(reading: CornerReading) -> CornerSummary:
         contains_nominal=lowest is not None and lowest[0] <= NOMINAL_HZ <= top[0],
         reaches_stretch=lowest is not None and lowest[0] <= STRETCH_HZ,
     )
+
+
+@dataclass
+class StepComparison:
+    """One corner at the manifest's maximum time step against the same corner
+    at half of it (``--tmax-scale 0.5``): how far a frequency and the
+    difference between two neighbours move, and whether any lock range or
+    sign change is a different one."""
+
+    corner: tuple[str, str, float, float]
+    points: int                  # on a lock range in both records
+    max_delta_hz: float          # the largest movement of one frequency
+    max_delta_ppm: float         # ... as a fraction of that frequency
+    max_step_delta_hz: float     # the largest movement of a difference between neighbours
+    moved: dict[int, str]        # the codes whose lock ranges or sign changes differ, and how
+    codes: list[int] = field(default_factory=list)   # every code the two records both hold
+
+
+def _shape(result: CodeResult) -> tuple:
+    return (tuple((lock.sign, lock.i_lo, lock.i_hi) for lock in result.ranges),
+            tuple((change.kind, change.before.current, change.after.current) for change in result.changes))
+
+
+def _shape_text(result: CodeResult) -> str:
+    text = ", ".join(f"{lock.kind} {ua(lock.i_lo)} to {ua(lock.i_hi)}" for lock in result.ranges) \
+        or "no lock range"
+    changes = "; ".join(change.text for change in result.changes)
+    return text + (f"; {changes}" if changes else "")
+
+
+def compare_step(full: CornerReading, half: CornerReading) -> StepComparison:
+    compared = StepComparison(corner=full.corner, points=0, max_delta_hz=0.0, max_delta_ppm=0.0,
+                              max_step_delta_hz=0.0, moved={})
+    for code, result in sorted(full.codes.items()):
+        other = half.codes.get(code)
+        if other is None:
+            continue
+        compared.codes.append(code)
+        mine = {sample.label: sample for sample in result.samples if sample.valid}
+        theirs = {sample.label: sample for sample in other.samples if sample.valid}
+        shared = [sample.label for sample in result.samples
+                  if sample.label in mine and sample.label in theirs]
+        for label in shared:
+            delta = abs(theirs[label].freq - mine[label].freq)
+            if delta > compared.max_delta_hz:
+                compared.max_delta_hz = delta
+                compared.max_delta_ppm = delta / mine[label].freq * 1e6
+        at = {sample.label: index for index, sample in enumerate(result.samples)}
+        for before, after in zip(shared, shared[1:]):
+            if at[after] - at[before] == 1:   # neighbours on the grid
+                step = abs((theirs[after].freq - theirs[before].freq)
+                           - (mine[after].freq - mine[before].freq))
+                compared.max_step_delta_hz = max(compared.max_step_delta_hz, step)
+        compared.points += len(shared)
+        if _shape(result) != _shape(other):
+            compared.moved[code] = f"full: {_shape_text(result)}; half: {_shape_text(other)}"
+    return compared
+
+
+def step_lines(compared: StepComparison) -> list[str]:
+    if compared.points == 0:
+        return ["The two records share no point that is on a lock range in both."]
+    out = [f"- Over {compared.points} points that are on a lock range in both records, halving the "
+           f"maximum time step moves a frequency by at most {mhz(compared.max_delta_hz)} MHz "
+           f"({compared.max_delta_ppm:.0f} ppm), and the difference between two neighbouring points "
+           f"by at most {compared.max_step_delta_hz / 1e3:.1f} kHz, against the "
+           f"{mhz(STEP_LIMIT_HZ)} MHz that gives a change a sign."]
+    if compared.moved:
+        out.append(f"- The lock ranges or the sign changes of {len(compared.moved)} code(s) read "
+                   "differently at half the step: " + ", ".join(map(str, sorted(compared.moved))) + ".")
+    else:
+        out.append("- No lock range and no sign change moves at half the step: every code reads the "
+                   "same at both steps.")
+    return out
+
+
+def step_table(compared: StepComparison) -> str:
+    """One row per code compared: whether it reads the same at half the step,
+    and, where it does not, both readings."""
+    lines = ["| Code | At half the step | Full step; half step |", "|---|---|---|"]
+    for code in compared.codes:
+        if code in compared.moved:
+            lines.append(f"| {code} | moved | {compared.moved[code]} |")
+        else:
+            lines.append(f"| {code} | same |  |")
+    return "\n".join(lines)
 
 
 def corner_table(summary: CornerSummary) -> str:
@@ -467,13 +593,16 @@ def summary_lines(summary: CornerSummary) -> list[str]:
     return out
 
 
-def render(reading: CornerReading, record: dict | None = None, name: str | None = None) -> str:
+def render(reading: CornerReading, record: dict | None = None, name: str | None = None,
+           check: dict | None = None) -> str:
     """One corner's document: what it was read from, what it adds up to, and
-    every code's lock ranges. ``name`` is the corner's artifact id."""
+    every code's lock ranges; with ``check``, the record of the same corner
+    at another maximum time step, and what moves there. ``name`` is the
+    corner's artifact id."""
     summary = summarise(reading)
     mos, res, temp, supply = reading.corner
-    res = "" if res == "typical" else f"_{res}"
-    lines = [f"# {name or mos + res + f'_{temp:g}c_{supply:.2f}v'}", ""]
+    suffix = "" if res == "typical" else f"_{res}"
+    lines = [f"# {name or mos + suffix + f'_{temp:g}c_{supply:.2f}v'}", ""]
     if record is not None:
         lines.append(
             f"A reading of record `{record['id']}` of `{BENCH}`: {mos} transistors, {res} resistors, "
@@ -485,15 +614,29 @@ def render(reading: CornerReading, record: dict | None = None, name: str | None 
         lines.append("")
     lines += summary_lines(summary)
     lines += ["", corner_table(summary), ""]
+    if check is not None and record is not None:
+        compared = compare_step(reading, read_corner(check))
+        lines += ["## The time-step check", "",
+                  f"Record `{check['id']}` is this corner at a maximum time step of "
+                  f"{ps(stated_step(check))} ps, against the {ps(stated_step(record))} ps of the "
+                  "record read above.", ""]
+        lines += step_lines(compared)
+        lines += ["", step_table(compared), ""]
     return "\n".join(lines)
 
 
-def corner_documents(record: dict) -> list[tuple[str, str]]:
-    """``(corner id, markdown)`` for every corner the record holds rows of."""
+def ps(seconds_value: float) -> str:
+    return f"{seconds_value * 1e12:.6g}"
+
+
+def corner_documents(record: dict, check: dict | None = None) -> list[tuple[str, str]]:
+    """``(corner id, markdown)`` for every corner the record holds rows of;
+    ``check`` is a record of that corner at another maximum time step."""
     by_corner: dict[str, list[dict]] = {}
     for point in record["points"]:
         by_corner.setdefault(corner_id(point), []).append(point)
-    return [(name, render(read_corner(dict(record, points=rows)), record, name))
+    return [(name, render(read_corner(dict(record, points=rows)), record, name,
+                          check if check is not None and corner_id(check["points"][0]) == name else None))
             for name, rows in by_corner.items()]
 
 
@@ -519,17 +662,18 @@ def main(argv: list[str] | None = None) -> int:
                         help="also write each corner's document to tuning/<record>__<corner>.md")
     args = parser.parse_args(argv)
     try:
-        records = load_records(args.record)
-    except RecordError as exc:
+        base, checks = split_records(load_records(args.record))
+    except (RecordError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     folder = SIM_DIR / BENCH / "tuning"
     summaries = []
-    for record in records:
+    for record in base:
         if record["status"] == "error":
             print(f"skipping record {record['id']}: its status is error", file=sys.stderr)
             continue
-        for name, text in corner_documents(record):
+        check = checks.get(corner_id(record["points"][0]))
+        for name, text in corner_documents(record, check):
             print(text)
             if args.write:
                 folder.mkdir(exist_ok=True)

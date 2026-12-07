@@ -73,8 +73,8 @@ class SweepTests(unittest.TestCase):
         self.assertTrue(all(p.corner_id.startswith("ss_res_max_125c_2.97v_") for p in point))
 
     def test_every_load_code_is_applied_as_the_bits_the_export_computes(self):
-        code_axis, tail_axis = self.tb.sweep
         self.assertEqual([axis.name for axis in self.tb.sweep], ["load_code", "tail_current"])
+        code_axis = self.tb.sweep[0]
         self.assertEqual(tuple(code_axis.labels), CODES)
         for level in code_axis.values:
             code = int(level.label)
@@ -406,9 +406,76 @@ class ReaderTests(unittest.TestCase):
             self.tuning.parse_record(path)
 
 
+class StepComparisonTests(unittest.TestCase):
+    """The time-step check: the same corner at half the maximum time step
+    (``harness.cli point ... --tmax-scale 0.5``) against the manifest's step."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tuning = load_tuning()
+        cls.scratch = SIM_DIR / BENCH / "_build"
+        cls.scratch.mkdir(exist_ok=True)
+        cls.work = Path(tempfile.mkdtemp(prefix="test-step-", dir=cls.scratch))
+        cls.addClassCleanup(shutil.rmtree, cls.work, ignore_errors=True)
+
+    def read(self, rows, name):
+        path = self.work / f"{name}.md"
+        path.write_text(record_text(rows))
+        return self.tuning.read_corner(self.tuning.parse_record(path))
+
+    def test_identical_ranges_at_half_the_step_move_less_than_the_uncertainty(self):
+        full = self.read(curve(0, [("10u", 2.0000), ("20u", 1.9000), ("30u", 2.1000)])
+                         + curve(1, [("10u", 1.5000), ("20u", 1.6000)]), "full")
+        half = self.read(curve(0, [("10u", 2.0002), ("20u", 1.9001), ("30u", 2.1003)])
+                         + curve(1, [("10u", 1.5001), ("20u", 1.6002)]), "half")
+        compared = self.tuning.compare_step(full, half)
+        self.assertEqual(compared.moved, {})
+        self.assertAlmostEqual(compared.max_delta_hz, 300e3)
+        self.assertAlmostEqual(compared.max_delta_ppm, 300e3 / 2.1e9 * 1e6)
+        self.assertAlmostEqual(compared.max_step_delta_hz, 200e3)  # +2.0000 GHz step against +2.0002 GHz at code 0
+        self.assertEqual(compared.points, 5)
+        self.assertIn("No lock range and no sign change moves", "\n".join(self.tuning.step_lines(compared)))
+
+    def test_a_range_that_moves_at_half_the_step_is_named(self):
+        # At the manifest's step the change from 20u to 30u is under 129 kHz and
+        # has no sign, so the maximum is bracketed by 20u and 30u; at half the
+        # step it is 300 kHz, and the rising range runs on to 30u.
+        full = self.read(curve(0, [("10u", 2.0000), ("20u", 2.1000), ("30u", 2.1000), ("40u", 2.0500)])
+                         + curve(1, [("10u", 1.5), ("20u", 1.6)]), "full")
+        half = self.read(curve(0, [("10u", 2.0000), ("20u", 2.1000), ("30u", 2.1003), ("40u", 2.0500)])
+                         + curve(1, [("10u", 1.5), ("20u", 1.6)]), "half")
+        compared = self.tuning.compare_step(full, half)
+        self.assertEqual(sorted(compared.moved), [0])
+        self.assertIn("full: rising 10 to 20", compared.moved[0])
+        self.assertIn("half: rising 10 to 30", compared.moved[0])
+        text = self.tuning.step_table(compared)
+        self.assertIn("| 0 | moved |", text)
+        self.assertIn("| 1 | same |", text)
+
+
 class CommittedEvidenceTests(unittest.TestCase):
     """The committed per-corner tables are what the diagnostic derives from the
     committed records; skipped until the first record exists."""
+
+    def test_a_record_at_another_time_step_is_its_corner_s_check(self):
+        tuning = load_tuning()
+        work = Path(tempfile.mkdtemp(prefix="test-split-", dir=SIM_DIR / BENCH / "_build"))
+        self.addCleanup(shutil.rmtree, work, ignore_errors=True)
+        rows = curve(0, [("10u", 2.0)])
+        (work / "20261207-000000-aaaaaaa.md").write_text(record_text(rows))
+        half = record_text(rows).replace("- **Maximum time step**: 3.125 ps (tran tmax)",
+                                         "- **Maximum time step**: 1.5625 ps (tran tmax)")
+        (work / "20261207-000001-bbbbbbb.md").write_text(half)
+        (work / "20261207-000002-ccccccc.md").write_text(half)
+        parsed = [tuning.parse_record(path) for path in sorted(work.glob("*.md"))]
+        base, checks = tuning.split_records(parsed)
+        self.assertEqual([record["id"] for record in base], ["20261207-000000-aaaaaaa"])
+        self.assertEqual(checks["tt_25c_3.30v"]["id"], "20261207-000002-ccccccc")  # the newest
+        text = tuning.corner_documents(base[0], checks["tt_25c_3.30v"])[0][1]
+        self.assertIn("## The time-step check", text)
+        self.assertIn("Record `20261207-000002-ccccccc` is this corner at a maximum time step of 1.5625 ps",
+                      text)
+        self.assertNotIn("time-step check", tuning.corner_documents(base[0])[0][1])
 
     def test_the_committed_corner_tables_match_the_committed_records(self):
         tuning = load_tuning()
@@ -417,11 +484,12 @@ class CommittedEvidenceTests(unittest.TestCase):
             self.skipTest("no record of the bench is committed yet")
         folder = SIM_DIR / BENCH / "tuning"
         committed = {path.name: path.read_text() for path in folder.glob("*.md")}
-        expected = {
-            f"{record.stem}__{corner}.md": text
-            for record in records
-            for corner, text in tuning.corner_documents(tuning.parse_record(record))
-        }
+        base, checks = tuning.split_records([tuning.parse_record(record) for record in records])
+        expected = {}
+        for record in base:
+            check = checks.get(tuning.corner_id(record["points"][0]))
+            for corner, text in tuning.corner_documents(record, check):
+                expected[f"{record['id']}__{corner}.md"] = text
         self.assertEqual(committed, expected)
 
 
