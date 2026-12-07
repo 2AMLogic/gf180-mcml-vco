@@ -4,7 +4,8 @@
   "claim": "Every device in vco_core_pfet_fingers (code 0, 1.0 mA programmed tail current, 3.63 V supply) and its bias mirrors stays within its GF180MCU PDK operating ratings over the full transient including start-up and the kick pulse: |Vds|, |Vgs|, |Vgd|, |Vdb| <= 3.63 V and Vdb_fwd <= 0 V for nfet_03v3 and pfet_03v3; |Vres|, |Vsub| <= 3.63 V and |Ires| <= 1.0 mA (HRES.11, 1 mA/um at W = 1 um) for ppolyf_u_1k.",
   "netlist_provenance": "schematic (exported from upstream/xschem by design/export_netlist.py, pre-layout)",
   "dut": [
-    "design/netlist/vco_core_pfet_fingers.spice"
+    "design/netlist/vco_core_pfet_fingers.spice",
+    "design/netlist/vco_bias_mirrors.spice"
   ],
   "netlist": "tb_device_stress_pfet_fingers.spice",
   "nominal_supply_v": 3.63,

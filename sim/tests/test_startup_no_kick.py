@@ -162,16 +162,17 @@ class FragmentTests(unittest.TestCase):
         )])
 
     def test_the_bias_mirrors_the_resistors_and_the_ring_are_the_upstream_bench_s_own(self):
-        for card in re.findall(r"(?m)^(?:XM[12]|I[01]|R[1-4]|XVCO) .*$", self.upstream):
+        for card in re.findall(r"(?m)^(?:XB|R[1-4]|XVCO) .*$", self.upstream):
             self.assertIn(card + "\n", self.text, card[:40])
         # Every card of the fragment, in order: the ring has no device of its own here.
-        self.assertEqual(re.findall(r"(?m)^(?:XM|XR|XV|I|R|G|E)\S*", self.text),
-                         ["XM1", "I0", "XM2", "I1", "G3", "R1", "R2", "R3", "R4", "XVCO"])
+        self.assertEqual(re.findall(r"(?m)^(?:XM|XR|XB|XV|I|R|G|E)\S*", self.text),
+                         ["XB", "G3", "R1", "R2", "R3", "R4", "XVCO"])
         self.assertNotRegex(self.text, r"(?m)^\.param")  # nothing overrides the sweep
 
-    def test_the_dut_is_the_schematic_as_drawn(self):
+    def test_the_dut_is_the_schematic_as_drawn_with_the_shared_bias_mirrors(self):
         tb = cli.load(BENCH)
-        self.assertEqual([path.name for path in tb.dut], ["vco_core_pfet_fingers.spice"])
+        self.assertEqual([path.name for path in tb.dut],
+                         ["vco_core_pfet_fingers.spice", "vco_bias_mirrors.spice"])
         self.assertEqual(tb.netlist_provenance, "schematic")
 
 

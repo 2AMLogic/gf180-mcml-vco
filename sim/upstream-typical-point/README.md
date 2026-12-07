@@ -257,18 +257,21 @@ corner, is issue #10.
 ## What is in the bench
 
 [`testbench/tb.json`](testbench/tb.json) names the exported netlist as its
-`dut`; [`testbench/tb_vco_core_pfet_fingers.spice`](testbench/tb_vco_core_pfet_fingers.spice)
-only supplies and instantiates it. Everything in the fragment below the
-supply is the upstream testbench's own, rebuilt on the exported ring's node
-names: the two diode-connected mirrors that turn two current sources into the
-ring's tail biases, the 5 µA start-up kick at 1 ns across stage 2's
-differential outputs, and four 1 GΩ resistors to ground. The bench differs
-from the upstream testbench in nothing but the simulator, and a test pins
-each of those elements to the upstream's own netlist. The bias current is
-swept as `tail_current`, not under the DUT's own `vco_tail_current`: the DUT
-declares that name at the top level and sizes no device with it, and a swept
-name the DUT also assigns would silently not sweep. The harness refuses such
-a sweep when the manifest loads.
+`dut`, and after it [`design/netlist/vco_bias_mirrors.spice`](../../design/README.md#the-bias-mirrors),
+the upstream testbench's two bias mirrors as one shared block;
+[`testbench/tb_vco_core_pfet_fingers.spice`](testbench/tb_vco_core_pfet_fingers.spice)
+supplies and instantiates both. Everything in the fragment below the supply
+is the upstream testbench's own, on the exported ring's node names: the two
+diode-connected mirrors that turn two current sources into the ring's tail
+biases (`XB`, fed `tail_current`), the 5 µA start-up kick at 1 ns across
+stage 2's differential outputs, and four 1 GΩ resistors to ground. The bench
+differs from the upstream testbench in nothing but the simulator, and a test
+pins each of those elements to the upstream's own netlist, the mirrors'
+device cards to the raw export itself. The bias current is swept as
+`tail_current`, not under the DUT's own `vco_tail_current`: the DUT declares
+that name at the top level and sizes no device with it, and a swept name the
+DUT also assigns would silently not sweep. The harness refuses such a sweep
+when the manifest loads.
 
 The manifest's `stress` block is the device-stress bench's own list
 ([`device-stress-pfet-fingers`](../device-stress-pfet-fingers/testbench/tb.json)):
