@@ -458,6 +458,7 @@ class CommittedBenchCoverageTests(unittest.TestCase):
         "upstream-typical-point": ("vco_core_pfet_fingers", 46),
         "startup-no-kick": ("vco_core_pfet_fingers", 46),
         "max-frequency-pfet-fingers": ("vco_core_pfet_fingers", 46),
+        "coarse-code-continuity": ("vco_core_pfet_fingers", 46),
         "device-stress-supply-load": ("vco_core_supply_load", 26),
         "max-frequency-supply-load": ("vco_core_supply_load", 26),
     }
