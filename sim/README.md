@@ -60,7 +60,7 @@ log per point: each point's measurement, `.meas` and diagnostic lines
 verbatim, and its stress block as the largest value per device model and
 metric with the device that printed it, which every stress check is decided
 by. At the coarse-code bench that is 2.3 MB in one file against 25 MB in
-1472 (the whole 135-corner matrix: about 30 MB against 3.4 GB). The record
+1472 (the whole 135-corner matrix: about 310 MB against 3.4 GB). The record
 states the form; the six records already committed hold raw logs and stay
 as they are (append-only). What is kept and what is not:
 [`harness/README.md`](harness/README.md#evidence-forms---evidence-form).
