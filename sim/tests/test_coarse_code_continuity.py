@@ -120,7 +120,7 @@ class FragmentTests(unittest.TestCase):
         cls.fingers = FINGERS_FRAGMENT.read_text()
         cls.upstream = UPSTREAM_FRAGMENT.read_text()
 
-    def cards(self, text, pattern=r"(?m)^(?:vdd|XM|I\d|R\d|XVCO)\S* .*$"):
+    def cards(self, text, pattern=r"(?m)^(?:vdd|XB|I\d|R\d|XVCO)\S* .*$"):
         return re.findall(pattern, text)
 
     def test_the_fragment_is_the_max_frequency_bench_s_circuit_card_for_card(self):
@@ -132,9 +132,10 @@ class FragmentTests(unittest.TestCase):
         live = [line for line in self.bench.splitlines() if not line.startswith("*")]
         self.assertNotIn("vco_tail_current", "\n".join(live))
 
-    def test_the_bench_names_the_fingered_netlist_at_schematic_level(self):
+    def test_the_bench_names_the_fingered_netlist_and_the_shared_bias_mirrors(self):
         tb = cli.load(BENCH)
-        self.assertEqual([path.name for path in tb.dut], ["vco_core_pfet_fingers.spice"])
+        self.assertEqual([path.name for path in tb.dut],
+                         ["vco_core_pfet_fingers.spice", "vco_bias_mirrors.spice"])
         self.assertEqual(tb.netlist_provenance, "schematic")
         self.assertIn("vco_core_ring_pfet_fingers vco_load_pfet_bit_0={vco_load_pfet_bit_0}",
                       tb.include_path.read_text())
