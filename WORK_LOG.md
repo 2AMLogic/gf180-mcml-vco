@@ -12,6 +12,9 @@ None yet.
 
 ### 2026-12-06
 
+- **PR #25**: refactor(sim): merge generated manifest entries through one helper
+- **PR #23**: feat(sim): record the maximum oscillation frequency at every corner on both netlists
+- **Issue #24** (closed): Consolidate manifest-merge logic duplicated across bench derive hooks
 - **PR #21**: feat(sim): record start-up without the kick at every corner and the points that do not start
 - **PR #11**: Point the README at the real opening issues and drop the duplicate upstream licence file
 
