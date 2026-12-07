@@ -4,7 +4,8 @@
   "claim": "A characterization, not a limit. On the exported schematic netlist in ngspice, at a corner of the matrix (fifteen transistor x resistor bundles, three temperatures, three supplies) every load code from 0 to 31 is swept over 46 tail currents from 8 uA to 2048 uA, and each point states whether the oscillation is sustained and, with it, the frequency, the differential amplitude, the set and the delivered loop-tail current of each stage and the worst terminal-pair voltage of each of the 46 devices over the whole transient. From a corner's points, diagnostics/tuning_continuity.py reads each code's lock ranges (DR-006: connected intervals of tail current on which the oscillation is sustained inside the PDK ratings and the frequency keeps one sign within DR-004's 129 kHz), the tail currents between which that sign changes, whether the codes' frequency spans meet, and the lowest frequency reached without a gap from the corner's top (DR-005); the summary is in sim/coarse-code-continuity/README.md. The rows ask for the extracted netlist, so no spec row is checked here.",
   "netlist_provenance": "schematic",
   "dut": [
-    "design/netlist/vco_core_pfet_fingers.spice"
+    "design/netlist/vco_core_pfet_fingers.spice",
+    "design/netlist/vco_bias_mirrors.spice"
   ],
   "netlist": "tb_coarse_code_continuity.spice",
   "nominal_supply_v": 3.3,
