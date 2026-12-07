@@ -12,6 +12,16 @@ None yet.
 
 ### 2026-12-07
 
+- **Issue #37** (closed): sim/coarse-code-continuity must take its bias from the shared vco_bias_mirrors block
+- **PR #38**: fix(sim): move coarse-code-continuity onto the shared bias mirrors
+- **Issue #31** (closed): Share one row builder between the two corner-table loops in report.py
+- **PR #34**: refactor(sim): build the corner table's rows from one column list
+- **Issue #29** (closed): Share the upstream bias mirrors through the `dut` key instead of a copy in every bench fragment
+- **PR #33**: refactor(sim): share the upstream bias mirrors through one dut block
+- **PR #28**: feat(sim): coarse-code lock ranges, slope-sign changes and gaps at six corners
+- **Issue #27** (closed): Share one stress device table per DUT netlist instead of a copy in every bench manifest
+- **Issue #32** (closed): Share one toolchain-readiness check between the sim/tests modules instead of a copy in each
+- **PR #35**: refactor(sim): share one toolchain-readiness check between the test modules
 - **PR #30**: refactor(sim): share one stress device table per DUT across benches
 - **Issue #6** (closed): Maximum oscillation frequency across transistor, resistor and temperature corners
 - **Issue #10** (closed): Start-up without the kick source, at every corner

@@ -7,7 +7,7 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-07T06:34:06Z (snapshot; compare against live labels)_
+_Generated: 2026-12-07T13:49:04Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -31,7 +31,7 @@ _None._
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#8**: Extract the upstream GDS and re-run the top-frequency corners with parasitics
+_None._
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -44,22 +44,19 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#7**: Coarse-code overlap and tuning-slope sign across corners
-- **#29**: Share the upstream bias mirrors through the `dut` key instead of a copy in every bench fragment
-- **#31**: Share one row builder between the two corner-table loops in report.py
-- **#32**: Share one toolchain-readiness check between the sim/tests modules instead of a copy in each
+- **#8**: Extract the upstream GDS and re-run the top-frequency corners with parasitics
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#33**: refactor(sim): share the upstream bias mirrors through one dut block
-- **#34**: refactor(sim): build the corner table's rows from one column list
+_None._
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#35**: refactor(sim): share one toolchain-readiness check between the test modules — closes #32
+_None._
 
 ## Proposed
 
@@ -82,11 +79,11 @@ _None._
 | Operator merge-risk holds | 0 |
 | Very important | 1 |
 | Important | 2 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
-| In Progress (`loom:building`) | 4 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
+| In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 1 |
-| PRs awaiting review | 2 |
-| Approved PRs awaiting merge | 1 |
+| PRs awaiting review | 0 |
+| Approved PRs awaiting merge | 0 |
 | Curated | 0 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
