@@ -50,7 +50,14 @@ from .corners import (
 )
 from .evidence import BaseExtensions
 from .pdk import Pdk
-from .runner import PointResult, parse_measurements
+from .runner import (
+    COMPACT_FORM,
+    FULL_FORM,
+    PointResult,
+    compact_block,
+    parse_compact,
+    parse_measurements,
+)
 from .stress import PDK_RATINGS
 from .testbench import AXES, Testbench
 
@@ -58,8 +65,11 @@ from .testbench import AXES, Testbench
 SNAPSHOT_DIR = "netlist-snapshots"
 RECORDS_DIR = "records"
 #: Per-record evidence bundles: ``corners/<record-id>/`` holds each point's
-#: raw simulator log and composed deck.
+#: raw simulator log and composed deck (``full`` form), or -- the ``compact``
+#: form, ``--evidence-form compact`` -- the one file :data:`COMPACT_FILENAME`
+#: with every point's compact record (:func:`write_compact_points`).
 EVIDENCE_DIR = "corners"
+COMPACT_FILENAME = "points.txt"
 #: Present in a bundle until its record is written; see reserve_record_id.
 INCOMPLETE_MARKER = "INCOMPLETE"
 
@@ -199,6 +209,58 @@ def mark_incomplete(bundle_dir: Path, reason: str) -> None:
 def finalize_bundle(bundle_dir: Path) -> None:
     """Drop the :data:`INCOMPLETE_MARKER` once the record has been written."""
     (bundle_dir / INCOMPLETE_MARKER).unlink(missing_ok=True)
+
+
+def compact_header(record_id: str, stress_models: list[str]) -> list[str]:
+    """The opening lines of a compact evidence file: what the form keeps,
+    what it does not, and how a block is read. The same for every record
+    but its id and the device models its stress block names."""
+    return [
+        (f"# Compact evidence of record {record_id}, sim-harness-core v{HARNESS_VERSION} "
+         f"(--evidence-form {COMPACT_FORM}). Do not edit."),
+        "# One block per point, opened by \"## <artifact id>\". A block is that point's ngspice output,",
+        "# verbatim and in order, without what carries nothing: blank lines, the \"Reference value\"",
+        "# notices, the solver and data-row notices and the initial-transient solution table. Every",
+        "# measurement line (m_<name> = <value>), every .meas result and every Note, Warning and Error",
+        "# line is kept.",
+        "# The stress block's per-device lines are replaced by the largest value per device model and",
+        "# metric with the device that printed it: s_<model>_<metric> = <value> <device>"
+        + (f" (models: {', '.join(stress_models)})." if stress_models else " (none here)."),
+        "# A point whose measurements are incomplete keeps all of its lines. The ratings these",
+        "# lines are checked against are in the record (records/<record id>.md, \"Device ratings and",
+        "# PDK sources\"), which also holds every point's verdict. A point's full output is",
+        "# regenerated from frozen/ by harness.runner.compose_deck. See sim/harness/README.md.",
+    ]
+
+
+def write_compact_points(
+    bundle: Path,
+    record_id: str,
+    results: list[PointResult],
+    stress_groups: dict[str, tuple[str, str]] | None = None,
+) -> Path:
+    """Write a bundle's compact evidence, ``corners/<record-id>/points.txt``:
+    :func:`compact_header`, then one block per result in grid order
+    (:func:`runner.compact_block`), each read from the raw log the run left
+    in its scratch workspace, which stays disposable. A result with no log
+    -- a point the batch fleet never returned -- gets a block saying so, so
+    the file holds every point of the grid as the record's table does.
+    Returns the path.
+    """
+    models = sorted({model for model, _ in (stress_groups or {}).values()})
+    lines = ["\n".join(compact_header(record_id, models)) + "\n"]
+    for result in results:
+        path = result.log_path
+        output = (
+            path.read_text(errors="replace") if path is not None and path.is_file()
+            else "ERROR: no simulator output was kept for this point\n"
+        )
+        lines.append(compact_block(
+            result.point.corner_id, output, stress_groups, reduce_stress=result.status == "ok",
+        ))
+    target = bundle / COMPACT_FILENAME
+    target.write_text("".join(lines))
+    return target
 
 
 def summarize(results: list[PointResult], measure_names: list[str]) -> dict:
@@ -683,17 +745,22 @@ def build_record(
     allow_unswept_axes: bool = False,
     toolchain: dict | None = None,
     evidence_dir: Path | None = None,
+    evidence_form: str = FULL_FORM,
 ) -> dict:
     """Assemble the record dict.
 
     ``evidence_dir`` is the record's reserved bundle (see
     :func:`reserve_record_id`); when given, the record names it and every
-    point's ``deck`` / ``log`` is an experiment-relative path into it.
+    point's ``deck`` / ``log`` is an experiment-relative path into it. Under
+    the ``compact`` evidence form (:data:`runner.COMPACT_FORM`) the bundle
+    holds one file for every point, so each point's ``log`` names that file
+    and no deck is retained.
     """
     analysis = analyze_results(tb, points, results, allow_unswept_axes=allow_unswept_axes)
     failures = analysis["failures"]
     n_ok = analysis["n_ok"]
     extensions = extensions if extensions is not None else tb.evidence
+    compact = evidence_form == COMPACT_FORM
 
     if not analysis["reconciliation"]["complete"] or n_ok != len(results):
         status = "error"
@@ -715,6 +782,16 @@ def build_record(
                  "description": point.corner.description}
             )
 
+    serialized = [r.as_dict(base=tb.experiment_dir) for r in results]
+    if compact:
+        shared = (
+            PointResult._ref("", evidence_dir / COMPACT_FILENAME, tb.experiment_dir)
+            if evidence_dir else COMPACT_FILENAME
+        )
+        for point in serialized:
+            point["log"] = shared
+            point["deck"] = ""
+
     return {
         "record_id": record_id,
         "experiment": tb.experiment,
@@ -729,6 +806,7 @@ def build_record(
         "testbench": tb.provenance(),
         "environment": environment(pdk, ngspice, repo_root, git, toolchain),
         "evidence": extensions.as_dict(),
+        "evidence_form": evidence_form,
         "grid": {
             "corners": corners,
             "temperatures_c": sorted({p.temp_c for p in points}),
@@ -746,7 +824,7 @@ def build_record(
         "evidence_dir": (
             PointResult._ref("", evidence_dir, tb.experiment_dir) if evidence_dir else ""
         ),
-        "points": [r.as_dict(base=tb.experiment_dir) for r in results],
+        "points": serialized,
         "_evidence_lines": extensions.render_lines(),
     }
 
@@ -1267,6 +1345,45 @@ def _summary_lines(record: dict) -> list[str]:
     return lines
 
 
+def _compact_evidence_lines(record: dict) -> list[str]:
+    """The Raw evidence section of a record kept in the ``compact`` form: one
+    file holds every point's block, so the section says how to read a block
+    and lists only the points whose status is not ``ok`` -- the ones a reader
+    looks for the diagnostics of -- instead of a line per point.
+    """
+    points = record.get("points", [])
+    not_ok = [p for p in points if p["status"] != "ok"]
+    lines = [
+        "",
+        "## Raw evidence",
+        (f"Per-point compact records (evidence form `compact`), relative to "
+         f"`sim/{record['experiment']}/`: `{record['evidence_dir']}/{COMPACT_FILENAME}`. Every "
+         f"point of the grid has one block, opened by `## <artifact id>`, holding that point's "
+        "ngspice output verbatim and in order -- every measurement (`m_<name> = <value>`), every "
+        "`.meas` result and every Note, Warning and Error line -- without the initial-transient "
+        "solution table and the `Reference value` lines. The stress block's per-device lines are "
+        "replaced by the largest value per device model and metric with the device that printed "
+        "it (`s_<model>_<metric> = <value> <device>`), which is what every stress check, a `max` "
+        "check, is decided by; a point whose measurements are incomplete keeps all of its lines. "
+        "The file's header says the same. A point's full output is regenerated from the committed "
+        "frozen inputs by `harness.runner.compose_deck`, and `harness.cli compare` reads this "
+        "form as it reads raw logs."),
+        "",
+    ]
+    if not_ok:
+        lines.append(f"{len(not_ok)} of {len(points)} points have a status other than `ok`; "
+                     "each one's diagnostics are in its block:")
+        for point in not_ok:
+            line = f"- `{point['corner_id']}` {point['status']}"
+            if point.get("message"):
+                line += f" - {point['message']}"
+            lines.append(line)
+    else:
+        lines.append(f"Every one of the {len(points)} points has status `ok`; none is listed "
+                     "here.")
+    return lines
+
+
 def render_markdown(record: dict) -> str:
     """Render a built record as a Markdown evidence record.
 
@@ -1298,6 +1415,13 @@ def render_markdown(record: dict) -> str:
 
     lines += ["", "## Evidence"]
     lines += record.get("_evidence_lines", []) or ["- (no extension fields)"]
+    if record.get("evidence_form") == COMPACT_FORM and record.get("evidence_dir"):
+        lines.append(
+            "- **Evidence form**: `compact` -- one block per point in "
+            f"`{record.get('evidence_dir', '')}/{COMPACT_FILENAME}`, each point's measurement, "
+            "`.meas` and diagnostic lines verbatim and its stress block as the largest value per "
+            "device model and metric with the device that printed it (see Raw evidence)"
+        )
 
     stress_devs = _stress_devices(record)
     if stress_devs:
@@ -1367,7 +1491,9 @@ def render_markdown(record: dict) -> str:
     if stress_devs:
         lines += _stress_per_device_lines(record, stress_devs)
 
-    if record.get("evidence_dir"):
+    if record.get("evidence_form") == COMPACT_FORM and record.get("evidence_dir"):
+        lines += _compact_evidence_lines(record)
+    elif record.get("evidence_dir"):
         lines += [
             "",
             "## Raw evidence",
@@ -1433,11 +1559,18 @@ class RecordMismatch(ValueError):
 
 def _bundle_measurements(bundle: Path) -> dict[str, dict[str, float]]:
     """``{artifact id: {measurement: value}}`` for one record's bundle, read
-    from its committed raw logs (``corners/<record-id>/<corner-id>.log``):
-    the ``m_<name> = <value>`` lines the runner printed from the deck's own
-    control block, at the ten significant digits the deck asked for. A log
-    with no measurement in it (the deck never got to the control block) is
-    left out, as it has nothing to compare."""
+    from its committed evidence in either form. The ``compact`` form
+    (``corners/<record-id>/points.txt``) is read block by block
+    (:func:`runner.parse_compact`): its ``m_<name> = <value>`` lines as the
+    raw logs hold them, and its stress summary lines as ``s_<model>_<metric>``.
+    Otherwise each committed raw log (``corners/<record-id>/<corner-id>.log``)
+    is read for the ``m_<name> = <value>`` lines the runner printed from the
+    deck's own control block, at the ten significant digits the deck asked
+    for. A point with no measurement in it (the deck never got to the
+    control block) is left out, as it has nothing to compare."""
+    compact = bundle / COMPACT_FILENAME
+    if compact.is_file():
+        return {stem: values for stem, values in parse_compact(compact.read_text(errors="replace")).items() if values}
     found: dict[str, dict[str, float]] = {}
     for log in sorted(bundle.glob("*.log")):
         measurements = parse_measurements(log.read_text(errors="replace"))
@@ -1541,7 +1674,7 @@ def render_comparison(comparison: dict) -> str:
         "",
         (
             "Change is `(second - first) / |first| x 100 %`, read from each record's committed "
-            "raw logs."
+            "evidence bundle (raw logs, or `points.txt` for the compact form)."
         ),
         "",
         "| measurement | matched points | largest abs. change | at |",

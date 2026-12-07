@@ -272,6 +272,143 @@ def parse_measurements(text: str) -> dict[str, float]:
     return found
 
 
+#: The evidence forms a recorded run can keep (``--evidence-form``). ``full``
+#: is the simulator's whole output, one committed log per point in the
+#: record's bundle. ``compact`` is one committed file per bundle holding, per
+#: point, only what the verdict and the record's claims are read from
+#: (:func:`compact_block`): a record of the coarse-code bench is 25 MB of
+#: output in 1472 logs, and 2.3 MB in one file.
+FULL_FORM = "full"
+COMPACT_FORM = "compact"
+EVIDENCE_FORMS = (FULL_FORM, COMPACT_FORM)
+
+#: Opens one point's block of a compact evidence file: ``## <artifact id>``.
+COMPACT_POINT_PREFIX = "## "
+_COMPACT_POINT_RE = re.compile(r"^## (\S+)$")
+#: A compact record's stress summary line: ``s_<model>_<metric> = <value> <device>``.
+_STRESS_SUMMARY_RE = re.compile(r"^\s*s_(\w+)\s*=\s*(\S+)\s+(\S+)\s*$")
+#: The simulator's initial-transient solution table: its title, then rules,
+#: column titles and ``<node> <value>`` rows up to the first line that is none
+#: of them. The operating point it prints is nothing any measurement is read
+#: from, and a deck regenerated from the frozen inputs prints it again.
+_TABLE_HEADER = "Initial Transient Solution"
+_TABLE_RULE_RE = re.compile(r"^\s*[-+=|]+(?:\s+[-+=|]+)*\s*$")
+_TABLE_TITLE_RE = re.compile(r"^[A-Za-z_]\w*(?:\s+[A-Za-z_]\w*)*$")
+_TABLE_ROW_RE = re.compile(r"^\S+\s+[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?\s*$")
+#: Line shapes, outside that table, that carry nothing: blank lines; the
+#: ``Reference value`` notice the simulator prints once per ``.meas`` line of
+#: the deck, whose result is printed separately and is kept; the solver and
+#: data-row notices. Every other line is kept, so an output this module has
+#: never seen loses nothing.
+_CHATTER_RES = (
+    re.compile(r"^\s*$"),
+    re.compile(r"^\s*Reference value\s*:"),
+    re.compile(r"^Using .+ as .+ Solver$"),
+    re.compile(r"^No\. of Data Rows : \d+$"),
+)
+
+
+def compact_block(
+    corner_id: str,
+    output: str,
+    stress_groups: dict[str, tuple[str, str]] | None = None,
+    *,
+    reduce_stress: bool = True,
+) -> str:
+    """One point's block of a compact evidence file: ``## <corner id>``, then
+    the point's ngspice output without its chatter.
+
+    Kept verbatim and in order: every measurement line (``m_<name> =
+    <value>``), every ``.meas`` result, the deck title and analysis lines and
+    every ``Note`` / ``Warning`` / ``Error`` line -- everything that is not
+    one of the shapes known to carry nothing (``_CHATTER_RES``, and the
+    initial-transient solution table from its title to the first line that is
+    not a rule, a column title or a ``<node> <value>`` row).
+
+    The stress block's per-device lines are the bulk of a point's output --
+    214 of its 221 measurement lines at the coarse-code bench -- and a rating
+    check reads each of them only through its ``max`` limit. With
+    ``stress_groups`` (``{measurement: (device model, metric)}``;
+    ``stress.compact_groups``) they are replaced, where the first of them
+    stood, by one line per device model and metric, ``s_<model>_<metric> =
+    <value> <device>``, holding the largest value printed in the block and
+    the device that printed it, the value as printed. Every stress check
+    being a ``max`` check, the point's verdict follows from these lines as it
+    does from the per-device ones.
+
+    ``reduce_stress=False`` keeps every stress line: a point whose
+    measurements are incomplete is kept whole, since a largest value over
+    part of the devices would read as one over all of them.
+    """
+    lines = [f"{COMPACT_POINT_PREFIX}{corner_id}"]
+    summary_at: int | None = None
+    worst: dict[tuple[str, str], tuple[float, str, str]] = {}
+    order: dict[tuple[str, str], int] = {}
+    in_table = False
+    for raw in output.splitlines():
+        if raw.strip() == _TABLE_HEADER:
+            in_table = True
+            continue
+        if in_table:
+            if (not raw.strip() or _TABLE_RULE_RE.match(raw) or _TABLE_TITLE_RE.match(raw)
+                    or _TABLE_ROW_RE.match(raw)):
+                continue
+            in_table = False
+        if any(pattern.match(raw) for pattern in _CHATTER_RES):
+            continue
+        match = _MEAS_RE.match(raw)
+        if match and reduce_stress and stress_groups and match.group(1) in stress_groups:
+            model, metric = stress_groups[match.group(1)]
+            key = (model, metric)
+            value = float(match.group(2))
+            order.setdefault(key, len(order))
+            if key not in worst or value > worst[key][0]:
+                device = match.group(1)[: -len(metric) - 1]
+                worst[key] = (value, match.group(2), device)
+            if summary_at is None:
+                summary_at = len(lines)
+            continue
+        lines.append(raw)
+    if summary_at is not None:
+        lines[summary_at:summary_at] = [
+            f"s_{model}_{metric} = {worst[(model, metric)][1]} {worst[(model, metric)][2]}"
+            for model, metric in sorted(worst, key=lambda key: (key[0], order[key]))
+        ]
+    return "\n".join(lines) + "\n"
+
+
+def parse_compact(text: str) -> dict[str, dict[str, float]]:
+    """``{artifact id: {measurement: value}}`` for a compact evidence file:
+    each block's ``m_<name> = <value>`` lines as :func:`parse_measurements`
+    reads them from a raw log, and its stress summary lines as
+    ``s_<model>_<metric>``. The file's own header lines come before the first
+    block and are skipped.
+    """
+    found: dict[str, dict[str, float]] = {}
+    block: dict[str, float] | None = None
+    for line in text.splitlines():
+        head = _COMPACT_POINT_RE.match(line)
+        if head:
+            block = found.setdefault(head.group(1), {})
+            continue
+        if block is None:
+            continue
+        match = _MEAS_RE.match(line)
+        if match:
+            try:
+                block[match.group(1)] = float(match.group(2))
+            except ValueError:  # pragma: no cover - regex already constrains this
+                continue
+            continue
+        summary = _STRESS_SUMMARY_RE.match(line)
+        if summary:
+            try:
+                block[f"s_{summary.group(1)}"] = float(summary.group(2))
+            except ValueError:
+                continue
+    return found
+
+
 def _timeout_stream(data) -> str:
     """Normalize a TimeoutExpired stream (bytes, str or None) to text."""
     if data is None:
