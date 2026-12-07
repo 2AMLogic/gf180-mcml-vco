@@ -7,7 +7,7 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-06T05:02:45Z (snapshot; compare against live labels)_
+_Generated: 2026-12-07T00:54:14Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -18,13 +18,14 @@ _None._
 
 `loom:very-important` (one counts per workspace); every stage takes these first.
 
-- **#6**: Maximum oscillation frequency across transistor, resistor and temperature corners
+- **#6**: Maximum oscillation frequency across transistor, resistor and temperature corners *(held)*
+- **#8**: Extract the upstream GDS and re-run the top-frequency corners with parasitics
 
 ## Important
 
 `loom:important`; taken before unlabelled work.
 
-_None._
+- **#7**: Coarse-code overlap and tuning-slope sign across corners
 
 ## Ready
 
@@ -42,8 +43,8 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#6**: Maximum oscillation frequency across transistor, resistor and temperature corners
-- **#10**: Start-up without the kick source, at every corner
+- **#7**: Coarse-code overlap and tuning-slope sign across corners
+- **#8**: Extract the upstream GDS and re-run the top-frequency corners with parasitics
 
 ## PRs Awaiting Review
 
@@ -76,11 +77,11 @@ _None._
 | Bucket | Count |
 |------|-------|
 | Operator merge-risk holds | 0 |
-| Very important | 1 |
-| Important | 0 |
+| Very important | 2 |
+| Important | 1 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 2 |
-| Held, no other bucket | 3 |
+| Held, no other bucket | 2 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
 | Curated | 0 |
