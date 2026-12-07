@@ -442,9 +442,13 @@ def _stage_batch_decks(
     request's ``decks`` entries, in grid order."""
     decks_dir = workdir / "batch_decks"
     decks_dir.mkdir(parents=True, exist_ok=True)
-    for dut_path in tb.dut_paths:
-        shutil.copy2(absolute_path(dut_path), decks_dir / dut_path.name)
-    shutil.copy2(absolute_path(tb.include_path), decks_dir / tb.include_path.name)
+    # A recorded run's DUT and fragment are frozen read-only and copy2 keeps
+    # that mode, so each file is copied once per run: the later slices of a
+    # set stage their decks beside the first slice's copies.
+    for source in (*tb.dut_paths, tb.include_path):
+        copy = decks_dir / source.name
+        if not copy.exists():
+            shutil.copy2(absolute_path(source), copy)
 
     deck_entries: list[dict] = []
     for point in points:

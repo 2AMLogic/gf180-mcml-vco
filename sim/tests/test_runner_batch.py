@@ -185,6 +185,15 @@ class BatchSetTests(ExperimentFixture):
         self.assertEqual(results[5].log_path.read_text(), "m_vout = 1.0000000000e+00\n")
         self.assertTrue(all(r.deck_path.parent == self.work / "batch_decks" for r in results))
 
+    def test_read_only_frozen_inputs_are_copied_once_for_every_slice(self):
+        """A recorded run freezes the DUT and the fragment read-only; copy2 keeps
+        that mode, so a second slice must not try to overwrite the copy."""
+        for path in (*self.tb.dut_paths, self.tb.include_path):
+            path.chmod(0o444)
+            self.addCleanup(path.chmod, 0o644)
+        results = self.run_batch(grid(4), units_per_job=2)
+        self.assertEqual([r.status for r in results], ["ok"] * 4)
+
     def test_the_slices_are_balanced_when_the_grid_does_not_divide_evenly(self):
         self.run_batch(grid(5), units_per_job=2)
         sizes = [len(json.loads(Path(text).read_text())["decks"])
