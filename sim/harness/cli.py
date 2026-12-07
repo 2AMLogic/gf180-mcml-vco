@@ -575,6 +575,13 @@ def _simulate_and_record(
     # whatever its form.
     compact = record_id is not None and evidence_form == COMPACT_FORM
     raw_dir = None if compact else log_dir
+    # Resolved before the grid, so a stress block the form cannot reduce stops
+    # the run with a clean error instead of after the whole grid.
+    try:
+        compact_groups = _stress_groups(tb) if compact else {}
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     if backend == "batch":
         try:
             results = run_grid_batch(
@@ -609,7 +616,7 @@ def _simulate_and_record(
 
     wall_seconds = (_dt.datetime.now(_dt.timezone.utc) - started).total_seconds()
     if compact:
-        write_compact_points(log_dir, record_id, results, _stress_groups(tb))
+        write_compact_points(log_dir, record_id, results, compact_groups)
     record = build_record(
         tb, pdk, points, results, ngspice, SIM_DIR.parent, record_id,
         started.isoformat(), wall_seconds, claim=args.claim or tb.claim,

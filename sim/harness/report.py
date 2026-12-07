@@ -1364,7 +1364,7 @@ def _compact_evidence_lines(record: dict) -> list[str]:
         "solution table and the `Reference value` lines. The stress block's per-device lines are "
         "replaced by the largest value per device model and metric with the device that printed "
         "it (`s_<model>_<metric> = <value> <device>`), which is what every stress check, a `max` "
-        "check, is decided by; a point whose measurements are incomplete keeps all of its lines. "
+        "check with one limit per group, is decided by; a point whose measurements are incomplete keeps all of its lines. "
         "The file's header says the same. A point's full output is regenerated from the committed "
         "frozen inputs by `harness.runner.compose_deck`, and `harness.cli compare` reads this "
         "form as it reads raw logs."),

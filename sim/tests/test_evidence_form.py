@@ -225,6 +225,25 @@ class CompactGroupsTests(unittest.TestCase):
         # A measurement without a check is reduced like the rest.
         self.assertIn("xm1_vds", stress.compact_groups(self.DEVICES, {}))
 
+    def test_devices_of_one_model_with_different_limits_are_refused(self):
+        # ires scales with the device's own width: two widths of one model are
+        # two limits, which a per-model maximum cannot verify.
+        devices = (
+            stress.StressDevice("rn", "ppolyf_u_1k", "r", ("a", "b", "0"), width_um=1.0,
+                                current_vector="@r.rn[i]"),
+            stress.StressDevice("rw", "ppolyf_u_1k", "r", ("a", "b", "0"), width_um=4.0,
+                                current_vector="@r.rw[i]"),
+        )
+        checks = {}
+        for device in devices:
+            checks.update(device.checks())
+        self.assertNotEqual(checks["rn_ires"]["max"], checks["rw_ires"]["max"])
+        with self.assertRaisesRegex(ValueError, "rn_ires and rw_ires .* different max limits"):
+            stress.compact_groups(devices, checks)
+        # The same width is one limit and is accepted.
+        same = dict(checks, rw_ires=dict(checks["rn_ires"]))
+        self.assertIn("rw_ires", stress.compact_groups(devices, same))
+
 
 class CommittedBenchTests(unittest.TestCase):
     """The coarse-code bench's committed logs through the form: the map the
