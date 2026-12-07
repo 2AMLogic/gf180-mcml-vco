@@ -265,6 +265,31 @@ class StressEvidenceAndRenderingTests(ExperimentFixture):
                 self.assertIn("\\|Vds\\|", line)
                 self.assertNotIn(" |Vds|", line)
 
+    def test_corner_table_pins_its_header_and_worst_across_devices_rows(self):
+        tb = self.load(stress_manifest())
+        pts = [
+            corners.PvtPoint(corners.CORNERS["ff_res_min"], -40.0, 3.63),
+            corners.PvtPoint(corners.CORNERS["ff_res_min"], 125.0, 3.63),
+        ]
+        res = [
+            runner.PointResult(point=pts[0], status="ok", measurements=self._sample_measurements(vds_nmos=2.1)),
+            runner.PointResult(point=pts[1], status="ok", measurements=self._sample_measurements(vds_nmos=2.3)),
+        ]
+        rec = report.build_record(
+            tb, self.pdk, pts, res, "ngspice-47 : test", self.root,
+            RECORD_ID, "2026-01-01T00:00:00+00:00", 1.0,
+            subset_reason="single corner stress check",
+        )
+        md = report.render_markdown(rec)
+        header = "  | corner-id | mos | resistor | temp (C) | supply (V) | max \\|Vds\\| (V) | " \
+                 "max \\|Vgs\\| (V) | max \\|Vgd\\| (V) | max \\|Vdb\\| (V) | max Vdb_fwd (V) | " \
+                 "max \\|Vres\\| (V) | max \\|Ires\\| (mA) | verdict |"
+        self.assertIn(header, md)
+        self.assertIn("  | `ff_res_min_-40c_3.63v` | ff | res_ff | -40 | 3.63 | 2.1 | 3.63 | 3.2 | "
+                      "2.9 | -0.3 | 2.4 | 0.8 | PASS |", md)
+        self.assertIn("  | `ff_res_min_125c_3.63v` | ff | res_ff | 125 | 3.63 | 2.3 | 3.63 | 3.2 | "
+                      "2.9 | -0.3 | 2.4 | 0.8 | PASS |", md)
+
     def test_renders_failing_device_when_rating_exceeded(self):
         tb = self.load(stress_manifest())
         pt = corners.PvtPoint(corners.CORNERS["ff_res_min"], -40.0, 3.63)

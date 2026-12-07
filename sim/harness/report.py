@@ -1179,9 +1179,12 @@ def _corner_table_lines(record: dict) -> list[str]:
     one column per device family so a MOS x resistor run can be read axis by
     axis.
 
-    For a device-stress record, per-device stress measurements are rolled up
-    into worst-across-devices columns here and broken out in full by
-    :func:`_stress_per_device_lines` immediately below."""
+    A value column is a label, the measurement names it reduces, and the
+    scale it reduces them at, rendered as the worst of those names: a plain
+    measurement is one name at scale 1. For a device-stress record,
+    per-device stress measurements are rolled up into worst-across-devices
+    columns here and broken out in full by :func:`_stress_per_device_lines`
+    immediately below."""
     stress_devs = _stress_devices(record)
     families = _family_sections(record["grid"]["corners"])
     swept = [axis["name"] for axis in record["grid"].get("sweep") or []]
@@ -1189,27 +1192,8 @@ def _corner_table_lines(record: dict) -> list[str]:
     for failure in record["checks"]["failures"]:
         failures_at.setdefault(failure["at"], []).append(describe_failure(failure))
 
-    if not stress_devs:
-        names = list(record["measure"])
-        header = ["corner-id", *families, "temp (C)", "supply (V)", *swept, *names, "verdict"]
-        lines = ["", "  | " + " | ".join(header) + " |",
-                 "  |" + "---|" * len(header)]
-        for point in record.get("points", []):
-            sections = point.get("corner_sections") or []
-            cells = [f"`{point['corner_id']}`"]
-            cells += [sections[list(families).index(family)] if len(sections) > list(families).index(family) else ""
-                      for family in families]
-            cells += [f"{point['temp_c']:g}", f"{point['vdd']:.2f}"]
-            level = point.get("sweep") or {}
-            cells += [level.get(axis, "") for axis in swept]
-            measured = point.get("measurements") or {}
-            cells += [_fmt(measured[name]) if name in measured else "" for name in names]
-            cells.append(_point_verdict(point, failures_at))
-            lines.append("  | " + " | ".join(cells) + " |")
-        return lines
-
     stress_names = _stress_measurement_names(stress_devs)
-    non_stress = [k for k in record["measure"] if k not in stress_names]
+    plain = [k for k in record["measure"] if k not in stress_names]
     mos_names = [d["name"] for d in stress_devs if d["kind"] in ("nmos", "pmos")]
     res_names = [d["name"] for d in stress_devs if d["kind"] == "resistor"]
     res_i_names = [d["name"] for d in stress_devs if d["kind"] == "resistor" and "current_max_a" in d]
@@ -1228,8 +1212,9 @@ def _corner_table_lines(record: dict) -> list[str]:
     if res_i_names:
         rollups.append(("max \\|Ires\\| (mA)", [f"{n}_ires" for n in res_i_names], 1e3))
 
-    header = ["corner-id", *families, "temp (C)", "supply (V)", *swept, *non_stress,
-              *(label for label, _, _ in rollups), "verdict"]
+    columns = [(name, [name], 1.0) for name in plain] + rollups
+    header = ["corner-id", *families, "temp (C)", "supply (V)", *swept,
+              *(label for label, _, _ in columns), "verdict"]
     lines = ["", "  | " + " | ".join(header) + " |",
              "  |" + "---|" * len(header)]
     for point in record.get("points", []):
@@ -1241,8 +1226,7 @@ def _corner_table_lines(record: dict) -> list[str]:
         level = point.get("sweep") or {}
         cells += [level.get(axis, "") for axis in swept]
         measured = point.get("measurements") or {}
-        cells += [_fmt(measured[name]) if name in measured else "" for name in non_stress]
-        for _, keys, scale in rollups:
+        for _, keys, scale in columns:
             vals = [measured[k] * scale for k in keys if k in measured]
             cells.append(_fmt(max(vals)) if vals else "")
         cells.append(_point_verdict(point, failures_at))
