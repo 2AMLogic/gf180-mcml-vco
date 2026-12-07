@@ -1126,12 +1126,17 @@ def _input_provenance_lines(record: dict) -> list[str]:
     lines.append(f"- **Bench fragment**: `{tbp['netlist']}` "
                  f"(sha256 `{tbp.get('netlist_sha256')}`)")
     lines.append(f"- **Manifest sha256**: `{tbp.get('manifest_sha256')}`")
+    for entry in tbp.get("inputs") or []:
+        lines.append(f"- **Input file**: `{entry['path']}` (sha256 `{entry['sha256']}`)")
     if tbp.get("frozen_manifest") and tbp.get("frozen_netlist"):
         lines.append(f"- **Retained manifest**: `{tbp['frozen_manifest']}`")
         lines.append(f"- **Retained netlist fragment**: `{tbp['frozen_netlist']}`")
     if tbp.get("frozen_dut"):
         lines.append("- **Retained DUT netlist(s)**: "
                      + ", ".join(f"`{ref}`" for ref in tbp["frozen_dut"]))
+    if tbp.get("frozen_inputs"):
+        lines.append("- **Retained input file(s)**: "
+                     + ", ".join(f"`{ref}`" for ref in tbp["frozen_inputs"]))
     if tbp.get("analyses"):
         lines.append("- **Analysis and measurement commands**:")
         lines += [f"  - `{command}`" for command in tbp["analyses"]]

@@ -270,10 +270,11 @@ declares that name at the top level and sizes no device with it, and a swept
 name the DUT also assigns would silently not sweep. The harness refuses such
 a sweep when the manifest loads.
 
-The manifest's `stress` block is the device-stress bench's own list
-([`device-stress-pfet-fingers`](../device-stress-pfet-fingers/testbench/tb.json)):
-the 44 devices of the ring and the two bias mirrors, each checked against
-its PDK ratings over the whole transient, as every simulation in this
+The manifest's `stress` block names the fingered netlist's device table
+([`design/netlist/vco_core_pfet_fingers.devices.json`](../../design/netlist/vco_core_pfet_fingers.devices.json)),
+which [`device-stress-pfet-fingers`](../device-stress-pfet-fingers/testbench/tb.json)
+names too: the 44 devices of the ring and the two bias mirrors, each checked
+against its PDK ratings over the whole transient, as every simulation in this
 repository is (DR-008).
 
 ## Diagnostics

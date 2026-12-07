@@ -8,6 +8,7 @@ with it. No PDK and no ngspice required.
 
 from __future__ import annotations
 
+import hashlib
 import re
 import sys
 import unittest
@@ -123,8 +124,8 @@ class DutRefusalTests(ExperimentFixture):
             "fragment's basename": (["design/netlist/x.spice"], r"share a\s+file name"),
         }
         for label, (dut, message) in cases.items():
-            # a bad path raises FileNotFoundError, a bad shape ValueError
-            with self.subTest(case=label), self.assertRaisesRegex((ValueError, OSError), message):
+            # every refusal goes through resolve_repo_file as a ValueError
+            with self.subTest(case=label), self.assertRaisesRegex(ValueError, message):
                 self.attempt(dut)
 
     def test_dut_holds_the_fragment_discipline(self):
@@ -366,8 +367,6 @@ class DeriveHookTests(ExperimentFixture):
             testbench.load(self.tb_dir, derive=lambda m, p: m.update(measure={"Vout": "v(a)"}))
 
     def test_the_manifest_hash_is_of_the_file_as_written(self):
-        import hashlib
-
         def derive(manifest, path):
             manifest["measure"] = {"vout": "v(a)"}
 
@@ -392,6 +391,115 @@ class DeriveHookTests(ExperimentFixture):
         )
         with self.assertRaisesRegex(HookError, re.escape(message)):
             testbench.load(self.tb_dir, derive=derive)
+
+    def test_a_hook_may_return_the_committed_files_it_read(self):
+        """They land on ``tb.inputs``: frozen beside the fragment, named with
+        their sha256 in the provenance, and never composed into a deck."""
+        one = self.write("design/tables/one.json", '{"a": 1}', under_testbench=False)
+        two = self.write("design/tables/two.json", '{"b": 2}', under_testbench=False)
+
+        def derive(manifest, path):
+            manifest["measure"] = {"vout": "v(a)"}
+            return [testbench.InputFile(p, p.read_bytes()) for p in (one, two)]
+
+        self.write("x.spice", "V1 a 0 1\n")
+        self.write_manifest({"netlist": "x.spice", "checks": {"vout": {"min": 0}}})
+        tb = testbench.load(self.tb_dir, derive=derive)
+        self.assertEqual(tb.inputs, tuple(testbench.InputFile(p, p.read_bytes()) for p in (one, two)))
+        self.assertEqual(tb.provenance()["inputs"], [
+            {"path": "design/tables/one.json", "sha256": hashlib.sha256(one.read_bytes()).hexdigest()},
+            {"path": "design/tables/two.json", "sha256": hashlib.sha256(two.read_bytes()).hexdigest()},
+        ])
+        self.assertNotIn("frozen_inputs", tb.provenance())
+        frozen = testbench.freeze(tb, tb.experiment_dir / "frozen")
+        self.assertEqual(sorted(p.name for p in frozen.iterdir()),
+                         ["one.json", "tb.json", "two.json", "x.spice"])
+        self.assertEqual((frozen / "two.json").read_bytes(), two.read_bytes())
+        self.assertEqual(tb.provenance()["frozen_inputs"], ["frozen/one.json", "frozen/two.json"])
+        deck = runner.compose_deck(tb, fake_pdk(self.root / "pdk"), POINT)
+        self.assertNotIn("one.json", deck)
+        self.assertNotIn("two.json", deck)
+
+    def test_a_hook_that_reads_nothing_adds_no_inputs(self):
+        self.write("x.spice", "V1 a 0 1\n")
+        self.write_manifest({"netlist": "x.spice", "measure": {"vout": "v(a)"}, "checks": {"vout": {"min": 0}}})
+        for hook in (None, lambda m, p: None, lambda m, p: ()):
+            with self.subTest(hook=hook):
+                tb = testbench.load(self.tb_dir, derive=hook)
+                self.assertEqual(tb.inputs, ())
+                self.assertNotIn("inputs", tb.provenance())
+                self.assertNotIn("frozen_inputs", tb.provenance())
+
+    def test_hook_inputs_may_not_share_a_name_with_what_is_frozen_beside_them(self):
+        """One directory holds the manifest, the fragment, the DUT files and
+        the hook's inputs: a repeated base name is refused at load."""
+        self.write_dut("design/netlist/a.spice")
+        twin = {
+            "the fragment": self.write("design/other/x.spice", "* a twin\n", under_testbench=False),
+            "a dut file": self.write_dut("design/other/a.spice"),
+            "the manifest": self.write("design/other/tb.json", "{}", under_testbench=False),
+        }
+        self.write("x.spice", "V1 a 0 1\n")
+        self.write_manifest(manifest(dut=["design/netlist/a.spice"]))
+        for label, path in twin.items():
+            with self.subTest(case=label), self.assertRaisesRegex(ValueError, "share a file name"):
+                testbench.load(
+                    self.tb_dir, derive=lambda m, p, path=path: [testbench.InputFile(path, path.read_bytes())]
+                )
+        first = self.write("design/one/twin.json", "1", under_testbench=False)
+        second = self.write("design/two/twin.json", "2", under_testbench=False)
+        with self.assertRaisesRegex(ValueError, r"twin\.json.*names must differ"):
+            testbench.load(
+                self.tb_dir,
+                derive=lambda m, p: [testbench.InputFile(f, f.read_bytes()) for f in (first, second)],
+            )
+
+    def test_freeze_refuses_an_input_named_like_the_fragment_for_a_hand_built_bench(self):
+        fragment = self.write("x.spice", "V1 a 0 1\n")
+        twin = self.write("design/other/x.spice", "* a twin\n", under_testbench=False)
+        tb = testbench.Testbench(
+            directory=self.tb_dir, name="x", netlist=fragment,
+            inputs=(testbench.InputFile(twin, twin.read_bytes()),),
+        )
+        with self.assertRaisesRegex(OSError, r"share a file\s+name"):
+            testbench.freeze(tb, self.root / "frozen")
+
+
+class StrictManifestDecodeTests(ExperimentFixture):
+    """``strict_json.load_strict``: the one decode ``tb.json`` and a hook's
+    input file go through. A repeated key or a non-finite constant is refused
+    when the manifest is parsed, naming the file -- before any validation,
+    freezing or launch."""
+
+    def attempt(self, text: str):
+        self.write("x.spice", "V1 a 0 1\n")
+        (self.tb_dir / "tb.json").write_text(text)
+        return testbench.load(self.tb_dir)
+
+    def test_a_repeated_key_or_non_finite_constant_is_refused_when_parsed(self):
+        cases = (
+            ("duplicate key",
+             '{"netlist": "x.spice", "measure": {"v": "1"}, "measure": {"v": "2"}}',
+             "duplicate JSON object key 'measure'"),
+            ("nested duplicate",
+             '{"netlist": "x.spice", "measure": {"v": "1"}, "checks": {"v": {"max": 1, "max": 2}}}',
+             "duplicate JSON object key 'max'"),
+            ("nan",
+             '{"netlist": "x.spice", "measure": {"v": "1"}, "checks": {"v": {"max": NaN}}}',
+             "non-finite JSON constant NaN"),
+            ("infinity",
+             '{"netlist": "x.spice", "measure": {"v": "1"}, "checks": {"v": {"max": Infinity}}}',
+             "non-finite JSON constant Infinity"),
+        )
+        for label, text, message in cases:
+            with self.subTest(case=label), self.assertRaisesRegex(
+                ValueError, re.escape(f"{self.tb_dir / 'tb.json'}: {message}")
+            ):
+                self.attempt(text)
+        self.assertEqual(
+            self.attempt('{"netlist": "x.spice", "measure": {"v": "1"}, "checks": {"v": {"max": 1}}}').name,
+            "an-experiment",
+        )
 
 
 class MergeGeneratedTests(unittest.TestCase):

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Unit tests for the device-stress bench: PDK ratings and sources, generated
 per-device transient measurements (including start-up), spec checks, evidence
-rendering, and portable batch-deck composition. No PDK and no ngspice required.
+rendering, portable batch-deck composition, the device table a bench names
+instead of carrying inline, and the coverage of every committed bench that
+carries a stress block. No PDK and no ngspice required.
 
     python3 -m unittest sim/tests/test_stress.py -v
 """
@@ -9,6 +11,9 @@ rendering, and portable batch-deck composition. No PDK and no ngspice required.
 from __future__ import annotations
 
 import copy
+import hashlib
+import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -18,7 +23,7 @@ SIM_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SIM_DIR))
 
 from _fixtures import ExperimentFixture, fake_pdk
-from harness import corners, evidence, report, runner, stress
+from harness import corners, evidence, report, runner, stress, testbench
 
 RECORD_ID = "20260101-000000-abcdef0"
 
@@ -204,6 +209,108 @@ class StressDeriveTests(ExperimentFixture):
         with self.assertRaisesRegex(stress.StressManifestError, "width_um"):
             self.load(data2)
 
+    def test_devices_of_another_shape_is_refused(self):
+        for bad in (None, 7, [], {}):
+            data = stress_manifest()
+            data["stress"]["devices"] = bad
+            with self.subTest(bad=bad), self.assertRaisesRegex(
+                stress.StressManifestError, "must be a non-empty JSON array, or name a JSON file"
+            ):
+                self.load(data)
+
+
+class StressDeviceTableTests(ExperimentFixture):
+    """``stress.devices`` naming a committed JSON file instead of carrying the
+    array inline (issue #27): its entries derive exactly what the inline form
+    does, the file is captured, frozen and hashed like a ``dut`` file, and a
+    refusal names the file it is in."""
+
+    TABLE = "design/netlist/dut.devices.json"
+
+    def write_table(self, text: str) -> Path:
+        return self.write(self.TABLE, text, under_testbench=False)
+
+    def filed(self, entry: str = TABLE) -> dict:
+        """A stress manifest whose ``devices`` names ``entry``."""
+        data = stress_manifest()
+        data["stress"]["devices"] = entry
+        return data
+
+    def test_the_file_form_derives_what_the_inline_form_does(self):
+        inline = stress_manifest()
+        self.write_table(json.dumps(inline["stress"]["devices"], indent=1))
+        expected = self.load(inline)
+        tb = self.load(self.filed())
+        self.assertEqual(expected.inputs, ())
+        self.assertEqual(tb.measure, expected.measure)
+        self.assertEqual(tb.checks, expected.checks)
+        self.assertEqual(tb.evidence.as_dict(), expected.evidence.as_dict())
+        pdk = fake_pdk(self.root / "pdk")
+        point = corners.PvtPoint(corners.CORNERS["ff_res_min"], -40.0, 3.63)
+        deck = runner.compose_deck(tb, pdk, point)
+        self.assertEqual(deck, runner.compose_deck(expected, pdk, point))
+        self.assertNotIn("devices.json", deck)  # the table is never part of the deck
+
+    def test_the_table_is_captured_provenanced_and_frozen_like_a_dut_file(self):
+        self.write_table(json.dumps(stress_manifest()["stress"]["devices"], indent=1))
+        tb = self.load(self.filed())
+        table = self.root / self.TABLE
+        self.assertEqual(tb.inputs, (testbench.InputFile(table, table.read_bytes()),))
+        prov = tb.provenance()
+        self.assertEqual(
+            prov["inputs"],
+            [{"path": self.TABLE, "sha256": hashlib.sha256(table.read_bytes()).hexdigest()}],
+        )
+        self.assertNotIn("frozen_inputs", prov)
+        self.assertNotIn("inputs", self.load(stress_manifest()).provenance())  # the inline form
+        frozen = testbench.freeze(tb, tb.experiment_dir / "frozen")
+        self.assertEqual(sorted(p.name for p in frozen.iterdir()),
+                         ["dut.devices.json", "tb.json", "x.spice"])
+        self.assertEqual((frozen / "dut.devices.json").read_bytes(), table.read_bytes())
+        self.assertEqual(tb.provenance()["frozen_inputs"], ["frozen/dut.devices.json"])
+
+    def test_each_malformed_table_reference_is_refused_with_its_reason(self):
+        self.write_table(json.dumps(stress_manifest()["stress"]["devices"]))
+        cases = {
+            "missing file": ("design/netlist/none.json", "does not name a file"),
+            "directory": ("design/netlist", "does not name a file"),
+            "absolute": ("/etc/passwd", "repository-relative"),
+            "escapes": ("../outside.json", "escapes the repository"),
+            "blank": ("  ", "non-blank string"),
+        }
+        for label, (entry, message) in cases.items():
+            with self.subTest(case=label), self.assertRaisesRegex(stress.StressManifestError, message):
+                self.load(self.filed(entry))
+
+    def test_the_table_must_be_valid_json_holding_a_non_empty_array(self):
+        cases = (
+            ("not json", "{", "not valid JSON"),
+            ("duplicate key", '[{"name": "a", "name": "b"}]',
+             "not valid JSON.*duplicate JSON object key 'name'"),
+            ("nan", '[{"width_um": NaN}]', "not valid JSON.*non-finite JSON constant NaN"),
+            ("object", "{}", "non-empty array.*got dict"),
+            ("empty array", "[]", "non-empty array.*got list"),
+            ("string", '"x"', "non-empty array.*got str"),
+        )
+        for label, text, message in cases:
+            with self.subTest(case=label):
+                self.write_table(text)
+                with self.assertRaisesRegex(stress.StressManifestError, message) as caught:
+                    self.load(self.filed())
+                # the manifest, the key and the file it named
+                self.assertIn(f"{self.tb_dir / 'tb.json'}: 'stress.devices'", str(caught.exception))
+                self.assertIn(repr(self.TABLE), str(caught.exception))
+
+    def test_an_entry_of_the_table_is_validated_as_an_inline_one_and_names_the_file(self):
+        devices = copy.deepcopy(stress_manifest()["stress"]["devices"])
+        devices[0]["model"] = "nfet_06v0"
+        self.write_table(json.dumps(devices))
+        with self.assertRaisesRegex(stress.StressManifestError, "nfet_06v0") as caught:
+            self.load(self.filed())
+        message = str(caught.exception)
+        self.assertIn(f"{self.root / self.TABLE}: 'stress.devices[0]'.model", message)
+        self.assertNotIn(str(self.tb_dir / "tb.json"), message)
+
 
 class StressEvidenceAndRenderingTests(ExperimentFixture):
     def setUp(self):
@@ -296,6 +403,31 @@ class StressEvidenceAndRenderingTests(ExperimentFixture):
             ext.render_lines(),
         )
 
+    def test_the_record_names_the_device_table_file_and_its_retained_copy(self):
+        self.write("design/netlist/dut.devices.json", json.dumps(stress_manifest()["stress"]["devices"]),
+                   under_testbench=False)
+        pt = corners.PvtPoint(corners.CORNERS["ff_res_min"], -40.0, 3.63)
+
+        def record(tb, where):
+            testbench.freeze(tb, tb.experiment_dir / where)
+            return report.render_markdown(report.build_record(
+                tb, self.pdk, [pt],
+                [runner.PointResult(point=pt, status="ok", measurements=self._sample_measurements())],
+                "ngspice-47 : test", self.root,
+                RECORD_ID, "2026-01-01T00:00:00+00:00", 1.0,
+                subset_reason="single corner stress check",
+            ))
+
+        filed = stress_manifest()
+        filed["stress"]["devices"] = "design/netlist/dut.devices.json"
+        tb = self.load(filed)
+        md = record(tb, "frozen-filed")
+        self.assertIn(f"- **Input file**: `design/netlist/dut.devices.json` "
+                      f"(sha256 `{tb.input_sha256()[0]}`)", md)
+        self.assertIn("- **Retained input file(s)**: `frozen-filed/dut.devices.json`", md)
+        self.assertIn("derived from `stress.devices`", md)
+        self.assertNotIn("Input file", record(self.load(stress_manifest()), "frozen-inline"))
+
 
 class PortableBatchDeckTests(ExperimentFixture):
     def test_compose_deck_portable_pdk_and_staged_inputs(self):
@@ -313,51 +445,129 @@ class PortableBatchDeckTests(ExperimentFixture):
 
 
 class CommittedBenchCoverageTests(unittest.TestCase):
-    """Every PDK device in both committed VCO netlists (x1 and x2 stages) plus
-    the two bias mirrors must be monitored by its committed stress bench."""
+    """Every bench that carries a ``stress`` block names the device table of
+    its DUT netlist, and that table monitors every device of the netlist (both
+    stages) plus the two bias mirrors -- each with the model and the terminals
+    the netlist and the fragment wire it with, under the hierarchical names a
+    composed deck gives them. One table per DUT is read by every bench of that
+    DUT, so this one check guards what no copy of the table could."""
 
-    @staticmethod
-    def _stage_devices(netlist_path: Path) -> dict[str, str]:
-        devices: dict[str, str] = {}
-        in_stage = False
-        for raw in netlist_path.read_text().splitlines():
-            line = raw.strip()
-            if line.lower().startswith(".subckt vco_core_segment_"):
-                in_stage = True
-                continue
-            if in_stage and line.lower().startswith(".ends"):
-                break
-            if not in_stage or not line or line.startswith("*"):
-                continue
-            tokens = line.split()
-            inst = tokens[0].lower()
-            if inst.startswith("xm"):
-                devices[inst] = tokens[5]
-            elif inst.startswith("xr"):
-                devices[inst] = tokens[4]
-        return devices
+    #: slug -> (DUT netlist stem, monitored device count)
+    EXPECTED = {
+        "device-stress-pfet-fingers": ("vco_core_pfet_fingers", 46),
+        "upstream-typical-point": ("vco_core_pfet_fingers", 46),
+        "startup-no-kick": ("vco_core_pfet_fingers", 46),
+        "max-frequency-pfet-fingers": ("vco_core_pfet_fingers", 46),
+        "device-stress-supply-load": ("vco_core_supply_load", 26),
+        "max-frequency-supply-load": ("vco_core_supply_load", 26),
+    }
 
-    def test_both_committed_stress_benches_cover_every_netlist_device(self):
+    def test_every_bench_that_carries_a_stress_block_is_checked_here(self):
+        carrying = {
+            path.parents[1].name: json.loads(path.read_text())["dut"][0]
+            for path in sorted(SIM_DIR.glob("*/testbench/tb.json"))
+            if "stress" in json.loads(path.read_text())
+        }
+        self.assertEqual(
+            carrying,
+            {slug: f"design/netlist/{stem}.spice" for slug, (stem, _) in self.EXPECTED.items()},
+        )
+
+    def test_every_bench_monitors_every_netlist_device_with_its_own_terminals(self):
         from harness import cli
 
-        repo_root = SIM_DIR.parent
-        cases = (
-            ("device-stress-pfet-fingers", "design/netlist/vco_core_pfet_fingers.spice", 46),
-            ("device-stress-supply-load", "design/netlist/vco_core_supply_load.spice", 26),
+        tables: dict[str, bytes] = {}
+        for slug, (stem, expected_count) in self.EXPECTED.items():
+            with self.subTest(bench=slug):
+                tb = cli.load(SIM_DIR / slug)
+                self.assertEqual(tb.evidence.stress_device_count, expected_count)
+                # The block names the DUT's one table file; every bench of a
+                # DUT reads the same bytes.
+                self.assertEqual(
+                    [tb.repo_rel(source.path) for source in tb.inputs],
+                    [f"design/netlist/{stem}.devices.json"],
+                )
+                self.assertEqual(tb.inputs[0].data, tables.setdefault(stem, tb.inputs[0].data))
+                monitored = {
+                    d["name"]: (d["model"], tuple(d["terminals"])) for d in tb.evidence.stress_devices
+                }
+                self.assertEqual(
+                    monitored, self._wired_devices(tb), f"device coverage mismatch in {slug}"
+                )
+                for stage in ("x1", "x2"):
+                    for inst in ("xr1", "xr2", "xr3", "xr4"):
+                        if f"{stage}_{inst}" in monitored:
+                            self.assertEqual(
+                                tb.measure[f"{stage}_{inst}_ires"],
+                                f"vecmax(abs(@r.xvco.{stage}.{inst}.rt1[i]))",
+                            )
+
+    @staticmethod
+    def _subckt(text: str, name: str, kinds: tuple[str, ...]) -> tuple[list[str], list[list[str]]]:
+        """``(ports, cards)`` of ``.subckt name`` in a lower-cased netlist: the
+        ports as the ``.subckt`` line names them, and the tokens of every card
+        in its body whose first token starts with one of ``kinds``."""
+        lines = text.splitlines()
+        head = next(i for i, line in enumerate(lines) if line.split()[:2] == [".subckt", name])
+        ports = []
+        for token in lines[head].split()[2:]:
+            if token == "params:":
+                break
+            ports.append(token)
+        cards = []
+        for line in lines[head + 1:]:
+            tokens = line.split()
+            if not tokens or tokens[0].startswith("*"):
+                continue
+            if tokens[0] == ".ends":
+                break
+            if tokens[0].startswith(kinds):
+                cards.append(tokens)
+        return ports, cards
+
+    def _wired_devices(self, tb) -> dict[str, tuple[str, tuple[str, ...]]]:
+        """``name -> (model, terminals)`` for every device of the bench's DUT
+        ring and its two bias mirrors, read off the committed netlist and the
+        fragment: a segment port becomes the node the stage instance gives it,
+        which becomes the node the ring instance ``xvco`` gives it when it is
+        a ring port, else ``xvco.<node>``; a segment-internal node is
+        ``xvco.<stage>.<node>``."""
+        dut = tb.captured_dut()[0].decode("utf-8").lower()
+        fragment = tb.captured_netlist().decode("utf-8").lower()
+        names = re.findall(r"(?m)^\s*\.subckt\s+(\S+)", dut)
+        ring = next(n for n in names if n.startswith("vco_core_ring_"))
+        segment = next(n for n in names if n.startswith("vco_core_segment_"))
+        ring_ports, ring_cards = self._subckt(dut, ring, ("x",))
+        segment_ports, segment_cards = self._subckt(dut, segment, ("xm", "xr"))
+
+        ring_instance = next(
+            tokens for tokens in map(str.split, fragment.splitlines())
+            if tokens and tokens[0] == "xvco"
         )
-        for slug, dut_rel, expected_count in cases:
-            tb = cli.load(SIM_DIR / slug)
-            self.assertEqual(tb.evidence.stress_device_count, expected_count)
-            monitored = {d["name"]: d["model"] for d in tb.evidence.stress_devices}
-            stage_devs = self._stage_devices(repo_root / dut_rel)
-            expected = {
-                f"{stage}_{inst}": model
-                for stage in ("x1", "x2")
-                for inst, model in stage_devs.items()
-            }
-            expected["xm_tail"] = "nfet_03v3"
-            expected["xm_takeoff_tail"] = "nfet_03v3"
-            self.assertEqual(monitored, expected, f"device coverage mismatch in {slug}")
+        top = dict(zip(ring_ports, ring_instance[1:1 + len(ring_ports)], strict=True))
+        self.assertEqual(ring_instance[1 + len(ring_ports)], ring)
+
+        def hier(node: str, stage: str, given: dict[str, str]) -> str:
+            if node not in given:
+                return f"xvco.{stage}.{node}"
+            return top.get(given[node], f"xvco.{given[node]}")
+
+        wired: dict[str, tuple[str, tuple[str, ...]]] = {}
+        for stage_card in ring_cards:
+            stage = stage_card[0]
+            given = dict(zip(segment_ports, stage_card[1:1 + len(segment_ports)], strict=True))
+            self.assertEqual(stage_card[1 + len(segment_ports)], segment)
+            for card in segment_cards:
+                inst, model, nodes = (
+                    (card[0], card[5], card[1:5]) if card[0].startswith("xm") else (card[0], card[4], card[1:4])
+                )
+                wired[f"{stage}_{inst}"] = (model, tuple(hier(n, stage, given) for n in nodes))
+        # The bias mirrors sit in the fragment, diode-connected on their bias node.
+        for tokens in map(str.split, fragment.splitlines()):
+            if tokens and tokens[0].startswith("xm") and tokens[1] in ("tail_bias", "takeoff_tail_bias"):
+                name = "xm_tail" if tokens[1] == "tail_bias" else "xm_takeoff_tail"
+                wired[name] = (tokens[5], tuple(tokens[1:5]))
+        return wired
 
 
 if __name__ == "__main__":

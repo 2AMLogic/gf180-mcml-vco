@@ -35,6 +35,21 @@ and section it comes from. A bench declares its monitored devices once in its
 and :func:`derive` generates the whole-transient ``vecmax(...)`` measurements,
 the PDK rating checks in ``checks``, and the validated evidence fields.
 
+``devices`` may instead name a committed JSON file holding that array, by its
+repository path (issue #27)::
+
+    "stress": {"devices": "design/netlist/vco_core_pfet_fingers.devices.json"}
+
+One table per DUT netlist, which every bench of that DUT names rather than
+copies, the way the ``dut`` key names the netlist. The file is resolved by
+the ``dut`` key's rules (:func:`testbench.resolve_repo_file`: repository-
+relative, existing, inside the repository), decoded strictly, and validated
+entry for entry as the inline form is. :func:`derive` returns what it read
+as a :class:`testbench.InputFile`, so the loader freezes it with the run and
+names it with its sha256 in the record's provenance; the manifest's own hash
+stays that of the file as written. Each entry's error names the table file it
+is in, not the manifest that named it.
+
 Start-up discipline: ``analyses`` must carry one four-operand ``tran`` line
 with ``tstart == 0`` (``tran <tstep> <tstop> 0 <tmax>``), so no stress bench
 can silently skip start-up or the kick pulse.
@@ -53,7 +68,8 @@ from .oscillator import (
     human_time,
     parse_tran,
 )
-from .testbench import merge_generated
+from .strict_json import load_strict
+from .testbench import InputFile, merge_generated, resolve_repo_file
 
 #: The manifest key this module reads (pass to ``testbench.load`` as ``extra_keys``).
 MANIFEST_KEY = "stress"
@@ -369,11 +385,14 @@ class StressDevice:
 
 @dataclass(frozen=True)
 class StressSpec:
-    """Validated ``stress`` declaration together with the transient span."""
+    """Validated ``stress`` declaration together with the transient span,
+    and the committed device-table file it was read from when ``devices``
+    named one (empty for the inline form)."""
 
     devices: tuple[StressDevice, ...]
     tstop: float
     tmax: float
+    inputs: tuple[InputFile, ...] = ()
 
     def measurements(self) -> dict[str, str]:
         out: dict[str, str] = {}
@@ -412,7 +431,11 @@ def _has_savecurrents(options) -> bool:
 
 
 def parse_stress(manifest: dict, path: Path) -> StressSpec:
-    """Validate the manifest's ``stress`` block against its ``analyses`` and ``options``."""
+    """Validate the manifest's ``stress`` block against its ``analyses`` and ``options``.
+
+    ``devices`` is the inline array or names a committed JSON file holding it
+    (:func:`_read_device_table`); either way every entry is validated the
+    same, and an entry's error names the file it is in."""
     raw = manifest.get(MANIFEST_KEY)
     if not isinstance(raw, dict):
         raise StressManifestError(
@@ -424,10 +447,18 @@ def parse_stress(manifest: dict, path: Path) -> StressSpec:
             f"{path}: unknown key(s) in '{MANIFEST_KEY}': {', '.join(unknown)}; known: devices"
         )
     raw_devices = raw.get("devices")
-    if not isinstance(raw_devices, list) or not raw_devices:
+    inputs: tuple[InputFile, ...] = ()
+    if isinstance(raw_devices, str):
+        source, raw_devices = _read_device_table(raw_devices, path)
+        inputs = (source,)
+    elif not isinstance(raw_devices, list) or not raw_devices:
         raise StressManifestError(
-            f"{path}: '{MANIFEST_KEY}.devices' must be a non-empty JSON array"
+            f"{path}: '{MANIFEST_KEY}.devices' must be a non-empty JSON array, or name a JSON "
+            f"file holding one by its repository path, got {type(raw_devices).__name__}"
         )
+    # An entry's error names the file the entry is in: the table file for the
+    # file form, the manifest for the inline one.
+    origin = inputs[0].path if inputs else path
 
     has_sc = _has_savecurrents(manifest.get("options") or ())
     devices: list[StressDevice] = []
@@ -436,35 +467,35 @@ def parse_stress(manifest: dict, path: Path) -> StressSpec:
     for idx, entry in enumerate(raw_devices):
         where = f"'{MANIFEST_KEY}.devices[{idx}]'"
         if not isinstance(entry, dict):
-            raise StressManifestError(f"{path}: {where} must be a JSON object")
+            raise StressManifestError(f"{origin}: {where} must be a JSON object")
         bad_keys = sorted(set(entry) - allowed_dev_keys)
         if bad_keys:
             raise StressManifestError(
-                f"{path}: {where} has unknown key(s): {', '.join(bad_keys)}"
+                f"{origin}: {where} has unknown key(s): {', '.join(bad_keys)}"
             )
         name = entry.get("name")
         if not isinstance(name, str) or not _OUTPUT_RE.match(name):
             raise StressManifestError(
-                f"{path}: {where}.name must be lower-case alphanumeric or underscore "
+                f"{origin}: {where}.name must be lower-case alphanumeric or underscore "
                 f"starting with a letter, got {name!r}"
             )
         if name in seen_names:
             raise StressManifestError(
-                f"{path}: '{MANIFEST_KEY}.devices' names device {name!r} twice (duplicate)"
+                f"{origin}: '{MANIFEST_KEY}.devices' names device {name!r} twice (duplicate)"
             )
         seen_names.add(name)
 
         model = entry.get("model")
         if not isinstance(model, str) or model not in PDK_RATINGS:
             raise StressManifestError(
-                f"{path}: {where}.model must be one of {', '.join(sorted(PDK_RATINGS))}, "
+                f"{origin}: {where}.model must be one of {', '.join(sorted(PDK_RATINGS))}, "
                 f"got {model!r}"
             )
         rating = PDK_RATINGS[model]
 
         role = entry.get("role")
         if not isinstance(role, str) or not role.strip():
-            raise StressManifestError(f"{path}: {where}.role must be a non-blank string")
+            raise StressManifestError(f"{origin}: {where}.role must be a non-blank string")
 
         expected_n = 4 if rating.kind in ("nmos", "pmos") else 3
         terminals = entry.get("terminals")
@@ -474,7 +505,7 @@ def parse_stress(manifest: dict, path: Path) -> StressSpec:
             or not all(isinstance(t, str) and _NODE_RE.match(t) for t in terminals)
         ):
             raise StressManifestError(
-                f"{path}: {where}.terminals for {model} must be {expected_n} ngspice node names "
+                f"{origin}: {where}.terminals for {model} must be {expected_n} ngspice node names "
                 f"({'[d, g, s, b]' if expected_n == 4 else '[n1, n2, sub]'}), got {terminals!r}"
             )
 
@@ -482,7 +513,7 @@ def parse_stress(manifest: dict, path: Path) -> StressSpec:
         if width_um is not None:
             if isinstance(width_um, bool) or not isinstance(width_um, (int, float)) or not math.isfinite(width_um) or width_um <= 0:
                 raise StressManifestError(
-                    f"{path}: {where}.width_um must be a finite positive number, got {width_um!r}"
+                    f"{origin}: {where}.width_um must be a finite positive number, got {width_um!r}"
                 )
             width_um = float(width_um)
 
@@ -490,20 +521,20 @@ def parse_stress(manifest: dict, path: Path) -> StressSpec:
         if current_vector != "":
             if not isinstance(current_vector, str) or not current_vector.strip():
                 raise StressManifestError(
-                    f"{path}: {where}.current_vector must be a non-blank string, got {current_vector!r}"
+                    f"{origin}: {where}.current_vector must be a non-blank string, got {current_vector!r}"
                 )
             if rating.kind != "resistor":
                 raise StressManifestError(
-                    f"{path}: {where}.current_vector is only supported on resistor models"
+                    f"{origin}: {where}.current_vector is only supported on resistor models"
                 )
             if width_um is None:
                 raise StressManifestError(
-                    f"{path}: {where} declares 'current_vector' without 'width_um' "
+                    f"{origin}: {where} declares 'current_vector' without 'width_um' "
                     "(needed to compute the HRES.11 current limit)"
                 )
             if not has_sc:
                 raise StressManifestError(
-                    f"{path}: {where} declares 'current_vector' but 'options' does not "
+                    f"{origin}: {where} declares 'current_vector' but 'options' does not "
                     "include 'savecurrents'"
                 )
 
@@ -533,14 +564,43 @@ def parse_stress(manifest: dict, path: Path) -> StressSpec:
             f"{path}: a device-stress bench must monitor from tstart = 0 so start-up "
             f"and the kick pulse are included; got tstart = {tran.tstart:g} s"
         )
-    return StressSpec(tuple(devices), tran.tstop, tran.tmax)
+    return StressSpec(tuple(devices), tran.tstop, tran.tmax, inputs)
 
 
-def derive(manifest: dict, path: Path) -> None:
+def _read_device_table(entry: str, path: Path) -> tuple[InputFile, list]:
+    """The JSON file ``stress.devices`` names, read once.
+
+    Resolved by the ``dut`` key's rules and decoded strictly (a repeated key
+    or a non-finite constant is refused as the manifest's would be), it must
+    hold the non-empty array the inline form is; its entries are validated
+    by :func:`parse_stress` exactly as inline ones. Returns the file with the
+    bytes parsed, for the loader to freeze and hash, and the array.
+    """
+    where = f"'{MANIFEST_KEY}.devices'"
+    resolved = resolve_repo_file(entry, where, path, StressManifestError)
+    source = InputFile(resolved, resolved.read_bytes())
+    try:
+        table = load_strict(source.data.decode("utf-8"))
+    except ValueError as exc:
+        raise StressManifestError(
+            f"{path}: {where} names a file that is not valid JSON, {entry!r}: {exc}"
+        ) from exc
+    if not isinstance(table, list) or not table:
+        raise StressManifestError(
+            f"{path}: {where} must name a JSON file holding a non-empty array, got "
+            f"{type(table).__name__} in {entry!r}"
+        )
+    return source, table
+
+
+def derive(manifest: dict, path: Path) -> tuple[InputFile, ...]:
     """The core's ``derive`` hook for a device-stress bench: add whole-transient
-    per-device measurements, PDK rating checks, and evidence fields."""
+    per-device measurements, PDK rating checks, and evidence fields.
+
+    Returns the committed device-table file it read, when ``stress.devices``
+    named one, for the loader to freeze and hash; ``()`` otherwise."""
     if MANIFEST_KEY not in manifest:
-        return
+        return ()
     spec = parse_stress(manifest, path)
     entries_clash = (
         "redefines generated stress entr(y/ies) {clash}; they are derived from the 'stress' "
@@ -556,3 +616,4 @@ def derive(manifest: dict, path: Path) -> None:
         StressManifestError,
         "restates generated stress field(s) {clash}",
     )
+    return spec.inputs
