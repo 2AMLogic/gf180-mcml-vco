@@ -425,40 +425,32 @@ class BatchRunError(RuntimeError):
     """The ``klt sim --backend batch`` submission could not complete."""
 
 
-def run_grid_batch(
+def _stage_batch_decks(
     tb: Testbench,
     pdk: Pdk,
     points: list[PvtPoint],
     workdir: Path,
-    timeout_s: int = DEFAULT_TIMEOUT_S,
-    log_dir: Path | None = None,
-    num_threads: int = 0,
-    extra_subckts: ExtraSubckts | None = None,
-    capacity_wait_s: int = 600,
-    max_workers: int = 4,
-    runner_version_check: str = "warn",
-) -> list[PointResult]:
-    """Run every PVT point off-host via ``klt sim`` ``decks`` mode on the Spot
-    batch fleet, writing each unit's raw log into ``log_dir`` and parsing the
-    same measurements as :func:`run_point`."""
-    check_unique_artifact_ids(points)
-    klt_exe = shutil.which("klt")
-    if not klt_exe:
-        raise BatchRunError("klt not found on PATH; cannot run --backend batch")
-
-    workdir = absolute_path(workdir)
-    log_dir = workdir if log_dir is None else absolute_path(log_dir)
-    workdir.mkdir(parents=True, exist_ok=True)
-    log_dir.mkdir(parents=True, exist_ok=True)
-
+    log_dir: Path,
+    timeout_s: int,
+    num_threads: int,
+    extra_subckts: ExtraSubckts | None,
+    refs_by_id: dict[str, dict],
+) -> list[dict]:
+    """Compose ``points`` as portable, self-staged decks under
+    ``<workdir>/batch_decks/`` (the DUT and the fragment copied beside them),
+    recording where each point's retained deck and log will be. Returns the
+    request's ``decks`` entries, in grid order."""
     decks_dir = workdir / "batch_decks"
     decks_dir.mkdir(parents=True, exist_ok=True)
-    for dut_path in tb.dut_paths:
-        shutil.copy2(absolute_path(dut_path), decks_dir / dut_path.name)
-    shutil.copy2(absolute_path(tb.include_path), decks_dir / tb.include_path.name)
+    # A recorded run's DUT and fragment are frozen read-only and copy2 keeps
+    # that mode, so each file is copied once per run: the later slices of a
+    # set stage their decks beside the first slice's copies.
+    for source in (*tb.dut_paths, tb.include_path):
+        copy = decks_dir / source.name
+        if not copy.exists():
+            shutil.copy2(absolute_path(source), copy)
 
     deck_entries: list[dict] = []
-    refs_by_id: dict[str, dict] = {}
     for point in points:
         deck_text = compose_deck(
             tb, pdk, point, num_threads=num_threads, extra_subckts=extra_subckts,
@@ -482,8 +474,19 @@ def run_grid_batch(
             "deck": str(deck_path),
             "timeout_s": timeout_s,
         })
+    return deck_entries
 
-    request = {
+
+def _batch_request(
+    deck_entries: list[dict],
+    pdk: Pdk,
+    timeout_s: int,
+    max_workers: int,
+    capacity_wait_s: int,
+    runner_version_check: str,
+) -> dict:
+    """One ``klt sim`` deck-list request for the batch backend."""
+    return {
         "backend": "batch",
         "models": {"pdk": pdk.variant},
         "decks": deck_entries,
@@ -493,31 +496,12 @@ def run_grid_batch(
             "runner_version_check": runner_version_check,
         },
     }
-    req_path = workdir / "klt_batch_request.json"
-    req_path.write_text(json.dumps(request, indent=2) + "\n")
-    outdir = workdir / "klt_batch_out"
-    report_path = workdir / "klt_batch_report.json"
 
-    proc = subprocess.run(
-        [
-            klt_exe, "sim", str(req_path),
-            "--backend", "batch",
-            "--wait-for-capacity", str(capacity_wait_s),
-            "-o", str(outdir),
-            "--report-out", str(report_path),
-            "--format", "json",
-        ],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if not report_path.exists():
-        detail = (proc.stderr or proc.stdout).strip()
-        raise BatchRunError(
-            f"klt sim batch failed without writing a report (exit {proc.returncode}): {detail}"
-        )
 
-    rep = json.loads(report_path.read_text())
+def _check_worker_pdk(rep: dict, pdk: Pdk, job: str = "") -> None:
+    """Refuse results from a fleet worker at another PDK revision than the
+    pinned local tree: the harness checked the decks against the local models,
+    so a worker at another revision simulated another library."""
     worker_pdk = (
         ((rep.get("environment") or {}).get("remote") or {})
         .get("worker_environment", {})
@@ -526,10 +510,21 @@ def run_grid_batch(
     worker_stamp = (worker_pdk or {}).get("stamp_text")
     if worker_stamp and pdk.version and worker_stamp.strip() != pdk.version.strip():
         raise BatchRunError(
-            f"batch worker PDK revision {worker_stamp!r} does not match pinned "
-            f"local PDK revision {pdk.version!r}"
+            f"batch {job + ' ' if job else ''}worker PDK revision {worker_stamp!r} does not match "
+            f"pinned local PDK revision {pdk.version!r}"
         )
 
+
+def _collect_batch_report(
+    tb: Testbench,
+    points: list[PvtPoint],
+    rep: dict,
+    outdir: Path,
+    refs_by_id: dict[str, dict],
+    timeout_s: int,
+) -> list[PointResult]:
+    """The :class:`PointResult` of every point of one finished ``klt sim``
+    report, its unit's streams kept as the point's raw log."""
     units_by_id = {u["id"]: u for u in rep.get("units", [])}
     results: list[PointResult] = []
     for point in points:
@@ -578,6 +573,158 @@ def run_grid_batch(
             )
         )
     return results
+
+
+#: With ``units_per_job``, each fleet job is named ``job-<index>`` in the
+#: request files, the member directories and every error that names one.
+BATCH_JOB_PREFIX = "job-"
+
+
+def run_grid_batch(
+    tb: Testbench,
+    pdk: Pdk,
+    points: list[PvtPoint],
+    workdir: Path,
+    timeout_s: int = DEFAULT_TIMEOUT_S,
+    log_dir: Path | None = None,
+    num_threads: int = 0,
+    extra_subckts: ExtraSubckts | None = None,
+    capacity_wait_s: int = 600,
+    max_workers: int = 4,
+    runner_version_check: str = "warn",
+    units_per_job: int | None = None,
+    max_in_flight: int = 4,
+    capacity_retries: int = 0,
+) -> list[PointResult]:
+    """Run every PVT point off-host via ``klt sim`` ``decks`` mode on the Spot
+    batch fleet, writing each unit's raw log into ``log_dir`` and parsing the
+    same measurements as :func:`run_point`.
+
+    The fleet kills a job at its whole-job ceiling (one hour) and runs a deck
+    list two units at a time, so a grid too large for one job is run as a set
+    of jobs: with ``units_per_job`` the points are cut, in grid order, into
+    consecutive slices of at most that many points, each its own request, and
+    one ``klt sim --batch-set`` invocation submits them all -- at most
+    ``max_in_flight`` on the fleet at once, each with its own capacity wait of
+    ``capacity_wait_s`` and up to ``capacity_retries`` re-submissions after a
+    capacity refusal -- and collects one report per slice. The results come
+    back in grid order whatever order the jobs finished in. Without
+    ``units_per_job`` (or when the grid fits it) the grid is one request and
+    one job, as before.
+
+    A job that returns no report (refused for capacity, failed before its
+    report was written) fails the whole submission with :class:`BatchRunError`
+    naming the job and the cause, as a single-job failure does; nothing is
+    recorded from the jobs that did finish.
+    """
+    check_unique_artifact_ids(points)
+    klt_exe = shutil.which("klt")
+    if not klt_exe:
+        raise BatchRunError("klt not found on PATH; cannot run --backend batch")
+
+    workdir = absolute_path(workdir)
+    log_dir = workdir if log_dir is None else absolute_path(log_dir)
+    workdir.mkdir(parents=True, exist_ok=True)
+    log_dir.mkdir(parents=True, exist_ok=True)
+
+    slices: list[list[PvtPoint]] = [points]
+    if units_per_job is not None and len(points) > units_per_job:
+        slices = [points[i:i + units_per_job] for i in range(0, len(points), units_per_job)]
+    refs_by_id: dict[str, dict] = {}
+
+    def stage(part: list[PvtPoint]) -> list[dict]:
+        return _stage_batch_decks(
+            tb, pdk, part, workdir, log_dir, timeout_s, num_threads, extra_subckts, refs_by_id
+        )
+
+    collected: list[tuple[str, dict, Path]] = []   # (job, report, the dir its unit paths sit in)
+    if len(slices) == 1:
+        request = _batch_request(stage(points), pdk, timeout_s, max_workers, capacity_wait_s,
+                                 runner_version_check)
+        req_path = workdir / "klt_batch_request.json"
+        req_path.write_text(json.dumps(request, indent=2) + "\n")
+        outdir = workdir / "klt_batch_out"
+        report_path = workdir / "klt_batch_report.json"
+        proc = subprocess.run(
+            [
+                klt_exe, "sim", str(req_path),
+                "--backend", "batch",
+                "--wait-for-capacity", str(capacity_wait_s),
+                "-o", str(outdir),
+                "--report-out", str(report_path),
+                "--format", "json",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if not report_path.exists():
+            detail = (proc.stderr or proc.stdout).strip()
+            raise BatchRunError(
+                f"klt sim batch failed without writing a report (exit {proc.returncode}): {detail}"
+            )
+        collected.append(("", json.loads(report_path.read_text()), outdir))
+    else:
+        requests: list[tuple[str, Path]] = []
+        for index, part in enumerate(slices):
+            job = f"{BATCH_JOB_PREFIX}{index:03d}"
+            request = _batch_request(stage(part), pdk, timeout_s, max_workers, capacity_wait_s,
+                                     runner_version_check)
+            req_path = workdir / f"{job}.request.json"
+            req_path.write_text(json.dumps(request, indent=2) + "\n")
+            requests.append((job, req_path))
+        outdir = workdir / "klt_batch_out"
+        envelope_path = workdir / "klt_batch_set.json"
+        command = [
+            klt_exe, "sim", "--batch-set", *(str(path) for _, path in requests),
+            "--backend", "batch",
+            "--max-in-flight", str(max_in_flight),
+            "--wait-for-capacity", str(capacity_wait_s),
+        ]
+        if capacity_retries > 0:
+            command += ["--capacity-retries", str(capacity_retries)]
+        command += ["-o", str(outdir), "--report-out", str(envelope_path), "--format", "json"]
+        proc = subprocess.run(command, capture_output=True, text=True, check=False)
+        if not envelope_path.exists():
+            detail = (proc.stderr or proc.stdout).strip()
+            raise BatchRunError(
+                f"klt sim --batch-set failed without writing an envelope (exit {proc.returncode}): {detail}"
+            )
+        envelope = json.loads(envelope_path.read_text())
+        members = {Path(entry.get("request", "")).name: entry
+                   for entry in envelope.get("requests", [])}
+        missing: list[str] = []
+        for job, req_path in requests:
+            entry = members.get(req_path.name)
+            report_path = Path(entry.get("report") or "") if entry else Path()
+            if not report_path.is_absolute():
+                report_path = envelope_path.parent / report_path
+            if entry is None or not entry.get("report") or not report_path.is_file():
+                code = ((entry or {}).get("error") or {}).get("code") or "no report"
+                missing.append(f"{job} ({code})")
+                continue
+            collected.append((job, json.loads(report_path.read_text()), report_path.parent))
+        if missing:
+            raise BatchRunError(
+                f"klt sim --batch-set: {len(missing)} of {len(requests)} job(s) returned no "
+                "report: " + ", ".join(missing)
+            )
+
+    for job, rep, _ in collected:
+        _check_worker_pdk(rep, pdk, job)
+
+    results: list[PointResult] = []
+    for job, rep, outdir in collected:
+        results += _collect_batch_report(tb, points_of(slices, job), rep, outdir, refs_by_id, timeout_s)
+    return results
+
+
+def points_of(slices: list[list[PvtPoint]], job: str) -> list[PvtPoint]:
+    """The points of the slice a collected report ran: ``""`` is the single
+    request (every point), ``job-<index>`` one slice of a set."""
+    if not job:
+        return [point for part in slices for point in part]
+    return slices[int(job[len(BATCH_JOB_PREFIX):])]
 
 
 def run_grid(

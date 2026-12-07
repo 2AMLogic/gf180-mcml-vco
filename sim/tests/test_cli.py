@@ -183,6 +183,68 @@ class CornerCommandTests(unittest.TestCase):
         self.assertIn("no tb.json", err)
 
 
+class PointCommandTests(unittest.TestCase):
+    """``point`` runs one process corner of a testbench at one temperature and
+    one supply of its manifest (issue #7: a record per PVT corner)."""
+
+    def test_point_is_run_with_the_corner_the_temperature_and_the_supply_fixed(self):
+        seen = {}
+
+        def fake_run(args):
+            seen.update(vars(args))
+            return 7
+
+        with mock.patch.object(cli, "cmd_run", fake_run):
+            code = cli.main(["point", "reference-oscillator", "ss_res_max", "125", "2.97", "--no-write"])
+        self.assertEqual(code, 7)
+        self.assertEqual((seen["corners"], seen["temperature"], seen["supply"]),
+                         ("ss_res_max", 125.0, 2.97))
+        self.assertEqual(seen["sabotage"], False)
+        self.assertIn("'ss_res_max'", seen["subset_reason"])
+        self.assertIn("125 C", seen["subset_reason"])
+        self.assertIn("2.97 V", seen["subset_reason"])
+        self.assertIn("one temperature and one supply", seen["subset_reason"])
+
+    def test_the_point_is_the_manifest_s_own_point_with_its_sweep(self):
+        tb = cli.load(REFERENCE)
+        selected = corners.resolve_corners(["ss_res_max"])
+        points = cli._grid(tb, selected, pvt=cli._point_pvt(tb, selected, "125", "2.97"))
+        self.assertEqual([point.corner_id for point in points], ["ss_res_max_125c_2.97v"])
+        every = cli._grid(tb, selected)
+        self.assertEqual(points, [point for point in every if point.corner_id == "ss_res_max_125c_2.97v"])
+        with self.assertRaises(cli.PointSelectionError):
+            cli._point_pvt(tb, selected, "125", "5")
+
+    def test_a_temperature_or_supply_the_manifest_does_not_run_is_refused_before_anything_runs(self):
+        for temp, supply, named in (("27", "3.3", "-40 C, 25 C, 125 C"),
+                                    ("25", "3.0", "2.97 V, 3.3 V, 3.63 V")):
+            with self.subTest(temp=temp, supply=supply), \
+                    mock.patch.object(cli, "run_grid") as local, \
+                    mock.patch.object(cli, "run_grid_batch") as batch:
+                code, out, err = run_cli("point", REFERENCE, "tt", temp, supply, "--no-write")
+            self.assertEqual(code, 2)
+            self.assertIn("is not one of the manifest's", err)
+            self.assertIn(named, err)  # what the manifest does hold
+            local.assert_not_called()
+            batch.assert_not_called()
+
+    def test_a_malformed_temperature_or_supply_is_a_usage_error(self):
+        for temp, supply in (("hot", "3.3"), ("25", "3.v")):
+            with self.subTest(temp=temp, supply=supply), mock.patch.object(cli, "cmd_run") as run, \
+                    contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as stopped:
+                cli.main(["point", REFERENCE, "tt", temp, supply])
+            self.assertEqual(stopped.exception.code, 2)
+            run.assert_not_called()
+
+    def test_a_corner_set_or_a_comma_list_is_refused_before_anything_runs(self):
+        for text in ("mos", "ff,ss"):
+            with self.subTest(text=text), mock.patch.object(cli, "cmd_run") as run:
+                code, out, err = run_cli("point", "reference-oscillator", text, "25", "3.3")
+            self.assertEqual(code, 2)
+            run.assert_not_called()
+            self.assertIn("'point'", err)
+
+
 class SectionPreflightTests(unittest.TestCase):
     def test_a_section_the_library_lacks_is_named_once(self):
         with tempfile.TemporaryDirectory() as tmp:

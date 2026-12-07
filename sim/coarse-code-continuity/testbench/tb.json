@@ -1,0 +1,429 @@
+{
+  "name": "coarse-code-continuity",
+  "description": "Coarse-code overlap and the sign of the tuning slope across the corner matrix (issue #7), at schematic level with no layout parasitics: the exported netlist with the switched PMOS load fingers (design/netlist/vco_core_pfet_fingers.spice, the upstream schematic as drawn) at every load code, 0 to 31 -- code 0 turns every finger on; code 31 turns every finger off and leaves the loop loads with no path to the supply (design/README.md) -- each over 46 tail currents. The DUT is the exported ring; the fragment is sim/max-frequency-pfet-fingers's and its circuit is unchanged: the two diode-connected bias mirrors fed by two current sources, the 5 uA start-up kick at 1 ns across stage 2's outputs, and the four 1 G resistors. The bias parameter is `tail_current`, the current pushed into the loop-tail mirror; each stage's tail device mirrors it. The tail currents are six points per octave from 8 uA to 1024 uA, twice the resolution of the upstream's octave step .STEP OCT vco_tail_current 4u 1024u 3, and then that step's own three points per octave on to 2048 uA. Six points per octave is fine enough to find a narrow lock range where the codes' minima and maxima lie (DR-006): at the typical corner the codes' minima lie between about 16 uA and 161.3 uA and their maxima between about 60 uA and 800 uA (sim/upstream-typical-point for codes 0 and 1; for the other codes a scouting run of this bench that recorded nothing, summarised in this bench's README). 8 uA is a current at which only the slowest code still oscillates at the typical corner, 1024 uA is above where any code's frequency has stopped rising there, and 2048 uA is the top-frequency bench's last point (sim/max-frequency-pfet-fingers). Every point of the upstream's step from 8 uA up is one of the six. Every one of the fifteen transistor x resistor bundles is run at -40, 25 and 125 C and at 3.3 V +/- 10 % (2.97, 3.30, 3.63 V): 135 corners of 1472 points each, recorded one corner at a time by 'harness.cli point'. The measured output is stage 1's take-off pair, clk_0 and clk_2: the upstream's V(clk_0, clk_2). Frequency is 5 averaged rising zero-crossing periods of v(clk_0) - v(clk_2) from the first crossing after 20 ns; amplitude is half the peak-to-peak of the same signal between 20 ns and 90 ns. Five periods in a 70 ns window, so that an oscillation as slow as 71.4 MHz is measured inside it: the slowest code reads 163 MHz at the typical corner. The time step is 1/(80 x 4 GHz) = 3.125 ps, the top-frequency bench's value (sim/max-frequency-pfet-fingers), and that bench's README checks the fastest recorded point against the rule. The deck runs to 91 ns: the settled window is 90 ns, and 1 ns of padding follow it, six padding periods of 75 ps (oscillator.py, sustained mode). A point is sustained when at least 6 rising zero crossings of v(clk_0) - v(clk_2) fall inside the window with a differential amplitude of at least 1 mV; a point that is not sustained is recorded, with its amplitude, and its clk_freq reads -1 -- a tail current at which the oscillation has stopped, or one at which it is slower than the window can count, is an outcome of the sweep, not a failure of the bench. Two further measurements average each stage's delivered loop-tail current over the window. The `stress` block checks every device of the ring and the two bias mirrors against its PDK ratings over the whole transient, start-up and kick included, as every simulation in this repo does (DR-008): a point outside a rating fails the record, and the reading of the records leaves it out of every lock range.",
+  "claim": "A characterization, not a limit. On the exported schematic netlist in ngspice, at a corner of the matrix (fifteen transistor x resistor bundles, three temperatures, three supplies) every load code from 0 to 31 is swept over 46 tail currents from 8 uA to 2048 uA, and each point states whether the oscillation is sustained and, with it, the frequency, the differential amplitude, the set and the delivered loop-tail current of each stage and the worst terminal-pair voltage of each of the 46 devices over the whole transient. From a corner's points, diagnostics/tuning_continuity.py reads each code's lock ranges (DR-006: connected intervals of tail current on which the oscillation is sustained inside the PDK ratings and the frequency keeps one sign within DR-004's 129 kHz), the tail currents between which that sign changes, whether the codes' frequency spans meet, and the lowest frequency reached without a gap from the corner's top (DR-005); the summary is in sim/coarse-code-continuity/README.md. The rows ask for the extracted netlist, so no spec row is checked here.",
+  "netlist_provenance": "schematic",
+  "dut": [
+    "design/netlist/vco_core_pfet_fingers.spice"
+  ],
+  "netlist": "tb_coarse_code_continuity.spice",
+  "nominal_supply_v": 3.3,
+  "supply_tolerance": 0.1,
+  "temperatures_c": [
+    -40,
+    25,
+    125
+  ],
+  "corners": [
+    "mos_x_res"
+  ],
+  "options": [
+    "savecurrents"
+  ],
+  "sweep": [
+    {
+      "name": "load_code",
+      "values": [
+        {
+          "label": "0",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "1",
+          "params": {
+            "vco_load_pfet_bit_0": 1,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "2",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 1,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "3",
+          "params": {
+            "vco_load_pfet_bit_0": 1,
+            "vco_load_pfet_bit_1": 1,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "4",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "5",
+          "params": {
+            "vco_load_pfet_bit_0": 1,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "6",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 1,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "7",
+          "params": {
+            "vco_load_pfet_bit_0": 1,
+            "vco_load_pfet_bit_1": 1,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "8",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "9",
+          "params": {
+            "vco_load_pfet_bit_0": 1,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "10",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 1,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "11",
+          "params": {
+            "vco_load_pfet_bit_0": 1,
+            "vco_load_pfet_bit_1": 1,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "12",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "13",
+          "params": {
+            "vco_load_pfet_bit_0": 1,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "14",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 1,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "15",
+          "params": {
+            "vco_load_pfet_bit_0": 1,
+            "vco_load_pfet_bit_1": 1,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "16",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 1
+          }
+        },
+        {
+          "label": "17",
+          "params": {
+            "vco_load_pfet_bit_0": 1,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 1
+          }
+        },
+        {
+          "label": "18",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 1,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 1
+          }
+        },
+        {
+          "label": "19",
+          "params": {
+            "vco_load_pfet_bit_0": 1,
+            "vco_load_pfet_bit_1": 1,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 1
+          }
+        },
+        {
+          "label": "20",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 1
+          }
+        },
+        {
+          "label": "21",
+          "params": {
+            "vco_load_pfet_bit_0": 1,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 1
+          }
+        },
+        {
+          "label": "22",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 1,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 1
+          }
+        },
+        {
+          "label": "23",
+          "params": {
+            "vco_load_pfet_bit_0": 1,
+            "vco_load_pfet_bit_1": 1,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 1
+          }
+        },
+        {
+          "label": "24",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 1
+          }
+        },
+        {
+          "label": "25",
+          "params": {
+            "vco_load_pfet_bit_0": 1,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 1
+          }
+        },
+        {
+          "label": "26",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 1,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 1
+          }
+        },
+        {
+          "label": "27",
+          "params": {
+            "vco_load_pfet_bit_0": 1,
+            "vco_load_pfet_bit_1": 1,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 1
+          }
+        },
+        {
+          "label": "28",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 1
+          }
+        },
+        {
+          "label": "29",
+          "params": {
+            "vco_load_pfet_bit_0": 1,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 1
+          }
+        },
+        {
+          "label": "30",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 1,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 1
+          }
+        },
+        {
+          "label": "31",
+          "params": {
+            "vco_load_pfet_bit_0": 1,
+            "vco_load_pfet_bit_1": 1,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "tail_current",
+      "values": [
+        "8u",
+        "8.979696u",
+        "10.07937u",
+        "11.31371u",
+        "12.69921u",
+        "14.25438u",
+        "16u",
+        "17.95939u",
+        "20.15874u",
+        "22.62742u",
+        "25.39842u",
+        "28.50876u",
+        "32u",
+        "35.91879u",
+        "40.31747u",
+        "45.25483u",
+        "50.79683u",
+        "57.01752u",
+        "64u",
+        "71.83757u",
+        "80.63495u",
+        "90.50967u",
+        "101.5937u",
+        "114.035u",
+        "128u",
+        "143.6751u",
+        "161.2699u",
+        "181.0193u",
+        "203.1873u",
+        "228.0701u",
+        "256u",
+        "287.3503u",
+        "322.5398u",
+        "362.0387u",
+        "406.3747u",
+        "456.1401u",
+        "512u",
+        "574.7006u",
+        "645.0796u",
+        "724.0773u",
+        "812.7493u",
+        "912.2803u",
+        "1024u",
+        "1290.159u",
+        "1625.499u",
+        "2048u"
+      ]
+    }
+  ],
+  "analyses": [
+    "tran 3.125p 91n 0 3.125p"
+  ],
+  "oscillator": {
+    "t_start": "20n",
+    "t_stop": "90n",
+    "cycles": 5,
+    "outputs": {
+      "clk": [
+        "clk_0",
+        "clk_2"
+      ]
+    },
+    "sustained": {
+      "min_amplitude": "1m"
+    },
+    "window": {
+      "loop_tail_1_current": "avg @m.xvco.x1.xm5.m0[id]",
+      "loop_tail_2_current": "avg @m.xvco.x2.xm5.m0[id]"
+    }
+  },
+  "stress": {
+    "devices": "design/netlist/vco_core_pfet_fingers.devices.json"
+  },
+  "evidence": {
+    "record_kind": "characterization",
+    "data_provenance": "simulated in ngspice: a transient of the exported schematic netlist at schematic level, with no layout parasitics"
+  }
+}
