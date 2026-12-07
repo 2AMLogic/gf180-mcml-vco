@@ -10,6 +10,12 @@ None yet.
 
 ## Entries
 
+### 2026-12-07
+
+- **PR #30**: refactor(sim): share one stress device table per DUT across benches
+- **Issue #6** (closed): Maximum oscillation frequency across transistor, resistor and temperature corners
+- **Issue #10** (closed): Start-up without the kick source, at every corner
+
 ### 2026-12-06
 
 - **PR #25**: refactor(sim): merge generated manifest entries through one helper
