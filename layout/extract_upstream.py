@@ -270,6 +270,11 @@ def sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _shown(path: Path) -> str:
+    """A path as a message names it: from the repository root when it lies under it."""
+    return path.relative_to(REPO_ROOT).as_posix() if path.is_relative_to(REPO_ROOT) else path.name
+
+
 def dut_files(pex_spice: Path, source_report: str, gds: Path = GDS) -> tuple[str, str]:
     """The bench DUT and its name map (JSON), from the parasitic-annotated netlist."""
     body, nets, instances = rename_netlist(pex_spice.read_text(encoding="utf-8"))
@@ -820,18 +825,18 @@ def verify(out_dir: Path, with_tools: bool) -> list[str]:
         want = lvs_reference(ring_file.read_text(encoding="utf-8"), gds)
         have = (out_dir / REFERENCE_NAME).read_text(encoding="utf-8") if (out_dir / REFERENCE_NAME).is_file() else None
         if have != want:
-            problems.append(f"{OUT_DIR}/{REFERENCE_NAME}: not what {RING_NETLIST} builds")
+            problems.append(f"{_shown(out_dir / REFERENCE_NAME)}: not what {RING_NETLIST} builds")
         if (out_dir / REQUEST_NAME).is_file():
             want_request = lvs_request(os.path.relpath(REPO_ROOT / gds, out_dir), REFERENCE_NAME)
             if _load_json(out_dir / REQUEST_NAME) != want_request:
-                problems.append(f"{OUT_DIR}/{REQUEST_NAME}: not the request the script builds")
+                problems.append(f"{_shown(out_dir / REQUEST_NAME)}: not the request the script builds")
     pex_spice = REPO_ROOT / reports.get("pex.spice", "")
     if pex_spice.is_file() and gds is not None:
         dut, names = dut_files(pex_spice, reports["pex.spice"], gds)
         for name, want in ((DUT_NAME, dut), (NAMES_NAME, names)):
             have = (out_dir / name).read_text(encoding="utf-8") if (out_dir / name).is_file() else None
             if have != want:
-                problems.append(f"{OUT_DIR}/{name}: not what {reports['pex.spice']} builds")
+                problems.append(f"{_shown(out_dir / name)}: not what {reports['pex.spice']} builds")
     if with_tools:
         klt = klt_command()
         for command, kind in (("drc", "drc.json"), ("extract", "extract.json"), ("extract", "pex.json"), ("lvs", "lvs.json")):

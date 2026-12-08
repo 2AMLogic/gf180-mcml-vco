@@ -16,6 +16,8 @@ KLayout module of the pinned install and is skipped without it.
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import re
 import shutil
@@ -259,6 +261,47 @@ class VerifyTests(unittest.TestCase):
             problems = x.verify(Path(tmp), with_tools=False)
             self.assertEqual(len(problems), 1)
             self.assertIn("no manifest", problems[0])
+
+    def test_a_derived_file_problem_names_the_directory_checked_not_the_default(self):
+        # a copy directly under layout/, so the request's relative paths
+        # resolve as they do from layout/upstream-extraction/
+        corruptions = {
+            x.REFERENCE_NAME: lambda text: text + "* corrupted\n",
+            x.REQUEST_NAME: lambda text: json.dumps({**json.loads(text), "corrupted": True}),
+            x.DUT_NAME: lambda text: text + "Rextra 0 0 1\n",
+        }
+        with tempfile.TemporaryDirectory(dir=REPO_ROOT / "layout") as tmp:
+            copied = Path(tmp)
+            shutil.copytree(OUT, copied, dirs_exist_ok=True)
+            shown = copied.relative_to(REPO_ROOT).as_posix()
+            for name, corrupt in corruptions.items():
+                with self.subTest(name):
+                    (copied / name).write_text(corrupt((OUT / name).read_text()))
+                    stderr = io.StringIO()
+                    with contextlib.redirect_stderr(stderr):
+                        code = x.main(["--check", "--offline", "--out-dir", str(copied)])
+                    shutil.copy(OUT / name, copied / name)
+                    self.assertEqual(code, 1)
+                    lines = stderr.getvalue().splitlines()
+                    self.assertEqual(len(lines), 1, lines)
+                    self.assertTrue(lines[0].startswith(f"layout/extract_upstream.py: {shown}/{name}: "), lines[0])
+                    self.assertNotIn(f"{x.OUT_DIR.as_posix()}/{name}: ", lines[0])
+
+    def test_a_directory_outside_the_repository_is_named_by_its_file_only(self):
+        # the system temporary directory: outside the repository, so the
+        # request's relative path to the GDS differs as well
+        with tempfile.TemporaryDirectory() as tmp:
+            copied = Path(tmp)
+            shutil.copytree(OUT, copied, dirs_exist_ok=True)
+            (copied / x.REFERENCE_NAME).write_text((OUT / x.REFERENCE_NAME).read_text() + "* corrupted\n")
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                code = x.main(["--check", "--offline", "--out-dir", str(copied)])
+            self.assertEqual(code, 1)
+            self.assertEqual(stderr.getvalue().splitlines(), [
+                f"layout/extract_upstream.py: {x.REFERENCE_NAME}: not what {x.RING_NETLIST.as_posix()} builds",
+                f"layout/extract_upstream.py: {x.REQUEST_NAME}: not the request the script builds",
+            ])
 
 
 class ManifestTests(unittest.TestCase):
