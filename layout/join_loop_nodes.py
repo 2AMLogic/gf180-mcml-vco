@@ -30,7 +30,10 @@ from every via-1 the cell holds.
 from the committed upstream GDS and compared byte for byte (it is written
 without timestamps, so the pinned KLayout's writer gives the same bytes every
 time), ``vias.json`` likewise, and, flat, the joined layout differs from the
-upstream one in nothing but eight via-1 squares.
+upstream one in nothing but eight via-1 squares. ``--check --offline`` needs
+no KLayout module: it reads both GDS files as record streams and checks that
+the joined one is the upstream one with nothing but the two via-1 squares of
+``vias.json`` added, and that the record's hashes are the files'.
 Without ``--check`` the flow runs once and never overwrites.
 
 From the repository root, with the pinned install's interpreter (the KLayout
@@ -38,6 +41,7 @@ module is needed)::
 
     .venv/bin/python layout/join_loop_nodes.py             # write; never overwrites
     .venv/bin/python layout/join_loop_nodes.py --check     # verify the committed pair
+    .venv/bin/python layout/join_loop_nodes.py --check --offline   # the record streams only; no KLayout module
     .venv/bin/python layout/join_loop_nodes.py --vias      # the vias the rule places, as JSON
 """
 
@@ -46,8 +50,10 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import struct
 import sys
 import tempfile
+from collections import Counter
 from pathlib import Path
 
 try:
@@ -96,6 +102,11 @@ class JoinError(RuntimeError):
 
 def sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _shown(path: Path) -> str:
+    """A path as a message names it: from the repository root when it lies under it."""
+    return path.relative_to(REPO_ROOT).as_posix() if path.is_relative_to(REPO_ROOT) else path.name
 
 
 def _engine() -> str:
@@ -277,6 +288,69 @@ def _flat(layout, info) -> "db.Region":
     return db.Region(copy.cell(TOP).shapes(index)) if index is not None else db.Region()
 
 
+def _gds_real(raw: bytes) -> float:
+    """A GDSII 8-byte real: a sign, a 7-bit exponent of 16 in excess of 64,
+    and a 56-bit mantissa that is a fraction."""
+    sign = -1.0 if raw[0] & 0x80 else 1.0
+    exponent = (raw[0] & 0x7F) - 64
+    return sign * int.from_bytes(raw[1:], "big") / 2 ** 56 * 16.0 ** exponent
+
+
+def database_unit(library: dict) -> float:
+    """The metres one database unit of a stream stands for, from its UNITS record."""
+    units = library.get(hex(0x03))
+    if units is None or len(units) != 16:
+        raise JoinError("the stream holds no UNITS record")
+    return _gds_real(units[8:])
+
+
+def elements(path: Path) -> tuple[dict, Counter]:
+    """The GDSII record stream of ``path``: its library records (header,
+    name, units) and, per cell, every element as the very records it is
+    written with. A pure reading of the file, KLayout or not, so that what
+    the joined file adds to the upstream one can be counted without the
+    module that wrote it. The records' timestamps are not kept."""
+    library: dict[str, bytes] = {}
+    cells: Counter = Counter()
+    cell, element = None, None
+    data = path.read_bytes()
+    position = 0
+    while position < len(data):
+        length, kind = struct.unpack_from(">HB", data, position)
+        record, body = kind & 0x7F, data[position + 4:position + length]
+        position += length
+        if record in (0x00, 0x02, 0x03):  # HEADER, LIBNAME, UNITS
+            library[hex(record)] = body
+        elif record == 0x06:  # STRNAME
+            cell = body.rstrip(b"\x00").decode("ascii")
+        elif record == 0x11:  # ENDEL
+            cells[(cell, tuple(element))] += 1
+            element = None
+        elif element is not None:
+            element.append((record, body))
+        elif record not in (0x01, 0x04, 0x05, 0x07):  # not BGNLIB, ENDLIB, BGNSTR, ENDSTR
+            element = [(record, body)]
+    return library, cells
+
+
+def via_element(via: dict, um: float) -> tuple:
+    """The GDSII records that write one via as a closed square."""
+    left, bottom, right, top = (int(round(v / um)) for v in via["box_um"])
+    return (
+        (0x08, b""), (0x0D, struct.pack(">h", VIA1[0])), (0x0E, struct.pack(">h", VIA1[1])),
+        (0x10, struct.pack(">10i", left, bottom, left, top, right, top, right, bottom, left, bottom)),
+    )
+
+
+def stream_difference(source: Path, gds: Path) -> tuple[dict, Counter, Counter]:
+    """What the joined stream holds that the upstream one does not, and the
+    reverse: its library records if they differ (else empty), then the added
+    and the removed elements."""
+    before, after = elements(source), elements(gds)
+    library = {} if before[0] == after[0] else {"upstream": before[0], "joined": after[0]}
+    return library, after[1] - before[1], before[1] - after[1]
+
+
 def flat_difference(before, after) -> dict[str, dict[str, int]]:
     """Per layer, the flat shapes the joined layout holds that the upstream one
     does not, and the reverse."""
@@ -298,7 +372,7 @@ def record(source: Path, out_gds: Path, vias: list[dict], where: list[dict], eng
         "generated_by": "layout/join_loop_nodes.py",
         "source": source.relative_to(REPO_ROOT).as_posix(),
         "source_sha256": sha256_file(source),
-        "output": out_gds.relative_to(REPO_ROOT).as_posix(),
+        "output": _shown(out_gds),
         "output_sha256": sha256_file(out_gds),
         "engine": {"klayout_version": engine},
         "cell": SEGMENT,
@@ -329,13 +403,33 @@ def run(source: Path, out_dir: Path) -> dict:
     return written
 
 
-def verify(out_dir: Path) -> list[str]:
-    """Problems with the committed pair under ``out_dir``; empty when it is what this script derives."""
+def verify(out_dir: Path, with_module: bool = True) -> list[str]:
+    """Problems with the committed pair under ``out_dir``; empty when it is
+    what this script derives. Without ``with_module`` only what the record
+    streams say is checked."""
     gds, vias_json = out_dir / GDS_NAME, out_dir / VIAS_NAME
     for path in (gds, vias_json):
         if not path.is_file():
-            return [f"{path.relative_to(REPO_ROOT).as_posix()}: missing; run layout/join_loop_nodes.py"]
+            return [f"{_shown(path)}: missing; run layout/join_loop_nodes.py"]
+    shown = _shown(gds)
+    problems: list[str] = []
     source = REPO_ROOT / SOURCE
+    have = json.loads(vias_json.read_text(encoding="utf-8"))
+    if have.get("source_sha256") != sha256_file(source):
+        problems.append(f"{VIAS_NAME}: does not record the sha256 of {SOURCE.as_posix()}")
+    if have.get("output_sha256") != sha256_file(gds):
+        problems.append(f"{VIAS_NAME}: does not record the sha256 of {shown}")
+    library, added, removed = stream_difference(source, gds)
+    um = database_unit(elements(source)[0]) * 1e6
+    expected = Counter((SEGMENT, via_element(via, um)) for via in have.get("vias", []))
+    if library or removed or added != expected:
+        problems.append(
+            f"{shown}: as a record stream it is not {SOURCE.as_posix()} with the vias of {VIAS_NAME} added: "
+            f"library {library or 'unchanged'}, {sum(added.values())} element(s) added, "
+            f"{sum(removed.values())} removed"
+        )
+    if not with_module:
+        return problems
     layout, vias, where, engine = joined(source)
     with tempfile.TemporaryDirectory() as tmp:
         rebuilt = Path(tmp) / GDS_NAME
@@ -365,11 +459,15 @@ def main(argv: list[str] | None = None) -> int:
         description="Join the eight open loop nodes of the upstream layout with via-1s (issue #43)."
     )
     parser.add_argument("--check", action="store_true", help="do not write; verify the committed pair")
+    parser.add_argument("--offline", action="store_true",
+                        help="with --check: read the record streams only; needs no KLayout module")
     parser.add_argument("--vias", action="store_true",
                         help="print the via-1s the rule places, in the segment cell's frame, as JSON and exit")
     parser.add_argument("--out-dir", default=str(OUT_DIR),
                         help="where the GDS and its record live (default: layout/joined-loop-nodes)")
     args = parser.parse_args(argv)
+    if args.offline and not args.check:
+        parser.error("--offline goes with --check")
     out_dir = (REPO_ROOT / args.out_dir).resolve()
     try:
         if args.vias:
@@ -379,7 +477,7 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(via_positions(layout), indent=2))
             return 0
         if args.check:
-            problems = verify(out_dir)
+            problems = verify(out_dir, with_module=not args.offline)
             for problem in problems:
                 print(f"layout/join_loop_nodes.py: {problem}", file=sys.stderr)
             return 0 if not problems else 1
