@@ -57,11 +57,21 @@ SCHEMATIC_RECORDS = (
     "20261206-191854-c3731c8", "20261206-191856-c3731c8", "20261206-194013-ccb53ff", "20261206-194825-cc1270e",
 )
 JOINED_RECORDS: tuple[str, ...] = (
-    "20261208-214635-86fb8842", "20261208-214639-86fb8842", "20261208-214643-86fb8842",
-    "20261208-214647-86fb8842", "20261208-214651-86fb8842", "20261208-214655-86fb8842",
-    "20261208-214659-86fb8842", "20261208-214703-86fb8842", "20261208-214707-86fb8842",
-    "20261208-214711-86fb8842", "20261208-214715-86fb8842", "20261208-214719-86fb8842",
-    "20261208-214723-86fb8842", "20261208-214727-86fb8842", "20261208-214731-86fb8842",
+    "20261208-221432-2376173",
+    "20261208-221440-2376173",
+    "20261208-221436-2376173",
+    "20261208-222221-2376173",
+    "20261208-222148-2376173",
+    "20261208-222930-2376173",
+    "20261208-221444-2376173",
+    "20261208-222225-2376173",
+    "20261208-221428-2376173",
+    "20261208-222954-2376173",
+    "20261208-222934-2376173",
+    "20261208-222214-2376173",
+    "20261208-223933-2376173",
+    "20261208-222210-2376173",
+    "20261208-222950-2376173",
 )
 
 
@@ -106,22 +116,23 @@ def change(row: dict) -> float | None:
     return (row["joined"]["freq"] - row["schematic"]["freq"]) / 1e6
 
 
-def corner_note(row: dict) -> str:
-    """What the joined sweep found at a corner where no valid point exists."""
-    points = row["points"]
+def corner_note(points: list[dict]) -> str:
+    """What a joined sweep found at a corner that its top does not say: the
+    points that did not sustain the oscillation, and those outside the
+    ratings. Empty when every point sustained and stayed inside them."""
     if not points:
         return "not in the joined record"
-    sustained = sum(1 for p in points if p["clk_sustained"] == "1")
+    notes = []
+    silent = [p["tail_current"] for p in points if p["clk_sustained"] != "1"]
+    if silent:
+        notes.append(f"not sustained at {', '.join(silent)}")
     outside = [p for p in points if p["verdict"] != "PASS"]
-    if not sustained:
-        amplitude = max(float(p["clk_vdiff_amp"]) for p in points)
-        return (f"no sustained point of {len(points)}; largest amplitude {amplitude:.3g} V; "
-                f"{len(outside)} outside the ratings")
-    devices = sorted({split_check(name)[0] for p in outside for name, _, _ in failures(p)})
-    checks = sorted({split_check(name)[1] for p in outside for name, _, _ in failures(p)})
-    return (f"{len(outside)} of {sustained} sustained points outside the ratings: "
-            f"{len(devices)} devices ({', '.join(devices[:6])}{', ...' if len(devices) > 6 else ''}) "
-            f"on {', '.join(checks)}")
+    if outside:
+        devices = sorted({split_check(name)[0] for p in outside for name, _, _ in failures(p)})
+        checks = sorted({split_check(name)[1] for p in outside for name, _, _ in failures(p)})
+        notes.append(f"{len(outside)} point(s) outside the ratings on {', '.join(devices)} "
+                     f"({', '.join(checks)})")
+    return "; ".join(notes)
 
 
 def corners_table(rows: list[dict]) -> str:
@@ -141,12 +152,14 @@ def corners_table(rows: list[dict]) -> str:
             continue
         head = f"| {mos} | {res} | {temp:g} | {supply:.2f} | {tf.ghz(s['freq'])} | "
         if j["freq"] is None:
-            lines.append(head + f"none | -- | -- | -- | -- | {sustained} | {corner_note(row)} |")
+            lines.append(head + f"none | -- | -- | -- | -- | {sustained} | {corner_note(points)} |")
             continue
         moved = change(row)
+        note = "; ".join(part for part in (corner_note(points), "the top at the top of the sweep" if j["at_top_of_sweep"] else "")
+                         if part)
         lines.append(
-            head + f"{tf.ghz(j['freq'])} | {moved:+.1f} | {moved / (s['freq'] / 1e6):+.2f} % | "
-            f"{tf.ua(j['set'])} | {j['amp']:.3f} | {sustained} | {corner_note(row) if corner_note(row) else 'the top at the top of the sweep' if j['at_top_of_sweep'] else 'inside the sweep'} |"
+            head + f"{tf.ghz(j['freq'])} | {moved:+.1f} | {100 * moved / (s['freq'] / 1e6):+.2f} % | "
+            f"{tf.ua(j['set'])} | {j['amp']:.3f} | {sustained} | {note or 'inside the sweep'} |"
         )
     return "\n".join(lines)
 

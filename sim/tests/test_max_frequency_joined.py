@@ -72,6 +72,19 @@ def load_diagnostics():
     return schematic_against_joined
 
 
+def load_costs():
+    sys.path.insert(0, str(DIAGNOSTICS))
+    import what_the_layout_costs
+
+    return what_the_layout_costs
+
+
+def tf_ghz(hertz: float) -> str:
+    import top_frequency as tf
+
+    return tf.ghz(hertz)
+
+
 def devices_on_nets(dut: str) -> dict[str, set[tuple[str, int]]]:
     """``{net: {(device, terminal index)}}`` of an extracted DUT: every
     device's terminals, each leg resistor's terminal taken to its net."""
@@ -373,12 +386,11 @@ class ReaderTests(unittest.TestCase):
 
     def test_a_corner_note_separates_a_silent_corner_from_a_loud_one_outside_the_ratings(self):
         silent = [self.point(clk_sustained="0", clk_freq="-1", clk_vdiff_amp="1e-14")]
-        self.assertEqual(self.mod.corner_note({"points": silent}),
-                         "no sustained point of 1; largest amplitude 1e-14 V; 0 outside the ratings")
-        loud = [self.point(verdict="FAIL - xm57_vres max=3.63 (got 3.7)")]
-        self.assertEqual(self.mod.corner_note({"points": loud}),
-                         "1 of 1 sustained points outside the ratings: 1 devices (xm57) on vres")
-        self.assertEqual(self.mod.corner_note({"points": []}), "not in the joined record")
+        self.assertEqual(self.mod.corner_note(silent), "not sustained at 1024u")
+        loud = [self.point(verdict="FAIL - xm57_vres max=3.63 (got 3.7)"), self.point(clk_sustained="0", clk_freq="-1")]
+        self.assertEqual(self.mod.corner_note(loud), "not sustained at 1024u; 1 point(s) outside the ratings on xm57 (vres)")
+        self.assertEqual(self.mod.corner_note([self.point()]), "")
+        self.assertEqual(self.mod.corner_note([]), "not in the joined record")
 
     def test_a_named_record_that_did_not_finish_is_refused(self):
         with self.assertRaises(Exception):
@@ -390,10 +402,83 @@ class ReaderTests(unittest.TestCase):
         self.assertEqual(len(self.mod.points_by_corner(record)), 135)
         self.assertEqual(self.mod.summary(record)["sustained"], 1909)
 
+    def test_a_row_with_a_joined_top_prints_the_change_in_mhz_and_percent(self):
+        joined = {"freq": 2.7e9, "set": 1024e-6, "amp": 0.9, "at_top_of_sweep": True}
+        rows = [{"corner": ("tt", "typical", 25.0, 3.3), "points": [self.point()], "schematic": {"freq": 3.6e9},
+                 "joined": joined}]
+        line = self.mod.corners_table(rows).splitlines()[2]
+        self.assertTrue("| 3.6000 | 2.7000 | -900.0 | -25.00 % | 1024 | 0.900 | 1 | the top at the top of the sweep |" in line, line)
+
+    def test_the_joined_records_read_together_hold_every_corner_and_every_one_oscillates(self):
+        record = self.mod.finished_records(JOINED, list(self.mod.JOINED_RECORDS))
+        self.assertEqual(len(record["points"]), 2025)
+        self.assertEqual(len(self.mod.points_by_corner(record)), 135)
+        summary = self.mod.summary(record)
+        self.assertEqual((summary["sustained"], summary["outside_ratings"]), (1903, 45))
+        self.assertEqual(len(self.mod.JOINED_RECORDS), 15)
+        for record_id in self.mod.JOINED_RECORDS:
+            self.assertTrue((SIM_DIR / JOINED / "records" / f"{record_id}.md").is_file(), record_id)
+
+    def test_every_schematic_corner_is_compared_with_a_joined_top_below_it(self):
+        schematic = self.mod.finished_records(SUPPLY, list(self.mod.SCHEMATIC_RECORDS))
+        joined = self.mod.finished_records(JOINED, list(self.mod.JOINED_RECORDS))
+        rows = self.mod.comparison_rows(schematic, joined)
+        self.assertEqual(len(rows), 135)
+        self.assertTrue(all(row["joined"] is not None and row["joined"]["freq"] is not None for row in rows))
+        changes = [100 * self.mod.change(row) / (row["schematic"]["freq"] / 1e6) for row in rows]
+        self.assertEqual((round(min(changes), 2), round(max(changes), 2)), (-26.36, -23.11))
+        slowest = min(rows, key=lambda row: row["joined"]["freq"])
+        self.assertEqual((slowest["joined"]["mos"], slowest["joined"]["res"], slowest["joined"]["temp"],
+                          slowest["joined"]["supply"]), ("ss", "max", -40, 2.97))
+        self.assertEqual(tf_ghz(slowest["joined"]["freq"]), "1.9283")
+        self.assertFalse(slowest["joined"]["at_top_of_sweep"])
+        table = self.mod.corners_table(rows)
+        self.assertEqual(table.count("| none |"), 0)
+        self.assertEqual(table.count("the top at the top of the sweep"), 78)
+
+    def test_the_worst_corner_s_margin_is_stated_plain(self):
+        joined = self.mod.finished_records(JOINED, list(self.mod.JOINED_RECORDS))
+        text = self.mod.worst_table(joined)
+        self.assertIn("Against the target of 2.5794 GHz the margin is **-651.1 MHz, -25.24 %**: the corner "
+                      "does not meet the target.", text)
+        self.assertIn("Worst corner at 3.3 V and above: ss transistors, max resistors, -40 C, 3.30 V", text)
+        self.assertIn("**2.0512 GHz**", text)
+
+    def test_the_layout_cost_reader_partitions_the_joined_netlist_at_one_point(self):
+        mod = load_costs()
+        dut = LAYOUT / "tt_um_mcml_vco.extracted.spice"
+        sums = mod._tile_areas(dut)
+        self.assertEqual(sums["XM1"], ("1.56e-12", "2.1e-12", "7.04e-06", "1.04e-05"))
+        self.assertEqual(sums["XM5"], ("1.525e-11", "1.525e-11", "6.494e-05", "6.494e-05"))
+        scaled = mod.with_wiring_capacitance(dut, 0.5)
+        capacitors = [line.split() for line in scaled.splitlines() if line.startswith("C")]
+        self.assertEqual(len(capacitors), 37 + 17)
+        self.assertTrue(all(float(c[3]) < 1e-13 for c in capacitors))
+        self.assertEqual(sum(1 for line in scaled.splitlines() if line.startswith("R")),
+                         sum(1 for line in dut.read_text().splitlines() if line.startswith("R")))
+
     def test_a_row_without_a_joined_point_prints_a_placeholder(self):
         rows = [{"corner": ("tt", "typical", 25.0, 3.3), "points": [], "schematic": {"freq": 3.6e9}, "joined": None}]
         self.assertIn("| tt | typical | 25 | 3.30 | 3.6000 | -- | -- | -- | -- | -- | -- | not in the joined record |",
                       self.mod.corners_table(rows))
+
+
+class PointThroughTheHarnessTests(unittest.TestCase):
+    @REQUIRES_TOOLS
+    def test_the_schematic_s_slowest_corner_oscillates_as_joined_below_the_target(self):
+        tb = cli.load(JOINED)
+        from harness.pdk import find_pdk
+
+        pdk = find_pdk(SIM_DIR)
+        grid = cli._grid(tb, corners.resolve_corners(["ss_res_max"]))
+        point = next(p for p in grid if p.corner_id == "ss_res_max_-40c_2.97v_tail_current-2580.318u")
+        with tempfile.TemporaryDirectory() as tmp:
+            result = runner.run_point(tb, pdk, point, Path(tmp), num_threads=1)
+        self.assertEqual(result.status, "ok", result.message)
+        self.assertEqual(result.measurements["clk_sustained"], 1.0)
+        self.assertAlmostEqual(result.measurements["clk_freq"], 1.9283e9, delta=2e6)
+        self.assertGreater(result.measurements["clk_vdiff_amp"], 1.0)
+        self.assertAlmostEqual(result.measurements["loop_tail_1_current"], 693e-6, delta=3e-6)
 
 
 if __name__ == "__main__":

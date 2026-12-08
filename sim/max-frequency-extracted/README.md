@@ -92,6 +92,12 @@ this bench differs only where the layout makes it differ:
 
 ## Result: no corner oscillates
 
+**Since recorded (2026-12-08).** The layout with the eight nodes joined now
+exists and oscillates: [`max-frequency-joined`](../max-frequency-joined/README.md)
+runs this bench's sweep and measurement on its extracted netlist and tabulates
+the frequency change from the schematic netlist to it, corner by corner. The
+records below stand as the reading of the layout as drawn.
+
 **Of 2025 points, none sustains the oscillation.** The differential amplitude
 at the take-off pair is between 6.0 fV and 1.02 pV at every point; the largest
 is 1.02 pV at `res_min_25c_3.63v_tail_current-1024u`. A kick of 5 µA has been
@@ -338,10 +344,12 @@ more than 25.5 mV across a resistor and 4.9 µA through one.
   upstream layout (2.1 kΩ of series resistance summed, 332 fF to the
   substrate, 8.0 fF of coupling), but it does not implement the ring, so the
   difference between the schematic's frequency and this bench's is not a
-  parasitic effect and is not a number.
+  parasitic effect and is not a number. It is read on the joined layout by
+  [`max-frequency-joined`](../max-frequency-joined/README.md).
 - **That a layout with the eight nodes joined would oscillate, or at what
-  frequency.** That netlist does not exist in this repository, and no result
-  here is taken on it. It is the next layout to draw.
+  frequency.** Nothing here is taken on that netlist. It has been drawn since
+  as [`layout/joined-loop-nodes/`](../../layout/joined-loop-nodes/README.md)
+  and simulated as [`max-frequency-joined`](../max-frequency-joined/README.md).
 - **A time-step check.** No point produces a frequency, so the check DR-004
   asks of a point whose frequency would support the spec row does not arise.
   The absence of oscillation is a property of the netlist's connectivity, which
