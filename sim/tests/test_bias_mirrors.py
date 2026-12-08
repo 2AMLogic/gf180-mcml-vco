@@ -50,6 +50,24 @@ MIRROR = re.compile(r"^X\S*\s+(tail_bias|takeoff_tail_bias)\s+\1\s+0\s+0\s+nfet_
 #: The W both mirrors share, in the exact spelling of every former copy.
 MIRROR_WIDTH = "vco_fwd_w * (1 + vco_pf_ratio) * vco_tail_ratio"
 BIAS_SOURCE = re.compile(r"^I\S*\s+0\s+(tail_bias|takeoff_tail_bias)\s")
+#: The benches whose DUT carries the mirrors on chip, so the bench biases it
+#: with current sources of its own and names no shared block: slug -> the
+#: parameter each source is scaled from. The extracted tile of issue #8 has a
+#: diode-connected device per stage on each bias pin; a second mirror beside
+#: them would change the current each stage is delivered.
+ON_CHIP_BIAS = {"max-frequency-extracted": "tail_current"}
+BIAS_NODES = ("tail_bias", "takeoff_tail_bias")
+
+
+def on_chip_mirror(node: str) -> str:
+    """The pattern of a diode-connected device on bias node ``node`` of an
+    extracted netlist: the node on both gate and drain, each with the
+    extractor's ``__t<k>`` leg suffix, and ground on source and bulk."""
+    return rf"(?m)^X\S+\s+{node}__t\d+\s+{node}__t\d+\s+GND\S*\s+GND\S*\s+nfet_03v3\b"
+
+
+#: A current source into a bias pin, an expression in the harness-fed parameter.
+ON_CHIP_SOURCE = r"I\S+\s+0\s+(tail_bias|takeoff_tail_bias)\s+'[^']*\b{parameter}\b[^']*'"
 
 
 def live_lines(text: str) -> list[str]:
@@ -132,7 +150,8 @@ class SharedBlockTests(unittest.TestCase):
 
 class BenchTests(unittest.TestCase):
     """Every bench that checks device stress takes its bias from the one block,
-    and no fragment carries a mirror of its own."""
+    and no fragment carries a mirror of its own -- save a bench whose DUT
+    carries the mirrors on chip, which biases it with current sources."""
 
     @classmethod
     def setUpClass(cls):
@@ -144,10 +163,16 @@ class BenchTests(unittest.TestCase):
             if "stress" in json.loads(tb.captured_manifest())
         }
 
+    def shared_block_benches(self) -> dict[str, testbench.Testbench]:
+        """The stress benches that take their bias from the shared block."""
+        return {
+            slug: tb for slug, tb in self.stress_benches().items() if slug not in ON_CHIP_BIAS
+        }
+
     def test_every_bench_that_checks_stress_names_the_block_after_its_ring(self):
         """The ring first, then the block that biases it: the order a deck is
         authored in and reads by."""
-        stress = self.stress_benches()
+        stress = self.shared_block_benches()
         self.assertGreaterEqual(set(stress), set(BIAS_PARAMETER))
         read = sorted(shared_parameters())
         self.assertTrue(read)
@@ -162,7 +187,7 @@ class BenchTests(unittest.TestCase):
                     self.assertRegex(declared, rf"(?m)^\.param {name}=")
 
     def test_every_such_fragment_instantiates_the_block_once_on_a_parameter_the_harness_feeds(self):
-        for slug, tb in self.stress_benches().items():
+        for slug, tb in self.shared_block_benches().items():
             with self.subTest(bench=slug):
                 fragment = tb.captured_netlist().decode()
                 instances = [line for line in live_lines(fragment) if line.startswith("XB")]
@@ -181,7 +206,33 @@ class BenchTests(unittest.TestCase):
                 with self.subTest(bench=slug, card=line[:60]):
                     self.assertNotRegex(line, MIRROR)
                     self.assertNotIn(MIRROR_WIDTH, line)
-                    self.assertNotRegex(line, BIAS_SOURCE)
+                    for node in BIAS_NODES:
+                        self.assertNotRegex(line, on_chip_mirror(node))
+                    if slug not in ON_CHIP_BIAS:
+                        self.assertNotRegex(line, BIAS_SOURCE)
+
+    def test_a_bench_whose_dut_carries_the_mirrors_on_chip_biases_it_with_sources_and_no_block(self):
+        """The exception is earned, not declared: the DUT itself holds a
+        diode-connected mirror on each bias node, the bench names no shared
+        block, and its fragment holds exactly one source into each bias
+        pin, each scaled from the parameter the harness feeds."""
+        self.assertLessEqual(set(ON_CHIP_BIAS), set(self.stress_benches()))
+        for slug, parameter in ON_CHIP_BIAS.items():
+            with self.subTest(bench=slug):
+                tb = self.benches[slug]
+                dut = list(tb.dut)
+                self.assertNotIn(SHARED.name, [path.name for path in dut])
+                devices = "\n".join(line for path in dut for line in live_lines(path.read_text()))
+                for node in BIAS_NODES:
+                    self.assertRegex(devices, on_chip_mirror(node))
+                fragment = live_lines(tb.captured_netlist().decode())
+                self.assertFalse([line for line in fragment if line.startswith("XB")])
+                sources = {m.group(1): line for line in fragment if (m := BIAS_SOURCE.match(line))}
+                self.assertEqual(sorted(sources), ["tail_bias", "takeoff_tail_bias"])
+                for line in sources.values():
+                    self.assertRegex(line, ON_CHIP_SOURCE.format(parameter=parameter))
+                provided = set(tb.params) | {axis.name for axis in tb.sweep}
+                self.assertIn(parameter, provided)
 
 
 class FrozenRunTests(unittest.TestCase):
