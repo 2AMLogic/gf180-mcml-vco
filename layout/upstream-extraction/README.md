@@ -125,10 +125,19 @@ via-1 35/0, metal-2 36/0, via-2 38/0, metal-3 42/0 and contact 33/0 down to
 poly-2 30/0. On every island the flood reaches three contacts and two poly-2
 shapes, the load's end and the gate, and nothing else.) The four at x ≈ 220 µm are the tied-off halves' copies; the four at
 x ≈ 165 µm are the loads. On every one of them the metal-2 passes over the
-metal-1 and goes on to the drain node, the take-off gate and the next stage
-without ever touching the island below it. The result is what the extraction
-says: a loop load resistor with one end at the supply and the other on a
-cross-coupled gate, and a drain node with nothing pulling it up.
+metal-1 without ever touching the island below it; on the four at x ≈ 165 µm
+it goes on to the drain node, the take-off gate and the next stage. The result
+is what the extraction says: a loop load resistor with one end at the supply
+and the other on a cross-coupled gate, and a drain node with nothing pulling
+it up.
+
+(Corrected 2026-12-08, after the islands were joined: this paragraph first
+said that on every island the metal-2 "goes on to the drain node, the take-off
+gate and the next stage". So it does over the four that carry the loads; over
+the four at x ≈ 220 µm it is the ground net, as
+[`layout/joined-loop-nodes/`](../joined-loop-nodes/README.md) records from the
+joined copy. The reports this page reads are unchanged, and the conclusion
+drawn from them stands.)
 
 The tile wrapper is as `upstream/lef/tt_um_mcml_vco.lef` and `.mag` describe:
 pins `ua[0]`–`ua[7]`, `ui_in`, `uio_in`, `uo_out`, `uio_out`, `uio_oe`, `clk`,
@@ -180,8 +189,9 @@ extraction's device names above.
 
 What the LVS does not show: that the layout would work if the eight via-1s
 were drawn. With the loads on the drain nodes the devices pair and the sizes
-agree, but that netlist does not exist in this repository, and no result here
-is taken on it.
+agree, but that netlist is not this page's; it has been drawn since, as
+[`layout/joined-loop-nodes/`](../joined-loop-nodes/README.md), whose reports
+answer the question: 24 of the 26 devices pair, and the netlist oscillates.
 
 ## Parasitics
 

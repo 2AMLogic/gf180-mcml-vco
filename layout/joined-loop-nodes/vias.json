@@ -1,0 +1,157 @@
+{
+  "schema": "gf180-mcml-vco.joined-loop-nodes/1",
+  "generated_by": "layout/join_loop_nodes.py",
+  "source": "upstream/gds/tt_um_mcml_vco.gds",
+  "source_sha256": "073861376a3c61a1ee79bf2a9ca1a03a4e814f5d651ff1147825d01cec08b52d",
+  "output": "layout/joined-loop-nodes/tt_um_mcml_vco_joined.gds",
+  "output_sha256": "d821e68c74d9579c38df62ab0f4e820109453742fa2d13bff7bab078fcc6cdbd",
+  "engine": {
+    "klayout_version": "0.30.12"
+  },
+  "cell": "vco_core_segment",
+  "instances": 4,
+  "via": {
+    "layer": [
+      35,
+      0
+    ],
+    "size_um": 0.26,
+    "grid_um": 0.005,
+    "overlap_um": 0.015,
+    "rule": "a fixed square on the grid, inside the metal-1 under the loop-node label and inside the metal-2 over it by at least 0.015 um on every side; of those positions the one farthest from every contact of the cell, then farthest from the edge of that overlap, then nearest its centre; at least the deck's 0.26 um from every via-1 the cell already holds"
+  },
+  "vias": [
+    {
+      "label": "out_n",
+      "label_at_um": [
+        -7.25,
+        12.96
+      ],
+      "met1_bbox_um": [
+        -7.74,
+        10.26,
+        -6.66,
+        13.255
+      ],
+      "window_bbox_um": [
+        -7.74,
+        12.46,
+        -6.75,
+        13.255
+      ],
+      "box_um": [
+        -7.025,
+        12.475,
+        -6.765,
+        12.735
+      ],
+      "nearest_contact_um": 0.24,
+      "nearest_via1_um": 6.762,
+      "met1_enclosure_um": 0.015,
+      "met2_enclosure_um": 0.015
+    },
+    {
+      "label": "out_p",
+      "label_at_um": [
+        -5.65,
+        12.96
+      ],
+      "met1_bbox_um": [
+        -6.24,
+        10.26,
+        -5.16,
+        13.255
+      ],
+      "window_bbox_um": [
+        -6.15,
+        12.46,
+        -5.16,
+        13.255
+      ],
+      "box_um": [
+        -6.135,
+        12.475,
+        -5.875,
+        12.735
+      ],
+      "nearest_contact_um": 0.24,
+      "nearest_via1_um": 6.762,
+      "met1_enclosure_um": 0.015,
+      "met2_enclosure_um": 0.015
+    }
+  ],
+  "placed": [
+    {
+      "label": "out_n",
+      "box_um": [
+        165.885,
+        23.645,
+        166.145,
+        23.905
+      ]
+    },
+    {
+      "label": "out_n",
+      "box_um": [
+        220.355,
+        23.645,
+        220.615,
+        23.905
+      ]
+    },
+    {
+      "label": "out_p",
+      "box_um": [
+        165.885,
+        24.535,
+        166.145,
+        24.795
+      ]
+    },
+    {
+      "label": "out_p",
+      "box_um": [
+        220.355,
+        24.535,
+        220.615,
+        24.795
+      ]
+    },
+    {
+      "label": "out_p",
+      "box_um": [
+        165.885,
+        31.935,
+        166.145,
+        32.195
+      ]
+    },
+    {
+      "label": "out_p",
+      "box_um": [
+        220.355,
+        31.935,
+        220.615,
+        32.195
+      ]
+    },
+    {
+      "label": "out_n",
+      "box_um": [
+        165.885,
+        32.825,
+        166.145,
+        33.085
+      ]
+    },
+    {
+      "label": "out_n",
+      "box_um": [
+        220.355,
+        32.825,
+        220.615,
+        33.085
+      ]
+    }
+  ]
+}

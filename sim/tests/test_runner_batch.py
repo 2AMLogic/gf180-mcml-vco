@@ -156,6 +156,12 @@ class BatchSetTests(ExperimentFixture):
         self.assertEqual(argv[argv.index("--wait-for-capacity") + 1], "600")
         self.assertEqual(results[0].log_path.read_text(), "m_vout = 1.0000000000e+00\n")
 
+    def test_the_request_asks_the_job_for_as_many_workers_as_the_run_names(self):
+        results = self.run_batch(grid(4), max_workers=2)
+        self.assertEqual([r.status for r in results], ["ok"] * 4)
+        request = json.loads((self.work / "klt_batch_request.json").read_text())
+        self.assertEqual(request["options"], {"max_workers": 2, "timeout_s": runner.DEFAULT_TIMEOUT_S})
+
     def test_a_grid_past_units_per_job_becomes_one_request_per_slice_of_the_grid(self):
         points = grid(6)
         results = self.run_batch(points, units_per_job=4, max_in_flight=3)
