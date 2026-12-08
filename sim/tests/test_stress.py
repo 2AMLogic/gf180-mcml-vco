@@ -477,16 +477,25 @@ class CommittedBenchCoverageTests(unittest.TestCase):
     composed deck gives them. One table per DUT is read by every bench of that
     DUT, so this one check guards what no copy of the table could."""
 
-    #: slug -> (DUT netlist stem, monitored device count)
+    #: slug -> (DUT netlist, monitored device count). The extracted tile's
+    #: table is the manifest's own (``layout/extract_upstream.py
+    #: --stress-block`` writes it); the schematic benches name a table file
+    #: beside their netlist.
     EXPECTED = {
-        "device-stress-pfet-fingers": ("vco_core_pfet_fingers", 46),
-        "upstream-typical-point": ("vco_core_pfet_fingers", 46),
-        "startup-no-kick": ("vco_core_pfet_fingers", 46),
-        "max-frequency-pfet-fingers": ("vco_core_pfet_fingers", 46),
-        "coarse-code-continuity": ("vco_core_pfet_fingers", 46),
-        "device-stress-supply-load": ("vco_core_supply_load", 26),
-        "max-frequency-supply-load": ("vco_core_supply_load", 26),
+        "device-stress-pfet-fingers": ("design/netlist/vco_core_pfet_fingers.spice", 46),
+        "upstream-typical-point": ("design/netlist/vco_core_pfet_fingers.spice", 46),
+        "startup-no-kick": ("design/netlist/vco_core_pfet_fingers.spice", 46),
+        "max-frequency-pfet-fingers": ("design/netlist/vco_core_pfet_fingers.spice", 46),
+        "coarse-code-continuity": ("design/netlist/vco_core_pfet_fingers.spice", 46),
+        "device-stress-supply-load": ("design/netlist/vco_core_supply_load.spice", 26),
+        "max-frequency-supply-load": ("design/netlist/vco_core_supply_load.spice", 26),
+        "max-frequency-extracted": ("layout/upstream-extraction/tt_um_mcml_vco.extracted.spice", 68),
     }
+    #: The one bench on a flat, extracted DUT: its devices sit directly in
+    #: the DUT's subcircuit and are wired to the bench's instance of it.
+    EXTRACTED = "max-frequency-extracted"
+    #: The device models an extracted DUT's cards name, as its cards spell them.
+    MODELS = ("nfet_03v3", "pfet_03v3", "ppolyf_u_1k")
 
     def test_every_bench_that_carries_a_stress_block_is_checked_here(self):
         carrying = {
@@ -494,19 +503,28 @@ class CommittedBenchCoverageTests(unittest.TestCase):
             for path in sorted(SIM_DIR.glob("*/testbench/tb.json"))
             if "stress" in json.loads(path.read_text())
         }
-        self.assertEqual(
-            carrying,
-            {slug: f"design/netlist/{stem}.spice" for slug, (stem, _) in self.EXPECTED.items()},
-        )
+        self.assertEqual(carrying, {slug: dut for slug, (dut, _) in self.EXPECTED.items()})
 
     def test_every_bench_monitors_every_netlist_device_with_its_own_terminals(self):
         from harness import cli
 
         tables: dict[str, bytes] = {}
-        for slug, (stem, expected_count) in self.EXPECTED.items():
+        for slug, (dut, expected_count) in self.EXPECTED.items():
             with self.subTest(bench=slug):
                 tb = cli.load(SIM_DIR / slug)
                 self.assertEqual(tb.evidence.stress_device_count, expected_count)
+                monitored = {
+                    d["name"]: (d["model"], tuple(d["terminals"])) for d in tb.evidence.stress_devices
+                }
+                stem = Path(dut).stem
+                if slug == self.EXTRACTED:
+                    # No table file to share: one bench reads this DUT. Its
+                    # table is held to the netlist here, and to what
+                    # layout/extract_upstream.py derives from the netlist in
+                    # sim/tests/test_max_frequency_extracted.py.
+                    self.assertEqual([tb.repo_rel(source.path) for source in tb.inputs], [])
+                    self.assertEqual(monitored, self._flat_devices(tb), f"device coverage mismatch in {slug}")
+                    continue
                 # The block names the DUT's one table file; every bench of a
                 # DUT reads the same bytes.
                 self.assertEqual(
@@ -514,9 +532,6 @@ class CommittedBenchCoverageTests(unittest.TestCase):
                     [f"design/netlist/{stem}.devices.json"],
                 )
                 self.assertEqual(tb.inputs[0].data, tables.setdefault(stem, tb.inputs[0].data))
-                monitored = {
-                    d["name"]: (d["model"], tuple(d["terminals"])) for d in tb.evidence.stress_devices
-                }
                 self.assertEqual(
                     monitored, self._wired_devices(tb), f"device coverage mismatch in {slug}"
                 )
@@ -550,6 +565,35 @@ class CommittedBenchCoverageTests(unittest.TestCase):
             if tokens[0].startswith(kinds):
                 cards.append(tokens)
         return ports, cards
+
+    def _flat_devices(self, tb) -> dict[str, tuple[str, tuple[str, ...]]]:
+        """``name -> (model, terminals)`` for every device of a flat, extracted
+        DUT, read off its one subcircuit in the netlist's own spelling: each
+        device card's nodes, under the lower-cased instance the fragment
+        gives the DUT, in the card's terminal order."""
+        dut = tb.captured_dut()[0].decode("utf-8")
+        heads = [i for i, line in enumerate(dut.splitlines())
+                 if line.split()[:1] and line.split()[0].upper() == ".SUBCKT"]
+        self.assertEqual(len(heads), 1, heads)
+        tokens = dut.splitlines()[heads[0]].split()
+        name = tokens[1]
+        instance = next(
+            row[0].lower() for row in map(str.split, tb.captured_netlist().decode("utf-8").splitlines())
+            if row and row[-1].lower() == name.lower()
+        )
+        wired = {}
+        for line in dut.splitlines()[heads[0] + 1:]:
+            card = line.split()
+            if card and card[0].upper() == ".ENDS":
+                break
+            if not card or not card[0].startswith("X"):
+                continue
+            model = next((i for i, token in enumerate(card) if token in self.MODELS), None)
+            self.assertIsNotNone(model, line)
+            wired[card[0].lower()] = (
+                card[model], tuple(f"{instance}.{node}" for node in card[1:model]),
+            )
+        return wired
 
     def _wired_devices(self, tb) -> dict[str, tuple[str, tuple[str, ...]]]:
         """``name -> (model, terminals)`` for every device of the bench's DUT

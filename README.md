@@ -19,13 +19,14 @@ layout parasitics included.
 
 ```
 Area (measured, post-layout): not yet measured
-Design stage: spec
+Design stage: schematic-sim
 ```
 
-<!-- The two fields above are correct as they stand for a repo where nothing is
-     built yet, so there is nothing to fill in here — only to keep current. They
-     are a fixed-location summary a chip-level integrator reads without parsing
-     the prose below, so the keys, their spelling, and their order do not change.
+<!-- The two fields above move only as far as the evidence recorded in this
+     repository supports — see the ladder below — and are otherwise left
+     alone. They are a fixed-location summary a chip-level integrator reads
+     without parsing the prose below, so the keys, their spelling, and their
+     order do not change.
 
      Area (measured, post-layout): the as-built area of a DRC-clean,
      LVS-matched layout, as a number with units (e.g. 1.059 mm²), taken from
@@ -38,8 +39,9 @@ Design stage: spec
      — describing what this repo has produced and recorded evidence for, never
      what it is aiming at. One token; not a range, not a hedge, not prose. -->
 
-**Just opened, specification phase.** Nothing is designed yet, nothing has been
-taped out, and nothing has been measured.
+**Specified and characterized at schematic level; the upstream layout does
+not work as drawn.** This repo has no layout of its own yet, nothing has been
+taped out here, and nothing has been measured in silicon.
 
 What exists today is the upstream schematic, its testbench and the taped-out
 GDS, plus a SPICE netlist exported from that schematic. The upstream author's
@@ -69,16 +71,30 @@ typical corner the codes' lock ranges form one unbroken interval from 2.3152 GHz
 down to 0.1559 GHz; at five of the six corners the two slowest codes leave a gap
 of 5 to 28 MHz between them.
 
+The GDS itself has now been read through `klt`
+([`layout/upstream-extraction/`](layout/upstream-extraction/README.md),
+[`sim/max-frequency-extracted/`](sim/max-frequency-extracted/README.md)). It is
+clean against the 61 rules the curated DRC deck checks, but it does not
+implement the schematic: LVS against the supply-load netlist reports 40 errors,
+because in each stage the loop load resistors and the cross-coupled pair's gates
+sit on metal-1 islands that no via joins to the stage's drain node. The
+extracted netlist, parasitics included, does not sustain oscillation at any of
+the 135 corners at any tail current from 64 µA to 8192 µA. So no
+extracted-netlist frequency exists yet, nothing can be said about what the
+parasitics cost, and no worst-corner margin can be stated: the top-frequency row
+stays open until a layout joins those eight nodes.
+
 Deliberately not being built yet:
 
 - **A phase-locked loop around the oscillator.** It waits on the open-loop
   tuning range being shown across corners.
 - **A jitter or phase-noise claim.** No row below sets one, and none is made
   until a bench measures it.
-- **A new layout with the coarse-tuning PMOS fingers.** The upstream GDS has
-  the load resistors tied directly to the supply, so the schematic and the
-  layout differ and there is no LVS reference. Layout changes wait on the
-  corner results.
+- **A layout of this repo's own.** The upstream GDS ties the load resistors
+  directly to the supply, where the schematic has the coarse-tuning PMOS
+  fingers, and as extracted it does not implement even the supply-load ring
+  (above). The first layout to draw is that ring with the eight open nodes
+  joined; the fingers follow once the extracted corner results exist.
 - **A divider or output buffer** to bring the clock off-die. The upstream
   repository has test benches for these; they are not vendored here.
 

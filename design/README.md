@@ -82,8 +82,13 @@ part of the exported ring; they are the bias mirrors of the next section.
 ### The bias mirrors
 
 `design/netlist/vco_bias_mirrors.spice` holds those two devices and their two
-current sources as one subcircuit, `vco_bias_mirrors`, so that every bench
-biases the ring the same way instead of carrying its own copy of the cards.
+current sources as one subcircuit, `vco_bias_mirrors`, so that every bench on
+an exported ring netlist biases the ring the same way instead of carrying its
+own copy of the cards. The one bench on the extracted tile
+(`sim/max-frequency-extracted`) does not use it: the tile carries a
+diode-connected mirror per stage behind each bias pin, and a second mirror
+beside them would change the current each stage is delivered, so that bench
+pushes current into the pins and names no block.
 It is written by hand, once, from the committed raw export
 (`design/tests/data/vco_core_tb.raw.spice`): the two device cards are the
 export's own, continuation lines joined, and `sim/tests/test_bias_mirrors.py`
@@ -199,10 +204,12 @@ array naming every device a simulation of that netlist checks for stress
 (DR-008): each device of both stages (22 per stage on the fingered netlist,
 12 on the supply-load one) under the hierarchical names a deck gives it
 (`x1_xm1`, `x2_xr3`, ...) with the node each terminal sits on, plus the two
-testbench bias mirrors (`xm_tail`, `xm_takeoff_tail`). Every bench under
-`sim/` that carries a `stress` block names its netlist's file by repository
-path instead of copying the array (issue #27), so a change to a table lands
-once and a new bench gains the block with one line.
+testbench bias mirrors (`xm_tail`, `xm_takeoff_tail`). Every schematic bench
+under `sim/` that carries a `stress` block names its netlist's file by
+repository path instead of copying the array (issue #27), so a change to a
+table lands once and a new bench gains the block with one line. The bench on
+the extracted tile, whose DUT has no table beside it, carries the array inline
+as `python3 layout/extract_upstream.py --stress-block` writes it from the DUT.
 
 The tables are not written by `design/export_netlist.py`, and `--check`
 does not cover them: a netlist's header digest is of the netlist alone. A

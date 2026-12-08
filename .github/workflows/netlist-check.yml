@@ -14,9 +14,18 @@ name: Netlist check
 #   - design/export_netlist.py --check --offline: each netlist header records
 #     the sha256 of its inputs and of its own body; the check compares them
 #     with the files on disk and fails on a stale, edited or missing netlist
+#   - layout/tests: the layout flow's unit tests -- the klt pin check and the
+#     pure parts of layout/extract_upstream.py, run against the reports and
+#     the bench DUT committed under layout/upstream-extraction/
+#   - layout/extract_upstream.py --check: the committed DUT, name map, LVS
+#     reference and request are rebuilt from the committed inputs and
+#     compared byte for byte, and every report is compared with the sha256
+#     its manifest records. The klt re-hash (klt <command> --check) is the
+#     --require-tools form, which needs the pinned klt and the PDK.
 #
 # The re-export that proves the committed bytes is the PDK-backed job in
-# netlist-reexport.yml.
+# netlist-reexport.yml, and the klt run that writes the layout reports is
+# layout/extract_upstream.py at the pinned commit, on a host that has both.
 
 on:
   pull_request:
@@ -53,3 +62,9 @@ jobs:
 
       - name: design/export_netlist.py --check --offline
         run: python3 design/export_netlist.py --check --offline
+
+      - name: layout/tests unit tests
+        run: python3 -m unittest discover -s layout/tests -v
+
+      - name: layout/extract_upstream.py --check
+        run: python3 layout/extract_upstream.py --check
