@@ -1,0 +1,328 @@
+#!/usr/bin/env python3
+"""The per-corner sections and the one-line table of the coarse-code bench's
+README, printed from its records (issue #7).
+
+    python3 sim/coarse-code-continuity/diagnostics/readme_corners.py \\
+        [--record <id> ...] [--table] [--no-bench]
+
+For every record named -- by default every finished record of the bench at
+the manifest's own maximum time step -- this prints the section the bench's
+README gives a corner: its heading, the line that names the record, the
+summary bullets of ``tuning_continuity.py``, a paragraph that states the
+corner's facts, and that diagnostic's one-row-per-code table. With
+``--table`` it prints the README's one-line-per-corner table over the records
+named instead.
+
+Every sentence of the paragraph is assembled from what ``tuning_continuity.py``
+reads off the record, so a corner's section can go into the README as
+printed. The top-frequency bench's reading of the corner
+(``max-frequency-pfet-fingers``) is named beside this bench's top;
+``--no-bench`` leaves it out.
+
+It writes nothing: the README states which records it reads, and
+``tuning_continuity.py --write`` puts each corner's full reading under
+``tuning/``.
+"""
+
+from __future__ import annotations
+
+import argparse
+import functools
+import importlib.util
+import re
+import sys
+from math import isclose
+from pathlib import Path
+
+SIM_DIR = Path(__file__).resolve().parents[2]
+BENCH = "coarse-code-continuity"
+#: The record reader of the top-frequency diagnostic: the top of every corner
+#: of the fingered netlist, which the README names beside this bench's.
+_TOP_FREQUENCY = SIM_DIR / "max-frequency-pfet-fingers/diagnostics/top_frequency.py"
+#: The PDK rating a drain-bulk voltage is checked against, and the supply it
+#: equals at the bench's highest supply.
+RATING_V = 3.63
+#: How the README's headings name a resistor corner (the summary says ``max``
+#: and ``min``).
+_RESISTORS = {"max": "high", "min": "low"}
+
+
+@functools.lru_cache(maxsize=None)
+def _load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module   # its dataclasses look themselves up here
+    spec.loader.exec_module(module)
+    return module
+
+
+@functools.lru_cache(maxsize=None)
+def tuning():
+    return _load("tuning_continuity", Path(__file__).with_name("tuning_continuity.py"))
+
+
+def ua(current: float) -> str:
+    """A current in microamps to three significant digits, as the README
+    spells one (``20.2 µA``, ``57 µA``, ``724 µA``, ``2048 µA``)."""
+    return micro(current) + " µA"
+
+
+def micro(current: float) -> str:
+    """The number of :func:`ua`, without its unit."""
+    text = f"{current * 1e6:.3g}"
+    return f"{current * 1e6:.0f}" if "e" in text else text
+
+
+def codes_text(codes: list[int]) -> str:
+    """``code 30``, ``codes 1 and 2``, ``codes 10, 11, 16 and 17``, ``codes 0
+    to 4 and 8``: a run of three or more consecutive codes as ``from to``."""
+    runs: list[list[int]] = []
+    for code in sorted(set(codes)):
+        if runs and code == runs[-1][-1] + 1:
+            runs[-1].append(code)
+        else:
+            runs.append([code])
+    tokens = [f"{run[0]} to {run[-1]}" if len(run) >= 3 else str(code)
+              for run in runs for code in ([run[0]] if len(run) >= 3 else run)]
+    joined = ", ".join(tokens[:-1]) + (" and " if len(tokens) > 1 else "") + tokens[-1]
+    return f"code {joined}" if len(set(codes)) == 1 else f"codes {joined}"
+
+
+def _plural(kind: str) -> str:
+    return {"minimum": "minima", "maximum": "maxima"}[kind]
+
+
+def _have(codes: list[int], negative: bool = False) -> str:
+    """A sentence subject with its verb, agreeing in number: ``codes 0 to 2
+    have``; with ``negative``, ``code 3 does not have``."""
+    verb = "does not have" if negative and len(codes) == 1 else "do not have" if negative \
+        else "has" if len(codes) == 1 else "have"
+    return f"{codes_text(codes)} {verb}"
+
+
+def _at(code: int, result, highest: bool) -> object | None:
+    """The code's valid point of its highest (``highest``) or lowest
+    frequency: where the corner's top, or its lowest gap-free frequency, sits."""
+    points = [sample for sample in result.samples if sample.valid]
+    return (max if highest else min)(points, key=lambda sample: sample.freq) if points else None
+
+
+def _extrema(codes: dict, kind: str) -> list[tuple[float, int]]:
+    """``(tail current, code)`` of each code's deepest minimum or highest
+    maximum, as ``tuning_continuity.code_table`` places it."""
+    found = []
+    for code, result in sorted(codes.items()):
+        changes = [change for change in result.changes if change.kind == kind]
+        if changes:
+            found.append((min(changes, key=lambda c: c.before.freq).before.current, code))
+    return found
+
+
+def _lie(extrema: list[tuple[float, int]]) -> str:
+    low = min(current for current, _ in extrema)
+    high = max(current for current, _ in extrema)
+    if isclose(low, high, rel_tol=1e-9):
+        return f"lie at {ua(low)} ({codes_text([code for _, code in extrema])})"
+    def at(value: float) -> str:
+        return codes_text([code for current, code in extrema if isclose(current, value, rel_tol=1e-9)])
+
+    return f"lie between {ua(low)} ({at(low)}) and {ua(high)} ({at(high)})"
+
+
+def _excursions(worst: dict[str, float]) -> list[str]:
+    """What the points outside the ratings did, by device role: the loop-tail
+    and take-off-tail junctions forward-biased (``xm5``, ``xm8``), the
+    take-off pair's drains -- the ``clk`` outputs -- over the rating (``xm6``,
+    ``xm7``); any other check by name, both stages' taken together at the
+    larger value."""
+    clauses = []
+    for number, role in ((5, "tail devices"), (8, "take-off tail devices")):
+        values = [value for check, value in worst.items() if check.endswith(f"xm{number}_vdb_fwd")]
+        if values:
+            clauses.append(f"the {role}' junctions are forward-biased by up to "
+                           f"{tuning().volts(max(values))}")
+    takeoff = [value for check, value in worst.items() if check.endswith("_vdb") and re.search(r"_xm[67]_vdb$", check)]
+    if takeoff:
+        peak = max(takeoff)
+        above = (f", {tuning().volts(peak - RATING_V)} above the {RATING_V} V supply"
+                 if peak > RATING_V else "")
+        drains = [value for check, value in worst.items()
+                  if check.endswith("_vds") and re.search(r"_xm[67]_vds$", check)]
+        their = (f", and their |Vds| reaches {tuning().volts(max(drains))}" if drains else "")
+        clauses.append(f"the take-off pair's drains, the `clk` outputs, reach {tuning().volts(peak)}{above}{their}")
+    rest: dict[str, float] = {}
+    for check, value in worst.items():
+        if re.search(r"_xm[58]_vdb_fwd$", check) or re.search(r"_xm[67]_vd[bs]$", check):
+            continue
+        key = re.sub(r"^x[12]_", "", check)
+        rest[key] = max(rest.get(key, float("-inf")), value)
+    if rest:
+        clauses.append("the worst excursions: " + ", ".join(f"{key} {tuning().volts(value)}"
+                                                           for key, value in sorted(rest.items())))
+    return clauses
+
+
+def _unrated(summary) -> str:
+    points = summary.unrated
+    if not points:
+        return "No oscillating point is outside the ratings."
+    many = points != 1
+    where = sorted(code for code, result in summary.codes.items() if result.outside_ratings)
+    currents = sorted(sample.current for result in summary.codes.values()
+                      for sample in result.outside_ratings)
+    at = (f"at {ua(currents[0])}" if len(currents) == 1 or isclose(currents[0], currents[-1], rel_tol=1e-9)
+          else f"from {micro(currents[0])} to {ua(currents[-1])}")
+    text = (f"The {points} point{'s' if many else ''} outside the ratings {'are' if many else 'is'} "
+            f"{codes_text(where)}, {at}, where " + "; ".join(_excursions(summary.worst)))
+    counted = summary.counted
+    them = "them" if many else "it"
+    if counted is None or counted.top is None:
+        return text + "."
+    same = (counted.top[1] == summary.top[1] and counted.lowest_gap_free[1] == summary.lowest_gap_free[1]
+            and isclose(counted.top[0], summary.top[0], rel_tol=1e-9)
+            and isclose(counted.lowest_gap_free[0], summary.lowest_gap_free[0], rel_tol=1e-9)
+            and [(g["lo"], g["hi"]) for g in counted.gaps] == [(g["lo"], g["hi"]) for g in summary.gaps])
+    if same:
+        return text + f"; counting {them} changes nothing."
+    lowest = _at(counted.lowest_gap_free[1], counted.codes[counted.lowest_gap_free[1]], highest=False)
+    text += (f"; counting {them}, the lowest frequency reached without a gap from the top is "
+             f"{tuning().ghz(counted.lowest_gap_free[0])} GHz, at code {counted.lowest_gap_free[1]} "
+             f"and {ua(lowest.current)}")
+    if not counted.gaps:
+        text += ", and the spans meet all the way down with no gap"
+    return text + "."
+
+
+def facts(summary, top: dict | None = None) -> str:
+    """One paragraph of the corner's facts, every number read off the record
+    by ``tuning_continuity.py``: which codes have a lock range, the top and
+    where it sits, where the codes' minima and maxima lie, how far the spans
+    run without a gap, and the points outside the ratings. ``top`` is the
+    top-frequency bench's reading of the corner (``freq`` in Hz, ``set`` the
+    tail current set there, in A), named beside this bench's top."""
+    diag = tuning()
+    codes = summary.codes
+    if summary.top is None:
+        return "No code has a lock range at this corner."
+    with_range = sorted(code for code, result in codes.items() if result.ranges)
+    without = sorted(code for code in codes if code not in with_range)
+    out = []
+    if without:
+        out.append(f"{_have(with_range).capitalize()} a lock range; {_have(without, negative=True)} one.")
+    else:
+        out.append(f"{_have(with_range).capitalize()} a lock range.")
+    sustained = sum(len(result.oscillating) for result in codes.values())
+    out.append(f"{sustained} point{'s' if sustained != 1 else ''} sustain{'s' if sustained == 1 else ''} "
+               "the oscillation.")
+    code = summary.top[1]
+    peak = _at(code, codes[code], highest=True)
+    rising = (f", the grid's last current, where the frequency had not stopped rising"
+              if peak is codes[code].samples[-1] else "")
+    bench = (f" (the top-frequency bench: {diag.ghz(top['freq'])} GHz at {ua(top['set'])})"
+             if top and top.get("freq") else "")
+    out.append(f"The top is {diag.ghz(summary.top[0])} GHz at code {code} and {ua(peak.current)}"
+               f"{rising}{bench}.")
+    minima, maxima = _extrema(codes, "minimum"), _extrema(codes, "maximum")
+    if minima and maxima:
+        out.append(f"The {_plural('minimum')} {_lie(minima)}, the {_plural('maximum')} {_lie(maxima)}.")
+    elif minima or maxima:
+        kind, found, other = ("minimum", minima, "maximum") if minima else ("maximum", maxima, "minimum")
+        out.append(f"No code has a {other} inside the grid; the {_plural(kind)} {_lie(found)}.")
+    else:
+        out.append("No code has a minimum or a maximum inside the grid.")
+    for kind, found in (("minimum", minima), ("maximum", maxima)):
+        lacking = [code for code in with_range
+                   if not any(change.kind == kind for change in codes[code].changes)]
+        if found and lacking:
+            out.append(f"{_have(lacking).capitalize()} no {kind} inside the grid.")
+    lowest = summary.lowest_gap_free
+    if summary.gaps:
+        times = {1: "once", 2: "twice"}.get(len(summary.gaps), f"{len(summary.gaps)} times")
+        out.append(f"The spans break {times}, so the lowest frequency reached without a gap from the top is "
+                   f"{diag.ghz(lowest[0])} GHz, at code {lowest[1]} and "
+                   f"{ua(_at(lowest[1], codes[lowest[1]], highest=False).current)};")
+    else:
+        out.append(f"There is no gap: the codes' spans meet down to {diag.ghz(lowest[0])} GHz, at code "
+                   f"{lowest[1]} and {ua(_at(lowest[1], codes[lowest[1]], highest=False).current)};")
+    stretch = ("the stretch's 1.25 GHz is inside the interval" if summary.reaches_stretch
+               else "the stretch's 1.25 GHz is not reached")
+    if summary.contains_nominal:
+        nominal = "the nominal 2.578125 GHz is inside the interval"
+    elif summary.top[0] < diag.NOMINAL_HZ:
+        nominal = (f"the nominal 2.578125 GHz is not inside the interval, the top being "
+                   f"{(diag.NOMINAL_HZ - summary.top[0]) / diag.NOMINAL_HZ * 100:.2f} % under it")
+    else:
+        nominal = (f"the nominal 2.578125 GHz is not inside the interval, the lowest frequency reached "
+                   f"being {(lowest[0] / diag.NOMINAL_HZ - 1) * 100:.2f} % above it")
+    out.append(f"{stretch}, and {nominal}.")
+    out.append(_unrated(summary))
+    return " ".join(out)
+
+
+def section(record: dict, top: dict | None = None) -> str:
+    """The README's section for one finished record of the bench: heading,
+    record line, summary bullets, the paragraph of facts, the code table."""
+    diag = tuning()
+    summary = diag.summarise(diag.read_corner(record))
+    mos, res, temp, supply = summary.corner
+    bullets = [line for line in diag.summary_lines(summary)
+               if not (summary.unrated and line == diag.unrated_line(summary))]
+    wall = re.match(r"([-+0-9.e]+)", record.get("wall") or "")
+    seconds = f"{float(wall.group(1)):.0f}" if wall else "--"
+    return "\n".join([
+        f"### {mos} transistors, {_RESISTORS.get(res, res)} resistors, {diag.minus(f'{temp:g}')} °C, "
+        f"{supply:.2f} V", "",
+        f"Record [`{record['id']}`](records/{record['id']}.md), {len(record['points'])} points, "
+        f"{seconds} s on the fleet.", "",
+        *bullets, "",
+        facts(summary, top), "",
+        diag.code_table(summary), "",
+    ])
+
+
+def table(records: list[dict]) -> str:
+    """The README's one-line-per-corner table over the records named."""
+    diag = tuning()
+    return diag.summary_table([diag.summarise(diag.read_corner(record)) for record in records])
+
+
+def top_bench() -> dict:
+    """``{(transistor, resistor, temperature, supply): {freq, set}}``: the
+    top-frequency bench's reading of every corner it holds; ``{}`` when that
+    bench has no finished full-matrix record."""
+    try:
+        reader = _load("top_frequency", _TOP_FREQUENCY)
+        return {(row["mos"], row["res"], row["temp"], row["supply"]): row
+                for row in reader.top_frequency(reader.newest_full_record("max-frequency-pfet-fingers"))}
+    except (ValueError, OSError):   # RecordError: no finished full-matrix record to read
+        return {}
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--record", action="append", default=[], metavar="ID",
+                        help="a record id of the bench; repeatable (default: every finished record)")
+    parser.add_argument("--table", action="store_true",
+                        help="print the one-line-per-corner table instead of the sections")
+    parser.add_argument("--no-bench", action="store_true",
+                        help="do not name the top-frequency bench's reading beside this bench's top")
+    args = parser.parse_args(argv)
+    diag = tuning()
+    try:
+        base, _ = diag.split_records(diag.load_records(args.record))
+    except (diag.RecordError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    base = [record for record in base if record["status"] != "error"]
+    if args.table:
+        print(table(base))
+        return 0
+    tops = {} if args.no_bench else top_bench()
+    for record in base:
+        corner = diag.corner_of(record["points"][0])
+        print(section(record, tops.get(corner)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
