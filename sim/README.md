@@ -43,14 +43,19 @@ ngspice to one thread; on a shared host take both, the second because an
 OpenMP ngspice otherwise starts one thread per processor.
 
 `--backend batch` sends every deck to the Spot batch fleet as one `klt sim`
-deck-list job. The fleet runs a job two units at a time and kills it at its
-whole-job ceiling, one hour, so a grid too large for one job is run as a
-set: `--units-per-job N` cuts it, in grid order, into consecutive slices of
+deck-list job. On 2026-12-06 the fleet ran a job two units at a time; on
+2026-12-08 it ran one unit at a time on an instance of its own
+([klayout-tools#9412](https://github.com/2AMLogic/klayout-tools/issues/9412)).
+It kills a job at its whole-job ceiling, one hour, so a grid too large for
+one job is run as a set: `--units-per-job N` cuts it, in grid order, into consecutive slices of
 at most N points, each its own job, and one `klt sim --batch-set` invocation
 submits them -- at most `--max-in-flight J` (default 4) on the fleet at
 once, each waiting up to `--wait-for-capacity` seconds for capacity and
-re-submitted up to `--capacity-retries R` times after a capacity refusal --
-and collects one report per slice. Every slice's worker must be at the
+re-submitted up to `--capacity-retries R` times after a capacity refusal,
+and resumed up to `--retry-interrupted R` times after the fleet reclaimed
+its Spot instance -- and collects one report per slice. Size a job for the
+fleet as it runs today, from a per-point time measured at that concurrency,
+and keep a job's points well under what an hour holds. Every slice's worker must be at the
 pinned PDK revision, and a job that returns no report fails the run, naming
 the job and the cause. Without `--units-per-job` the grid is one job.
 

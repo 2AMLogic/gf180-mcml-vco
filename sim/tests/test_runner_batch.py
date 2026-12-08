@@ -206,6 +206,12 @@ class BatchSetTests(ExperimentFixture):
         self.run_batch(grid(4), units_per_job=1, capacity_retries=3)
         self.assertEqual(self.fake.calls[1][self.fake.calls[1].index("--capacity-retries") + 1], "3")
 
+    def test_interrupted_retries_are_asked_for_only_when_set(self):
+        self.run_batch(grid(2))
+        self.assertNotIn("--retry-interrupted", self.fake.calls[0])
+        self.run_batch(grid(4), units_per_job=1, retry_interrupted=2)
+        self.assertEqual(self.fake.calls[1][self.fake.calls[1].index("--retry-interrupted") + 1], "2")
+
     def test_a_slice_the_fleet_never_admitted_fails_the_run_naming_it(self):
         self.fake.members["job-001"] = {"refused": "batch_no_capacity"}
         with self.assertRaisesRegex(runner.BatchRunError, "job-001.*batch_no_capacity"):
@@ -229,7 +235,7 @@ class BatchSetTests(ExperimentFixture):
 
 
 class FlagTests(unittest.TestCase):
-    def test_run_corner_and_point_take_the_three_batch_job_flags(self):
+    def test_run_corner_and_point_take_the_four_batch_job_flags(self):
         import argparse
 
         from harness import cli
@@ -241,6 +247,7 @@ class FlagTests(unittest.TestCase):
                 self.assertEqual(options["--units-per-job"].default, None)
                 self.assertEqual(options["--max-in-flight"].default, 4)
                 self.assertEqual(options["--capacity-retries"].default, 0)
+                self.assertEqual(options["--retry-interrupted"].default, 0)
         for text in ("0", "-1", "abc", "2.5"):
             with self.subTest(text=text), mock.patch("sys.stderr"):
                 with self.assertRaises(SystemExit) as stopped:
@@ -272,12 +279,14 @@ class PassThroughTests(ExperimentFixture):
                 code = cli.main([
                     "run", str(self.tb_dir), "--corners", "tt", "--no-write", "--backend", "batch",
                     "--units-per-job", "800", "--max-in-flight", "3", "--capacity-retries", "2",
+                    "--retry-interrupted", "1",
                     "--workdir", str(self.root / "scratch"),
                 ])
         self.assertEqual(code, 0)
         self.assertEqual(batch.call_args.kwargs["units_per_job"], 800)
         self.assertEqual(batch.call_args.kwargs["max_in_flight"], 3)
         self.assertEqual(batch.call_args.kwargs["capacity_retries"], 2)
+        self.assertEqual(batch.call_args.kwargs["retry_interrupted"], 1)
 
 
 if __name__ == "__main__":
