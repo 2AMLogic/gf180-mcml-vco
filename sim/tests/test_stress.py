@@ -490,10 +490,11 @@ class CommittedBenchCoverageTests(unittest.TestCase):
         "device-stress-supply-load": ("design/netlist/vco_core_supply_load.spice", 26),
         "max-frequency-supply-load": ("design/netlist/vco_core_supply_load.spice", 26),
         "max-frequency-extracted": ("layout/upstream-extraction/tt_um_mcml_vco.extracted.spice", 68),
+        "max-frequency-joined": ("layout/joined-loop-nodes/tt_um_mcml_vco.extracted.spice", 68),
     }
-    #: The one bench on a flat, extracted DUT: its devices sit directly in
-    #: the DUT's subcircuit and are wired to the bench's instance of it.
-    EXTRACTED = "max-frequency-extracted"
+    #: The benches on a flat, extracted DUT: its devices sit directly in the
+    #: DUT's subcircuit and are wired to the bench's instance of it.
+    EXTRACTED = ("max-frequency-extracted", "max-frequency-joined")
     #: The device models an extracted DUT's cards name, as its cards spell them.
     MODELS = ("nfet_03v3", "pfet_03v3", "ppolyf_u_1k")
 
@@ -517,11 +518,11 @@ class CommittedBenchCoverageTests(unittest.TestCase):
                     d["name"]: (d["model"], tuple(d["terminals"])) for d in tb.evidence.stress_devices
                 }
                 stem = Path(dut).stem
-                if slug == self.EXTRACTED:
+                if slug in self.EXTRACTED:
                     # No table file to share: one bench reads this DUT. Its
                     # table is held to the netlist here, and to what
                     # layout/extract_upstream.py derives from the netlist in
-                    # sim/tests/test_max_frequency_extracted.py.
+                    # that bench's own test module.
                     self.assertEqual([tb.repo_rel(source.path) for source in tb.inputs], [])
                     self.assertEqual(monitored, self._flat_devices(tb), f"device coverage mismatch in {slug}")
                     continue

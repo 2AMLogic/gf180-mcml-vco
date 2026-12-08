@@ -52,10 +52,11 @@ MIRROR_WIDTH = "vco_fwd_w * (1 + vco_pf_ratio) * vco_tail_ratio"
 BIAS_SOURCE = re.compile(r"^I\S*\s+0\s+(tail_bias|takeoff_tail_bias)\s")
 #: The benches whose DUT carries the mirrors on chip, so the bench biases it
 #: with current sources of its own and names no shared block: slug -> the
-#: parameter each source is scaled from. The extracted tile of issue #8 has a
-#: diode-connected device per stage on each bias pin; a second mirror beside
-#: them would change the current each stage is delivered.
-ON_CHIP_BIAS = {"max-frequency-extracted": "tail_current"}
+#: parameter each source is scaled from. The extracted tile of issue #8, as
+#: drawn and with its loop nodes joined (issue #43), has a diode-connected
+#: device per stage on each bias pin; a second mirror beside them would change
+#: the current each stage is delivered.
+ON_CHIP_BIAS = {"max-frequency-extracted": "tail_current", "max-frequency-joined": "tail_current"}
 BIAS_NODES = ("tail_bias", "takeoff_tail_bias")
 
 
