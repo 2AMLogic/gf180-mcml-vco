@@ -10,6 +10,11 @@ None yet.
 
 ## Entries
 
+### 2026-12-08
+
+- **PR #44**: feat(layout,sim): extract the upstream GDS at the pinned klt, run DRC and LVS, and bench the extracted tile at every corner
+- **Issue #8** (closed): Extract the upstream GDS and re-run the top-frequency corners with parasitics
+
 ### 2026-12-07
 
 - **PR #40**: feat(sim): compact evidence form for per-point records (--evidence-form compact)
