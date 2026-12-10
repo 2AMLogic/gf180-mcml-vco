@@ -1,0 +1,207 @@
+{
+  "schema": "gf180-mcml-vco.layout-extraction/1",
+  "generated_by": "layout/extract_upstream.py",
+  "created_utc": "2026-12-07T00:52:10+00:00",
+  "klt": {
+    "klt_version": "0.9.2",
+    "klt_git_commit": "046ba74652fc096bd97071fc3237f7159dd40183",
+    "klt_git_tag": "v0.9.2",
+    "klt_dirty": false,
+    "klayout_version": "0.30.12",
+    "required_commands": [
+      "drc",
+      "extract",
+      "lvs"
+    ]
+  },
+  "pdk": {
+    "variant": "gf180mcuD",
+    "root_scope": "external",
+    "resolved_via": "PDK_ROOT"
+  },
+  "inputs": {
+    "upstream/gds/tt_um_mcml_vco.gds": "073861376a3c61a1ee79bf2a9ca1a03a4e814f5d651ff1147825d01cec08b52d",
+    "design/netlist/vco_core_supply_load.spice": "21be6a30811bdf4fb15cdc9a4e4e8ab036b6e98d93fafac4a304776a8e6c91d8"
+  },
+  "reports": {
+    "drc.json": "layout/upstream-extraction/20261207T002908Z-046ba74.tt_um_mcml_vco.drc.json",
+    "extract.json": "layout/upstream-extraction/20261207T002908Z-046ba74.tt_um_mcml_vco.extract.json",
+    "extract.spice": "layout/upstream-extraction/20261207T002908Z-046ba74.tt_um_mcml_vco.extract.spice",
+    "pex.json": "layout/upstream-extraction/20261207T002908Z-046ba74.tt_um_mcml_vco.pex.json",
+    "pex.spice": "layout/upstream-extraction/20261207T002908Z-046ba74.tt_um_mcml_vco.pex.spice",
+    "lvs.json": "layout/upstream-extraction/20261207T002908Z-046ba74.tt_um_mcml_vco.lvs.json"
+  },
+  "exit_codes": {
+    "drc": 0,
+    "extract": 0,
+    "pex": 0,
+    "lvs": 3
+  },
+  "commands": {
+    "drc": [
+      ".venv/bin/klt",
+      "drc",
+      "--deck",
+      "gf180mcu",
+      "--format",
+      "json",
+      "-o",
+      "layout/upstream-extraction/20261207T002908Z-046ba74.tt_um_mcml_vco.drc.json",
+      "upstream/gds/tt_um_mcml_vco.gds"
+    ],
+    "extract": [
+      ".venv/bin/klt",
+      "extract",
+      "--deck",
+      "gf180mcu",
+      "--pdk",
+      "gf180mcuD",
+      "--pdk-root",
+      "<pdk-root>",
+      "--format",
+      "json",
+      "-o",
+      "layout/upstream-extraction/20261207T002908Z-046ba74.tt_um_mcml_vco.extract.spice",
+      "upstream/gds/tt_um_mcml_vco.gds"
+    ],
+    "pex": [
+      ".venv/bin/klt",
+      "extract",
+      "--deck",
+      "gf180mcu",
+      "--pdk",
+      "gf180mcuD",
+      "--pdk-root",
+      "<pdk-root>",
+      "--parasitics",
+      "--format",
+      "json",
+      "-o",
+      "layout/upstream-extraction/20261207T002908Z-046ba74.tt_um_mcml_vco.pex.spice",
+      "upstream/gds/tt_um_mcml_vco.gds"
+    ],
+    "lvs": [
+      ".venv/bin/klt",
+      "lvs",
+      "layout/upstream-extraction/lvs-request.json",
+      "--format",
+      "json",
+      "-o",
+      "layout/upstream-extraction/20261207T002908Z-046ba74.tt_um_mcml_vco.lvs.json"
+    ]
+  },
+  "derived": {
+    "lvs-reference.spice": {
+      "from": [
+        "design/netlist/vco_core_supply_load.spice"
+      ]
+    },
+    "lvs-request.json": {
+      "from": [
+        "upstream/gds/tt_um_mcml_vco.gds",
+        "lvs-reference.spice"
+      ]
+    },
+    "tt_um_mcml_vco.extracted.spice": {
+      "from": [
+        "layout/upstream-extraction/20261207T002908Z-046ba74.tt_um_mcml_vco.pex.spice"
+      ]
+    },
+    "tt_um_mcml_vco.extracted.names.json": {
+      "from": [
+        "layout/upstream-extraction/20261207T002908Z-046ba74.tt_um_mcml_vco.pex.spice"
+      ]
+    }
+  },
+  "artifacts": {
+    "layout/upstream-extraction/lvs-reference.spice": "df5932abaea3e2eae9fbf429b55a5137c0400312625f9f37ce79e54e91cc6cb5",
+    "layout/upstream-extraction/lvs-request.json": "a44d60579cef1c7f6d0a5bd3cd81ed9651f419f4a4227f28913566ba99e147b1",
+    "layout/upstream-extraction/tt_um_mcml_vco.extracted.spice": "50815315224ca462bd37f6f67a7ba7dd3de4d59c1952ab7983b8d3f9fff8e6b0",
+    "layout/upstream-extraction/tt_um_mcml_vco.extracted.names.json": "e94fb95bfc4e4c8433bbcd60a7f0df2c6b4e5939befe91c65d561e22b0b082f1",
+    "layout/upstream-extraction/20261207T002908Z-046ba74.tt_um_mcml_vco.drc.json": "0d044e914d1405f01ea76d2e80144ff5b2ab2ac4de6ecfdcd65d2dab3862ca98",
+    "layout/upstream-extraction/20261207T002908Z-046ba74.tt_um_mcml_vco.extract.json": "732b3eaf8af39af3b57c282bb914268dcbe529b6b698be9eae257b519c1a8b6c",
+    "layout/upstream-extraction/20261207T002908Z-046ba74.tt_um_mcml_vco.extract.spice": "2001bab6b45d79001df056ecea14293e408f40d52c66a20a73195877461d3d0b",
+    "layout/upstream-extraction/20261207T002908Z-046ba74.tt_um_mcml_vco.pex.json": "8582e8c9a19284fbbd6a7a74700e26d7199f34b97b2bd61e7cd947fd6b1549c9",
+    "layout/upstream-extraction/20261207T002908Z-046ba74.tt_um_mcml_vco.pex.spice": "081e299881887642f788c8c50c38f9421e571957ce729f437bb0bb2ba766e58f",
+    "layout/upstream-extraction/20261207T002908Z-046ba74.tt_um_mcml_vco.lvs.json": "76d389c62859ac51747bbc68a409d144e126f74ea0061cafd90ee6596cc7b3fe"
+  },
+  "summary": {
+    "drc": {
+      "status": "clean",
+      "violation_count": 0
+    },
+    "extract": {
+      "status": "extracted",
+      "device_counts": {
+        "nfet": 52,
+        "ppolyf_u_1k": 16
+      },
+      "device_count": 68,
+      "net_count": 45,
+      "pin_count": 37,
+      "split_net_labels": [
+        {
+          "label": "out_n",
+          "nets": [
+            12,
+            14,
+            23,
+            24
+          ],
+          "count": 4
+        },
+        {
+          "label": "out_p",
+          "nets": [
+            15,
+            17,
+            20,
+            22
+          ],
+          "count": 4
+        }
+      ]
+    },
+    "parasitics": {
+      "r_count": 277,
+      "c_count": 45,
+      "cc_count": 30,
+      "total_resistance_ohm": 2103.8334,
+      "total_capacitance_ff": 332.114903,
+      "total_coupling_capacitance_ff": 8.000666
+    },
+    "lvs": {
+      "status": "mismatch",
+      "mismatch_count": 46,
+      "error_count": 40,
+      "category_counts": {
+        "device.geometry_not_compared": 1,
+        "device.placeholder_value": 1,
+        "device.property": 2,
+        "device.unmatched": 27,
+        "hints.rejected": 3,
+        "net.split": 8,
+        "topology": 2,
+        "topology.flattened": 1,
+        "topology.top_level_pins_anchored": 1
+      },
+      "counts": {
+        "nets": {
+          "layout": 24,
+          "reference": 16,
+          "matched": 7
+        },
+        "devices": {
+          "layout": 37,
+          "reference": 26,
+          "matched": 16
+        },
+        "pins": {
+          "layout": 8,
+          "reference": 8,
+          "matched": 8
+        }
+      }
+    }
+  }
+}

@@ -589,7 +589,7 @@ def _simulate_and_record(
                 tb, pdk, points, workdir, log_dir=raw_dir,
                 num_threads=args.num_threads,
                 capacity_wait_s=getattr(args, "wait_for_capacity", 600),
-                max_workers=max(args.jobs, 4),
+                max_workers=getattr(args, "batch_workers", 4),
                 units_per_job=getattr(args, "units_per_job", None),
                 max_in_flight=getattr(args, "max_in_flight", 4),
                 capacity_retries=getattr(args, "capacity_retries", 0),
@@ -905,6 +905,9 @@ def _add_run_flags(parser: argparse.ArgumentParser) -> None:
                              "(tran tmax) by this factor for the whole run, e.g. 0.5 for "
                              "the time-step check; the record states the step taken and the "
                              "one the manifest states")
+    parser.add_argument("--batch-workers", type=_int_at_least(1), default=4,
+                        help="--backend batch: the workers the request asks the fleet's job "
+                             "for (options.max_workers; default 4)")
     parser.add_argument("--units-per-job", type=_int_at_least(1), default=None,
                         help="--backend batch: cut the grid, in order, into fleet jobs of at "
                              "most this many points each when it is larger, and submit them "

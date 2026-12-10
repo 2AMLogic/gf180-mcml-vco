@@ -1,0 +1,41 @@
+* Bench for the oscillation of the upstream layout as extracted, with parasitics
+* (sim/max-frequency-extracted, issue #8).
+*
+* A sim/harness netlist FRAGMENT: the DUT -- the tile extracted from
+* upstream/gds/tt_um_mcml_vco.gds with parasitics and renamed for ngspice,
+* layout/upstream-extraction/tt_um_mcml_vco.extracted.spice -- is composed ahead
+* of this file by the manifest's `dut` key; the harness owns the models, corner
+* libraries, temperature, analysis and measurement block.
+*
+* The extracted tile carries its own bias mirrors, one diode-connected device per
+* stage on each bias pin, so a current I pushed into a bias pin reaches each
+* stage's tail device as I/2. The schematic bench (sim/max-frequency-supply-load)
+* pushes tail_current into one diode and each stage mirrors it one to one. The
+* same per-stage tail current is therefore set with twice the current here; the
+* window measurements record what each stage is delivered.
+vdd vdd 0 dc 'vdd_val'
+
+* The take-off bias the schematic bench sets: tail_current * vco_takeoff_ratio *
+* vco_takeoff_tail_adjust, the upstream testbench's own two parameters
+* (design/netlist/vco_core_supply_load.spice). The extracted DUT declares no
+* parameters, so they are stated here at the schematic's values.
+.param vco_takeoff_ratio=0.1
+.param vco_takeoff_tail_adjust=1
+
+* The loop-tail bias pin ua[1] and the take-off-tail bias pin ua[0].
+I0 0 tail_bias '2 * tail_current'
+I1 0 takeoff_tail_bias '2 * tail_current * vco_takeoff_ratio * vco_takeoff_tail_adjust'
+
+* The start-up kick: 5 uA for 80 ps, at 1 ns, the schematic bench's pulse. The
+* ring's nodes are not pins of the extracted tile, so it cannot be kicked where
+* the schematic bench kicks it (across stage 2's outputs); it is applied across
+* the nearest nodes that are pins, stage 2's cross-coupled gates out_n_2 and
+* out_p_2, each behind its 4 k loop load.
+I2 out_n_2 out_p_2 PULSE(0 5u 1n 20p 20p 80p 0 1)
+
+* The extracted tile. Pin order as the DUT's header states it. The eight nodes
+* out_n* and out_p* -- the loop loads' and cross-coupled gates' nodes, promoted
+* to pins by their labels -- are left to the tile. The tile's unused pins carry
+* nothing but parasitics inside the tile and are tied to ground here so that no
+* node of the deck floats.
+XDUT 0 vdd clk_0_n clk_0_p clk_1_n clk_1_p out_n out_n_1 out_n_2 out_n_3 out_p out_p_1 out_p_2 out_p_3 takeoff_tail_bias tail_bias 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 tt_um_mcml_vco

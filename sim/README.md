@@ -59,6 +59,13 @@ and keep a job's points well under what an hour holds. Every slice's worker must
 pinned PDK revision, and a job that returns no report fails the run, naming
 the job and the cause. Without `--units-per-job` the grid is one job.
 
+`--batch-workers N` is how many workers each request asks the fleet's job for
+(`options.max_workers`; default 4). On the fleet's runner of 2026-12-08 (`klt`
+0.10.0) a deck-list job asked for four workers stays `executing` without
+completing a unit, while the same decks asked for two finish in minutes
+([klayout-tools#5332](https://github.com/2AMLogic/klayout-tools/issues/5332));
+the records of `max-frequency-joined` were taken with `--batch-workers 2`.
+
 `--evidence-form compact` (issue #7) records a run's per-point evidence as
 one file per bundle, `corners/<record-id>/points.txt`, instead of one raw
 log per point: each point's measurement, `.meas` and diagnostic lines
@@ -145,6 +152,8 @@ without `--subset-reason`, or written by `corner` with its own justification.
 | [`max-frequency-pfet-fingers`](max-frequency-pfet-fingers/README.md) | `design/netlist/vco_core_pfet_fingers.spice` at load code 0 + bias mirrors (46 devices) | Maximum oscillation frequency at every corner of the matrix (issue #6), schematic level: nine tail currents from 64 µA to 2048 µA swept upward at each of the 135 corners; the top of a corner is read off its points that sustain the oscillation inside the PDK ratings. |
 | [`max-frequency-supply-load`](max-frequency-supply-load/README.md) | `design/netlist/vco_core_supply_load.spice` + bias mirrors (26 devices) | The same measurement on the supply-load netlist variant (issue #6), with fifteen tail currents to 8192 µA and a 2.403846153 ps step because that netlist is faster; the two benches differ in the fingers alone. |
 | [`coarse-code-continuity`](coarse-code-continuity/README.md) | `design/netlist/vco_core_pfet_fingers.spice` + bias mirrors (46 devices) | Coarse-code overlap and tuning-slope sign at every corner (issue #7), schematic level: every load code from 0 to 31 over 46 tail currents at six points per octave from 8 µA to 1024 µA, one record per PVT corner; from each record `diagnostics/tuning_continuity.py` reads each code's lock ranges, where the slope changes sign, and the gaps between the codes. |
+| [`max-frequency-extracted`](max-frequency-extracted/README.md) | [`layout/upstream-extraction/tt_um_mcml_vco.extracted.spice`](../layout/upstream-extraction/README.md): the upstream GDS through `klt extract --parasitics` at the pinned `klt`, renamed for ngspice (68 devices, 277 R, 45 C, 30 coupling C) | The same sweep and measurement on the upstream layout as extracted (issue #8): fifteen tail currents at each of the 135 corners. No point sustains the oscillation, because the layout's loop loads and cross-coupled gates sit on metal-1 islands no via joins to the drain nodes; the comparison with the schematic bench is in its README. |
+| [`max-frequency-joined`](max-frequency-joined/README.md) | [`layout/joined-loop-nodes/tt_um_mcml_vco.extracted.spice`](../layout/joined-loop-nodes/README.md): the upstream GDS with its eight open loop nodes closed by via-1s, through `klt extract --parasitics` at the pinned `klt`, renamed for ngspice (68 devices, 277 R, 37 C, 17 coupling C) | The same sweep and measurement on the first extracted netlist in this repository that is the supply-load ring (issue #43): fifteen tail currents at each of the 135 corners, one record per transistor × resistor bundle. Its README tabulates the schematic's top frequency against the joined netlist's at every corner, and states the worst corner's margin. |
 
 `reference-oscillator` and `corner-probe` are harness self-tests, not design
 results. `upstream-typical-point` is the first frequency characterization of
@@ -156,21 +165,31 @@ upstream netlists at the highest supply (`3.63 V`) and chosen bounding tail
 currents (1.0 mA and 1.5 mA programmed; not measured peak-frequency points: those are the
 `max-frequency-*` benches', where a corner's top lies between 512 µA and 8192 µA set). The two
 `max-frequency-*` benches (issue #6) sweep the tail current upward at every corner of the
-matrix on each committed netlist and carry the stress block at every point; every later
-maximum-frequency bench (#8) must either carry its own `stress` block or cite a passing
-stress record at the same operating point via `evidence.stress_record` (DR-008).
+matrix on each committed netlist and carry the stress block at every point.
+`max-frequency-extracted` (issue #8) does the same on the upstream layout as
+extracted and carries its own `stress` block over all 68 extracted devices, as
+DR-008 asks of a later maximum-frequency bench; any later one must do the same
+or cite a passing stress record at the same operating point via
+`evidence.stress_record`. `max-frequency-joined` (issue #43) does the same on
+the joined layout, over the same 68 devices on the nets its vias give them.
 The `coarse-code-continuity` bench (issue #7) sweeps every load code at six of the
 135 corners so far, one record per corner; [its README](coarse-code-continuity/README.md)
 states which corners, and what the records say about each code's lock range and the gaps
 between the codes.
 
-Each of the seven benches names its DUT's stress device table instead of carrying a
+Each of the seven schematic benches names its DUT's stress device table instead of carrying a
 copy (issue #27): `design/netlist/vco_core_pfet_fingers.devices.json` (46 devices)
 for the five benches on the fingered netlist and
 `design/netlist/vco_core_supply_load.devices.json` (26 devices) for the two on the
 supply-load one, as `"stress": {"devices": "<repository path>"}`. A test checks
 each table against its netlist's own device cards, terminals included, so a new
 bench gains the block with one line and a table cannot drift from the netlist.
+The two on the extracted tiles, as drawn and joined, each read a DUT no
+other bench reads, so each table sits inline in its manifest, as
+`python3 layout/extract_upstream.py --stress-block` writes it from the DUT
+(`--out-dir layout/joined-loop-nodes` for the joined tile); one test per bench
+holds the two equal and the coverage test holds each table to its DUT's own
+device cards the same way.
 
 ## Device stress ratings and evidence (issue #9)
 
@@ -220,9 +239,12 @@ At schematic level the top frequency of every corner is now recorded (issue #6:
 [`max-frequency-pfet-fingers`](max-frequency-pfet-fingers/README.md) and
 [`max-frequency-supply-load`](max-frequency-supply-load/README.md)). The worst corner reads
 2.5670 GHz on the supply-load netlist (−0.5 % against the 2.5794 GHz target)
-and 1.3183 GHz on the fingered netlist (−48.9 %). No claim exists on an
-extracted netlist yet (#8); each stress record above also records the sustained frequency
-and differential amplitude at its exact operating point.
+and 1.3183 GHz on the fingered netlist (−48.9 %). On an extracted netlist there
+is no frequency to claim: the upstream layout as extracted
+([`max-frequency-extracted`](max-frequency-extracted/README.md), issue #8) does
+not sustain oscillation at any corner, because as drawn its loop loads and
+cross-coupled gates are cut off from the drain nodes. Each stress record above also
+records the sustained frequency and differential amplitude at its exact operating point.
 
 ## What an oscillator record states
 

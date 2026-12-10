@@ -12,6 +12,7 @@ None yet.
 
 ### 2026-12-07
 
+- **PR #40**: feat(sim): compact evidence form for per-point records (--evidence-form compact)
 - **Issue #37** (closed): sim/coarse-code-continuity must take its bias from the shared vco_bias_mirrors block
 - **PR #38**: fix(sim): move coarse-code-continuity onto the shared bias mirrors
 - **Issue #31** (closed): Share one row builder between the two corner-table loops in report.py
