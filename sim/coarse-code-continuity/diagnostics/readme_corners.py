@@ -114,7 +114,8 @@ def _extrema(codes: dict, kind: str) -> list[tuple[float, int]]:
     for code, result in sorted(codes.items()):
         changes = [change for change in result.changes if change.kind == kind]
         if changes:
-            found.append((min(changes, key=lambda c: c.before.freq).before.current, code))
+            pick = max if kind == "maximum" else min
+            found.append((pick(changes, key=lambda c: c.before.freq).before.current, code))
     return found
 
 

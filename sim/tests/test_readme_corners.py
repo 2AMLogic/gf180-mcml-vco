@@ -102,6 +102,13 @@ class SectionTests(unittest.TestCase):
                       "is not reached, and the nominal 2.578125 GHz is not inside the interval, the top "
                       "being 10.79 % under it. No oscillating point is outside the ratings.", text)
 
+    def test_a_code_with_two_maxima_is_placed_at_its_highest_one_as_the_code_table_places_it(self):
+        two_maxima = codes([("10u", 1.0), ("20u", 2.0), ("30u", 1.2), ("40u", 1.6), ("50u", 1.0)])
+        summary = self.summary(two_maxima)
+        text = self.readme.facts(summary)
+        self.assertIn("the maxima lie at 20 µA (code 0)", text)
+        self.assertNotIn("40 µA", text)
+
     def test_a_gap_is_stated_with_how_many_spans_break_and_the_lowest_frequency_reached_without_one(self):
         text = self.readme.facts(self.summary(GAPPED))
         self.assertIn("The spans break once, so the lowest frequency reached without a gap from the "
