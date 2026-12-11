@@ -10,6 +10,15 @@ None yet.
 
 ## Entries
 
+### 2026-12-08
+
+- **PR #48**: fix(layout): name the checked directory in extract_upstream.py's derived-file messages (issue #47)
+- **PR #46**: feat(layout,sim): join the eight open loop nodes with via-1s and record the extracted top frequency at every corner
+- **PR #44**: feat(layout,sim): extract the upstream GDS at the pinned klt, run DRC and LVS, and bench the extracted tile at every corner
+- **Issue #47** (closed): extract_upstream.py --check names the default out-dir in three failure messages, not the one it checked
+- **Issue #43** (closed): Join the eight open loop nodes of the upstream layout and repeat the top-frequency corners on that extracted netlist
+- **Issue #8** (closed): Extract the upstream GDS and re-run the top-frequency corners with parasitics
+
 ### 2026-12-07
 
 - **PR #40**: feat(sim): compact evidence form for per-point records (--evidence-form compact)
