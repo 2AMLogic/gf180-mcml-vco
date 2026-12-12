@@ -17,14 +17,17 @@ Whether the coarse load codes give continuous tuning, and whether the tuning slo
 
 Every record's status is `fail`, and that is a result, not a broken run: each corner has points where a device is outside its PDK rating (DR-008), and a point outside a rating fails the record. They are of two kinds. Code 31, every finger off, never oscillates at any corner: with no path from the loop loads to the supply its loop nodes float, and the solver leaves stage 2's outputs 3 to 19 mV below ground, which forward-biases two of its junctions by that much against a rating of 0 V (the harness allows 1 µV). Its 46 points fail at every corner; they are not operating points. The others are oscillating points, listed per corner below and left out of every lock range; each corner's reading says what counting them would change.
 
-To append a record, from `sim/` (one corner, two fleet jobs of 736 points, under the compact evidence form):
+To append a record, from `sim/`, under the compact evidence form:
 
 ```
-python3 -m harness.cli point coarse-code-continuity ss_res_max -40 2.97 --backend batch \
-    --wait-for-capacity 600 --units-per-job 736 --max-in-flight 2 --capacity-retries 2 \
-    --evidence-form compact
+python3 -m harness.cli point coarse-code-continuity <corner> <temp> <supply> --backend batch \
+    --wait-for-capacity 600 --units-per-job <points a job> --max-in-flight <jobs> \
+    --capacity-retries 3 --retry-interrupted 3 --evidence-form compact
 python3 coarse-code-continuity/diagnostics/tuning_continuity.py --write
+python3 coarse-code-continuity/diagnostics/readme_corners.py --record <record id>
 ```
+
+The six records here were taken as two fleet jobs of 736 points each. That no longer fits the fleet. On 2026-12-08 a deck-list job ran its points one at a time on an instance of its own: jobs of 368 points exceeded the one-hour ceiling at the full step and at half of it, and of twelve jobs of 123 points at half the step one finished, three lost their Spot instance, one failed and seven stopped reporting four seconds after they started, so nothing was recorded either time ([klayout-tools#9412](https://github.com/2AMLogic/klayout-tools/issues/9412)). `--units-per-job` has to be sized from a per-point time measured at that concurrency, `--max-in-flight` kept near twelve (a job holds 16 vCPUs of the fleet's 224), and `--retry-interrupted` set so that a job whose instance was reclaimed is re-run alone. The last line prints the record's section of this page, to be pasted in under its corner.
 
 **The evidence form.** The six records here hold every point's raw log: 1472 committed files and 25 MB a record, so the remaining 129 corners would be about 3.2 GB and 190,000 files, the brake noted in PR #28. From now on a record is taken under the compact evidence form (`--evidence-form compact`): one committed file per record, `corners/<record-id>/points.txt`, with a block per point holding that point's ngspice output verbatim -- every measurement, every `.meas` result, every note, warning and error -- without the initial-transient solution table and the `Reference value` notices, and with the stress block's 214 per-device lines replaced by the largest value per device model and metric with the device that printed it (`s_<model>_<metric> = <value> <device>`). Every stress check is a `max` check against a limit the device model's rating sets (for `ires`, scaled by the device's width; the form refuses a group whose devices have different limits), so that is what each point's verdict is decided by; over the committed logs, the summary reproduces every sampled point's recorded verdict, PASS and FAIL both ([`sim/tests/test_evidence_form.py`](../tests/test_evidence_form.py)). A record is then 2.3 MB in one file, a tenth, and the 135-corner matrix about 310 MB in 135 files. The six records already committed are unchanged (append-only); a point's full log is regenerated from the record's `frozen/` inputs by `harness.runner.compose_deck`. What is kept and what is not: [`harness/README.md`](../harness/README.md#evidence-forms---evidence-form).
 
@@ -393,5 +396,5 @@ The grid and the window were chosen from a scouting run at the typical corner on
 - **The sweep** is 46 tail currents: six points per octave from 8 µA to 1024 µA -- twice the resolution of the upstream's `.STEP OCT vco_tail_current 4u 1024u 3`, whose every point from 8 µA up is one of the six -- and then that step's own three points per octave on to 2048 µA.
 - **The measurement**: 5 averaged rising zero-crossing periods of `v(clk_0) − v(clk_2)` from the first crossing after 20 ns; amplitude is half the peak-to-peak over the same 20 ns to 90 ns window; each stage's delivered loop-tail current is averaged over it. A point is sustained with at least 6 crossings in the window and an amplitude of at least 1 mV; otherwise it is recorded without a frequency.
 - **The time step** is 3.125 ps, 80 steps per cycle at 4 GHz. The fastest point recorded is 3.6599 GHz at ff transistors, low resistors, −40 °C, 3.63 V, which gives 87 steps per cycle.
-- **One record per corner**, by `harness.cli point`: 1472 points, run as two fleet jobs. The six records here keep each point's raw log; records appended from now on are taken under the compact evidence form (above).
+- **One record per corner**, by `harness.cli point`: 1472 points, run as two fleet jobs for the six records here, a slicing that no longer fits the fleet (above). They keep each point's raw log; records appended from now on are taken under the compact evidence form (above).
 - **The stress block** is `upstream-typical-point`'s: 46 devices, each against its PDK rating over the whole transient, start-up and kick included (DR-008).
