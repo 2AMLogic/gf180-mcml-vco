@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "kind": "generic",
+  "status": "pass",
+  "t1_item": 2,
+  "summary": "T1 item 2 (Layout): 7/7 attestation checks passed (klt signoff --attest)",
+  "source": "layout/joined-loop-nodes/tt_um_mcml_vco_joined.gds",
+  "attestation": {
+    "producer": "klt signoff --attest",
+    "hash_algorithm": "sha256-raw-bytes",
+    "check_count": 7,
+    "passed_count": 7,
+    "checks": [
+      {
+        "check": "stream_readable",
+        "role": "layout",
+        "passed": true,
+        "content_hash": "sha256:d821e68c74d9579c38df62ab0f4e820109453742fa2d13bff7bab078fcc6cdbd"
+      },
+      {
+        "check": "top_cell_non_empty",
+        "role": "layout",
+        "passed": true,
+        "top_cells": [
+          "tt_um_mcml_vco"
+        ]
+      },
+      {
+        "check": "dbu_on_grid",
+        "role": "layout",
+        "passed": true,
+        "dbu": 0.001
+      },
+      {
+        "check": "present",
+        "role": "input",
+        "path": "layout/join_loop_nodes.py",
+        "passed": true,
+        "content_hash": "sha256:3b89bc73f3af9cd2db79b618a5f68a033b3fcdf09df897ce1eed1890eca23f6c"
+      },
+      {
+        "check": "present",
+        "role": "input",
+        "path": "layout/joined-loop-nodes/vias.json",
+        "passed": true,
+        "content_hash": "sha256:94eb973ec3f3ceb1449415d1c386abf551b316e44f612c44d1260afe9f6c2b86"
+      },
+      {
+        "check": "present",
+        "role": "input",
+        "path": "upstream/gds/tt_um_mcml_vco.gds",
+        "passed": true,
+        "content_hash": "sha256:073861376a3c61a1ee79bf2a9ca1a03a4e814f5d651ff1147825d01cec08b52d"
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "join-loop-nodes-offline",
+        "argv": [
+          "python3",
+          "layout/join_loop_nodes.py",
+          "--check",
+          "--offline"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      }
+    ],
+    "description": "Joined-loop variant layout (layout/joined-loop-nodes/tt_um_mcml_vco_joined.gds, issue #43), deterministically derived from the vendored original upstream GDS (upstream/gds/tt_um_mcml_vco.gds, which has 8 open loop nodes and does not oscillate) by adding 2 via-1 squares in vco_core_segment via layout/join_loop_nodes.py. Implements the supply-load topology without coarse-tuning PMOS fingers; not LVS-clean (8 tile/mirror/tied-off errors remain).",
+    "inventory": {
+      "path": {
+        "path": "signoff/item2-inventory.json",
+        "scope": "repo"
+      },
+      "content_hash": "sha256:c6a157be2886df6b3226d06df3ea00505248a2592081f4b79813bbc137d89129",
+      "schema_version": 1
+    }
+  },
+  "provenance": {
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klayout_version": "0.30.13",
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "paths": [
+        {
+          "path": {
+            "path": "layout/join_loop_nodes.py",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:3b89bc73f3af9cd2db79b618a5f68a033b3fcdf09df897ce1eed1890eca23f6c",
+          "role": "input"
+        },
+        {
+          "path": {
+            "path": "layout/joined-loop-nodes/tt_um_mcml_vco_joined.gds",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:d821e68c74d9579c38df62ab0f4e820109453742fa2d13bff7bab078fcc6cdbd",
+          "role": "stream"
+        },
+        {
+          "path": {
+            "path": "layout/joined-loop-nodes/vias.json",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:94eb973ec3f3ceb1449415d1c386abf551b316e44f612c44d1260afe9f6c2b86",
+          "role": "input"
+        },
+        {
+          "path": {
+            "path": "upstream/gds/tt_um_mcml_vco.gds",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:073861376a3c61a1ee79bf2a9ca1a03a4e814f5d651ff1147825d01cec08b52d",
+          "role": "input"
+        }
+      ],
+      "content_hash": "sha256:01509b68e9f14ac10f629cdde0ca9861582cc6bd4d3cb45d337a7d9b0a522c9f"
+    }
+  }
+}

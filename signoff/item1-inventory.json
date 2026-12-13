@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "kind": "t1-attestation-inventory",
+  "t1_item": 1,
+  "description": "Vendored upstream xschem schematic/testbench sources (namibj/tt_gf-0p3_mcml @ 0afdfee092d921fd1e6c776b8b5be3b28ba95abc), export generator, xschemrc, and bias mirror subcircuit deriving both committed ngspice netlists (vco_core_pfet_fingers.spice with switched PMOS load fingers and vco_core_supply_load.spice matching the layout topology).",
+  "sources": [
+    "upstream/xschem/vco_core_tb.sch",
+    "upstream/xschem/vco_core_segment.sch",
+    "upstream/xschem/vco_core_segment.sym",
+    "design/export_netlist.py",
+    "design/xschemrc",
+    "design/netlist/vco_bias_mirrors.spice"
+  ],
+  "derived": [
+    {
+      "path": "design/netlist/vco_core_pfet_fingers.spice",
+      "generator": "python3 design/export_netlist.py",
+      "check": {
+        "argv": [
+          "python3",
+          "design/export_netlist.py",
+          "--check",
+          "--require-tools"
+        ]
+      }
+    },
+    {
+      "path": "design/netlist/vco_core_supply_load.spice",
+      "generator": "python3 design/export_netlist.py",
+      "check": {
+        "argv": [
+          "python3",
+          "design/export_netlist.py",
+          "--check",
+          "--require-tools"
+        ]
+      }
+    }
+  ]
+}
