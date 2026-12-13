@@ -1,0 +1,340 @@
+{
+  "block": "gf180-mcml-vco",
+  "kind": "analog",
+  "upstream_source": {
+    "repository": "https://github.com/namibj/tt_gf-0p3_mcml",
+    "commit": "0afdfee092d921fd1e6c776b8b5be3b28ba95abc"
+  },
+  "dut_revision": {
+    "id": "gf180-mcml-vco/joined-loop-nodes-r1",
+    "design_baseline_commit": "f439b2f9946d637d7b261e2a51972524aa4c548b",
+    "pdk": "gf180mcuD",
+    "pdk_revision": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "active_layout_variant": "joined-loop-nodes",
+    "active_layout_gds": "layout/joined-loop-nodes/tt_um_mcml_vco_joined.gds",
+    "active_layout_sha256": "sha256:d821e68c74d9579c38df62ab0f4e820109453742fa2d13bff7bab078fcc6cdbd",
+    "schematic_variants": [
+      {
+        "name": "vco_core_pfet_fingers",
+        "path": "design/netlist/vco_core_pfet_fingers.spice",
+        "sha256": "sha256:01262fcab2548fc4f6cd3865731e9de689f96d3e88f5c82173ee239161def86e",
+        "role": "upstream schematic as drawn with 5-bit switched PMOS coarse-tuning load fingers; no matching layout yet"
+      },
+      {
+        "name": "vco_core_supply_load",
+        "path": "design/netlist/vco_core_supply_load.spice",
+        "sha256": "sha256:21be6a30811bdf4fb15cdc9a4e4e8ab036b6e98d93fafac4a304776a8e6c91d8",
+        "role": "loop load resistors tied straight to VDD without switched PMOS fingers; schematic counterpart to the layout topology"
+      }
+    ],
+    "spec": {
+      "path": "spec/target-spec.md",
+      "sha256": "sha256:8877f049be7659d4a32f1194a7dd21c3950409c6fc9e7b98793e4e28537668a0",
+      "status": "proposed",
+      "ratified": false,
+      "ratification_issue": "#2",
+      "note": "Draft target specification only; measurements recorded against spec/target-spec.md are provisional draft-spec measurements, not ratified signoff claims."
+    }
+  },
+  "layout_variants": {
+    "original_upstream": {
+      "role": "vendored-read-only-upstream",
+      "gds": "upstream/gds/tt_um_mcml_vco.gds",
+      "sha256": "sha256:073861376a3c61a1ee79bf2a9ca1a03a4e814f5d651ff1147825d01cec08b52d",
+      "top_cell": "tt_um_mcml_vco",
+      "extraction_dir": "layout/upstream-extraction",
+      "drc_report": "layout/upstream-extraction/20261207T002908Z-046ba74.tt_um_mcml_vco.drc.json",
+      "lvs_report": "layout/upstream-extraction/20261207T002908Z-046ba74.tt_um_mcml_vco.lvs.json",
+      "status": "non-oscillating-open-loop-nodes",
+      "summary": "Vendored unmodified upstream GDS (namibj/tt_gf-0p3_mcml @ 0afdfee092d921fd1e6c776b8b5be3b28ba95abc). Supply-load topology without coarse-tuning PMOS fingers; 8 metal-1 loop-node islands under out_n/out_p lack via-1 connections (LVS mismatch: 46 findings, 40 errors); extracted netlist fails to sustain oscillation across all 135 corners in sim/max-frequency-extracted/."
+    },
+    "joined_loop_variant": {
+      "role": "active-graded-dut",
+      "issue": "#43",
+      "gds": "layout/joined-loop-nodes/tt_um_mcml_vco_joined.gds",
+      "sha256": "sha256:d821e68c74d9579c38df62ab0f4e820109453742fa2d13bff7bab078fcc6cdbd",
+      "top_cell": "tt_um_mcml_vco",
+      "derived_from": "upstream/gds/tt_um_mcml_vco.gds",
+      "generator": "layout/join_loop_nodes.py",
+      "generator_check_argv": [
+        "python3",
+        "layout/join_loop_nodes.py",
+        "--check",
+        "--offline"
+      ],
+      "via_record": "layout/joined-loop-nodes/vias.json",
+      "extraction_dir": "layout/joined-loop-nodes",
+      "drc_report": "layout/joined-loop-nodes/20261208T212439Z-046ba74.tt_um_mcml_vco.drc.json",
+      "lvs_report": "layout/joined-loop-nodes/20261208T212439Z-046ba74.tt_um_mcml_vco.lvs.json",
+      "status": "drc-clean-curated-deck-lvs-mismatch",
+      "summary": "Joined-loop variant (issue #43): deterministic copy of upstream/gds/tt_um_mcml_vco.gds with 2 via-1 squares added in vco_core_segment (8 across 4 instances) via layout/join_loop_nodes.py. DRC clean over 61 checked curated-deck rules (210 unmodeled, 65 skipped, 4 rule-free layers); LVS mismatch (14 findings, 8 errors: doubled bias mirrors and tied-off devices); supply-load topology without coarse-tuning PMOS fingers."
+    }
+  },
+  "source_inventory": {
+    "inventory_file": "signoff/item1-inventory.json",
+    "sources": [
+      {
+        "path": "upstream/xschem/vco_core_tb.sch",
+        "sha256": "sha256:75e14efa400e402cdcd29afab0cbfdbd9537f9670ba55a7016281cc22776a016"
+      },
+      {
+        "path": "upstream/xschem/vco_core_segment.sch",
+        "sha256": "sha256:7bc438f99e88558e3ddea6b3d05242273d80765f4748de229d23c98a7a5cdbb2"
+      },
+      {
+        "path": "upstream/xschem/vco_core_segment.sym",
+        "sha256": "sha256:9d5977ce3fafc29266b9c8741a7fdf5a9f65b51f363017e6f474545f31f115ed"
+      },
+      {
+        "path": "design/export_netlist.py",
+        "sha256": "sha256:8a2a1426c2e6713b537189efb1874b6a7e7fb46ecf32d5e48b38118092a3e5d9"
+      },
+      {
+        "path": "design/xschemrc",
+        "sha256": "sha256:64caf39fa01f7ca6ef8089e651ca76b2f5eee752479a9a7b36d4917da2b10b5e"
+      },
+      {
+        "path": "design/netlist/vco_bias_mirrors.spice",
+        "sha256": "sha256:5c58ef57c8c1dcf6bf3948e8f8b915d5ef3ea09b1684d6499b0da40902d9927c"
+      }
+    ],
+    "derived": [
+      {
+        "path": "design/netlist/vco_core_pfet_fingers.spice",
+        "sha256": "sha256:01262fcab2548fc4f6cd3865731e9de689f96d3e88f5c82173ee239161def86e",
+        "generator": "python3 design/export_netlist.py",
+        "check_argv": [
+          "python3",
+          "design/export_netlist.py",
+          "--check",
+          "--require-tools"
+        ]
+      },
+      {
+        "path": "design/netlist/vco_core_supply_load.spice",
+        "sha256": "sha256:21be6a30811bdf4fb15cdc9a4e4e8ab036b6e98d93fafac4a304776a8e6c91d8",
+        "generator": "python3 design/export_netlist.py",
+        "check_argv": [
+          "python3",
+          "design/export_netlist.py",
+          "--check",
+          "--require-tools"
+        ]
+      }
+    ]
+  },
+  "require_coverage_disclosure": true,
+  "spec_rows": {
+    "5": [
+      {
+        "id": "row0_process_devices",
+        "ratified": false
+      },
+      {
+        "id": "row1_supply_range",
+        "ratified": false
+      },
+      {
+        "id": "row2_temperature_envelope",
+        "ratified": false
+      },
+      {
+        "id": "row3_top_oscillation_frequency",
+        "ratified": false
+      },
+      {
+        "id": "row4_tuning_continuity",
+        "ratified": false,
+        "gap": "Coarse-code tuning continuity across all 135 corners is tracked in #7 (6 of 135 corners recorded at schematic level in sim/coarse-code-continuity/)"
+      },
+      {
+        "id": "row5_tuning_slope",
+        "ratified": false,
+        "gap": "Tuning-slope monotonicity across all 135 corners is tracked in #7 (6 of 135 corners recorded at schematic level in sim/coarse-code-continuity/)"
+      },
+      {
+        "id": "row6_quadrature_outputs",
+        "ratified": false
+      },
+      {
+        "id": "row7_device_stress",
+        "ratified": false
+      },
+      {
+        "id": "row8_area",
+        "ratified": false
+      }
+    ]
+  },
+  "evidence": {
+    "1": {
+      "file": "signoff/envelopes/item1.attest.json",
+      "content_hash": "sha256:e1c0bc3bb1ffb514de1f0b2996b92d02c7dc8b97939ecca6eb4bb8f883e6a8b4"
+    },
+    "2": {
+      "file": "signoff/envelopes/item2.attest.json",
+      "content_hash": "sha256:01509b68e9f14ac10f629cdde0ca9861582cc6bd4d3cb45d337a7d9b0a522c9f"
+    },
+    "3": {
+      "file": "layout/joined-loop-nodes/20261208T212439Z-046ba74.tt_um_mcml_vco.drc.json",
+      "content_hash": "sha256:d821e68c74d9579c38df62ab0f4e820109453742fa2d13bff7bab078fcc6cdbd",
+      "coverage_disclosed": {
+        "layers_in_stream_without_rules": [
+          "0/0",
+          "34/10",
+          "36/10",
+          "46/10"
+        ],
+        "rules_skipped": [
+          "bjt.separation.comp.1",
+          "cap_mk.ongrid.1",
+          "comp.separation.guard_ring_mk.1",
+          "comp.space.mv.1",
+          "comp.tap_distance.nwell.lv.1",
+          "comp.tap_distance.nwell.mv.1",
+          "comp.tap_distance.psub.mv.1",
+          "comp.width.mv.1",
+          "diode_mk.ongrid.1",
+          "dnwell.ongrid.1",
+          "drc_bjt.ongrid.1",
+          "dualgate.ongrid.1",
+          "dualgate.space.1",
+          "dualgate.width.1",
+          "efuse_mk.enclosing.lvs_source.1",
+          "efuse_mk.ongrid.1",
+          "efuse_mk.space.1",
+          "esd.area.1",
+          "esd.holes_area.1",
+          "esd.overlap.comp.1",
+          "esd.separation.nplus.1",
+          "esd.separation.pplus.1",
+          "esd.space.1",
+          "esd.width.1",
+          "fusetop.ongrid.1",
+          "ldmos_xtor.enclosing.mvpsd.1",
+          "metal1.separation.guard_ring_mk.1",
+          "metal2.separation.guard_ring_mk.1",
+          "metal3.separation.guard_ring_mk.1",
+          "metal4.enclosing.via4.1",
+          "metal4.separation.guard_ring_mk.1",
+          "metal5.enclosing.via4.1",
+          "metal5.ongrid.1",
+          "metal5.separation.guard_ring_mk.1",
+          "metal5.space.1",
+          "metal5.width.1",
+          "metaltop.ongrid.1",
+          "metaltop.separation.guard_ring_mk.1",
+          "metaltop.space.1",
+          "metaltop.width.1",
+          "mim.enclosing.fusetop.1",
+          "mim.enclosing.via4.1",
+          "mim.space.1",
+          "mim_l_mk.ongrid.1",
+          "mvpsd.ongrid.1",
+          "mvsd.ongrid.1",
+          "mvsd.separation.dnwell.1",
+          "mvsd.width.1",
+          "nwell.enclosing.comp.1",
+          "nwell.ongrid.1",
+          "nwell.separation.guard_ring_mk.1",
+          "nwell.space.1",
+          "pad.enclosing.metal5.1",
+          "pad.ongrid.1",
+          "plfuse.ongrid.1",
+          "plfuse.separation.comp.1",
+          "plfuse.separation.esd.1",
+          "plfuse.separation.nplus.1",
+          "plfuse.separation.resistor.1",
+          "plfuse.separation.sab.1",
+          "poly2.separation.guard_ring_mk.1",
+          "pplus.enclosing.comp.1",
+          "via4.ongrid.1",
+          "via4.space.1",
+          "via4.width.1"
+        ],
+        "deck_scope": [
+          "10.4.2 MIM Option B",
+          "10.7 DRC_BJT Mark Layer",
+          "7.12 Contact",
+          "7.13 Metaln",
+          "7.14 Vian",
+          "7.15 MetalTop",
+          "7.4 Nwell",
+          "7.5 Comp",
+          "7.7 Poly2",
+          "7.8 Nplus",
+          "7.9 Pplus",
+          "9.1 Bond Pad",
+          "EF",
+          "ESD",
+          "GR",
+          "MDN",
+          "MDP",
+          "OFFGRID",
+          "SB"
+        ]
+      }
+    },
+    "4": {
+      "file": "layout/joined-loop-nodes/20261208T212439Z-046ba74.tt_um_mcml_vco.lvs.json",
+      "content_hash": "sha256:d821e68c74d9579c38df62ab0f4e820109453742fa2d13bff7bab078fcc6cdbd"
+    }
+  },
+  "disclosed_evidence": {
+    "7": "sim/max-frequency-joined/README.md",
+    "9": "sim/README.md"
+  },
+  "unmet_items": {
+    "4": {
+      "status": "unmet",
+      "reason": "check_failed",
+      "evidence_class": "failed_check",
+      "summary": "LVS against design/netlist/vco_core_supply_load.spice + bias mirrors fails on the joined-loop GDS with 14 findings and 8 errors (doubled on-chip bias mirrors and tied-off devices); no LVS-clean layout of this repository's own design exists yet.",
+      "reproducer": "python3 layout/extract_upstream.py --check --gds layout/joined-loop-nodes/tt_um_mcml_vco_joined.gds --out-dir layout/joined-loop-nodes"
+    },
+    "5": {
+      "status": "unmet",
+      "reason": "partial_coverage",
+      "evidence_class": "draft_spec_provisional",
+      "summary": "spec/target-spec.md is still Status: proposed (#2), existing corner records under sim/ use custom harness records rather than klt sim JSON envelopes, and coarse-code tuning continuity/slope across all 135 corners remains open in #7.",
+      "reproducer": "uvx --with klayout==0.30.13 --from klayout-tools==0.10.0 klt signoff --manifest signoff/block-manifest.json --format json"
+    },
+    "6": {
+      "status": "unmet",
+      "reason": "no_evidence",
+      "evidence_class": "missing_support",
+      "summary": "No klt yield Monte Carlo campaign exists yet."
+    },
+    "7": {
+      "status": "unmet",
+      "reason": "evidence_not_klt_native",
+      "evidence_class": "draft_spec_provisional",
+      "summary": "No klt pex envelope exists; provisional extracted measurements in sim/max-frequency-joined/README.md cover the joined-loop supply-load variant (no PMOS fingers, not LVS-clean) and fall short of the draft 2.5794 GHz target at the worst corner (ss, res_max, -40 C, 2.97 V, tail_current=2580.32 uA, extracted joined-loop supply-load netlist: 1.9283 GHz with 1.034 V sustained differential amplitude over 10 averaged rising zero-crossing periods after 20 ns at 2.403846153 ps max time step, -25.24% margin).",
+      "reproducer": "python3 sim/max-frequency-joined/diagnostics/schematic_against_joined.py"
+    },
+    "8": {
+      "status": "unmet",
+      "reason": "no_evidence",
+      "evidence_class": "missing_support",
+      "summary": "No T1 characterization report envelope exists yet; spec ratification (#2) and coarse-code tuning (#7) remain open."
+    },
+    "9": {
+      "status": "unmet",
+      "reason": "evidence_not_klt_native",
+      "evidence_class": "missing_support",
+      "summary": "Custom ngspice testbenches are shipped under sim/, but no item-9 attestation envelope with cold-start signoff verification exists yet."
+    },
+    "10": {
+      "status": "unmet",
+      "reason": "no_evidence",
+      "evidence_class": "missing_support",
+      "summary": "No item-10 repo-hygiene attestation envelope has been minted."
+    },
+    "11": {
+      "status": "unmet",
+      "reason": "no_evidence",
+      "evidence_class": "missing_support",
+      "summary": "No klt erc or structural power-delivery signoff envelope exists yet."
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "kind": "t1-attestation-inventory",
+  "t1_item": 2,
+  "description": "Joined-loop variant layout (layout/joined-loop-nodes/tt_um_mcml_vco_joined.gds, issue #43), deterministically derived from the vendored original upstream GDS (upstream/gds/tt_um_mcml_vco.gds, which has 8 open loop nodes and does not oscillate) by adding 2 via-1 squares in vco_core_segment via layout/join_loop_nodes.py. Implements the supply-load topology without coarse-tuning PMOS fingers; not LVS-clean (8 tile/mirror/tied-off errors remain).",
+  "inputs": [
+    "upstream/gds/tt_um_mcml_vco.gds",
+    "layout/join_loop_nodes.py",
+    "layout/joined-loop-nodes/vias.json"
+  ],
+  "checks": [
+    {
+      "name": "join-loop-nodes-offline",
+      "argv": [
+        "python3",
+        "layout/join_loop_nodes.py",
+        "--check",
+        "--offline"
+      ]
+    }
+  ]
+}

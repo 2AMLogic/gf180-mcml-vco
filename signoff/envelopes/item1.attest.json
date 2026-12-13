@@ -1,0 +1,180 @@
+{
+  "schema_version": 1,
+  "kind": "generic",
+  "status": "pass",
+  "t1_item": 1,
+  "summary": "T1 item 1 (Design sources): 10/10 attestation checks passed (klt signoff --attest)",
+  "source": "signoff/item1-inventory.json",
+  "attestation": {
+    "producer": "klt signoff --attest",
+    "inventory_schema_version": 1,
+    "hash_algorithm": "sha256-raw-bytes",
+    "check_count": 10,
+    "passed_count": 10,
+    "checks": [
+      {
+        "check": "present",
+        "role": "source",
+        "path": "design/export_netlist.py",
+        "passed": true,
+        "content_hash": "sha256:8a2a1426c2e6713b537189efb1874b6a7e7fb46ecf32d5e48b38118092a3e5d9"
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "design/netlist/vco_bias_mirrors.spice",
+        "passed": true,
+        "content_hash": "sha256:5c58ef57c8c1dcf6bf3948e8f8b915d5ef3ea09b1684d6499b0da40902d9927c"
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "design/xschemrc",
+        "passed": true,
+        "content_hash": "sha256:64caf39fa01f7ca6ef8089e651ca76b2f5eee752479a9a7b36d4917da2b10b5e"
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "upstream/xschem/vco_core_segment.sch",
+        "passed": true,
+        "content_hash": "sha256:7bc438f99e88558e3ddea6b3d05242273d80765f4748de229d23c98a7a5cdbb2"
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "upstream/xschem/vco_core_segment.sym",
+        "passed": true,
+        "content_hash": "sha256:9d5977ce3fafc29266b9c8741a7fdf5a9f65b51f363017e6f474545f31f115ed"
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "upstream/xschem/vco_core_tb.sch",
+        "passed": true,
+        "content_hash": "sha256:75e14efa400e402cdcd29afab0cbfdbd9537f9670ba55a7016281cc22776a016"
+      },
+      {
+        "check": "present",
+        "role": "derived",
+        "path": "design/netlist/vco_core_pfet_fingers.spice",
+        "passed": true,
+        "content_hash": "sha256:01262fcab2548fc4f6cd3865731e9de689f96d3e88f5c82173ee239161def86e"
+      },
+      {
+        "check": "present",
+        "role": "derived",
+        "path": "design/netlist/vco_core_supply_load.spice",
+        "passed": true,
+        "content_hash": "sha256:21be6a30811bdf4fb15cdc9a4e4e8ab036b6e98d93fafac4a304776a8e6c91d8"
+      },
+      {
+        "check": "command",
+        "role": "freshness",
+        "target": "design/netlist/vco_core_pfet_fingers.spice",
+        "generator": "python3 design/export_netlist.py",
+        "argv": [
+          "python3",
+          "design/export_netlist.py",
+          "--check",
+          "--require-tools"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "freshness",
+        "target": "design/netlist/vco_core_supply_load.spice",
+        "generator": "python3 design/export_netlist.py",
+        "argv": [
+          "python3",
+          "design/export_netlist.py",
+          "--check",
+          "--require-tools"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      }
+    ],
+    "description": "Vendored upstream xschem schematic/testbench sources (namibj/tt_gf-0p3_mcml @ 0afdfee092d921fd1e6c776b8b5be3b28ba95abc), export generator, xschemrc, and bias mirror subcircuit deriving both committed ngspice netlists (vco_core_pfet_fingers.spice with switched PMOS load fingers and vco_core_supply_load.spice matching the layout topology)."
+  },
+  "provenance": {
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klayout_version": "0.30.13",
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "paths": [
+        {
+          "path": {
+            "path": "design/export_netlist.py",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:8a2a1426c2e6713b537189efb1874b6a7e7fb46ecf32d5e48b38118092a3e5d9"
+        },
+        {
+          "path": {
+            "path": "design/netlist/vco_bias_mirrors.spice",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:5c58ef57c8c1dcf6bf3948e8f8b915d5ef3ea09b1684d6499b0da40902d9927c"
+        },
+        {
+          "path": {
+            "path": "design/netlist/vco_core_pfet_fingers.spice",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:01262fcab2548fc4f6cd3865731e9de689f96d3e88f5c82173ee239161def86e"
+        },
+        {
+          "path": {
+            "path": "design/netlist/vco_core_supply_load.spice",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:21be6a30811bdf4fb15cdc9a4e4e8ab036b6e98d93fafac4a304776a8e6c91d8"
+        },
+        {
+          "path": {
+            "path": "design/xschemrc",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:64caf39fa01f7ca6ef8089e651ca76b2f5eee752479a9a7b36d4917da2b10b5e"
+        },
+        {
+          "path": {
+            "path": "signoff/item1-inventory.json",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:d888c4c33ef7924b66992a565e0795c62b0d10f400c4b1d7eaa3d463ecf92606"
+        },
+        {
+          "path": {
+            "path": "upstream/xschem/vco_core_segment.sch",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:7bc438f99e88558e3ddea6b3d05242273d80765f4748de229d23c98a7a5cdbb2"
+        },
+        {
+          "path": {
+            "path": "upstream/xschem/vco_core_segment.sym",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:9d5977ce3fafc29266b9c8741a7fdf5a9f65b51f363017e6f474545f31f115ed"
+        },
+        {
+          "path": {
+            "path": "upstream/xschem/vco_core_tb.sch",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:75e14efa400e402cdcd29afab0cbfdbd9537f9670ba55a7016281cc22776a016"
+        }
+      ],
+      "content_hash": "sha256:e1c0bc3bb1ffb514de1f0b2996b92d02c7dc8b97939ecca6eb4bb8f883e6a8b4"
+    }
+  }
+}
