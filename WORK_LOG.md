@@ -10,6 +10,13 @@ None yet.
 
 ## Entries
 
+### 2026-12-13
+
+- **PR #53**: chore(ci): run offline signoff tests and check in netlist-check
+- **PR #51**: feat(signoff): add T1 baseline manifest and source export checks
+- **Issue #52** (closed): Run the offline signoff check in CI
+- **Issue #50** (closed): T1 baseline — grade the MCML oscillator from a clean checkout
+
 ### 2026-12-08
 
 - **PR #48**: fix(layout): name the checked directory in extract_upstream.py's derived-file messages (issue #47)
