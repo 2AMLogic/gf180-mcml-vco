@@ -28,6 +28,17 @@ name: Netlist check
 #     via-1 squares of vias.json, by the hashes the record names. The
 #     rebuild and the flat comparison are the full --check, which needs the
 #     KLayout module of the pinned install.
+#   - signoff/tests: the signoff manifest contract and offline tamper tests,
+#     by the command signoff/README.md documents. PinnedKltSignoffTests
+#     skips when uvx is absent on the runner (and its live export test skips
+#     without xschem).
+#   - signoff/check_signoff.py --offline: checks the signoff manifest, bound
+#     source and derived netlist hashes, distinct layout variants, committed
+#     attestation set digests, DRC coverage disclosure parity, and
+#     tier-report consistency. It also invokes the offline netlist and join
+#     checks above, which remain separate steps for direct failure output.
+#     The full check without --offline needs the pinned klt, xschem and the
+#     PDK.
 #
 # The re-export that proves the committed bytes is the PDK-backed job in
 # netlist-reexport.yml, and the klt run that writes the layout reports is
@@ -79,3 +90,9 @@ jobs:
 
       - name: layout/join_loop_nodes.py --check --offline
         run: python3 layout/join_loop_nodes.py --check --offline
+
+      - name: signoff/tests unit tests
+        run: python3 -m unittest discover -s signoff/tests -v
+
+      - name: signoff/check_signoff.py --offline
+        run: python3 signoff/check_signoff.py --offline
