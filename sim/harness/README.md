@@ -252,9 +252,12 @@ one point.
 A `--backend batch` grid is one fleet job unless it is given
 `--units-per-job N`; then it is cut into consecutive slices of at most N
 points, one request each, submitted as one `klt sim --batch-set` with at
-most `--max-in-flight` jobs on the fleet at once and up to
-`--capacity-retries` re-submissions of a job refused for capacity. A slice
-that returns no report fails the run, naming the slice and the cause.
+most `--max-in-flight` jobs on the fleet at once, up to
+`--capacity-retries` re-submissions of a job refused for capacity, and up to
+`--retry-interrupted` resumptions of a job whose Spot instance the fleet
+reclaimed mid-run (`klt sim --batch-set --retry-interrupted`: only that job
+is re-run, from its own directory). A slice that returns no report fails the
+run, naming the slice and the cause.
 
 ### Which corners a run uses
 

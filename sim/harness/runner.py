@@ -732,6 +732,7 @@ def run_grid_batch(
     units_per_job: int | None = None,
     max_in_flight: int = 4,
     capacity_retries: int = 0,
+    retry_interrupted: int = 0,
 ) -> list[PointResult]:
     """Run every PVT point off-host via ``klt sim`` ``decks`` mode on the Spot
     batch fleet, writing each unit's raw log into ``log_dir`` and parsing the
@@ -744,7 +745,10 @@ def run_grid_batch(
     one ``klt sim --batch-set`` invocation submits them all -- at most
     ``max_in_flight`` on the fleet at once, each with its own capacity wait of
     ``capacity_wait_s`` and up to ``capacity_retries`` re-submissions after a
-    capacity refusal -- and collects one report per slice. The results come
+    capacity refusal, and up to ``retry_interrupted`` resumptions of a job
+    whose Spot instance the fleet reclaimed (``klt sim --batch-set
+    --retry-interrupted``: only that job is re-run, from its own directory)
+    -- and collects one report per slice. The results come
     back in grid order whatever order the jobs finished in. Without
     ``units_per_job`` (or when the grid fits it) the grid is one request and
     one job, as before.
@@ -820,6 +824,8 @@ def run_grid_batch(
         ]
         if capacity_retries > 0:
             command += ["--capacity-retries", str(capacity_retries)]
+        if retry_interrupted > 0:
+            command += ["--retry-interrupted", str(retry_interrupted)]
         command += ["-o", str(outdir), "--report-out", str(envelope_path), "--format", "json"]
         proc = subprocess.run(command, capture_output=True, text=True, check=False)
         if not envelope_path.exists():
