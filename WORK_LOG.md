@@ -10,6 +10,10 @@ None yet.
 
 ## Entries
 
+### 2026-12-21
+
+- **PR #59**: docs: write the roadmap
+
 ### 2026-12-17
 
 - **PR #55**: Bump Repo Skills 0.27.9 -> 0.29.20
