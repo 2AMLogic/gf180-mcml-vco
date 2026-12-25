@@ -7,7 +7,7 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-17T18:13:57Z (snapshot; compare against live labels)_
+_Generated: 2026-12-25T05:30:27Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -26,12 +26,17 @@ _None._
 
 - **#2**: Ratify the target spec *(held)*
 - **#7**: Coarse-code overlap and tuning-slope sign across corners
+- **#61**: Run the DR-004 half-step check on the joined extracted netlist and find a step that passes
 
 ## Ready
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-_None._
+- **#61**: Run the DR-004 half-step check on the joined extracted netlist and find a step that passes
+- **#62**: Attribute the joined layout's frequency loss to individual nets' wiring capacitance
+- **#63**: Measure the quadrature phase error of the four outputs on the schematic and joined netlists
+- **#64**: Attest T1 items 9 and 10 with bound inventories and regenerate the tier report
+- **#65**: Reuse finished_records from schematic_against_extracted in schematic_against_joined
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -62,10 +67,14 @@ _None._
 Issues carrying `loom:curated`.
 
 - **#7**: Coarse-code overlap and tuning-slope sign across corners *(curated)*
+- **#61**: Run the DR-004 half-step check on the joined extracted netlist and find a step that passes *(curated)*
+- **#62**: Attribute the joined layout's frequency loss to individual nets' wiring capacitance *(curated)*
+- **#63**: Measure the quadrature phase error of the four outputs on the schematic and joined netlists *(curated)*
+- **#64**: Attest T1 items 9 and 10 with bound inventories and regenerate the tier report *(curated)*
 
 ## Proposed (Architect / Hermit)
 
-_None._
+- **#65**: Reuse finished_records from schematic_against_extracted in schematic_against_joined *(hermit)*
 
 ## Epics
 
@@ -77,13 +86,13 @@ _None._
 |------|-------|
 | Operator merge-risk holds | 0 |
 | Very important | 0 |
-| Important | 2 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
+| Important | 3 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 5 |
 | In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 1 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 1 |
-| Architect / Hermit proposals | 0 |
+| Curated | 5 |
+| Architect / Hermit proposals | 1 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
