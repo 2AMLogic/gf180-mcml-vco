@@ -463,6 +463,41 @@ class ReaderTests(unittest.TestCase):
                       self.mod.corners_table(rows))
 
 
+class TimeStepCheckTests(unittest.TestCase):
+    """``diagnostics/time_step_check.py`` (issue #61), on the committed ss_res_max record."""
+
+    RECORD = "20261208-221428-2376173"
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(DIAGNOSTICS))
+        import time_step_check
+
+        cls.mod = time_step_check
+
+    def test_a_record_against_itself_moves_nothing(self):
+        record = self.mod.load(self.RECORD)
+        rows, moved, flipped = self.mod.movement(record, record)
+        self.assertEqual(len(rows), 9)
+        self.assertEqual(set(moved.values()), {0.0})
+        self.assertEqual(flipped, [])
+
+    def test_the_limit_is_not_rounded_into_a_pass(self):
+        self.assertEqual(self.mod.verdict(128999.0), "below")
+        for hz in (129000.0, -129000.0, 129000.4):
+            self.assertEqual(self.mod.verdict(hz), "**not below**")
+
+    def test_a_shift_over_the_limit_is_reported_at_the_point_that_moved(self):
+        record = self.mod.load(self.RECORD)
+        shifted = self.mod.load(self.RECORD)
+        top = self.mod.movement(record, record)[0][0]["coarse"]["point"]["corner-id"]
+        point = next(p for p in shifted["points"] if p["corner-id"] == top)
+        point["clk_freq"] = repr(float(point["clk_freq"]) + 200e3)
+        text = self.mod.report(record, shifted)
+        self.assertIn("| +200.000 | **not below** |", text)
+        self.assertIn(f"+200.000 kHz at `{top}`", text)
+
+
 class PointThroughTheHarnessTests(unittest.TestCase):
     @REQUIRES_TOOLS
     def test_the_schematic_s_slowest_corner_oscillates_as_joined_below_the_target(self):
