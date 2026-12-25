@@ -26,7 +26,7 @@ python3 -m harness.cli run upstream-typical-point --tmax-scale 0.5 --subset-reas
 python3 -m harness.cli compare upstream-typical-point <record> <record>
 python3 -m harness.cli corner startup-no-kick tt --backend batch --wait-for-capacity 600
 python3 -m harness.cli point coarse-code-continuity tt 25 3.3 --backend batch --wait-for-capacity 600 \
-    --units-per-job 736 --max-in-flight 2 --capacity-retries 2 --evidence-form compact
+    --units-per-job <points a job> --max-in-flight <jobs> --retry-interrupted 3 --evidence-form compact
 ```
 
 | Command | What it does |
@@ -43,10 +43,10 @@ ngspice to one thread; on a shared host take both, the second because an
 OpenMP ngspice otherwise starts one thread per processor.
 
 `--backend batch` sends every deck to the Spot batch fleet as one `klt sim`
-deck-list job. On 2026-12-06 the fleet ran a job two units at a time; on
-2026-12-08 it ran one unit at a time on an instance of its own
-([klayout-tools#9412](https://github.com/2AMLogic/klayout-tools/issues/9412)).
-It kills a job at its whole-job ceiling, one hour, so a grid too large for
+deck-list job, whose points run with the pool the request asks for
+(`--batch-workers`; two when it names none), as three live jobs confirmed on
+2026-12-23 ([2AMLogic/2am#9118](https://github.com/2AMLogic/2am/issues/9118)).
+The fleet kills a job at its whole-job ceiling, one hour, so a grid too large for
 one job is run as a set: `--units-per-job N` cuts it, in grid order, into consecutive slices of
 at most N points, each its own job, and one `klt sim --batch-set` invocation
 submits them -- at most `--max-in-flight J` (default 4) on the fleet at
@@ -54,8 +54,18 @@ once, each waiting up to `--wait-for-capacity` seconds for capacity and
 re-submitted up to `--capacity-retries R` times after a capacity refusal,
 and resumed up to `--retry-interrupted R` times after the fleet reclaimed
 its Spot instance -- and collects one report per slice. Size a job for the
-fleet as it runs today, from a per-point time measured at that concurrency,
-and keep a job's points well under what an hour holds. Every slice's worker must be at the
+fleet as it runs today, from a per-point time measured on the fleet at that
+pool, and keep a job's points well under what an hour holds. Before
+submitting, read `klt sim --list-jobs`: a fleet whose launch reservations
+exceed its vCPU budget launches only a few instances, and a member that is
+not launched inside `--wait-for-capacity` stays `pending` on the fleet after
+the client gives it up. While
+[klayout-tools#11029](https://github.com/2AMLogic/klayout-tools/issues/11029)
+is open, `--capacity-retries` resubmits such a member as a new job and leaves
+the first pending, so leave it at 0 and cancel by job id. A request gives
+every deck the same per-deck ceiling (`DEFAULT_TIMEOUT_S`, 300 s), and a deck
+that needs longer is killed there whatever the job's size, so size a job from
+decks that finish inside it. Every slice's worker must be at the
 pinned PDK revision, and a job that returns no report fails the run, naming
 the job and the cause. Without `--units-per-job` the grid is one job.
 
@@ -63,7 +73,8 @@ the job and the cause. Without `--units-per-job` the grid is one job.
 (`options.max_workers`; default 4). On the fleet's runner of 2026-12-08 (`klt`
 0.10.0) a deck-list job asked for four workers stays `executing` without
 completing a unit, while the same decks asked for two finish in minutes
-([klayout-tools#5332](https://github.com/2AMLogic/klayout-tools/issues/5332));
+([klayout-tools#5332](https://github.com/2AMLogic/klayout-tools/issues/5332),
+closed 2026-12-23);
 the records of `max-frequency-joined` were taken with `--batch-workers 2`.
 
 `--evidence-form compact` (issue #7) records a run's per-point evidence as

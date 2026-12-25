@@ -65,8 +65,8 @@ Not done: coarse-code tuning at 129 of the 135 corners (#7), ratification
   from the issue's own Progress list: the other 129 corners in staged PRs under
   the compact evidence form, the time-step check at one corner, then the three
   acceptance boxes. Rows 4 and 5 of the specification have no other evidence.
-- **PR #41** carries the README and retry tooling for that staged landing. It
-  is open with changes requested and held for the operator; see below.
+- **PR #41**, the README and retry tooling for that staged landing, merged on
+  2026-12-25.
 
 ## Next
 
@@ -104,14 +104,15 @@ issue yet.
 
 - **#2** is `loom:blocked` on #7: the ratifying PR waits for the tuning corner
   results.
-- **#7's remaining corners** wait on job sizing for the batch backend: the
-  2026-12-08 attempts ended without a record, and `--units-per-job` has to be
-  sized from a first small run
+- **#7's remaining corners** wait on the batch fleet: on 2026-12-25 a first
+  job stayed `pending` because the fleet's shared vCPU budget was
+  over-reserved by launch reservations
+  ([klayout-tools#11029](https://github.com/2AMLogic/klayout-tools/issues/11029),
+  [#11055](https://github.com/2AMLogic/klayout-tools/issues/11055)), so no
+  per-point time at a known pool is on record and `--units-per-job` is still
+  to be sized from a first small run
   ([klayout-tools#9412](https://github.com/2AMLogic/klayout-tools/issues/9412),
   cited in #7).
-- **PR #41** is held on `loom:operator`: four review passes at its head changed
-  nothing, and the issue's worktree needs an operator to clear it before the
-  fix is re-dispatched (PR #41 comments, 2026-12-19).
 - **Silicon characterization** waits on a tape-out; none is planned in this
   repository ([`measurements/README.md`](measurements/README.md)).
 

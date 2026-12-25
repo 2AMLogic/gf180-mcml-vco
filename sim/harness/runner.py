@@ -756,7 +756,8 @@ def run_grid_batch(
     same measurements as :func:`run_point`.
 
     The fleet kills a job at its whole-job ceiling (one hour) and runs a deck
-    list two units at a time, so a grid too large for one job is run as a set
+    list with the pool the request asks for (``options.max_workers``, two when
+    it names none), so a grid too large for one job is run as a set
     of jobs: with ``units_per_job`` the points are cut, in grid order, into
     consecutive slices of at most that many points, each its own request, and
     one ``klt sim --batch-set`` invocation submits them all -- at most
