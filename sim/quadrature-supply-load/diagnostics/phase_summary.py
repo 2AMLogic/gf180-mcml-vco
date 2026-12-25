@@ -88,7 +88,7 @@ def main() -> None:
             row(label, f, f"{base[k]:+.4f}", f"{skew[k]:+.4f}", f"{skew[k] - base[k]:+.4f}",
                 f"{half[k] - base[k]:+.4f}")
 
-    print("\n## Seeded NMOS local mismatch (schematic, typical point)\n")
+    print("\n## Seeded NMOS local mismatch (schematic)\n")
     if not mismatch:
         print("No record yet.")
         return
@@ -114,13 +114,27 @@ def seeds_cell(seeds: list[int]) -> str:
 
 
 def mismatch_tables(mismatch: dict) -> None:
-    """A sample with no record, without sustained oscillation or with a
+    """One labelled set of tables per PVT point recorded: a seed names a
+    sample only within its point, and points are never pooled."""
+    points: dict[str, dict] = {}
+    for (point, half), found in mismatch.items():
+        pvt = point.rsplit("_mismatch_seed-", 1)[0]
+        points.setdefault(pvt, {})[(point, half)] = found
+    for pvt, samples in sorted(points.items()):
+        print(f"\n### PVT point `{pvt}`\n")
+        point_tables(samples)
+
+
+def point_tables(mismatch: dict) -> None:
+    """The tables of one PVT point's samples. A sample with no record, without sustained oscillation or with a
     verdict other than PASS is counted and named. Only a sample without a
     phase figure in either step is left out of the phase statistics, which
     need two samples; a figure that one step lacks prints as a dash. Raises
-    if a record gives no verdict for a sample of its bundle."""
+    if a record gives no verdict for a sample of its bundle, which presumes
+    the bench's ``stress`` block: without it the last cell is not a verdict."""
     manifest = json.loads((SIM_DIR / MISMATCH / "testbench" / "tb.json").read_text())
-    requested = [int(s) for s in manifest["sweep"][0]["values"]]
+    seeds = next(s for s in manifest["sweep"] if s["name"] == "mismatch_seed")
+    requested = [int(s) for s in seeds["values"]]
     steps = {
         label: {seed_of(p): (r, p, v) for (p, half), (r, v) in mismatch.items() if half is flag}
         for label, flag in (("full", False), ("halved", True))

@@ -23,20 +23,23 @@ def sample(seed, valid=1, **extra):
     return {**values, "phase_valid": valid, "s_nfet_03v3_vds": 2 + seed / 10, **extra}
 
 
-def render(full, halved, verdict=None, requested=5):
-    """The printed tables for ``{seed: measurements}`` at each step; ``verdict``
+def render(full, halved, verdict=None, requested=5, others=None):
+    """The printed tables for ``{seed: measurements}`` at each step; ``others``
+    adds ``{PVT point: samples}``, taken at both steps; ``verdict``
     maps a seed to its record cell (default PASS, ``None`` leaves out its row)."""
     with tempfile.TemporaryDirectory() as tmp:
         bench = Path(tmp) / summary.MISMATCH
         (bench / "testbench").mkdir(parents=True)
         (bench / "records").mkdir()
         (bench / "testbench" / "tb.json").write_text(json.dumps(
-            {"sweep": [{"values": [str(s) for s in range(1, requested + 1)]}]}))
+            {"sweep": [{"name": "mismatch_seed",
+                         "values": [str(s) for s in range(1, requested + 1)]}]}))
         data = {}
         for half, record, samples in ((False, "full", full), (True, "half", halved)):
             rows = []
-            for seed, values in samples.items():
-                point = f"tt_25c_3.30v_mismatch_seed-{seed}"
+            by_point = {"tt_25c_3.30v": samples, **(others or {})}
+            for pvt, seed, values in ((p, s, v) for p, at in by_point.items() for s, v in at.items()):
+                point = f"{pvt}_mismatch_seed-{seed}"
                 data[(point, half)] = (record, values)
                 cell = (verdict or {}).get(seed, "PASS")
                 if cell is not None:
@@ -91,6 +94,15 @@ class MismatchTablesTest(unittest.TestCase):
         samples = {s: sample(s) for s in (1, 2)}
         text = render(samples, samples, verdict={2: "ERROR - timeout"}, requested=2)
         self.assertIn("| full | 2 | 2 | 0 | 0 | 1 (seed 2) | `full` |", text)
+
+    def test_two_pvt_points_sharing_seeds_are_kept_apart(self):
+        typical = {s: sample(s) for s in (1, 2, 3)}
+        worst = {s: sample(s + 100) for s in (1, 2, 3)}
+        text = render(typical, typical, requested=3, others={"ss_res_max_-40c_2.97v": worst})
+        first, second = text.split("### PVT point `tt_25c_3.30v`")
+        self.assertIn("### PVT point `ss_res_max_-40c_2.97v`", first)
+        self.assertIn("| quad_err | deg | 3 | +102.000 |", first)
+        self.assertIn("| quad_err | deg | 3 | +2.000 |", second)
 
     def test_an_unparsed_verdict_is_an_error_not_a_failure(self):
         samples = {s: sample(s) for s in (1, 2)}
