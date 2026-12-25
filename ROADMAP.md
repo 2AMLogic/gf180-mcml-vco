@@ -104,15 +104,18 @@ issue yet.
 
 - **#2** is `loom:blocked` on #7: the ratifying PR waits for the tuning corner
   results.
-- **#7's remaining corners** wait on the batch fleet: on 2026-12-25 a first
-  job stayed `pending` because the fleet's shared vCPU budget was
-  over-reserved by launch reservations
+- **#7's remaining corners** wait first on the deck run time: on 2026-12-25 the
+  one fleet job that launched ran to the one-hour ceiling at a pool of four
+  workers, and every recovered deck hit its 300 s timeout; on the dispatch
+  worker one deck took 77.5 s and another more than 600 s on one thread, where
+  the 2026-12-07 records imply 3.4 to 6.8 s. Why is open
+  ([coarse-code bench](sim/coarse-code-continuity/README.md)), so no completed
+  per-point time is on record, `--units-per-job` is unsized, and the next step
+  is to find the cause, not to submit more corners. The batch fleet is a second
+  hold: its shared vCPU budget was over-reserved by launch reservations that
+  day, leaving jobs `pending`
   ([klayout-tools#11029](https://github.com/2AMLogic/klayout-tools/issues/11029),
-  [#11055](https://github.com/2AMLogic/klayout-tools/issues/11055)), so no
-  per-point time at a known pool is on record and `--units-per-job` is still
-  to be sized from a first small run
-  ([klayout-tools#9412](https://github.com/2AMLogic/klayout-tools/issues/9412),
-  cited in #7).
+  [#11055](https://github.com/2AMLogic/klayout-tools/issues/11055)).
 - **Silicon characterization** waits on a tape-out; none is planned in this
   repository ([`measurements/README.md`](measurements/README.md)).
 

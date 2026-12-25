@@ -44,8 +44,9 @@ OpenMP ngspice otherwise starts one thread per processor.
 
 `--backend batch` sends every deck to the Spot batch fleet as one `klt sim`
 deck-list job, whose points run with the pool the request asks for
-(`--batch-workers`; two when it names none), as three live jobs confirmed on
-2026-12-23 ([2AMLogic/2am#9118](https://github.com/2AMLogic/2am/issues/9118)).
+(`--batch-workers`, default 4; the harness always names it), as three live jobs
+confirmed on 2026-12-23
+([2AMLogic/2am#9118](https://github.com/2AMLogic/2am/issues/9118)).
 The fleet kills a job at its whole-job ceiling, one hour, so a grid too large for
 one job is run as a set: `--units-per-job N` cuts it, in grid order, into consecutive slices of
 at most N points, each its own job, and one `klt sim --batch-set` invocation
