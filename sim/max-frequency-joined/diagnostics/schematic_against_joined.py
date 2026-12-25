@@ -45,7 +45,9 @@ sys.path.insert(0, str(SIM_DIR / "max-frequency-pfet-fingers" / "diagnostics"))
 sys.path.insert(0, str(SIM_DIR / "max-frequency-extracted" / "diagnostics"))
 
 import top_frequency as tf  # noqa: E402
-from schematic_against_extracted import failures, points_by_corner, split_check, stress_tables, summary  # noqa: E402
+from schematic_against_extracted import (  # noqa: E402
+    failures, finished_records, points_by_corner, split_check, stress_tables, summary,
+)
 
 JOINED = "max-frequency-joined"
 SCHEMATIC = "max-frequency-supply-load"
@@ -73,27 +75,6 @@ JOINED_RECORDS: tuple[str, ...] = (
     "20261208-222210-2376173",
     "20261208-222950-2376173",
 )
-
-
-def finished_records(slug: str, record_ids: list[str]) -> dict:
-    """A bench's finished records merged: by id when given, else every
-    finished record under its ``records/`` directory."""
-    paths = (
-        [SIM_DIR / slug / "records" / f"{record_id}.md" for record_id in record_ids]
-        if record_ids
-        else sorted((SIM_DIR / slug / "records").glob("*.md"))
-    )
-    records = []
-    for path in paths:
-        try:
-            records.append(tf.parse_record(path))
-        except tf.RecordError:
-            if record_ids:
-                raise
-            continue
-    if not records:
-        raise tf.RecordError(f"no finished record under {SIM_DIR / slug / 'records'}")
-    return tf.merge_records(records)
 
 
 def comparison_rows(schematic: dict, joined: dict) -> list[dict]:
