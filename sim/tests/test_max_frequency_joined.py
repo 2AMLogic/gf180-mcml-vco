@@ -19,6 +19,7 @@ import tempfile
 import unittest
 from collections import defaultdict
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # _fixtures, when run by path
 SIM_DIR = Path(__file__).resolve().parents[1]
@@ -461,6 +462,71 @@ class ReaderTests(unittest.TestCase):
         rows = [{"corner": ("tt", "typical", 25.0, 3.3), "points": [], "schematic": {"freq": 3.6e9}, "joined": None}]
         self.assertIn("| tt | typical | 25 | 3.30 | 3.6000 | -- | -- | -- | -- | -- | -- | not in the joined record |",
                       self.mod.corners_table(rows))
+
+
+class WiringGroupTests(unittest.TestCase):
+    """what_the_layout_costs.py's attribution of the wiring capacitance to net groups (issue #62)."""
+
+    def setUp(self):
+        self.mod = load_costs()
+
+    def netlist(self, *lines: str) -> Path:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name) / "fixture.spice"
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return path
+
+    @staticmethod
+    def capacitances(text: str) -> dict[str, float]:
+        return {t[0]: float(t[3]) for t in (line.split() for line in text.splitlines()) if t and t[0][0] == "C"}
+
+    def test_every_capacitor_of_the_extracted_netlist_is_in_exactly_one_group(self):
+        groups = self.mod.capacitor_groups(DUT)
+        names = [name for held in groups.values() for name in held]
+        self.assertEqual(sorted(names), sorted(self.capacitances(DUT.read_text())))
+        self.assertEqual(len(names), len(set(names)))
+        self.assertEqual({group: len(held) for group, held in groups.items()},
+                         {"loop nodes": 4, "loop common sources": 2, "take-off pins": 4, "take-off common sources": 2,
+                          "bias lines": 2, "supplies": 2, "unused pins": 21, "coupling": 17})
+
+    def test_scaling_a_group_leaves_every_other_card_as_extracted(self):
+        groups = self.mod.capacitor_groups(DUT)
+        before = self.capacitances(DUT.read_text())
+        after = self.capacitances(self.mod.with_wiring_capacitance(DUT, 0.5, "loop nodes"))
+        for name, value in before.items():
+            factor = 0.5 if name in groups["loop nodes"] else 1.0
+            self.assertAlmostEqual(after[name], factor * value, delta=1e-24, msg=name)
+
+    def test_the_slope_variants_move_one_group_by_the_stated_step(self):
+        groups = self.mod.capacitor_groups(DUT)
+        variants = dict(self.mod.group_variants(DUT))
+        self.assertEqual(len(variants), 2 + 3 * len(groups))
+        total = sum(self.capacitances(DUT.read_text()).values())
+        for name in groups:
+            for kind, sign in (("less", -1), ("more", 1)):
+                moved = sum(self.capacitances(variants[f"{name}: {kind}"]).values()) - total
+                self.assertAlmostEqual(moved * 1e15, sign * self.mod.SLOPE_STEP_FF, places=6, msg=name)
+
+    def test_a_group_with_no_capacitor_is_refused(self):
+        dut = self.netlist("C1 out_n vsubs 1e-15")
+        with self.assertRaisesRegex(SystemExit, "holds no capacitor"):
+            self.mod.with_wiring_capacitance(dut, 0.5, "bias lines")
+        with self.assertRaisesRegex(SystemExit, "holds no capacitor"):
+            self.mod.with_wiring_capacitance(dut, 0.5, "no such group")
+        with self.assertRaisesRegex(SystemExit, "no capacitor"):
+            self.mod.group_variants(dut)
+
+    def test_an_unassigned_or_twice_counted_capacitor_fails_the_coverage_check(self):
+        with self.assertRaisesRegex(SystemExit, "Cx .* is in 0 groups"):
+            self.mod.capacitor_groups(self.netlist("C1 out_n vsubs 1e-15", "Cx net_99 vsubs 1e-15"))
+        with self.assertRaisesRegex(SystemExit, "counted twice"):
+            self.mod.capacitor_groups(self.netlist("C1 out_n vsubs 1e-15", "C1 out_p vsubs 1e-15"))
+        with self.assertRaisesRegex(SystemExit, "not of the form"):
+            self.mod.capacitor_groups(self.netlist("C1 out_n vsubs 1e-15 m=2"))
+        with mock.patch.dict(self.mod.GROUPS, {"again": ("out_n",)}):
+            with self.assertRaisesRegex(SystemExit, "is in 2 groups"):
+                self.mod.capacitor_groups(self.netlist("C1 out_n vsubs 1e-15"))
 
 
 class PointThroughTheHarnessTests(unittest.TestCase):
