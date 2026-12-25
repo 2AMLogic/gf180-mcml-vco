@@ -506,6 +506,25 @@ class CommittedEvidenceTests(unittest.TestCase):
     """The committed per-corner tables are what the diagnostic derives from the
     committed records; skipped until the first record exists."""
 
+    def test_december_7_timing_estimate_spans_the_six_corner_records(self):
+        bench = Path(BENCH)
+        tuning = load_tuning()
+        record_ids = (
+            "20261207-010914-d87033f", "20261207-010915-d87033f", "20261207-010916-d87033f",
+            "20261207-012200-4ace1cb", "20261207-012201-4ace1cb", "20261207-012202-4ace1cb",
+        )
+        wall_seconds_per_point = []
+        for record_id in record_ids:
+            record = tuning.parse_record(bench / "records" / f"{record_id}.md")
+            wall_seconds = float(record["wall"].removesuffix("s"))
+            wall_seconds_per_point.append(wall_seconds / len(record["points"]))
+
+        # The guide illustrates two or four busy decks across both jobs.
+        low = 2 * min(wall_seconds_per_point)
+        high = 4 * max(wall_seconds_per_point)
+        estimate = f"{low:.1f} to {high:.1f} s per deck"
+        self.assertIn(estimate, " ".join((bench / "README.md").read_text().split()))
+
     def test_a_record_at_another_time_step_is_its_corner_s_check(self):
         tuning = load_tuning()
         scratch = SIM_DIR / BENCH / "_build"   # the harness's scratch root, absent in a fresh checkout
