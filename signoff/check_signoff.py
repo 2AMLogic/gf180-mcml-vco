@@ -16,7 +16,10 @@ The default full mode runs every offline check plus the repository-pinned klt
 checks: live netlist regeneration (``design/export_netlist.py --check
 --require-tools``), ``klt signoff --attest 1 --check``, ``klt signoff --attest
 2 --check``, ``klt signoff --manifest --check``, and ``klt env-provenance
-lint-envelope``.
+lint-envelope``. It also runs ``klt signoff --attest 9 --check`` and
+``--attest 10 --check``. Offline, the item-9 and item-10 envelopes are held to
+their inventories and bound file hashes, and the item-9 inventory to the benches
+under ``sim/``; no declared command is run.
 """
 
 from __future__ import annotations
@@ -57,6 +60,8 @@ COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
 COMMITTED_ENVELOPE_PATHS = (
     "signoff/envelopes/item1.attest.json",
     "signoff/envelopes/item2.attest.json",
+    "signoff/envelopes/item9.attest.json",
+    "signoff/envelopes/item10.attest.json",
     "signoff/tier-report.json",
 )
 
@@ -200,7 +205,7 @@ def _check_manifest(repo_root: Path) -> tuple[dict[str, Any] | None, list[str]]:
     if not isinstance(unmet, dict):
         errs.append("unmet_items must be an object listing unmet T1 items")
     else:
-        for item_id in ("4", "5", "6", "7", "8", "9", "10", "11"):
+        for item_id in ("4", "5", "6", "7", "8", "11"):
             entry = unmet.get(item_id)
             if not isinstance(entry, dict) or entry.get("status") != "unmet":
                 errs.append(
@@ -423,6 +428,101 @@ def _check_attested_envelope(
     return errs
 
 
+def missing_bench_coverage(repo_root: Path, inventory: dict[str, Any]) -> list[str]:
+    """Hold the item-9 inventory to the tree: every experiment under ``sim/``
+    with a ``testbench/`` or a committed record must be listed, with every file
+    of its ``testbench/`` directory bound."""
+    errs: list[str] = []
+    entries = {
+        e["path"]: e
+        for e in inventory.get("testbenches", [])
+        if isinstance(e, dict) and "path" in e
+    }
+    slugs = {p.parent.name for p in repo_root.glob("sim/*/testbench")}
+    slugs |= {p.parent.parent.name for p in repo_root.glob("sim/*/records/*.md")}
+    for slug in sorted(slugs):
+        manifest_rel = f"sim/{slug}/testbench/tb.json"
+        entry = entries.get(manifest_rel)
+        if entry is None:
+            errs.append(f"item-9 inventory omits bench {slug} ({manifest_rel})")
+            continue
+        bound = {manifest_rel, *entry.get("depends_on", [])}
+        for path in sorted((repo_root / "sim" / slug / "testbench").rglob("*")):
+            rel = path.relative_to(repo_root).as_posix()
+            if path.is_file() and "__pycache__" not in rel and rel not in bound:
+                errs.append(f"item-9 inventory does not bind {rel}")
+        argv = (entry.get("cold_start") or {}).get("argv") or []
+        documented = (entry.get("cold_start") or {}).get("documented_argv") or []
+        if argv[-1:] != [slug] or slug not in documented:
+            errs.append(f"item-9 cold start for {slug} must name that bench")
+    return errs
+
+
+def _inventory_paths(item: int, inventory: dict[str, Any]) -> set[str]:
+    if item == 9:
+        paths: set[str] = set()
+        for entry in inventory.get("testbenches", []):
+            paths.add(entry["path"])
+            paths.update(entry.get("depends_on", []))
+        return paths
+    return {
+        e["path"] if isinstance(e, dict) else e for e in inventory.get("hygiene", [])
+    }
+
+
+def _check_inventory_envelope(
+    repo_root: Path, manifest: dict[str, Any], item: int
+) -> list[str]:
+    """Items 9 and 10: the manifest pins the inventory, and each ``present``
+    check pins one file (or, presence-only, only its existence)."""
+    inv_rel = f"signoff/item{item}-inventory.json"
+    env_rel = f"signoff/envelopes/item{item}.attest.json"
+    entry = (manifest.get("evidence") or {}).get(str(item))
+    if not isinstance(entry, dict) or entry.get("file") != env_rel:
+        return [f"evidence['{item}'] must cite {env_rel}"]
+    try:
+        env = load_json_strict(repo_root / env_rel)
+        inventory = load_json_strict(repo_root / inv_rel)
+        declared = _inventory_paths(item, inventory)
+        inv_hash = sha256_file(repo_root / inv_rel)
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        return [f"{env_rel} / {inv_rel}: {exc}"]
+
+    errs: list[str] = []
+    if env.get("t1_item") != item or env.get("status") != "pass":
+        errs.append(f"{env_rel}: must be a passing T1 item {item} envelope")
+    pinned = ((env.get("provenance") or {}).get("input") or {}).get("content_hash")
+    if not pinned == inv_hash == entry.get("content_hash"):
+        errs.append(
+            f"{inv_rel}: hash ({inv_hash}) must equal the envelope's ({pinned}) "
+            f"and the manifest pin ({entry.get('content_hash')})"
+        )
+    attested: set[str] = set()
+    for check in (env.get("attestation") or {}).get("checks", []):
+        if check.get("check") != "present":
+            continue
+        rel = check.get("path", "")
+        attested.add(rel)
+        full = repo_root / rel
+        if not full.is_file():
+            errs.append(f"{env_rel}: bound member missing: {rel}")
+        elif check.get("attest") != "presence":
+            actual = sha256_file(full)
+            if actual != check.get("content_hash"):
+                errs.append(
+                    f"{env_rel}: bound member hash mismatch: {rel} "
+                    f"(expected {check.get('content_hash')}, got {actual})"
+                )
+    if attested != declared:
+        errs.append(
+            f"{env_rel}: attested paths differ from {inv_rel}: "
+            f"{sorted(attested ^ declared)}"
+        )
+    if item == 9:
+        errs.extend(missing_bench_coverage(repo_root, inventory))
+    return errs
+
+
 def _check_physical_envelopes(repo_root: Path, manifest: dict[str, Any]) -> list[str]:
     errs: list[str] = []
     active_gds = (manifest.get("dut_revision") or {}).get("active_layout_gds", "")
@@ -497,18 +597,18 @@ def _check_tier_report(repo_root: Path) -> list[str]:
         errs.append(
             f"signoff/tier-report.json: expected tier=null, got {report.get('tier')!r}"
         )
-    if report.get("t1_item_count") != 11 or report.get("t1_met_count") != 3:
+    if report.get("t1_item_count") != 11 or report.get("t1_met_count") != 5:
         errs.append(
-            f"signoff/tier-report.json: expected 3/11 T1 items met, got {report.get('t1_met_count')}/{report.get('t1_item_count')}"
+            f"signoff/tier-report.json: expected 5/11 T1 items met, got {report.get('t1_met_count')}/{report.get('t1_item_count')}"
         )
 
     by_key = {(it.get("tier"), it.get("id")): it for it in report.get("items", [])}
-    for item_id in (1, 2, 3):
+    for item_id in (1, 2, 3, 9, 10):
         if (by_key.get(("T1", item_id)) or {}).get("status") != "met":
             errs.append(
                 f"signoff/tier-report.json: expected T1 #{item_id} status='met'"
             )
-    for item_id in (4, 5, 6, 7, 8, 9, 10, 11):
+    for item_id in (4, 5, 6, 7, 8, 11):
         if (by_key.get(("T1", item_id)) or {}).get("status") != "unmet":
             errs.append(
                 f"signoff/tier-report.json: expected T1 #{item_id} status='unmet'"
@@ -579,6 +679,14 @@ def check_offline(repo_root: Path = REPO_ROOT) -> dict[str, Any]:
         }
         item2_errs = _check_attested_envelope(repo_root, manifest, "2", 2, req_item2)
         _record_check(checks, errors, "item2_envelope_binding", item2_errs)
+
+        for item in (9, 10):
+            _record_check(
+                checks,
+                errors,
+                f"item{item}_envelope_binding",
+                _check_inventory_envelope(repo_root, manifest, item),
+            )
 
         phys_errs = _check_physical_envelopes(repo_root, manifest)
         _record_check(checks, errors, "physical_envelopes_binding", phys_errs)
@@ -692,6 +800,25 @@ def check_full(
                 "json",
             ],
             "match",
+        ),
+        *(
+            (
+                f"klt_attest_item{item}",
+                [
+                    *cmd,
+                    "signoff",
+                    "--attest",
+                    str(item),
+                    "--inventory",
+                    f"signoff/item{item}-inventory.json",
+                    "--check",
+                    f"signoff/envelopes/item{item}.attest.json",
+                    "--format",
+                    "json",
+                ],
+                "match",
+            )
+            for item in (9, 10)
         ),
         (
             "klt_manifest_check",
