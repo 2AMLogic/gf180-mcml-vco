@@ -44,9 +44,9 @@ OpenMP ngspice otherwise starts one thread per processor.
 
 `--backend batch` sends every deck to the Spot batch fleet as one `klt sim`
 deck-list job, whose points run with the pool the request asks for
-(`--batch-workers`, default 4; the harness always names it), as three live jobs
-confirmed on 2026-12-23
-([2AMLogic/2am#9118](https://github.com/2AMLogic/2am/issues/9118)).
+(`--batch-workers`, default 4; the harness always names it), as live jobs showed
+on 2026-12-23
+([klayout-tools#5332](https://github.com/2AMLogic/klayout-tools/issues/5332)).
 The fleet kills a job at its whole-job ceiling, one hour, so a grid too large for
 one job is run as a set: `--units-per-job N` cuts it, in grid order, into consecutive slices of
 at most N points, each its own job, and one `klt sim --batch-set` invocation
@@ -66,17 +66,20 @@ is open, `--capacity-retries` resubmits such a member as a new job and leaves
 the first pending, so leave it at 0 and cancel by job id. A request gives
 every deck the same per-deck ceiling (`DEFAULT_TIMEOUT_S`, 300 s), and a deck
 that needs longer is killed there whatever the job's size, so size a job from
-decks that finish inside it. Every slice's worker must be at the
+decks that finish inside it; the harness CLI has no option for that ceiling.
+Every slice's worker must be at the
 pinned PDK revision, and a job that returns no report fails the run, naming
 the job and the cause. Without `--units-per-job` the grid is one job.
 
 `--batch-workers N` is how many workers each request asks the fleet's job for
-(`options.max_workers`; default 4). On the fleet's runner of 2026-12-08 (`klt`
-0.10.0) a deck-list job asked for four workers stays `executing` without
-completing a unit, while the same decks asked for two finish in minutes
-([klayout-tools#5332](https://github.com/2AMLogic/klayout-tools/issues/5332),
-closed 2026-12-23);
-the records of `max-frequency-joined` were taken with `--batch-workers 2`.
+(`options.max_workers`; default 4). On 2026-12-08, on the fleet's runner of that
+day (`klt` 0.10.0), deck-list jobs asked for four workers were seen `executing`
+with no finished unit while the same decks asked for two finished in minutes,
+and the records of `max-frequency-joined` were taken with `--batch-workers 2`.
+[klayout-tools#5332](https://github.com/2AMLogic/klayout-tools/issues/5332)
+(closed 2026-12-23) found those jobs slow, not stuck: ngspice thread
+oversubscription, removed by `--num-threads 1`, so pass that with
+`--backend batch` as well.
 
 `--evidence-form compact` (issue #7) records a run's per-point evidence as
 one file per bundle, `corners/<record-id>/points.txt`, instead of one raw
