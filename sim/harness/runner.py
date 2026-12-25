@@ -74,6 +74,22 @@ def absolute_path(path: Path | str) -> Path:
     return Path(os.path.abspath(os.fspath(path)))
 
 
+#: The swept parameter that seeds a local-mismatch run (issue #63). ngspice
+#: takes its random seed from ``.option seed=``, which accepts a literal and
+#: not a ``.param``, so the harness writes the option line itself.
+MISMATCH_SEED_PARAM = "mismatch_seed"
+
+
+def _seed_option(sweep_params: tuple[tuple[str, str], ...]) -> list[str]:
+    """``.option seed=N`` for a point that sweeps :data:`MISMATCH_SEED_PARAM`."""
+    for key, value in sweep_params:
+        if key == MISMATCH_SEED_PARAM:
+            if not str(value).isdigit() or int(value) < 1:
+                raise ValueError(f"{MISMATCH_SEED_PARAM} must be a positive integer, got {value!r}")
+            return [f".option seed={int(value)}"]
+    return []
+
+
 class NgspiceMissing(RuntimeError):
     pass
 
@@ -187,6 +203,7 @@ def compose_deck(
         "",
         f".temp {point.temp_c!r}",
     ]
+    lines += _seed_option(sweep_params)
     for option in tb.options:
         lines.append(f".options {option}")
 

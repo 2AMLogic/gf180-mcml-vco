@@ -149,6 +149,10 @@ without `--subset-reason`, or written by `corner` with its own justification.
 | [`coarse-code-continuity`](coarse-code-continuity/README.md) | `design/netlist/vco_core_pfet_fingers.spice` + bias mirrors (46 devices) | Coarse-code overlap and tuning-slope sign at every corner (issue #7), schematic level: every load code from 0 to 31 over 46 tail currents at six points per octave from 8 µA to 1024 µA, one record per PVT corner; from each record `diagnostics/tuning_continuity.py` reads each code's lock ranges, where the slope changes sign, and the gaps between the codes. |
 | [`max-frequency-extracted`](max-frequency-extracted/README.md) | [`layout/upstream-extraction/tt_um_mcml_vco.extracted.spice`](../layout/upstream-extraction/README.md): the upstream GDS through `klt extract --parasitics` at the pinned `klt`, renamed for ngspice (68 devices, 277 R, 45 C, 30 coupling C) | The same sweep and measurement on the upstream layout as extracted (issue #8): fifteen tail currents at each of the 135 corners. No point sustains the oscillation, because the layout's loop loads and cross-coupled gates sit on metal-1 islands no via joins to the drain nodes; the comparison with the schematic bench is in its README. |
 | [`max-frequency-joined`](max-frequency-joined/README.md) | [`layout/joined-loop-nodes/tt_um_mcml_vco.extracted.spice`](../layout/joined-loop-nodes/README.md): the upstream GDS with its eight open loop nodes closed by via-1s, through `klt extract --parasitics` at the pinned `klt`, renamed for ngspice (68 devices, 277 R, 37 C, 17 coupling C) | The same sweep and measurement on the first extracted netlist in this repository that is the supply-load ring (issue #43): fifteen tail currents at each of the 135 corners, one record per transistor × resistor bundle. Its README tabulates the schematic's top frequency against the joined netlist's at every corner, and states the worst corner's margin. |
+| [`reference-four-phase`](reference-four-phase/testbench/tb.json) | an ideal four-phase source at 2.578125 GHz with stated offsets between and within its two pairs | The phase measurement's self-test (issue #63): each offset is recovered within 0.01°, with the second pair after the first and before it. |
+| [`quadrature-supply-load`](quadrature-supply-load/README.md) | `design/netlist/vco_core_supply_load.spice` + bias mirrors (26 devices) | Edge spacing of the four outputs (issue #63): quadrature error between the pairs and 180° error within each, at the typical point and the worst top-frequency corner, with a 5 fF negative control. Characterization, no bound. Its README also reports the joined and mismatch benches below. |
+| [`quadrature-joined`](quadrature-supply-load/README.md) | `layout/joined-loop-nodes/tt_um_mcml_vco.extracted.spice` (68 devices) | The same measurement on the joined extracted netlist (issue #63). |
+| [`quadrature-mismatch-supply-load`](quadrature-supply-load/README.md) | as `quadrature-supply-load`, with NMOS local mismatch on, seeds 1 to 100 | Spread of the same figures at the typical point (issue #63). Resistor mismatch is not modeled by the PDK. **No record yet**: the batch fleet had no capacity when the other records were taken. |
 
 `reference-oscillator` and `corner-probe` are harness self-tests, not design
 results. `upstream-typical-point` is the first frequency characterization of
@@ -284,6 +288,16 @@ record is the manifest's own `checks` to say. Beside it, a `startup` block
 reaches the declared fraction of its settled amplitude (−1 s where the
 oscillation is not sustained), and `<o>_dc`, the direct component left in
 the output over the window.
+
+## What a four-phase record adds
+
+A bench with a `phase` block on top of its `oscillator` block (issue #63) also
+reports the spacing of the two differential pairs' edges and of the two legs
+within each pair. The edge definitions, thresholds, sign convention and the
+value that stands for "no figure" (-999, at a point that does not sustain the
+oscillation) are in [`harness/phase.py`](harness/phase.py) and repeated in
+every record. A sweep axis named `mismatch_seed` makes the harness write
+`.option seed=N` into each deck; the fragment switches the PDK's mismatch on.
 
 ## Pins
 

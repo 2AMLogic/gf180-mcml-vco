@@ -105,7 +105,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from . import HARNESS_VERSION, oscillator, startup, stress
+from . import HARNESS_VERSION, oscillator, phase, startup, stress
 from . import toolchain as toolchain_mod
 from .corners import (
     CORNER_SETS,
@@ -176,6 +176,7 @@ def _derive_block(
     freeze and hash."""
     oscillator.derive(manifest, path, tmax_scale=tmax_scale)
     startup.derive(manifest, path)
+    phase.derive(manifest, path)
     return stress.derive(manifest, path)
 
 
@@ -193,7 +194,9 @@ def load(experiment: str, tmax_scale: float | None = None) -> Testbench:
     """
     return load_testbench(
         experiment,
-        extra_keys=(*oscillator.EXTRA_KEYS, *startup.EXTRA_KEYS, *stress.EXTRA_KEYS),
+        extra_keys=(
+            *oscillator.EXTRA_KEYS, *startup.EXTRA_KEYS, *phase.EXTRA_KEYS, *stress.EXTRA_KEYS,
+        ),
         derive=lambda manifest, path: _derive_block(manifest, path, tmax_scale),
     )
 

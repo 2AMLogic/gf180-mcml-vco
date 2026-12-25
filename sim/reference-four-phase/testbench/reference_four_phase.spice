@@ -1,0 +1,26 @@
+* Reference four-phase source: two ideal differential pairs with stated edge
+* offsets, the known answer the phase measurement is exercised on (issue #63).
+* A test fixture, not a design netlist.
+*
+* Each leg is vcm + amp*sin(2*pi*f0*t - lag), lag in degrees:
+*   out_a_p  0
+*   out_a_n  180 + in_a_deg
+*   out_b_p  quad_sign*90 + quad_deg - (in_b_deg)/2
+*   out_b_n  quad_sign*90 + quad_deg + (in_b_deg)/2 + 180
+* A rising edge lags by `lag`/360 of a period, so pair B's differential edge
+* follows pair A's by quad_sign*90 + quad_deg - in_a_deg/2 degrees, and each
+* pair's n edge follows its p edge by 180 + its in-pair offset.
+.subckt reference_four_phase out_a_p out_a_n out_b_p out_b_n quad_sign=1
+.param f0=2.578125g
+.param amp=0.2
+.param vcm=1.5
+.param quad_deg=3.7
+.param in_a_deg=2.1
+.param in_b_deg=-1.6
+.param w=6.283185307179586
+.param rad=0.017453292519943295
+Bap out_a_p 0 V = {vcm} + {amp}*sin({w*f0}*time)
+Ban out_a_n 0 V = {vcm} + {amp}*sin({w*f0}*time - {rad*(180 + in_a_deg)})
+Bbp out_b_p 0 V = {vcm} + {amp}*sin({w*f0}*time - {rad*(quad_sign*90 + quad_deg - in_b_deg/2)})
+Bbn out_b_n 0 V = {vcm} + {amp}*sin({w*f0}*time - {rad*(quad_sign*90 + quad_deg + in_b_deg/2 + 180)})
+.ends reference_four_phase

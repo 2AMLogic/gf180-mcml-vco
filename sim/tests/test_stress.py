@@ -491,10 +491,13 @@ class CommittedBenchCoverageTests(unittest.TestCase):
         "max-frequency-supply-load": ("design/netlist/vco_core_supply_load.spice", 26),
         "max-frequency-extracted": ("layout/upstream-extraction/tt_um_mcml_vco.extracted.spice", 68),
         "max-frequency-joined": ("layout/joined-loop-nodes/tt_um_mcml_vco.extracted.spice", 68),
+        "quadrature-supply-load": ("design/netlist/vco_core_supply_load.spice", 26),
+        "quadrature-mismatch-supply-load": ("design/netlist/vco_core_supply_load.spice", 26),
+        "quadrature-joined": ("layout/joined-loop-nodes/tt_um_mcml_vco.extracted.spice", 68),
     }
     #: The benches on a flat, extracted DUT: its devices sit directly in the
     #: DUT's subcircuit and are wired to the bench's instance of it.
-    EXTRACTED = ("max-frequency-extracted", "max-frequency-joined")
+    EXTRACTED = ("max-frequency-extracted", "max-frequency-joined", "quadrature-joined")
     #: The device models an extracted DUT's cards name, as its cards spell them.
     MODELS = ("nfet_03v3", "pfet_03v3", "ppolyf_u_1k")
 
