@@ -124,7 +124,7 @@ class IdealSourceIntegrationTests(unittest.TestCase):
         # the run fails if any point misses one.
         with tempfile.TemporaryDirectory() as tmp:
             rc = cli.main([
-                "point", "reference-four-phase", "tt", "25", "3.3", "--no-write",
+                "point", str(SIM_DIR / "reference-four-phase"), "tt", "25", "3.3", "--no-write",
                 "--workdir", tmp,
             ])
         self.assertEqual(rc, 0)
