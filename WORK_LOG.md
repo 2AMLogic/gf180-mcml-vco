@@ -10,6 +10,14 @@ None yet.
 
 ## Entries
 
+### 2026-12-25
+
+- **PR #70**: test(sim): add the joined netlist's time-step comparison (issue #61)
+- **PR #72**: feat(sim): measure quadrature phase error on the schematic and joined netlists
+- **PR #67**: Reuse finished_records from schematic_against_extracted in schematic_against_joined
+- **Issue #61** (closed): Run the DR-004 half-step check on the joined extracted netlist and find a step that passes
+- **Issue #65** (closed): Reuse finished_records from schematic_against_extracted in schematic_against_joined
+
 ### 2026-12-21
 
 - **PR #59**: docs: write the roadmap
