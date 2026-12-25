@@ -56,7 +56,6 @@ MOS_NAME = {"typical": "tt", "ff": "ff", "ss": "ss", "fs": "fs", "sf": "sf"}
 RES_NAME = {"res_typical": "typical", "res_ff": "min", "res_ss": "max"}
 CORNER_ORDER = ("tt", "ff", "ss", "fs", "sf")
 RES_ORDER = ("typical", "min", "max")
-SWEEP_ORDER = {"typical": 0, "min": 1, "max": 2}
 TEMPS = (-40, 25, 125)
 SUPPLIES = (2.97, 3.3, 3.63)
 
