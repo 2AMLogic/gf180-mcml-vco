@@ -497,6 +497,22 @@ class TimeStepCheckTests(unittest.TestCase):
         self.assertIn("| +200.000 | **not below** |", text)
         self.assertIn(f"+200.000 kHz at `{top}`", text)
 
+    def test_a_sustained_point_outside_the_ratings_is_not_a_movement(self):
+        record = self.mod.load(self.RECORD)
+        shifted = self.mod.load(self.RECORD)
+        top = self.mod.movement(record, record)[0][0]["coarse"]["point"]["corner-id"]
+        other = next(p["corner-id"] for p in record["points"]
+                     if p["corner-id"] != top and self.mod.tf.valid(p))
+        for side in (record, shifted):
+            point = next(p for p in side["points"] if p["corner-id"] == other)
+            self.assertEqual(point["clk_sustained"], "1")
+            point["verdict"] = "FAIL - xm1_vds"
+        point["clk_freq"] = repr(float(point["clk_freq"]) + 5e6)
+        _, moved, flipped = self.mod.movement(record, shifted)
+        self.assertNotIn(other, moved)
+        self.assertEqual(max(map(abs, moved.values())), 0.0)
+        self.assertEqual(flipped, [])
+
 
 class PointThroughTheHarnessTests(unittest.TestCase):
     @REQUIRES_TOOLS

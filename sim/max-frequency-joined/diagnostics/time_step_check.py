@@ -8,8 +8,8 @@ Reads two finished records of ``max-frequency-joined`` that hold the same
 points at two maximum time steps and prints, for every supply and temperature
 of their corners: the top frequency at each step with the tail current set
 there, and how far the *same point* -- the coarser record's top -- moves, in
-kHz; then the largest movement of any point the two records both find
-sustained. A movement meets DR-004 item 4 only when it is below 129 kHz.
+kHz; then the largest movement of any point that counts in both records
+(sustained and inside the PDK ratings). A movement meets DR-004 item 4 only when it is below 129 kHz.
 
 A top is read as ``top_frequency.py`` reads it (sustained and inside the PDK
 ratings). Frequencies are the records' ``clk_freq`` values at the full
@@ -53,14 +53,14 @@ def load(record_id: str) -> dict:
 
 def movement(coarse: dict, fine: dict) -> tuple[list[dict], dict[str, float], list[str]]:
     """The tops of both records per corner; the movement in Hz of every point
-    sustained in both; and the points sustained in one record only."""
+    that counts in both (``top_frequency.step_movement``: sustained and inside
+    the PDK ratings); and the points that count in one record only."""
     a = {p["corner-id"]: p for p in coarse["points"]}
     b = {p["corner-id"]: p for p in fine["points"]}
     if a.keys() != b.keys():
         raise tf.RecordError(f"records {coarse['id']} and {fine['id']} do not hold the same points")
-    moved = {i: float(b[i]["clk_freq"]) - float(a[i]["clk_freq"])
-             for i in a if a[i]["clk_sustained"] == b[i]["clk_sustained"] == "1"}
-    flipped = [i for i in a if a[i]["clk_sustained"] != b[i]["clk_sustained"]]
+    moved = {m["id"]: m["delta"] for m in tf.step_movement(coarse, fine)}
+    flipped = [i for i in a if tf.valid(a[i]) != tf.valid(b[i])]
     fine_tops = {(r["mos"], r["res"], r["temp"], r["supply"]): r for r in tf.top_frequency(fine)}
     rows = []
     for row in tf.top_frequency(coarse):
@@ -86,7 +86,7 @@ def report(coarse: dict, fine: dict) -> str:
     ]
     for r in rows:
         c, f, hz = r["coarse"], r["fine"], r["moved"]
-        cells = ("--", "**not sustained at the finer step**") if hz is None else (f"{hz / 1e3:+.3f}", verdict(hz))
+        cells = ("--", "**does not count at the finer step**") if hz is None else (f"{hz / 1e3:+.3f}", verdict(hz))
         lines.append(
             f"| {c['mos']}, {c['res']} R | {c['temp']:g} | {c['supply']:.2f} | {c['freq'] / 1e9:.6f} | "
             f"{tf.ua(c['set'])} | {f['freq'] / 1e9:.6f} | {tf.ua(f['set'])} | {cells[0]} | {cells[1]} |")
@@ -96,9 +96,9 @@ def report(coarse: dict, fine: dict) -> str:
     lines += [
         "",
         f"Tops moved by 129 kHz or more: {tops_over} of {len(rows)}. Largest movement of any point "
-        f"sustained at both steps: {moved[largest] / 1e3:+.3f} kHz at `{largest}`; "
+        f"that counts at both steps: {moved[largest] / 1e3:+.3f} kHz at `{largest}`; "
         f"{over} of {len(moved)} such points moved 129 kHz or more. "
-        f"Points sustained at one step only: {', '.join(f'`{i}`' for i in flipped) or 'none'}.",
+        f"Points that count at one step only: {', '.join(f'`{i}`' for i in flipped) or 'none'}.",
     ]
     return "\n".join(lines)
 
