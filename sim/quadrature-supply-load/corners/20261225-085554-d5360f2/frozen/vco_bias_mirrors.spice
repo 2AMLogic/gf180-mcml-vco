@@ -1,0 +1,25 @@
+* The upstream testbench's two bias mirrors, as one subcircuit for every bench (issue #29).
+* Written once by hand from the committed raw xschem export; design/export_netlist.py does not
+* generate this file and does not check it:
+*   design/tests/data/vco_core_tb.raw.spice  lines 5-7 (XM1) and 9-11 (XM2), continuation lines joined;
+*                                            lines 13-14 (I0, I1) with vco_tail_current named ibias.
+* sim/tests/test_bias_mirrors.py holds the cards equal to that export.
+*
+* The export leaves XM1, XM2, I0 and I1 out of the ring as testbench elements: the ring takes
+* tail_bias and takeoff_tail_bias as gate voltages and generates no bias of its own (design/README.md).
+* Each mirror is a diode-connected nfet_03v3 with the W, L and nf of the ring's tail device it biases,
+* XM1 of M5 and XM2 of M8, so by geometry each stage's tail device mirrors its current one to one.
+*
+* Named under a bench manifest's `dut` key after the ring netlist it biases, whose .param cards
+* (vco_tail_l, vco_fwd_w, vco_takeoff_ratio, ...) its size expressions read; ngspice reads
+* the cards when the bench instantiates the block, so the order is the deck's reading order,
+* not a simulator need. This file declares no .param of its own. ibias is the current pushed
+* into XM1; XM2 takes ibias * vco_takeoff_ratio * vco_takeoff_tail_adjust, as the upstream's
+* I0 and I1 do.
+* A bench instantiates it:  XB tail_bias takeoff_tail_bias vco_bias_mirrors ibias={tail_current}
+.subckt vco_bias_mirrors tail_bias takeoff_tail_bias params: ibias=0
+XM1 tail_bias tail_bias 0 0 nfet_03v3 L='vco_tail_l' W='vco_fwd_w * (1 + vco_pf_ratio) * vco_tail_ratio' nf='vco_tail_fingers' ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+I0 0 tail_bias 'ibias'
+XM2 takeoff_tail_bias takeoff_tail_bias 0 0 nfet_03v3 L='vco_takeoff_tail_l' W='vco_fwd_w * (1 + vco_pf_ratio) * vco_tail_ratio * vco_takeoff_ratio' nf='vco_takeoff_tail_fingers' ad='int((nf+1)/2) * W/nf * 0.18u' as='int((nf+2)/2) * W/nf * 0.18u' pd='2*int((nf+1)/2) * (W/nf + 0.18u)' ps='2*int((nf+2)/2) * (W/nf + 0.18u)' nrd='0.18u / W' nrs='0.18u / W' sa=0 sb=0 sd=0 m=1
+I1 0 takeoff_tail_bias 'ibias * vco_takeoff_ratio * vco_takeoff_tail_adjust'
+.ends vco_bias_mirrors
