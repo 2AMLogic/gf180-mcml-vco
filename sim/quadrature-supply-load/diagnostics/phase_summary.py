@@ -107,13 +107,18 @@ def verdicts(record: str) -> dict[str, str]:
 
 
 def seeds_cell(seeds: list[int]) -> str:
-    return f"{len(seeds)} (seeds {', '.join(map(str, seeds))})" if seeds else "0"
+    if not seeds:
+        return "0"
+    noun = "seed" if len(seeds) == 1 else "seeds"
+    return f"{len(seeds)} ({noun} {', '.join(map(str, seeds))})"
 
 
 def mismatch_tables(mismatch: dict) -> None:
     """A sample with no record, without sustained oscillation or with a
     verdict other than PASS is counted and named. Only a sample without a
-    phase figure in either step is left out of the phase statistics."""
+    phase figure in either step is left out of the phase statistics, which
+    need two samples; a figure that one step lacks prints as a dash. Raises
+    if a record gives no verdict for a sample of its bundle."""
     manifest = json.loads((SIM_DIR / MISMATCH / "testbench" / "tb.json").read_text())
     requested = [int(s) for s in manifest["sweep"][0]["values"]]
     steps = {
@@ -125,16 +130,32 @@ def mismatch_tables(mismatch: dict) -> None:
           "Without sustained oscillation", "Verdict not PASS (stress check)", "Record")
     for label, samples in steps.items():
         records = sorted({r for r, _, _ in samples.values()})
-        verdict = {p: v for r in records for p, v in verdicts(r).items()}
+        verdict = {r: verdicts(r) for r in records}
+        unparsed = sorted(f"{r}: {p}" for r, p, _ in samples.values()
+                          if not verdict[r].get(p, "").startswith(("PASS", "FAIL", "ERROR")))
+        if unparsed:
+            raise ValueError(f"no verdict parsed for {', '.join(unparsed)}")
         row(label, str(len(requested)), str(len(samples)),
             seeds_cell(sorted(set(requested) - set(samples))),
             seeds_cell(sorted(s for s, (_, _, v) in samples.items() if v.get("phase_valid") != 1)),
-            seeds_cell(sorted(s for s, (_, p, _) in samples.items() if verdict.get(p) != "PASS")),
-            ", ".join(f"`{r}`" for r in records))
+            seeds_cell(sorted(s for s, (r, p, _) in samples.items() if verdict[r][p] != "PASS")),
+            ", ".join(f"`{r}`" for r in records) or "-")
 
     full, halved = steps["full"], steps["halved"]
-    used = sorted(s for s in full.keys() & halved.keys()
-                  if full[s][2].get("phase_valid") == 1 and halved[s][2].get("phase_valid") == 1)
+    phased = {label: {s for s, (_, _, v) in samples.items() if v.get("phase_valid") == 1}
+              for label, samples in steps.items()}
+    used = sorted(phased["full"] & phased["halved"])
+    if len(used) < 2:
+        print(f"\nNo phase statistics: they need two samples with a phase figure at both steps. "
+              f"With a phase figure: {len(phased['full'])} at the full step, "
+              f"{len(phased['halved'])} at the halved step, {len(used)} at both.")
+    else:
+        statistics_table(full, halved, used)
+    stress_table(full, halved)
+    print(f"\nSeeds: {requested[0]} to {requested[-1]}; {len(used)} carry a phase figure at both steps.")
+
+
+def statistics_table(full: dict, halved: dict, used: list[int]) -> None:
     print()
     table("Figure", "Unit", "Samples", "Mean", "Standard deviation", "Minimum", "Maximum",
           "Mean at halved step", "Standard deviation at halved step",
@@ -148,16 +169,20 @@ def mismatch_tables(mismatch: dict) -> None:
                 f"{min(a):+.3f}", f"{max(a):+.3f}", f"{statistics.mean(b):+.3f}",
                 f"{statistics.stdev(b):.3f}", f"{max(abs(x - y) for x, y in zip(a, b)):.4f}")
 
+
+def stress_table(full: dict, halved: dict) -> None:
+    names = sorted({k for samples in (full, halved) for _, _, v in samples.values()
+                    for k in v if k.startswith("s_")})
+    if not names:
+        return
     print("\nLargest stress figure over the samples (V; ires in A), with the seed that printed it:\n")
     table("Device model and figure", "Full step", "Halved step")
-    names = sorted({k for _, _, v in full.values() for k in v if k.startswith("s_")})
     for name in names:
         cells = []
         for samples in (full, halved):
-            value, seed = max((v[name], s) for s, (_, _, v) in samples.items() if name in v)
-            cells.append(f"{value:.6g} (seed {seed})")
+            found = [(v[name], s) for s, (_, _, v) in samples.items() if name in v]
+            cells.append("{:.6g} (seed {})".format(*max(found)) if found else "-")
         row(f"`{name[2:]}`", *cells)
-    print(f"\nSeeds: {requested[0]} to {requested[-1]}; {len(used)} carry a phase figure at both steps.")
 
 
 if __name__ == "__main__":
