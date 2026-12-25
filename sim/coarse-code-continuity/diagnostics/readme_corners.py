@@ -19,6 +19,13 @@ printed. The top-frequency bench's reading of the corner
 (``max-frequency-pfet-fingers``) is named beside this bench's top;
 ``--no-bench`` leaves it out.
 
+The paragraph's minima and maxima clauses place each code's sign change as
+the section's own code table does: its deepest minimum and its highest
+maximum, including a maximum one grid point above the code's onset. The
+maxima sentences written by hand for the first six corners leave such a
+maximum out, so at a corner that has one the printed range can start lower
+than the committed one.
+
 It writes nothing: the README states which records it reads, and
 ``tuning_continuity.py --write`` puts each corner's full reading under
 ``tuning/``.
