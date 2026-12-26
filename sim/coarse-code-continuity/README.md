@@ -20,7 +20,8 @@ Every record's status is `fail`, and that is a result, not a broken run: each co
 To append a record, from `sim/`, under the compact evidence form:
 
 ```
-python3 -m harness.cli point coarse-code-continuity <corner> <temp> <supply> --backend batch \
+python3 -m harness.cli point coarse-code-continuity <corner> <temp> <supply> \
+    --backend batch --num-threads 1 \
     --wait-for-capacity 600 --units-per-job <points a job> --max-in-flight <jobs> \
     --retry-interrupted 3 --evidence-form compact
 python3 coarse-code-continuity/diagnostics/tuning_continuity.py --write
@@ -54,9 +55,25 @@ On 2026-12-25 the time-step check (ff, low resistors, −40 °C, 3.63 V at `--tm
 
 The job that ran, `klt-sim-2c6a0bf6abb6` (load codes 4 to 7, on an `m6i.4xlarge`), is this bench's first report at a known pool. Each of its 44 recovered units ran 300.0 s and timed out: every deck hit the request's own per-deck ceiling (`DEFAULT_TIMEOUT_S`) before it finished, and in one of them the transient had reached 39 ns of 91 ns. The 44 × 300 s of unit time over 3607 s of wall time give an average of 3.66 busy workers, consistent with the four requested. If all 368 decks in a job hit the same timeout, four workers would need 27,600 s before overhead. That could explain the December 8 timeouts, though those reports lack deck timings.
 
-On the dispatch worker two of the same staged decks took 77.5 s (code 4 at 32 µA, not sustained) and more than 600 s (code 4 at 512 µA) with `OMP_NUM_THREADS=1` (which did not hold ngspice to one thread: the second used 1458 s of user CPU). The cause of the slowdown for this bench remains open. The leading candidate is thread oversubscription: [klayout-tools#5332](https://github.com/2AMLogic/klayout-tools/issues/5332) traced a slowdown of about 30 times in another deck list on runner `klt` 0.10.0 to it, and `set num_threads=1` (`--num-threads 1`) removed it there without changing a printed value; that has not been tried on these decks. The batch decks here carry no `set num_threads` (`--num-threads 0` is the default): each ngspice on the runner takes every logical CPU of its instance, and four run at once.
+On the dispatch worker two of the same staged decks took 77.5 s (code 4 at 32 µA, not sustained) and more than 600 s (code 4 at 512 µA) with `OMP_NUM_THREADS=1` (which did not hold ngspice to one thread: the second used 1458 s of user CPU). The cause of the slowdown for this bench remains open. The leading candidate is thread oversubscription: [klayout-tools#5332](https://github.com/2AMLogic/klayout-tools/issues/5332) traced a slowdown of about 30 times in another deck list on runner `klt` 0.10.0 to it, and `set num_threads=1` (`--num-threads 1`) removed it there without changing a printed value; that has not been tried on these decks. The December 25 batch decks used the harness default (`--num-threads 0`), so ngspice could use all logical CPUs on the instance while several decks ran at once.
 
-Before submitting, read `klt sim --list-jobs`: while its budget is over-reserved the fleet launches only a few instances, and until #11029 is fixed `--capacity-retries` adds a pending job per member per retry instead of replacing it, so leave it at 0 and cancel by job id. `--units-per-job` is still to be sized, starting with a small job under `--num-threads 1`, and a per-point time can be measured only on decks that finish inside their timeout. `--max-in-flight` is kept near twelve (a job holds 16 vCPUs of the fleet's 224), and `--retry-interrupted` set so that a job whose instance was reclaimed is re-run alone. The last line prints the record's section of this page, to be pasted in under its corner.
+Before submitting, read the remaining vCPU budget from `klt sim --list-jobs`,
+which accounts for running instances and launch reservations. Divide the
+remaining vCPUs by the current vCPU reservation per launch and round down for
+an upper bound on `--max-in-flight`. If fewer vCPUs remain than one launch
+requires, wait for capacity before submitting. On 2026-12-25, the instance
+that ran used 16 vCPUs. Each launch reservation that day held 32 vCPUs, so even
+an empty 224-vCPU budget could fit at most seven such reservations
+([December 25 batch results](https://github.com/2AMLogic/klayout-tools/issues/11029#issuecomment-8075337099),
+[klayout-tools#11055](https://github.com/2AMLogic/klayout-tools/issues/11055)).
+
+Until #11029 is fixed, leave `--capacity-retries` at 0 and cancel by job ID
+any member left pending after its capacity wait. Each retry adds a pending
+job while the original stays pending. Keep `--retry-interrupted` for jobs
+whose Spot instances are reclaimed. Size `--units-per-job` from per-point
+times on decks that finish within their timeout, starting with a small job
+under `--num-threads 1`. The last command in the example prints the record's
+section of this page to paste under its corner.
 
 In a printed section, the paragraph's "minima lie" and "maxima lie" clauses place each code as the section's code table does (its deepest minimum, its highest maximum), so a maximum one grid point above the code's onset counts. The maxima ranges written by hand below, in the corner sections and in [What the codes do](#what-the-codes-do), leave such a maximum out. That affects three of the six corners: code 28 at ss, −40 °C (12.7 µA), code 28 at ff, −40 °C (20.16 µA) and code 29 at ff, 125 °C (14.3 µA), whose section gives no maxima range. Compare a printed maxima range with a hand-written one with that difference in mind.
 

@@ -25,8 +25,9 @@ python3 -m harness.cli run upstream-typical-point --subset-reason "<why>"
 python3 -m harness.cli run upstream-typical-point --tmax-scale 0.5 --subset-reason "<why>"
 python3 -m harness.cli compare upstream-typical-point <record> <record>
 python3 -m harness.cli corner startup-no-kick tt --backend batch --wait-for-capacity 600
-python3 -m harness.cli point coarse-code-continuity tt 25 3.3 --backend batch --wait-for-capacity 600 \
-    --units-per-job <points a job> --max-in-flight <jobs> --retry-interrupted 3 --evidence-form compact
+python3 -m harness.cli point coarse-code-continuity tt 25 3.3 --backend batch --num-threads 1 \
+    --wait-for-capacity 600 --units-per-job <points a job> --max-in-flight <jobs> \
+    --retry-interrupted 3 --evidence-form compact
 ```
 
 | Command | What it does |
