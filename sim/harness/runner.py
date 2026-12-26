@@ -895,7 +895,6 @@ def run_grid(
     workdir: Path,
     jobs: int = 1,
     timeout_s: int = DEFAULT_TIMEOUT_S,
-    on_result=None,
     log_dir: Path | None = None,
     num_threads: int = 0,
     extra_subckts: ExtraSubckts | None = None,
@@ -916,8 +915,6 @@ def run_grid(
             num_threads=num_threads, extra_subckts=extra_subckts,
         )
         results[index] = result
-        if on_result is not None:
-            on_result(result)
         return result
 
     if jobs <= 1:
