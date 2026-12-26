@@ -27,7 +27,7 @@ sys.path.insert(0, str(REPO_ROOT / "layout"))
 
 import export_netlist as en  # noqa: E402
 import extract_upstream  # noqa: E402
-from _fixtures import REQUIRES_TOOLS  # noqa: E402
+from _fixtures import REQUIRES_TOOLS, cards  # noqa: E402
 from harness import cli, corners, oscillator, runner, stress  # noqa: E402
 
 EXTRACTED = str(SIM_DIR / "max-frequency-extracted")
@@ -43,10 +43,6 @@ CIRCUIT_PINS = ("GND", "VDD", "clk_0_n", "clk_0_p", "clk_1_n", "clk_1_p",
 ISLANDS = ("out_n", "out_n_1", "out_n_2", "out_n_3", "out_p", "out_p_1", "out_p_2", "out_p_3")
 UNUSED = ("ua_7_", "ua_6_", *(f"uio_in_{k}_" for k in range(7, -1, -1)),
           *(f"ui_in_{k}_" for k in range(7, -1, -1)), "rst_n", "clk", "ena")
-
-
-def cards(text: str, pattern: str) -> list[str]:
-    return re.findall(r"(?m)^(?:" + pattern + r")\s+\S.*$", text)
 
 
 def load_diagnostics():

@@ -34,7 +34,7 @@ sys.path.insert(0, str(REPO_ROOT / "layout"))
 
 import export_netlist as en  # noqa: E402
 import extract_upstream  # noqa: E402
-from _fixtures import REQUIRES_TOOLS, fake_pdk  # noqa: E402
+from _fixtures import REQUIRES_TOOLS, cards, fake_pdk  # noqa: E402
 from harness import cli, corners, oscillator, runner, stress  # noqa: E402
 
 JOINED = str(SIM_DIR / "max-frequency-joined")
@@ -64,10 +64,6 @@ STAGE_NODES = {
     "out_n_1": {("XM35", 0), ("XM36", 2), ("XM43", 2), ("XM44", 1), ("XM63", 1), ("XM50", 1), ("XM15", 1), ("XM16", 1)},
     "out_p_1": {("XM37", 0), ("XM38", 2), ("XM44", 0), ("XM43", 1), ("XM61", 1), ("XM49", 1), ("XM17", 1), ("XM18", 1)},
 }
-
-
-def cards(text: str, pattern: str) -> list[str]:
-    return re.findall(r"(?m)^(?:" + pattern + r")\s+\S.*$", text)
 
 
 def load_diagnostics():
