@@ -50,7 +50,7 @@ import importlib.util
 import json
 import re
 import sys
-from math import isclose
+from math import isclose, prod
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -305,6 +305,33 @@ def manifest_step() -> float:
     return seconds(found.group(4))
 
 
+def manifest_sweep() -> dict[str, list[str]]:
+    """The committed manifest's swept axes as ``{axis: its level labels}``,
+    the code/current points one corner of the bench holds."""
+    manifest = json.loads((SIM_DIR / BENCH / "testbench/tb.json").read_text())
+    return {axis["name"]: [
+        str(value["label"]) if isinstance(value, dict) else str(value)
+        for value in axis["values"]
+    ] for axis in manifest["sweep"]}
+
+
+def complete(record: dict) -> bool:
+    """Does the record hold every code/current point of the manifest's sweep
+    exactly once, at one PVT point, with no failed or missing point? Such a
+    record, and only such a one, is a completed corner: a run that stopped
+    short, a run of part of the grid and a run whose decks failed are not,
+    and its corner is not covered by it."""
+    axes = manifest_sweep()
+    names = list(axes)
+    expected = prod(len(levels) for levels in axes.values())
+    points = record["points"]
+    if record["status"] == "error" or len(points) != expected:
+        return False
+    if len({corner_id(point) for point in points}) != 1:
+        return False
+    return len({tuple(point[name] for name in names) for point in points}) == expected
+
+
 def split_records(records: list[dict]) -> tuple[list[dict], dict[str, dict]]:
     """A bench's records as ``(records at the manifest's own maximum time
     step, {{corner id: its newest record at another step}})``: a record whose
@@ -494,7 +521,8 @@ class StepComparison:
     """One corner at the manifest's maximum time step against the same corner
     at half of it (``--tmax-scale 0.5``): how far a frequency and the
     difference between two neighbours move, and whether any lock range or
-    sign change is a different one."""
+    sign change is a different one; and the oscillating points outside the
+    ratings at each step, with the worst excursion of each check."""
 
     corner: tuple[str, str, float, float]
     points: int                  # on a lock range in both records
@@ -503,6 +531,30 @@ class StepComparison:
     max_step_delta_hz: float     # the largest movement of a difference between neighbours
     moved: dict[int, str]        # the codes whose lock ranges or sign changes differ, and how
     codes: list[int] = field(default_factory=list)   # every code the two records both hold
+    outside: tuple[int, int, int] = (0, 0, 0)   # oscillating points outside the ratings: full step, half, both
+    worst: dict[str, tuple[float | None, float | None]] = field(default_factory=dict)
+    # check -> its worst excursion over the corner at the full step and at half of it
+
+
+def _worst(codes: dict[int, CodeResult]) -> dict[str, float]:
+    """``{check: the worst value it reached over the corner}`` over the
+    oscillating points outside the ratings."""
+    worst: dict[str, float] = {}
+    for result in codes.values():
+        for check, value in result.unrated.items():
+            worst[check] = max(worst.get(check, float("-inf")), value)
+    return worst
+
+
+def _outside(codes: dict[int, CodeResult]) -> dict[tuple[int, str], Sample]:
+    """``{(code, current label): point}`` of the oscillating points outside
+    the ratings."""
+    return {(code, sample.label): sample
+            for code, result in codes.items() for sample in result.outside_ratings}
+
+
+def _excursion(value: float | None) -> str:
+    return "none" if value is None else volts(value)
 
 
 def _shape(result: CodeResult) -> tuple:
@@ -543,6 +595,12 @@ def compare_step(full: CornerReading, half: CornerReading) -> StepComparison:
         compared.points += len(shared)
         if _shape(result) != _shape(other):
             compared.moved[code] = f"full: {_shape_text(result)}; half: {_shape_text(other)}"
+    full_outside, half_outside = _outside(full.codes), _outside(half.codes)
+    compared.outside = (len(full_outside), len(half_outside),
+                        len(full_outside.keys() & half_outside.keys()))
+    full_worst, half_worst = _worst(full.codes), _worst(half.codes)
+    compared.worst = {check: (full_worst.get(check), half_worst.get(check))
+                      for check in sorted(full_worst.keys() | half_worst.keys())}
     return compared
 
 
@@ -560,6 +618,14 @@ def step_lines(compared: StepComparison) -> list[str]:
     else:
         out.append("- No lock range and no sign change moves at half the step: every code reads the "
                    "same at both steps.")
+    full, half, both = compared.outside
+    line = (f"- The oscillating points outside the ratings: {full} at the manifest's step and {half} at "
+            f"half of it, {both} of them the same points.")
+    if compared.worst:
+        line += (" The worst excursions, at the manifest's step and at half of it: "
+                 + "; ".join(f"{check} {_excursion(a)} and {_excursion(b)}"
+                             for check, (a, b) in compared.worst.items()) + ".")
+    out.append(line)
     return out
 
 

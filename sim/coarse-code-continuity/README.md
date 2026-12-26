@@ -17,16 +17,42 @@ Whether the coarse load codes give continuous tuning, and whether the tuning slo
 
 Every record's status is `fail`, and that is a result, not a broken run: each corner has points where a device is outside its PDK rating (DR-008), and a point outside a rating fails the record. They are of two kinds. Code 31, every finger off, never oscillates at any corner: with no path from the loop loads to the supply its loop nodes float, and the solver leaves stage 2's outputs 3 to 19 mV below ground, which forward-biases two of its junctions by that much against a rating of 0 V (the harness allows 1 µV). Its 46 points fail at every corner; they are not operating points. The others are oscillating points, listed per corner below and left out of every lock range; each corner's reading says what counting them would change.
 
+### Coverage of the matrix
+
+One cell per PVT combination of the 135 (5 transistor sections × 3 resistor sections × 3 temperatures × 3 supplies), printed by `readme_corners.py --coverage` over the bench's finished records at the manifest's own maximum time step. A cell links the earliest complete record of its corner; `--` is a corner not yet recorded.
+
+| Transistor | Resistor | −40 °C, 2.97 V | −40 °C, 3.30 V | −40 °C, 3.63 V | 25 °C, 2.97 V | 25 °C, 3.30 V | 25 °C, 3.63 V | 125 °C, 2.97 V | 125 °C, 3.30 V | 125 °C, 3.63 V |
+|---|---|---|---|---|---|---|---|---|---|---|
+| tt | typical | -- | -- | -- | -- | [`20261207-010914-d87033f`](records/20261207-010914-d87033f.md) | -- | [`20261207-012200-4ace1cb`](records/20261207-012200-4ace1cb.md) | -- | -- |
+| tt | min | -- | -- | -- | -- | -- | -- | -- | -- | -- |
+| tt | max | -- | -- | -- | -- | -- | -- | -- | -- | -- |
+| ff | typical | -- | -- | -- | -- | -- | -- | -- | -- | -- |
+| ff | min | -- | -- | [`20261207-010915-d87033f`](records/20261207-010915-d87033f.md) | -- | -- | -- | -- | -- | [`20261207-012201-4ace1cb`](records/20261207-012201-4ace1cb.md) |
+| ff | max | -- | -- | -- | -- | -- | -- | -- | -- | -- |
+| ss | typical | -- | -- | -- | -- | -- | -- | -- | -- | -- |
+| ss | min | -- | -- | -- | -- | -- | -- | -- | -- | -- |
+| ss | max | [`20261207-012202-4ace1cb`](records/20261207-012202-4ace1cb.md) | -- | -- | -- | -- | -- | [`20261207-010916-d87033f`](records/20261207-010916-d87033f.md) | -- | -- |
+| fs | typical | -- | -- | -- | -- | -- | -- | -- | -- | -- |
+| fs | min | -- | -- | -- | -- | -- | -- | -- | -- | -- |
+| fs | max | -- | -- | -- | -- | -- | -- | -- | -- | -- |
+| sf | typical | -- | -- | -- | -- | -- | -- | -- | -- | -- |
+| sf | min | -- | -- | -- | -- | -- | -- | -- | -- | -- |
+| sf | max | -- | -- | -- | -- | -- | -- | -- | -- | -- |
+
+**6 of 135 corners recorded**, each by the earliest completed record of its PVT combination at the manifest's maximum time step.
+
 To append a record, from `sim/`, under the compact evidence form:
 
 ```
 python3 -m harness.cli point coarse-code-continuity <corner> <temp> <supply> \
-    --backend batch --num-threads 1 \
-    --wait-for-capacity 600 --units-per-job <points a job> --max-in-flight <jobs> \
-    --retry-interrupted 3 --evidence-form compact
+    --backend batch --num-threads 1 --batch-workers 8 \
+    --wait-for-capacity 600 --evidence-form compact
 python3 coarse-code-continuity/diagnostics/tuning_continuity.py --write
 python3 coarse-code-continuity/diagnostics/readme_corners.py --record <record id>
+python3 coarse-code-continuity/diagnostics/readme_corners.py --coverage
 ```
+
+A record covers its corner in the table under [Coverage of the matrix](#coverage-of-the-matrix) when it is complete: not `error`, and holding each of the 1472 code/current points exactly once at one PVT point. A later complete record of a corner already held is a duplicate and adds nothing; a record at another maximum time step is the corner's time-step check and is counted separately.
 
 Each of the six 2026-12-07 records covers 1472 points, split into two fleet
 jobs of 736. Their wall times range from 2502.48 to 3672.35 s per corner.
@@ -57,6 +83,12 @@ The job that ran, `klt-sim-2c6a0bf6abb6` (load codes 4 to 7, on an `m6i.4xlarge`
 
 On the dispatch worker two of the same staged decks took 77.5 s (code 4 at 32 µA, not sustained) and more than 600 s (code 4 at 512 µA) with `OMP_NUM_THREADS=1` (which did not hold ngspice to one thread: the second used 1458 s of user CPU). The cause of the slowdown for this bench remains open. The leading candidate is thread oversubscription: [klayout-tools#5332](https://github.com/2AMLogic/klayout-tools/issues/5332) traced a slowdown of about 30 times in another deck list on runner `klt` 0.10.0 to it, and `set num_threads=1` (`--num-threads 1`) removed it there without changing a printed value; that has not been tried on these decks. The December 25 batch decks used the harness default (`--num-threads 0`), so ngspice could use all logical CPUs on the instance while several decks ran at once.
 
+On 2026-12-26 single decks of this bench were timed on the dispatch worker, one at a time, each composed by the harness with `--num-threads 1`'s `set num_threads=1` in its control block (16 vCPUs, a load average of 25 to 64 from other sweeps), at ff, low resistors, −40 °C, 3.63 V, load code 4. At the manifest's step, 512 µA took 7.96 s of wall time and 6.59 s of CPU time, and the same deck without the setting, at ngspice's default threads, 9.27 s and 57.14 s: eight times the CPU for no gain, printing the same measurements. Code 4 at 32 µA, not sustained, took 8.65 s and 7.94 s. At half the step (`--tmax-scale 0.5`, 1.5625 ps; 58259 data rows against 29140) the two decks took 24.28 s and 28.93 s of wall time, 17.72 s and 17.76 s of CPU time. The December 25 dispatch-worker times (77.5 s and more than 600 s) did not come back. A deck of this bench is seconds long single-threaded on this worker, so what made the fleet's decks run to their 300 s limit was next measured on the fleet.
+
+**The pilot on the fleet (2026-12-26).** Thirty-two decks of the attempted corner (ff, low resistors, −40 °C, 3.63 V): load codes 4 to 7 at 32, 128, 512 and 2048 µA, each at the manifest's step and at half of it, composed by the harness with `--num-threads 1`, so every deck carries `set num_threads=1`; `options.max_workers: 8`, 300 s per deck. The first two submissions launched nothing: `klt-sim-2de409471ea2` (submitted 01:26 UTC; five launches refused with `batch_no_capacity`, 32 to 64 vCPU running under 192 to 448 vCPU of launch reservations, the oldest 23 h old; the client gave up at 01:37 UTC) and `klt-sim-ba00a6ca6a75` (01:40 UTC; six refusals; gave up at 01:50 UTC). Both stayed `pending` after their 600 s wait and were cancelled by id. The third, `klt-sim-788c7fc84de3` (submitted 01:51:02 UTC), launched at 01:53:34 UTC after a 19 s wait on an `m6i.4xlarge` Spot instance and was done at 01:54:37 UTC: `elapsed_seconds: 51`, runner `klt` 0.10.0, `environment.max_workers: 8`, `physical_cores: 8`. All 32 decks finished and none timed out. The 16 at the manifest's step took 6.34 to 6.89 s each and the 16 at half the step 12.54 to 13.45 s, 311.4 s of deck time in all, and printed the same measurements as the dispatch worker's runs of the same decks. The runner is the December 25 job's (`klt` 0.10.0) and so is the instance type; what differs is the line in the deck and the pool width, and with the line no deck comes near the 300 s limit. The job's report records no thread pin of the runner's own (`environment.threads_per_worker` is absent), so the line in the deck is the only pin on record: keep `--num-threads 1` on every submission of this bench.
+
+**What the pilot sizes.** At 8 workers a corner's 1472 decks need about 1472 × 6.6 s / 8, 21 min, at the manifest's step and about 1472 × 13 s / 8, 40 min, at half of it. Both fit the fleet's 3600 s whole-job ceiling in one job, so a corner is submitted as one job with `--batch-workers 8` and no `--units-per-job`: one launch to wait for instead of several, and no member left behind to fail the set.
+
 Before submitting, read the remaining vCPU budget from `klt sim --list-jobs`,
 which accounts for running instances and launch reservations. Divide the
 remaining vCPUs by the current vCPU reservation per launch and round down for
@@ -68,12 +100,12 @@ an empty 224-vCPU budget could fit at most seven such reservations
 [klayout-tools#11055](https://github.com/2AMLogic/klayout-tools/issues/11055)).
 
 Until #11029 is fixed, leave `--capacity-retries` at 0 and cancel by job ID
-any member left pending after its capacity wait. Each retry adds a pending
-job while the original stays pending. Keep `--retry-interrupted` for jobs
-whose Spot instances are reclaimed. Size `--units-per-job` from per-point
-times on decks that finish within their timeout, starting with a small job
-under `--num-threads 1`. The last command in the example prints the record's
-section of this page to paste under its corner.
+any job left pending after its capacity wait: each retry adds a pending job
+while the original stays pending. One job per corner has no
+`--retry-interrupted` (it belongs to a set of jobs), so a job whose Spot
+instance is reclaimed is submitted again. The last two commands in the example
+print the record's section of this page to paste under its corner, and the
+coverage table to paste back over the one under [The records](#the-records).
 
 In a printed section, the paragraph's "minima lie" and "maxima lie" clauses place each code as the section's code table does (its deepest minimum, its highest maximum), so a maximum one grid point above the code's onset counts. The maxima ranges written by hand below, in the corner sections and in [What the codes do](#what-the-codes-do), leave such a maximum out. That affects three of the six corners: code 28 at ss, −40 °C (12.7 µA), code 28 at ff, −40 °C (20.16 µA) and code 29 at ff, 125 °C (14.3 µA), whose section gives no maxima range. Compare a printed maxima range with a hand-written one with that difference in mind.
 

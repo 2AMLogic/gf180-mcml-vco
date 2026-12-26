@@ -75,10 +75,7 @@ class SweepTests(unittest.TestCase):
         self.assertTrue(all(p.corner_id.startswith("ss_res_max_125c_2.97v_") for p in point))
 
     def test_documented_batch_commands_stage_single_threaded_decks(self):
-        values = {
-            "<corner>": "tt", "<temp>": "25", "<supply>": "3.3",
-            "<points a job>": "46", "<jobs>": "2",
-        }
+        values = {"<corner>": "tt", "<temp>": "25", "<supply>": "3.3"}
         parser = cli.build_parser()
         for readme in (SIM_DIR / "README.md", Path(BENCH) / "README.md"):
             with self.subTest(readme=readme.relative_to(REPO_ROOT)):
@@ -89,6 +86,7 @@ class SweepTests(unittest.TestCase):
                 concrete_command = re.sub(r"<[^>]+>", lambda match: values[match[0]], command[1])
                 args = parser.parse_args(shlex.split(concrete_command))
                 self.assertEqual(args.backend, "batch")
+                self.assertEqual((args.batch_workers, args.units_per_job), (8, None))
                 selected = corners.resolve_corners([args.corner])
                 pvt = cli._point_pvt(self.tb, selected, args.temperature, args.supply)
                 point = cli._grid(self.tb, selected, pvt=pvt)[0]
@@ -532,6 +530,28 @@ class StepComparisonTests(unittest.TestCase):
         self.assertIn("| 0 | moved |", text)
         self.assertIn("| 1 | same |", text)
 
+    def test_the_points_outside_the_ratings_are_counted_at_both_steps_with_their_worst_excursions(self):
+        def rows(*cells):
+            return [row(code, label, ghz * 1e9, verdict=verdict) for code, label, ghz, verdict in cells]
+
+        full = self.read(rows(
+            (0, "10u", 2.0000, "PASS"), (0, "20u", 2.1000, "PASS"),
+            (1, "10u", 1.5, "FAIL - x1_xm6_vdb max=3.63 (got 3.638)"),
+            (1, "20u", 1.6, "FAIL - x2_xm5_vdb_fwd max=0 (got 0.0002)"),
+        ), "full")
+        half = self.read(rows(
+            (0, "10u", 2.0001, "PASS"), (0, "20u", 2.1001, "PASS"),
+            (1, "10u", 1.5, "FAIL - x1_xm6_vdb max=3.63 (got 3.6375)"),
+            (1, "20u", 1.6, "PASS"),
+        ), "half")
+        compared = self.tuning.compare_step(full, half)
+        self.assertEqual(compared.outside, (2, 1, 1))
+        self.assertEqual(compared.worst, {"x1_xm6_vdb": (3.638, 3.6375), "x2_xm5_vdb_fwd": (0.0002, None)})
+        self.assertIn("- The oscillating points outside the ratings: 2 at the manifest's step and 1 at "
+                      "half of it, 1 of them the same points. The worst excursions, at the manifest's "
+                      "step and at half of it: x1_xm6_vdb 3.6380 V and 3.6375 V; x2_xm5_vdb_fwd 0.2 mV "
+                      "and none.", "\n".join(self.tuning.step_lines(compared)))
+
 
 class CommittedEvidenceTests(unittest.TestCase):
     """The committed per-corner tables are what the diagnostic derives from the
@@ -577,6 +597,31 @@ class CommittedEvidenceTests(unittest.TestCase):
         self.assertIn("Record `20261207-000002-ccccccc` is this corner at a maximum time step of 1.5625 ps",
                       text)
         self.assertNotIn("time-step check", tuning.corner_documents(base[0])[0][1])
+
+    def test_a_record_is_complete_when_it_holds_every_swept_point_once_at_one_pvt_point(self):
+        tuning = load_tuning()
+        scratch = SIM_DIR / BENCH / "_build"   # the harness's scratch root, absent in a fresh checkout
+        scratch.mkdir(exist_ok=True)
+        work = Path(tempfile.mkdtemp(prefix="test-complete-", dir=scratch))
+        self.addCleanup(shutil.rmtree, work, ignore_errors=True)
+        axes = tuning.manifest_sweep()
+        self.assertEqual((len(axes["load_code"]), len(axes["tail_current"]), axes["tail_current"][0]),
+                         (32, 46, "8u"))
+        every = [row(code, tail, 2.0e9) for code in range(32) for tail in axes["tail_current"]]
+
+        def complete(rows, status="characterized"):
+            path = work / "record.md"
+            path.write_text(record_text(rows, status))
+            return tuning.complete(tuning.parse_record(path))
+
+        self.assertTrue(complete(every))
+        self.assertFalse(complete(every[:-1]))                       # a point short of the grid
+        self.assertFalse(complete(every + [every[0]]))               # a point twice
+        self.assertFalse(complete(every, status="error"))            # a deck that failed
+        two_points = [list(cells) for cells in every]
+        two_points[5][:5] = ["`tt_-40c_3.63v_load_code-0_tail_current-8u`", "typical", "res_typical",
+                             "-40", "3.63"]
+        self.assertFalse(complete(two_points))                       # two PVT points in one record
 
     def test_the_committed_corner_tables_match_the_committed_records(self):
         tuning = load_tuning()

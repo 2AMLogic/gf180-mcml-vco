@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""The per-corner sections and the one-line table of the coarse-code bench's
-README, printed from its records (issue #7).
+"""The per-corner sections, the one-line table and the coverage table of the
+coarse-code bench's README, printed from its records (issue #7).
 
     python3 sim/coarse-code-continuity/diagnostics/readme_corners.py \\
-        [--record <id> ...] [--table] [--no-bench]
+        [--record <id> ...] [--table] [--coverage] [--no-bench]
 
 For every record named -- by default every finished record of the bench at
 the manifest's own maximum time step -- this prints the section the bench's
@@ -11,7 +11,12 @@ README gives a corner: its heading, the line that names the record, the
 summary bullets of ``tuning_continuity.py``, a paragraph that states the
 corner's facts, and that diagnostic's one-row-per-code table. With
 ``--table`` it prints the README's one-line-per-corner table over the records
-named instead.
+named instead, and with ``--coverage`` the matrix's coverage table: one line
+per transistor x resistor bundle, one column per temperature and supply, each
+cell a link to the earliest completed record of that PVT combination, and
+under it how many of the 135 corners are recorded, the later records that
+duplicate a corner held, and the records at another maximum time step, which
+are the time-step checks and are not counted.
 
 Every sentence of the paragraph is assembled from what ``tuning_continuity.py``
 reads off the record, so a corner's section can go into the README as
@@ -294,6 +299,63 @@ def table(records: list[dict]) -> str:
     return diag.summary_table([diag.summarise(diag.read_corner(record)) for record in records])
 
 
+def link(record: dict) -> str:
+    return f"[`{record['id']}`](records/{record['id']}.md)"
+
+
+def coverage(records: list[dict], checks: dict[str, dict] | None = None) -> str:
+    """The README's coverage table over the records named, with the lines
+    that follow it.
+
+    One line per transistor x resistor bundle and one column per temperature
+    and supply of the matrix, every cell of the 135: a link to the earliest
+    completed record of that PVT combination at the manifest's own maximum
+    time step, or ``--``. A record is completed by ``tuning_continuity.complete``;
+    a later completed record of a corner already held is a duplicate and adds
+    nothing, and is named under the table. ``checks`` maps a corner id to its
+    record at another maximum time step (``tuning_continuity.split_records``):
+    those are the time-step checks, named under the table and not counted."""
+    reader = _load("top_frequency", _TOP_FREQUENCY)
+    diag = tuning()
+    held: dict[tuple, dict] = {}
+    duplicates: list[dict] = []
+    for record in sorted(records, key=lambda record: record["id"]):
+        if not diag.complete(record):
+            continue
+        corner = diag.corner_of(record["points"][0])
+        if corner in held:
+            duplicates.append(record)
+        else:
+            held[corner] = record
+    columns = [(temp, supply) for temp in reader.TEMPS for supply in reader.SUPPLIES]
+    lines = [
+        "| Transistor | Resistor | " + " | ".join(
+            f"{diag.minus(f'{temp:g}')} °C, {supply:.2f} V" for temp, supply in columns) + " |",
+        "|" + "---|" * (2 + len(columns)),
+    ]
+    for mos in reader.CORNER_ORDER:
+        for res in reader.RES_ORDER:
+            cells = []
+            for temp, supply in columns:
+                record = held.get((mos, res, float(temp), float(supply)))
+                cells.append("--" if record is None else link(record))
+            lines.append(f"| {mos} | {res} | " + " | ".join(cells) + " |")
+    total = len(reader.CORNER_ORDER) * len(reader.RES_ORDER) * len(columns)
+    lines += ["", f"**{len(held)} of {total} corners recorded**, each by the earliest completed "
+              "record of its PVT combination at the manifest's maximum time step."]
+    if duplicates:
+        lines.append("Later completed records of corners already held are duplicates and are not "
+                     "counted: " + ", ".join(link(record) for record in duplicates) + ".")
+    for check in sorted(checks or {}, key=lambda name: checks[name]["id"]):
+        record = checks[check]
+        mos, res, temp, supply = diag.corner_of(record["points"][0])
+        lines.append(f"Time-step check, not counted: {link(record)}, at a maximum time step of "
+                     f"{diag.ps(diag.stated_step(record))} ps: {mos} transistors, "
+                     f"{_RESISTORS.get(res, res)} resistors, {diag.minus(f'{temp:g}')} °C, "
+                     f"{supply:.2f} V.")
+    return "\n".join(lines)
+
+
 def top_bench() -> dict:
     """``{(transistor, resistor, temperature, supply): {freq, set}}``: the
     top-frequency bench's reading of every corner it holds; ``{}`` when that
@@ -312,18 +374,24 @@ def main(argv: list[str] | None = None) -> int:
                         help="a record id of the bench; repeatable (default: every finished record)")
     parser.add_argument("--table", action="store_true",
                         help="print the one-line-per-corner table instead of the sections")
+    parser.add_argument("--coverage", action="store_true",
+                        help="print the matrix's coverage table instead: a cell per PVT "
+                             "combination, linking its earliest completed record")
     parser.add_argument("--no-bench", action="store_true",
                         help="do not name the top-frequency bench's reading beside this bench's top")
     args = parser.parse_args(argv)
     diag = tuning()
     try:
-        base, _ = diag.split_records(diag.load_records(args.record))
+        base, checks = diag.split_records(diag.load_records(args.record))
     except (diag.RecordError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     base = [record for record in base if record["status"] != "error"]
     if args.table:
         print(table(base))
+        return 0
+    if args.coverage:
+        print(coverage(base, checks))
         return 0
     tops = {} if args.no_bench else top_bench()
     for record in base:
