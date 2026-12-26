@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -240,9 +241,11 @@ class CoverageTests(unittest.TestCase):
                 table[(cells[0], cells[1], column)] = cell
         return table
 
-    def test_a_completed_record_fills_its_own_cell_and_no_other(self):
+    def test_a_completed_record_fills_its_own_cell_from_a_scratch_directory(self):
         record = self.record(corner_rows())
-        text = self.readme.coverage([record])
+        self.addCleanup(os.chdir, Path.cwd())
+        os.chdir(self.work)
+        text = load_readme().coverage([record])
         cells = self.cells(text)
         self.assertEqual(len(cells), 15 * 9)
         self.assertEqual(cells[("tt", "typical", "25 °C, 3.30 V")],

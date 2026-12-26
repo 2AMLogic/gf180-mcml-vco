@@ -365,7 +365,7 @@ _ROLLUPS = {
 def bench_measurements() -> tuple[tuple[str, ...], dict, dict]:
     """The bench's plain measurement names, its stress groups as
     ``{measurement: (device model, metric)}``, and its rating checks."""
-    tb = cli.load(BENCH)
+    tb = cli.load(str(SIM_DIR / BENCH))
     path = tb.experiment_dir / "testbench/tb.json"
     spec = stress.parse_stress(json.loads(path.read_text()), path)
     groups = stress.compact_groups(spec.devices, tb.checks)
