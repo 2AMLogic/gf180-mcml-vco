@@ -14,8 +14,8 @@ records they name, and the README states which records.
 
 How a corner is read (DR-005 and DR-006):
 
-- A point is a sample of its load code. It counts toward a lock range only
-  when the oscillation is sustained there and every device is inside its
+- A point is a sample of its load code. It counts toward an inferred lock range only
+  when it passes the provisional crossing and amplitude rule and every device is inside its
   rating (the record's verdict is PASS): an operating point outside the
   ratings is not a result (DR-004 item 5).
 - The tuning slope is read between two neighbouring grid points, as the
@@ -80,6 +80,14 @@ STEP_LIMIT_HZ = 129e3
 #: the frequency its stretch asks it to reach down to.
 NOMINAL_HZ = 2.578125e9
 STRETCH_HZ = 1.25e9
+COUNTING_RULE_NOTE = (
+    "DR-004 provisionally counts six rising crossings and at least 1 mV differential amplitude "
+    "(half peak-to-peak) over 20–90 ns. Both can occur early in a decaying transient. "
+    "Onsets, lock ranges and sign changes below are inferred from points passing this rule. "
+    "In the [fast-corner replay](../README.md#fast-corner-ring-down), the first qualifying "
+    "samples of codes 6, 21 and 28 rang down at both steps. Each apparent initial rise "
+    "then has only one remaining sample, leaving its slope and reversal unconfirmed."
+)
 #: A point with at least this differential amplitude in the window and no
 #: frequency there is one the window cannot count, not a stopped oscillation:
 #: ten times the sustained criterion's own floor.
@@ -550,10 +558,20 @@ def split_records(records: list[dict]) -> tuple[list[dict], dict[str, dict]]:
                 newest[setup] = half
     checks = {}
     for full in base:
-        if newest and complete(full):
-            half = newest.pop(comparison_setup(full, None), None)
-            if half is not None:
-                checks[full["id"]] = half
+        if not newest or not complete(full):
+            continue
+        setup = comparison_setup(full, None)
+        if setup not in newest:
+            continue
+        # Legacy coverage checked log names. A time-step comparison also needs
+        # the frequency in each log, just as it does for compact evidence.
+        if full["id"] in RAW_LOG_RECORDS:
+            try:
+                frequency_rows(full, required=True)
+            except (OSError, RecordError) as exc:
+                print(f"skipping comparison for {full['id']}: {exc}", file=sys.stderr)
+                continue
+        checks[full["id"]] = newest.pop(setup)
     return base, checks
 
 
@@ -657,13 +675,36 @@ def read_code(code: int, samples: list[Sample], *, threshold: float = STEP_LIMIT
                       outside_ratings=outside, unmeasured=unmeasured, notes=notes, unrated=unrated)
 
 
-def read_corner(record: dict, count_unrated: bool = False) -> CornerReading:
+def frequency_rows(record: dict, *, required: bool) -> list[dict]:
+    """Use the simulator frequencies before rounding. Table-only previews and
+    historical standalone reports retain their printed values. A comparison
+    requires matching frequencies for both steps, including legacy raw logs."""
+    points = record["points"]
+    if not required and ("path" not in record or "id" not in record):
+        return points
+    bundle = record["path"].parents[1] / report.EVIDENCE_DIR / record["id"]
+    if not required and not (bundle / report.COMPACT_FILENAME).is_file():
+        return points
+    measurements = report._bundle_measurements(bundle)
+    rows = []
+    for point in points:
+        point_id = point["corner-id"]
+        freq = measurements.get(point_id, {}).get("clk_freq")
+        if freq is None or report._fmt(freq) != point["clk_freq"]:
+            if required:
+                raise RecordError(f"{record['id']}: missing or inconsistent clk_freq for {point_id}")
+            return points
+        rows.append(dict(point, clk_freq=freq))
+    return rows
+
+
+def read_corner(record: dict, count_unrated: bool = False, *, require_frequencies: bool = False) -> CornerReading:
     """One corner's rows, grouped by load code and read; a record of this
     bench holds one corner. The reading also carries, as ``counted``, the
     codes read with the oscillating points outside the ratings counted, when
     there are any."""
     by_code: dict[int, list[Sample]] = {}
-    for point in record["points"]:
+    for point in frequency_rows(record, required=require_frequencies):
         by_code.setdefault(int(point["load_code"]), []).append(sample_of(point))
     ordered = {code: sorted(found, key=lambda sample: sample.current) for code, found in by_code.items()}
     reading = CornerReading(
@@ -820,9 +861,9 @@ def compare_step(full: CornerReading, half: CornerReading) -> StepComparison:
 
 def step_lines(compared: StepComparison) -> list[str]:
     if compared.points == 0:
-        out = ["The two records share no point with a sustained frequency inside the ratings at both steps."]
+        out = ["The two records share no point passing the counting rule inside the ratings at both steps."]
     else:
-        out = [f"- Over {compared.points} points with a sustained frequency inside the ratings in both records, halving the "
+        out = [f"- Over {compared.points} points passing the counting rule inside the ratings in both records, halving the "
                f"maximum time step moves a frequency by at most {mhz(compared.max_delta_hz)} MHz "
                f"({compared.max_delta_ppm:.0f} ppm), and the difference between two neighbouring points "
                f"by at most {compared.max_step_delta_hz / 1e3:.1f} kHz, against the "
@@ -831,9 +872,9 @@ def step_lines(compared: StepComparison) -> list[str]:
         out.append(f"- The lock ranges or the sign changes of {len(compared.moved)} code(s) read "
                    "differently at half the step: " + ", ".join(map(str, sorted(compared.moved))) + ".")
     else:
-        out.append("- No lock range or sign change moves to different current samples at half the step.")
+        out.append("- The inferred lock ranges and sign changes use the same current samples at both steps.")
     full, half, both = compared.outside
-    line = (f"- The oscillating points outside the ratings: {full} at the manifest's step and {half} at "
+    line = (f"- Points passing the counting rule outside the ratings: {full} at the manifest's step and {half} at "
             f"half of it, {both} of them the same points.")
     if compared.worst:
         line += (" The worst excursions, at the manifest's step and at half of it: "
@@ -875,13 +916,14 @@ def corner_table(summary: CornerSummary) -> str:
     return "\n".join(lines)
 
 
-def code_table(summary: CornerSummary) -> str:
+def code_table(summary: CornerSummary, *, historical: bool = False) -> str:
     """One row per code: where it starts to oscillate, its deepest minimum and
     its highest maximum (the grid point the sign change is at, and the
     frequency there), the span of its lock ranges, and how many of its
     oscillating points are outside the ratings."""
+    onset_column = "Oscillates from" if historical else "First rule pass"
     lines = [
-        "| Code | Oscillates from (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | "
+        f"| Code | {onset_column} (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | "
         "There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings |",
         "|---|---|---|---|---|---|---|---|",
     ]
@@ -989,6 +1031,7 @@ def render(reading: CornerReading, record: dict | None = None, name: str | None 
     every code's lock ranges. ``name`` is the
     corner's artifact id."""
     summary = summarise(reading)
+    historical = record is not None and record["id"] in RAW_LOG_RECORDS
     mos, res, temp, supply = reading.corner
     suffix = "" if res == "typical" else f"_{res}"
     lines = [f"# {name or mos + suffix + f'_{temp:g}c_{supply:.2f}v'}", ""]
@@ -1001,23 +1044,28 @@ def render(reading: CornerReading, record: dict | None = None, name: str | None 
             f"smaller than {mhz(STEP_LIMIT_HZ)} MHz has no sign (DR-004)."
         )
         lines.append("")
+        if not historical:  # Preserve the published historical readings.
+            lines += [COUNTING_RULE_NOTE, ""]
         if name and record["id"] in REVISED_LOCK_RANGES:
             original = f"{record['id']}__{name}.md"
             lines += [f"This reading merges each rated lock range separately. "
                       f"[Source record](../records/{record['id']}.md) · [Original tuning report]({original}).", ""]
     lines += summary_lines(summary)
-    lines += ["", "One row per code:", "", code_table(summary), "",
+    lines += ["", "One row per code:", "", code_table(summary, historical=historical), "",
               "Every lock range:", "", corner_table(summary), ""]
     return "\n".join(lines)
 
 
 def step_document(full: dict, half: dict) -> str:
     """The comparison of a validated pair, published alongside their readings."""
-    full_reading, half_reading = read_corner(full), read_corner(half)
+    full_reading = read_corner(full, require_frequencies=True)
+    half_reading = read_corner(half, require_frequencies=True)
     compared = compare_step(full_reading, half_reading)
     lines = [f"# Time-step check for {corner_id(full['points'][0])}", "",
              f"Full step: [`{full['id']}`](../records/{full['id']}.md) ({ps(stated_step(full))} ps).",
              f"Half step: [`{half['id']}`](../records/{half['id']}.md) ({ps(stated_step(half))} ps).", "",
+             COUNTING_RULE_NOTE, "",
+             "Frequency differences use the retained ngspice measurements before rounding.", "",
              *step_lines(compared), "",
              "## Full-step tuning continuity", "", *continuity_lines(summarise(full_reading), digits=6), "",
              "## Half-step tuning continuity", "", *continuity_lines(summarise(half_reading), digits=6), "",
@@ -1107,7 +1155,7 @@ def main(argv: list[str] | None = None) -> int:
             if publishable:
                 publish(folder / filename, text)
     if summaries:
-        print("One line per corner:")
+        print("Corner summaries by full-step record")
         print()
         print(summary_table(summaries))
         print()

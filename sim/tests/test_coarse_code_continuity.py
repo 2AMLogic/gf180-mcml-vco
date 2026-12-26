@@ -10,6 +10,7 @@ of the shape the harness writes. No PDK and no ngspice is required.
 
 from __future__ import annotations
 
+import csv
 import importlib.util
 import io
 import json
@@ -327,19 +328,18 @@ class ReaderTests(unittest.TestCase):
         cls.scratch = SIM_DIR / BENCH / "_build"
         cls.scratch.mkdir(exist_ok=True)
         cls.work = Path(tempfile.mkdtemp(prefix="test-tuning-", dir=cls.scratch))
+        (cls.work / "records").mkdir()
         cls.addClassCleanup(shutil.rmtree, cls.work, ignore_errors=True)
 
     def read(self, rows, name="record", **options):
-        path = self.work / f"{name}.md"
-        path.write_text(record_text(rows))
-        return self.tuning.read_corner(self.tuning.parse_record(path), **options)
+        return self.tuning.read_corner(self.tuning.parse_record(self.write(name, rows)), **options)
 
     def code(self, points, **what):
         (result,) = self.read(curve(7, points, **what)).codes.values()
         return result
 
     def write(self, name, rows):
-        path = self.work / f"{name}.md"
+        path = self.work / "records" / f"{name}.md"
         path.write_text(record_text(rows))
         return path
 
@@ -450,6 +450,8 @@ class ReaderTests(unittest.TestCase):
         half_path = self.write("split-half", [*rows[:2], row(7, "30u", 2.2e9), *rows[3:]])
         half_path.write_text(half_step_text(half_path.read_text()))
         half = self.tuning.parse_record(half_path)
+        retain_compact_points(full)
+        retain_compact_points(half)
         comparison = self.tuning.step_document(full, half)
         full_section, half_section = comparison.split("## Half-step tuning continuity")
         self.assertIn("200.0000 MHz", full_section)
@@ -512,7 +514,7 @@ class ReaderTests(unittest.TestCase):
                 + curve(1, [("10u", None), ("20u", 1.5), ("30u", 1.4)]) + curve(2, [("10u", None)])
                 + [row(3, "10u", 2.0e9), row(3, "20u", 2.1e9, verdict="FAIL - x1_xm6_vdb max=3.63 (got 3.635)")])
         table = self.tuning.code_table(self.tuning.summarise(self.read(rows, "codes")))
-        self.assertIn("| Code | Oscillates from (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | "
+        self.assertIn("| Code | First rule pass (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | "
                       "There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings |", table)
         self.assertIn("| 0 | 10 | 20 | 1.9000 | 30 | 2.1000 | 1.9000 to 2.1000 | 0 |", table)
         self.assertIn("| 1 | 20 | -- | -- | -- | -- | 1.4000 to 1.5000 | 0 |", table)
@@ -579,7 +581,8 @@ class StepComparisonTests(unittest.TestCase):
         self.assertAlmostEqual(compared.max_delta_ppm, 300e3 / 2.1e9 * 1e6)
         self.assertAlmostEqual(compared.max_step_delta_hz, 200e3)  # +2.0000 GHz step against +2.0002 GHz at code 0
         self.assertEqual(compared.points, 5)
-        self.assertIn("No lock range or sign change moves", "\n".join(self.tuning.step_lines(compared)))
+        self.assertIn("inferred lock ranges and sign changes use the same current samples",
+                      "\n".join(self.tuning.step_lines(compared)))
 
     def test_a_range_that_moves_at_half_the_step_is_named(self):
         # At the manifest's step the change from 20u to 30u is under 129 kHz and
@@ -614,7 +617,7 @@ class StepComparisonTests(unittest.TestCase):
         compared = self.tuning.compare_step(full, half)
         self.assertEqual(compared.outside, (2, 1, 1))
         self.assertEqual(compared.worst, {"x1_xm6_vdb": (3.638, 3.6375), "x2_xm5_vdb_fwd": (0.0002, None)})
-        self.assertIn("- The oscillating points outside the ratings: 2 at the manifest's step and 1 at "
+        self.assertIn("- Points passing the counting rule outside the ratings: 2 at the manifest's step and 1 at "
                       "half of it, 1 of them the same points. The worst excursions, at the manifest's "
                       "step and at half of it: x1_xm6_vdb 3.6380 V and 3.6375 V; x2_xm5_vdb_fwd 0.2 mV "
                       "and none.", "\n".join(self.tuning.step_lines(compared)))
@@ -750,11 +753,11 @@ class StepPairTests(unittest.TestCase):
                                "verdict": "PASS",
                                "clk_sustained": str(int(frequency > 0))})
             altered = dict(record, points=points)
-            if altered["id"] != FAST_RECORD:   # that one keeps raw logs
-                retain_compact_points(altered)
+            retain_compact_points(altered)
             return altered
 
-        full = gap_record(self.full, 2.10001e9)
+        full = gap_record(self.record("full", self.full_text.replace(
+            "## Evidence\n", "## Evidence\n- **Evidence form**: `compact`\n")), 2.10001e9)
         half = gap_record(self.half, 2.09999e9)
         self.assertEqual(self.tuning.split_records([full, half])[1], {full["id"]: half})
         comparison = self.tuning.step_document(full, half)
@@ -763,6 +766,13 @@ class StepPairTests(unittest.TestCase):
         self.assertIn("- Gaps: 1.", comparison)
         self.assertIn("0.0100 MHz", comparison)
         self.assertIn("- Gaps: none.", comparison)
+
+    def test_a_historical_baseline_needs_its_logged_frequencies_for_a_comparison(self):
+        point_id = self.full["points"][0]["corner-id"]
+        log = self.bench / "corners" / FAST_RECORD / f"{point_id}.log"
+        log.write_text("m_clk_freq = 1\n")
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(self.tuning.split_records([self.full, self.half])[1], {})
 
     def test_retries_match_their_own_full_step_setup(self):
         old = "01262fcab2548fc4"
@@ -844,6 +854,43 @@ class StepPairTests(unittest.TestCase):
 class CommittedEvidenceTests(unittest.TestCase):
     """The committed per-corner tables are what the diagnostic derives from the
     committed records; skipped until the first record exists."""
+
+    def test_fast_corner_reports_rule_passes_and_uses_retained_frequency_precision(self):
+        tuning = load_tuning()
+        full, half = tuning.load_records(["20261226-105531-f244c2a", "20261226-121218-f244c2a"])
+        comparison = tuning.step_document(full, half)
+        self.assertIn("789 points passing the counting rule inside the ratings", comparison)
+        self.assertIn("1.3571 MHz", comparison)
+        self.assertIn("219.3 kHz", comparison)  # 219262.6 Hz from the compact measurements
+        _, baseline = tuning.corner_documents(full)[0]
+        for text in (baseline, comparison):
+            self.assertIn("codes 6, 21 and 28 rang down", text)
+            self.assertIn("slope and reversal unconfirmed", text)
+        self.assertIn("First rule pass (uA)", baseline)
+
+    def test_fast_corner_amplitude_replays_at_both_steps(self):
+        bench = Path(BENCH)
+        with (bench / "tuning/20261226-fast-corner-ring-down.tsv").open() as stream:
+            rows = list(csv.DictReader(stream, delimiter="\t"))
+        currents = {6: "45.25483", 21: "28.50876", 28: "17.95939", 30: "8"}
+        records = ["20261226-105531-f244c2a", "20261226-121218-f244c2a"]
+        self.assertCountEqual([(row["source_record"], int(row["load_code"])) for row in rows],
+                              product(records, currents))
+        for record in records:
+            bundle = report._bundle_measurements(bench / "corners" / record)
+            for replay in (row for row in rows if row["source_record"] == record):
+                code = int(replay["load_code"])
+                self.assertEqual(replay["tail_current_uA"], currents[code])
+                point = bundle[f"ff_res_min_-40c_3.63v_load_code-{code}_tail_current-{currents[code]}u"]
+                self.assertEqual(float(replay["clk_t_last_s"]), point["clk_t_last"])
+                self.assertEqual(float(replay["clk_sustained"]), point["clk_sustained"])
+                self.assertEqual(point["clk_sustained"], 1)
+                early, late = float(replay["early_pp_V"]) / 2, float(replay["late_pp_V"]) / 2
+                self.assertGreater(early, 1e-3)
+                if code == 30:
+                    self.assertAlmostEqual(late, early, delta=1e-6)
+                else:
+                    self.assertLess(late, 1e-6)
 
     def test_december_7_timing_estimate_spans_the_six_corner_records(self):
         bench = Path(BENCH)

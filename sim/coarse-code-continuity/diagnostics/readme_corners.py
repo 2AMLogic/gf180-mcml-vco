@@ -10,8 +10,9 @@ the manifest's own maximum time step -- this prints the section the bench's
 README gives a corner: its heading, the line that names the record, the
 summary bullets of ``tuning_continuity.py``, a paragraph that states the
 corner's facts, and that diagnostic's one-row-per-code table. With
-``--table`` it prints the README's one-line-per-corner table over the records
-named instead, and with ``--coverage`` the matrix's coverage table: one line
+``--table`` it prints the earliest complete full-step record per corner by
+default, or the full-step records explicitly named. With ``--coverage``
+it prints the matrix's coverage table: one line
 per transistor x resistor bundle, one column per temperature and supply, each
 cell a link to the earliest completed record of that PVT combination, and
 under it how many of the 135 corners are recorded, the later records that
@@ -221,9 +222,9 @@ def facts(summary, top: dict | None = None) -> str:
         out.append(f"{_have(with_range).capitalize()} a lock range; {_have(without, negative=True)} one.")
     else:
         out.append(f"{_have(with_range).capitalize()} a lock range.")
-    sustained = sum(len(result.oscillating) for result in codes.values())
-    out.append(f"{sustained} point{'s' if sustained != 1 else ''} sustain{'s' if sustained == 1 else ''} "
-               "the oscillation.")
+    passing = sum(len(result.oscillating) for result in codes.values())
+    subject = "point passes" if passing == 1 else "points pass"
+    out.append(f"{passing} {subject} the provisional crossing and amplitude rule.")
     code = summary.top[1]
     peak = _at(codes[code], summary.top[0])
     rising = (f", the grid's last current, where the frequency had not stopped rising"
@@ -300,6 +301,22 @@ def link(record: dict) -> str:
     return f"[`{record['id']}`](records/{record['id']}.md)"
 
 
+def completed_corners(base: list[dict]) -> tuple[dict[tuple, dict], list[dict]]:
+    """Select the earliest complete record per corner from split_records' ordered full steps."""
+    diag = tuning()
+    held = {}
+    duplicates = []
+    for record in base:
+        if not diag.complete(record):
+            continue
+        corner = diag.corner_of(record["points"][0])
+        if corner in held:
+            duplicates.append(record)
+        else:
+            held[corner] = record
+    return held, duplicates
+
+
 def coverage(records: list[dict], checks: dict[str, dict] | None = None) -> str:
     """The README's coverage table over the records named, with the lines
     that follow it.
@@ -318,16 +335,7 @@ def coverage(records: list[dict], checks: dict[str, dict] | None = None) -> str:
     if checks:
         records = [*records, *checks.values()]
     base, checks = diag.split_records(records)
-    held: dict[tuple, dict] = {}
-    duplicates: list[dict] = []
-    for record in base:
-        if not diag.complete(record):
-            continue
-        corner = diag.corner_of(record["points"][0])
-        if corner in held:
-            duplicates.append(record)
-        else:
-            held[corner] = record
+    held, duplicates = completed_corners(base)
     columns = [(temp, supply) for temp in reader.TEMPS for supply in reader.SUPPLIES]
     lines = [
         "| Transistor | Resistor | " + " | ".join(
@@ -373,7 +381,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--record", action="append", default=[], metavar="ID",
                         help="a record id of the bench; repeatable (default: every finished record)")
     parser.add_argument("--table", action="store_true",
-                        help="print the one-line-per-corner table instead of the sections")
+                        help="print the result table (default: earliest complete full step per corner)")
     parser.add_argument("--coverage", action="store_true",
                         help="print the matrix's coverage table instead: a cell per PVT "
                              "combination, linking its earliest completed record")
@@ -391,6 +399,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     if args.table:
+        if not args.record:
+            held, _ = completed_corners(base)
+            base = list(held.values())
         print(table(base))
         return 0
     tops = {} if args.no_bench else top_bench()
