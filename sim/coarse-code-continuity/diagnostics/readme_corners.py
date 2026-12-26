@@ -9,7 +9,8 @@ For every record named -- by default every finished record of the bench at
 the manifest's own maximum time step -- this prints the section the bench's
 README gives a corner: its heading, the line that names the record, the
 summary bullets of ``tuning_continuity.py``, a paragraph that states the
-corner's facts, and that diagnostic's one-row-per-code table. With
+corner's facts, and the code table with shared frequencies and gaps for
+each pair of numerically adjacent codes. With
 ``--table`` it prints the earliest complete full-step record per corner by
 default, or the full-step records explicitly named. With ``--coverage``
 it prints the matrix's coverage table: one line

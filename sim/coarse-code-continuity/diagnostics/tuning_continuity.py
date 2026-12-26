@@ -358,6 +358,8 @@ RAW_LOG_RECORDS = frozenset({
     "20261207-010914-d87033f", "20261207-010915-d87033f", "20261207-010916-d87033f",
     "20261207-012200-4ace1cb", "20261207-012201-4ace1cb", "20261207-012202-4ace1cb",
 })
+# Their published tuning documents predate the adjacent-code columns.
+LEGACY_CODE_TABLE_RECORDS = RAW_LOG_RECORDS | {"20261226-105531-f244c2a"}
 
 #: The table column each stress metric is rolled up into, and its scale. The
 #: substrate voltage (``vsub``) has no column; only the verdict carries it.
@@ -916,7 +918,31 @@ def corner_table(summary: CornerSummary) -> str:
     return "\n".join(lines)
 
 
-def code_table(summary: CornerSummary, *, historical: bool = False) -> str:
+def adjacent_code_cells(first: CodeResult, second: CodeResult | None) -> tuple[str, str]:
+    """Shared frequencies and uncovered intervals within two consecutive codes' combined span."""
+    if second is None:
+        return "--", "--"
+    intervals = {result.code: result.intervals for result in (first, second)}
+    empty = [str(code) for code, spans in intervals.items() if not spans]
+    if empty:
+        return "no range for " + " and ".join(empty), "--"
+
+    shared = []
+    for (lo1, hi1), (lo2, hi2) in product(intervals[first.code], intervals[second.code]):
+        lo, hi = max(lo1, lo2), min(hi1, hi2)
+        if lo == hi:
+            shared.append(f"{ghz(lo, 6)} (touch)")
+        elif lo < hi:
+            shared.append(f"{ghz(lo, 6)} to {ghz(hi, 6)}")
+    combined = frequency_components(
+        (lo, hi, code) for code, spans in intervals.items() for lo, hi in spans
+    )
+    gaps = [f"{ghz(lower['hi'], 6)} to {ghz(upper['lo'], 6)}"
+            for lower, upper in zip(combined, combined[1:])]
+    return ", ".join(shared) or "none", ", ".join(gaps) or "none"
+
+
+def code_table(summary: CornerSummary, *, historical: bool = False, adjacent: bool = True) -> str:
     """One row per code: where it starts to oscillate, its deepest minimum and
     its highest maximum (the grid point the sign change is at, and the
     frequency there), the span of its lock ranges, and how many of its
@@ -927,6 +953,9 @@ def code_table(summary: CornerSummary, *, historical: bool = False) -> str:
         "There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings |",
         "|---|---|---|---|---|---|---|---|",
     ]
+    if adjacent:
+        lines[0] += " Shared with code N+1 (GHz) | Gaps within this pair (GHz) |"
+        lines[1] += "---|---|"
     for code, result in sorted(summary.codes.items()):
         oscillating = result.oscillating
         onset = ua(oscillating[0].current) if oscillating else "none"
@@ -945,6 +974,9 @@ def code_table(summary: CornerSummary, *, historical: bool = False) -> str:
         span = ", ".join(f"{ghz(lo)} to {ghz(hi)}" for lo, hi in result.intervals) or "--"
         lines.append(f"| {code} | {onset} | {minimum} | {maximum} | {span} | "
                      f"{len(result.outside_ratings)} |")
+        if adjacent:
+            shared, gaps = adjacent_code_cells(result, summary.codes.get(code + 1))
+            lines[-1] += f" {shared} | {gaps} |"
     return "\n".join(lines)
 
 
@@ -1051,7 +1083,10 @@ def render(reading: CornerReading, record: dict | None = None, name: str | None 
             lines += [f"This reading merges each rated lock range separately. "
                       f"[Source record](../records/{record['id']}.md) · [Original tuning report]({original}).", ""]
     lines += summary_lines(summary)
-    lines += ["", "One row per code:", "", code_table(summary, historical=historical), "",
+    adjacent = record is None or record["id"] not in LEGACY_CODE_TABLE_RECORDS
+    caption = ("Each row compares a code with its numerical neighbour. Pair gaps can be covered by "
+               "other codes." if adjacent else "One row per code:")
+    lines += ["", caption, "", code_table(summary, historical=historical, adjacent=adjacent), "",
               "Every lock range:", "", corner_table(summary), ""]
     return "\n".join(lines)
 
