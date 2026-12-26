@@ -1,0 +1,366 @@
+{
+  "schema_version": 1,
+  "kind": "t1-attestation-inventory",
+  "t1_item": 9,
+  "description": "Every testbench under sim/ (manifest, netlist fragment, bench-local netlist). Cold starts only load and validate each bench; nothing is simulated, and documented_argv (run from sim/, never executed by klt) names the reproducing command. Coarse-code documented_argv reproduces one of its six corner records. DUT netlists and sim/harness/ sources are not bound here. No bench measures spec row 6 (issue #63) and row 8 (area) has no bench or measurement.",
+  "testbenches": [
+    {
+      "path": "sim/coarse-code-continuity/testbench/tb.json",
+      "depends_on": [
+        "sim/coarse-code-continuity/testbench/tb_coarse_code_continuity.spice",
+        "signoff/check_bench.py"
+      ],
+      "cold_start": {
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "coarse-code-continuity"
+        ],
+        "cwd": "sim",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "point",
+          "coarse-code-continuity",
+          "ss_res_max",
+          "-40",
+          "2.97",
+          "--backend",
+          "batch",
+          "--wait-for-capacity",
+          "600",
+          "--units-per-job",
+          "736",
+          "--max-in-flight",
+          "2",
+          "--capacity-retries",
+          "2",
+          "--evidence-form",
+          "compact"
+        ]
+      }
+    },
+    {
+      "path": "sim/corner-probe/testbench/tb.json",
+      "depends_on": [
+        "sim/corner-probe/testbench/tb_corner_probe.spice",
+        "signoff/check_bench.py"
+      ],
+      "cold_start": {
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "corner-probe"
+        ],
+        "cwd": "sim",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "run",
+          "corner-probe"
+        ]
+      }
+    },
+    {
+      "path": "sim/device-stress-pfet-fingers/testbench/tb.json",
+      "depends_on": [
+        "sim/device-stress-pfet-fingers/testbench/tb_device_stress_pfet_fingers.spice",
+        "signoff/check_bench.py"
+      ],
+      "cold_start": {
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "device-stress-pfet-fingers"
+        ],
+        "cwd": "sim",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "run",
+          "device-stress-pfet-fingers",
+          "--subset-reason",
+          "the bench's five stress corners at its single 3.63 V supply"
+        ]
+      }
+    },
+    {
+      "path": "sim/device-stress-supply-load/testbench/tb.json",
+      "depends_on": [
+        "sim/device-stress-supply-load/testbench/tb_device_stress_supply_load.spice",
+        "signoff/check_bench.py"
+      ],
+      "cold_start": {
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "device-stress-supply-load"
+        ],
+        "cwd": "sim",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "run",
+          "device-stress-supply-load",
+          "--subset-reason",
+          "the bench's five stress corners at its single 3.63 V supply"
+        ]
+      }
+    },
+    {
+      "path": "sim/max-frequency-extracted/testbench/tb.json",
+      "depends_on": [
+        "sim/max-frequency-extracted/testbench/tb_max_frequency_extracted.spice",
+        "signoff/check_bench.py"
+      ],
+      "cold_start": {
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "max-frequency-extracted"
+        ],
+        "cwd": "sim",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "run",
+          "max-frequency-extracted",
+          "--backend",
+          "batch",
+          "--wait-for-capacity",
+          "600",
+          "--units-per-job",
+          "270",
+          "--max-in-flight",
+          "2",
+          "--capacity-retries",
+          "2",
+          "--evidence-form",
+          "compact",
+          "--batch-workers",
+          "2"
+        ]
+      }
+    },
+    {
+      "path": "sim/max-frequency-joined/testbench/tb.json",
+      "depends_on": [
+        "sim/max-frequency-joined/testbench/tb_max_frequency_joined.spice",
+        "signoff/check_bench.py"
+      ],
+      "cold_start": {
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "max-frequency-joined"
+        ],
+        "cwd": "sim",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "run",
+          "max-frequency-joined",
+          "--backend",
+          "batch",
+          "--wait-for-capacity",
+          "600",
+          "--units-per-job",
+          "270",
+          "--max-in-flight",
+          "2",
+          "--capacity-retries",
+          "2",
+          "--evidence-form",
+          "compact",
+          "--batch-workers",
+          "2"
+        ]
+      }
+    },
+    {
+      "path": "sim/max-frequency-pfet-fingers/testbench/tb.json",
+      "depends_on": [
+        "sim/max-frequency-pfet-fingers/testbench/tb_max_frequency_pfet_fingers.spice",
+        "signoff/check_bench.py"
+      ],
+      "cold_start": {
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "max-frequency-pfet-fingers"
+        ],
+        "cwd": "sim",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "run",
+          "max-frequency-pfet-fingers",
+          "--backend",
+          "batch",
+          "--wait-for-capacity",
+          "600",
+          "--units-per-job",
+          "270",
+          "--max-in-flight",
+          "2",
+          "--capacity-retries",
+          "2",
+          "--evidence-form",
+          "compact"
+        ]
+      }
+    },
+    {
+      "path": "sim/max-frequency-supply-load/testbench/tb.json",
+      "depends_on": [
+        "sim/max-frequency-supply-load/testbench/tb_max_frequency_supply_load.spice",
+        "signoff/check_bench.py"
+      ],
+      "cold_start": {
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "max-frequency-supply-load"
+        ],
+        "cwd": "sim",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "run",
+          "max-frequency-supply-load",
+          "--backend",
+          "batch",
+          "--wait-for-capacity",
+          "600",
+          "--units-per-job",
+          "270",
+          "--max-in-flight",
+          "2",
+          "--capacity-retries",
+          "2",
+          "--evidence-form",
+          "compact"
+        ]
+      }
+    },
+    {
+      "path": "sim/reference-oscillator/testbench/tb.json",
+      "depends_on": [
+        "sim/reference-oscillator/testbench/reference_oscillator.spice",
+        "sim/reference-oscillator/testbench/tb_reference_oscillator.spice",
+        "signoff/check_bench.py"
+      ],
+      "cold_start": {
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "reference-oscillator"
+        ],
+        "cwd": "sim",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "run",
+          "reference-oscillator"
+        ]
+      }
+    },
+    {
+      "path": "sim/startup-no-kick/testbench/tb.json",
+      "depends_on": [
+        "sim/startup-no-kick/testbench/tb_startup_no_kick.spice",
+        "signoff/check_bench.py"
+      ],
+      "cold_start": {
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "startup-no-kick"
+        ],
+        "cwd": "sim",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "run",
+          "startup-no-kick",
+          "--backend",
+          "batch",
+          "--wait-for-capacity",
+          "600",
+          "--units-per-job",
+          "270",
+          "--max-in-flight",
+          "2",
+          "--capacity-retries",
+          "2",
+          "--evidence-form",
+          "compact"
+        ]
+      }
+    },
+    {
+      "path": "sim/upstream-typical-point/testbench/tb.json",
+      "depends_on": [
+        "sim/upstream-typical-point/testbench/tb_vco_core_pfet_fingers.spice",
+        "signoff/check_bench.py"
+      ],
+      "cold_start": {
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "upstream-typical-point"
+        ],
+        "cwd": "sim",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "run",
+          "upstream-typical-point",
+          "--backend",
+          "batch",
+          "--wait-for-capacity",
+          "600",
+          "--subset-reason",
+          "the upstream author's typical corner only"
+        ]
+      }
+    }
+  ],
+  "unbenched_rows": [
+    {
+      "row": "row6_quadrature_outputs",
+      "issue": 63
+    }
+  ],
+  "pins": {
+    "pdk": {
+      "name": {
+        "from": "sim/pdk.json",
+        "key": "default_variant"
+      },
+      "revision": {
+        "from": "sim/toolchain.json",
+        "key": "pdk_version"
+      }
+    },
+    "tools": {
+      "klt": "0.10.0",
+      "ngspice": ">=47",
+      "python": {
+        "from": "sim/toolchain.json",
+        "key": "python_min"
+      }
+    }
+  }
+}

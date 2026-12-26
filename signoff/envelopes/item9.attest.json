@@ -1,0 +1,740 @@
+{
+  "schema_version": 1,
+  "kind": "generic",
+  "status": "pass",
+  "t1_item": 9,
+  "summary": "T1 item 9 (Testbenches shipped): 60/60 attestation checks passed (klt signoff --attest)",
+  "source": "signoff/item9-inventory.json",
+  "attestation": {
+    "producer": "klt signoff --attest",
+    "inventory_schema_version": 1,
+    "hash_algorithm": "sha256-raw-bytes",
+    "check_count": 60,
+    "passed_count": 60,
+    "checks": [
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/coarse-code-continuity/testbench/tb.json",
+        "passed": true,
+        "content_hash": "sha256:2256b12b7a1e65e52f8f25293c52e9da1f4fc93c9da982307ea4ba6170967341"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/corner-probe/testbench/tb.json",
+        "passed": true,
+        "content_hash": "sha256:60813558e9b2aa482c78ead9596891b568c43991743362fc2552e22a20ede1b0"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/device-stress-pfet-fingers/testbench/tb.json",
+        "passed": true,
+        "content_hash": "sha256:5e5397def126b258793fa7e878bf70c76a7825d5c62e593e1a2ddb1c464bdba7"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/device-stress-supply-load/testbench/tb.json",
+        "passed": true,
+        "content_hash": "sha256:504afc89d5175ed88ce57e236d897d35e3a203102e47dfafa4d50178c7e01bbe"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/max-frequency-extracted/testbench/tb.json",
+        "passed": true,
+        "content_hash": "sha256:3bf48028ce149aa7696c18ffcb053ac8a3916b28bbf97107975024ff5c4d138b"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/max-frequency-joined/testbench/tb.json",
+        "passed": true,
+        "content_hash": "sha256:53dd3b28e152fb6f54c4e48164e692183edb994f8cfe6a566c36639e3e80dc6a"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/max-frequency-pfet-fingers/testbench/tb.json",
+        "passed": true,
+        "content_hash": "sha256:fcf663ce0cef45992f4f425d658da77cb0ebbd8aee76eb6697be94aa01cd9c0f"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/max-frequency-supply-load/testbench/tb.json",
+        "passed": true,
+        "content_hash": "sha256:8acca4d2b2fb3e1ee818c27716f139d0bcb964de3c94c199363eed47fe305502"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/reference-oscillator/testbench/tb.json",
+        "passed": true,
+        "content_hash": "sha256:139474ac5d543e5f9bb9231244dcb5f7b5a89449fb4430aafffeee1e25cf7d84"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/startup-no-kick/testbench/tb.json",
+        "passed": true,
+        "content_hash": "sha256:b378ee7b1c3d10b62c6bfe2566457b82a93669162421d327320453f32ae37487"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/upstream-typical-point/testbench/tb.json",
+        "passed": true,
+        "content_hash": "sha256:8f1f8a6b386447558a8774e21c84ffcc19e52058cc24211706eb6a8b1d227c97"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/coarse-code-continuity/testbench/tb.json",
+        "path": "signoff/check_bench.py",
+        "passed": true,
+        "content_hash": "sha256:04fd412cac7daf0a9893dd91dea01d71e369ba2f7895d85de63985ab6419f4f5"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/coarse-code-continuity/testbench/tb.json",
+        "path": "sim/coarse-code-continuity/testbench/tb_coarse_code_continuity.spice",
+        "passed": true,
+        "content_hash": "sha256:b9d1c21f0838862aab1c983d6fc09a772a79ca5fd38fed4e3f6535824a75a9aa"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/corner-probe/testbench/tb.json",
+        "path": "signoff/check_bench.py",
+        "passed": true,
+        "content_hash": "sha256:04fd412cac7daf0a9893dd91dea01d71e369ba2f7895d85de63985ab6419f4f5"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/corner-probe/testbench/tb.json",
+        "path": "sim/corner-probe/testbench/tb_corner_probe.spice",
+        "passed": true,
+        "content_hash": "sha256:2658f69124ec69b113808d43aad40fdb77b4f5a00d469f3b291215e35e5f95ab"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/device-stress-pfet-fingers/testbench/tb.json",
+        "path": "signoff/check_bench.py",
+        "passed": true,
+        "content_hash": "sha256:04fd412cac7daf0a9893dd91dea01d71e369ba2f7895d85de63985ab6419f4f5"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/device-stress-pfet-fingers/testbench/tb.json",
+        "path": "sim/device-stress-pfet-fingers/testbench/tb_device_stress_pfet_fingers.spice",
+        "passed": true,
+        "content_hash": "sha256:9df9a504b11435060edfc595e286e811ba3b0eafe4d77fcbf5706abeee088114"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/device-stress-supply-load/testbench/tb.json",
+        "path": "signoff/check_bench.py",
+        "passed": true,
+        "content_hash": "sha256:04fd412cac7daf0a9893dd91dea01d71e369ba2f7895d85de63985ab6419f4f5"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/device-stress-supply-load/testbench/tb.json",
+        "path": "sim/device-stress-supply-load/testbench/tb_device_stress_supply_load.spice",
+        "passed": true,
+        "content_hash": "sha256:fc6184e576d46c0b78b51da91adb8b3bd36e3a4580cba60bc25428dd45008a36"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/max-frequency-extracted/testbench/tb.json",
+        "path": "signoff/check_bench.py",
+        "passed": true,
+        "content_hash": "sha256:04fd412cac7daf0a9893dd91dea01d71e369ba2f7895d85de63985ab6419f4f5"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/max-frequency-extracted/testbench/tb.json",
+        "path": "sim/max-frequency-extracted/testbench/tb_max_frequency_extracted.spice",
+        "passed": true,
+        "content_hash": "sha256:61142998c3f805af97204ba07f90e2268975a0cc691359227a185af50c9b7e73"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/max-frequency-joined/testbench/tb.json",
+        "path": "signoff/check_bench.py",
+        "passed": true,
+        "content_hash": "sha256:04fd412cac7daf0a9893dd91dea01d71e369ba2f7895d85de63985ab6419f4f5"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/max-frequency-joined/testbench/tb.json",
+        "path": "sim/max-frequency-joined/testbench/tb_max_frequency_joined.spice",
+        "passed": true,
+        "content_hash": "sha256:9954f272e1d62d5fa0489c06051bc6b3bf19f9f60234f9e313328986fd9612b3"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/max-frequency-pfet-fingers/testbench/tb.json",
+        "path": "signoff/check_bench.py",
+        "passed": true,
+        "content_hash": "sha256:04fd412cac7daf0a9893dd91dea01d71e369ba2f7895d85de63985ab6419f4f5"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/max-frequency-pfet-fingers/testbench/tb.json",
+        "path": "sim/max-frequency-pfet-fingers/testbench/tb_max_frequency_pfet_fingers.spice",
+        "passed": true,
+        "content_hash": "sha256:18e07b90dd4524162ee534ad830fade0f2d0244ccde71e2c92010c09e6a121b3"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/max-frequency-supply-load/testbench/tb.json",
+        "path": "signoff/check_bench.py",
+        "passed": true,
+        "content_hash": "sha256:04fd412cac7daf0a9893dd91dea01d71e369ba2f7895d85de63985ab6419f4f5"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/max-frequency-supply-load/testbench/tb.json",
+        "path": "sim/max-frequency-supply-load/testbench/tb_max_frequency_supply_load.spice",
+        "passed": true,
+        "content_hash": "sha256:faefa2362b266a22073131317728622bac05e0acda605d541fe9400e1ffee62f"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/reference-oscillator/testbench/tb.json",
+        "path": "signoff/check_bench.py",
+        "passed": true,
+        "content_hash": "sha256:04fd412cac7daf0a9893dd91dea01d71e369ba2f7895d85de63985ab6419f4f5"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/reference-oscillator/testbench/tb.json",
+        "path": "sim/reference-oscillator/testbench/reference_oscillator.spice",
+        "passed": true,
+        "content_hash": "sha256:80151199dab2d7f38d9708ed9600a63fe2d0c90b572d000bc1a125d7afaf6784"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/reference-oscillator/testbench/tb.json",
+        "path": "sim/reference-oscillator/testbench/tb_reference_oscillator.spice",
+        "passed": true,
+        "content_hash": "sha256:9fdfabf8ca8dcb4c1aa3fe5f1d9b7817fb61a565494e541bd5846a7aefb1478a"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/startup-no-kick/testbench/tb.json",
+        "path": "signoff/check_bench.py",
+        "passed": true,
+        "content_hash": "sha256:04fd412cac7daf0a9893dd91dea01d71e369ba2f7895d85de63985ab6419f4f5"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/startup-no-kick/testbench/tb.json",
+        "path": "sim/startup-no-kick/testbench/tb_startup_no_kick.spice",
+        "passed": true,
+        "content_hash": "sha256:263895d1c93095b72c2b74d792eab2a9a1c51af818f397841808c641f175632b"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/upstream-typical-point/testbench/tb.json",
+        "path": "signoff/check_bench.py",
+        "passed": true,
+        "content_hash": "sha256:04fd412cac7daf0a9893dd91dea01d71e369ba2f7895d85de63985ab6419f4f5"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/upstream-typical-point/testbench/tb.json",
+        "path": "sim/upstream-typical-point/testbench/tb_vco_core_pfet_fingers.spice",
+        "passed": true,
+        "content_hash": "sha256:3d6232c871e877cf50245d65cbd6a5898badd113dca3b2c1be15beea3cf9648d"
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
+        "testbench": "sim/coarse-code-continuity/testbench/tb.json",
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "coarse-code-continuity"
+        ],
+        "cwd": "sim",
+        "exit_status": 0,
+        "passed": true,
+        "reproduces": "validates",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "point",
+          "coarse-code-continuity",
+          "ss_res_max",
+          "-40",
+          "2.97",
+          "--backend",
+          "batch",
+          "--wait-for-capacity",
+          "600",
+          "--units-per-job",
+          "736",
+          "--max-in-flight",
+          "2",
+          "--capacity-retries",
+          "2",
+          "--evidence-form",
+          "compact"
+        ]
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
+        "testbench": "sim/corner-probe/testbench/tb.json",
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "corner-probe"
+        ],
+        "cwd": "sim",
+        "exit_status": 0,
+        "passed": true,
+        "reproduces": "validates",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "run",
+          "corner-probe"
+        ]
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
+        "testbench": "sim/device-stress-pfet-fingers/testbench/tb.json",
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "device-stress-pfet-fingers"
+        ],
+        "cwd": "sim",
+        "exit_status": 0,
+        "passed": true,
+        "reproduces": "validates",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "run",
+          "device-stress-pfet-fingers",
+          "--subset-reason",
+          "the bench's five stress corners at its single 3.63 V supply"
+        ]
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
+        "testbench": "sim/device-stress-supply-load/testbench/tb.json",
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "device-stress-supply-load"
+        ],
+        "cwd": "sim",
+        "exit_status": 0,
+        "passed": true,
+        "reproduces": "validates",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "run",
+          "device-stress-supply-load",
+          "--subset-reason",
+          "the bench's five stress corners at its single 3.63 V supply"
+        ]
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
+        "testbench": "sim/max-frequency-extracted/testbench/tb.json",
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "max-frequency-extracted"
+        ],
+        "cwd": "sim",
+        "exit_status": 0,
+        "passed": true,
+        "reproduces": "validates",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "run",
+          "max-frequency-extracted",
+          "--backend",
+          "batch",
+          "--wait-for-capacity",
+          "600",
+          "--units-per-job",
+          "270",
+          "--max-in-flight",
+          "2",
+          "--capacity-retries",
+          "2",
+          "--evidence-form",
+          "compact",
+          "--batch-workers",
+          "2"
+        ]
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
+        "testbench": "sim/max-frequency-joined/testbench/tb.json",
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "max-frequency-joined"
+        ],
+        "cwd": "sim",
+        "exit_status": 0,
+        "passed": true,
+        "reproduces": "validates",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "run",
+          "max-frequency-joined",
+          "--backend",
+          "batch",
+          "--wait-for-capacity",
+          "600",
+          "--units-per-job",
+          "270",
+          "--max-in-flight",
+          "2",
+          "--capacity-retries",
+          "2",
+          "--evidence-form",
+          "compact",
+          "--batch-workers",
+          "2"
+        ]
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
+        "testbench": "sim/max-frequency-pfet-fingers/testbench/tb.json",
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "max-frequency-pfet-fingers"
+        ],
+        "cwd": "sim",
+        "exit_status": 0,
+        "passed": true,
+        "reproduces": "validates",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "run",
+          "max-frequency-pfet-fingers",
+          "--backend",
+          "batch",
+          "--wait-for-capacity",
+          "600",
+          "--units-per-job",
+          "270",
+          "--max-in-flight",
+          "2",
+          "--capacity-retries",
+          "2",
+          "--evidence-form",
+          "compact"
+        ]
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
+        "testbench": "sim/max-frequency-supply-load/testbench/tb.json",
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "max-frequency-supply-load"
+        ],
+        "cwd": "sim",
+        "exit_status": 0,
+        "passed": true,
+        "reproduces": "validates",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "run",
+          "max-frequency-supply-load",
+          "--backend",
+          "batch",
+          "--wait-for-capacity",
+          "600",
+          "--units-per-job",
+          "270",
+          "--max-in-flight",
+          "2",
+          "--capacity-retries",
+          "2",
+          "--evidence-form",
+          "compact"
+        ]
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
+        "testbench": "sim/reference-oscillator/testbench/tb.json",
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "reference-oscillator"
+        ],
+        "cwd": "sim",
+        "exit_status": 0,
+        "passed": true,
+        "reproduces": "validates",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "run",
+          "reference-oscillator"
+        ]
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
+        "testbench": "sim/startup-no-kick/testbench/tb.json",
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "startup-no-kick"
+        ],
+        "cwd": "sim",
+        "exit_status": 0,
+        "passed": true,
+        "reproduces": "validates",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "run",
+          "startup-no-kick",
+          "--backend",
+          "batch",
+          "--wait-for-capacity",
+          "600",
+          "--units-per-job",
+          "270",
+          "--max-in-flight",
+          "2",
+          "--capacity-retries",
+          "2",
+          "--evidence-form",
+          "compact"
+        ]
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
+        "testbench": "sim/upstream-typical-point/testbench/tb.json",
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "upstream-typical-point"
+        ],
+        "cwd": "sim",
+        "exit_status": 0,
+        "passed": true,
+        "reproduces": "validates",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "run",
+          "upstream-typical-point",
+          "--backend",
+          "batch",
+          "--wait-for-capacity",
+          "600",
+          "--subset-reason",
+          "the upstream author's typical corner only"
+        ]
+      },
+      {
+        "check": "unbenched_row",
+        "role": "row",
+        "row": "row6_quadrature_outputs",
+        "issue": 63,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/coarse-code-continuity/testbench/tb.json",
+        "declared": 2,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/corner-probe/testbench/tb.json",
+        "declared": 2,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/device-stress-pfet-fingers/testbench/tb.json",
+        "declared": 2,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/device-stress-supply-load/testbench/tb.json",
+        "declared": 2,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/max-frequency-extracted/testbench/tb.json",
+        "declared": 2,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/max-frequency-joined/testbench/tb.json",
+        "declared": 2,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/max-frequency-pfet-fingers/testbench/tb.json",
+        "declared": 2,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/max-frequency-supply-load/testbench/tb.json",
+        "declared": 2,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/reference-oscillator/testbench/tb.json",
+        "declared": 3,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/startup-no-kick/testbench/tb.json",
+        "declared": 2,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/upstream-typical-point/testbench/tb.json",
+        "declared": 2,
+        "passed": true
+      },
+      {
+        "check": "pin",
+        "role": "pdk",
+        "passed": true,
+        "value": {
+          "name": "gf180mcuD",
+          "revision": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+        },
+        "resolved_from": {
+          "name": {
+            "from": "sim/pdk.json",
+            "key": "default_variant"
+          },
+          "revision": {
+            "from": "sim/toolchain.json",
+            "key": "pdk_version"
+          }
+        }
+      },
+      {
+        "check": "pin",
+        "role": "tools",
+        "passed": true,
+        "value": {
+          "klt": "0.10.0",
+          "ngspice": ">=47",
+          "python": "3.10"
+        },
+        "resolved_from": {
+          "python": {
+            "from": "sim/toolchain.json",
+            "key": "python_min"
+          }
+        }
+      },
+      {
+        "check": "pin",
+        "role": "tool_version",
+        "tool": "klt",
+        "passed": true,
+        "value": "0.10.0"
+      }
+    ],
+    "description": "Every testbench under sim/ (manifest, netlist fragment, bench-local netlist). Cold starts only load and validate each bench; nothing is simulated, and documented_argv (run from sim/, never executed by klt) names the reproducing command. Coarse-code documented_argv reproduces one of its six corner records. DUT netlists and sim/harness/ sources are not bound here. No bench measures spec row 6 (issue #63) and row 8 (area) has no bench or measurement."
+  },
+  "provenance": {
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klayout_version": "0.30.13",
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "path": {
+        "path": "signoff/item9-inventory.json",
+        "scope": "repo"
+      },
+      "content_hash": "sha256:1ad63396b4c114270ba87fa9f32c423a059b3c979e4ee7ec9d5454435eb065f4"
+    }
+  }
+}

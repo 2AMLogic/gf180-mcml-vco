@@ -53,13 +53,30 @@ TREE_FILES = (
     "signoff/item2-inventory.json",
     "signoff/envelopes/item1.attest.json",
     "signoff/envelopes/item2.attest.json",
+    "signoff/item9-inventory.json",
+    "signoff/item10-inventory.json",
+    "signoff/envelopes/item9.attest.json",
+    "signoff/envelopes/item10.attest.json",
     "signoff/tier-report.json",
     "signoff/check_signoff.py",
 )
 
 
+def attested_files() -> set[str]:
+    """Every file the committed item-9 and item-10 envelopes name."""
+    names: set[str] = set()
+    for item in (9, 10):
+        env = json.loads(
+            (SIGNOFF_DIR / f"envelopes/item{item}.attest.json").read_text("utf-8")
+        )
+        names.update(
+            c["path"] for c in env["attestation"]["checks"] if c["check"] == "present"
+        )
+    return names
+
+
 def copy_signoff_tree(dst: Path) -> Path:
-    for rel in TREE_FILES:
+    for rel in sorted({*TREE_FILES, *attested_files()}):
         src = REPO_ROOT / rel
         target = dst / rel
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -131,7 +148,7 @@ class ManifestContractTests(unittest.TestCase):
         for row in rows:
             self.assertFalse(row["ratified"], msg=row)
         unmet = manifest["unmet_items"]
-        for item_id in ("4", "5", "6", "7", "8", "9", "10", "11"):
+        for item_id in ("4", "5", "6", "7", "8", "11"):
             self.assertIn(item_id, unmet)
             self.assertEqual(unmet[item_id]["status"], "unmet")
 
@@ -144,12 +161,12 @@ class ManifestContractTests(unittest.TestCase):
         self.assertEqual(report["kind"], "analog")
         self.assertIsNone(report["tier"])
         self.assertEqual(report["t1_item_count"], 11)
-        self.assertEqual(report["t1_met_count"], 3)
+        self.assertEqual(report["t1_met_count"], 5)
 
         by_key = {(item["tier"], item["id"]): item for item in report["items"]}
-        for item_id in (1, 2, 3):
+        for item_id in (1, 2, 3, 9, 10):
             self.assertEqual(by_key[("T1", item_id)]["status"], "met")
-        for item_id in (4, 5, 6, 7, 8, 9, 10, 11):
+        for item_id in (4, 5, 6, 7, 8, 11):
             self.assertEqual(by_key[("T1", item_id)]["status"], "unmet")
         for tier in ("T2", "T3", "T4"):
             self.assertEqual(by_key[(tier, None)]["status"], "unmet")
@@ -166,6 +183,8 @@ class ManifestContractTests(unittest.TestCase):
             "signoff/tier-report.json",
             "signoff/envelopes/item1.attest.json",
             "signoff/envelopes/item2.attest.json",
+            "signoff/envelopes/item9.attest.json",
+            "signoff/envelopes/item10.attest.json",
         ):
             text = (REPO_ROOT / rel).read_text(encoding="utf-8")
             self.assertIsNone(
@@ -306,6 +325,87 @@ class OfflineTamperDetectionTests(unittest.TestCase):
             self.assertNotEqual(proc.returncode, 0)
             payload = json.loads(proc.stdout)
             self.assertEqual(payload["status"], "fail")
+
+
+def append_byte(path: Path) -> None:
+    path.write_bytes(path.read_bytes() + b"\n")
+
+
+class BenchAndHygieneAttestationTests(unittest.TestCase):
+    BENCH_FILE = "sim/corner-probe/testbench/tb.json"
+
+    def load_inventory(self) -> dict:
+        return json.loads((SIGNOFF_DIR / "item9-inventory.json").read_text("utf-8"))
+
+    def test_item9_inventory_covers_every_bench_in_the_tree(self):
+        import check_signoff as cs
+
+        self.assertEqual(
+            cs.missing_bench_coverage(REPO_ROOT, self.load_inventory()), []
+        )
+
+    def test_removing_one_bench_from_the_inventory_fails_coverage(self):
+        import check_signoff as cs
+
+        for index, entry in enumerate(self.load_inventory()["testbenches"]):
+            slug = entry["path"].split("/")[1]
+            with self.subTest(removed=slug):
+                inventory = self.load_inventory()
+                del inventory["testbenches"][index]
+                errs = cs.missing_bench_coverage(REPO_ROOT, inventory)
+                self.assertTrue(any(slug in e for e in errs), msg=errs)
+
+    def test_an_unbound_bench_file_or_new_bench_fails_coverage(self):
+        import check_signoff as cs
+
+        for rel in (
+            "sim/corner-probe/testbench/extra.spice",
+            "sim/new-bench/testbench/tb.json",
+            "sim/record-only/records/20260101-000000-abc.md",
+        ):
+            with self.subTest(added=rel), tempfile.TemporaryDirectory() as tmp:
+                root = copy_signoff_tree(Path(tmp))
+                (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                (root / rel).write_text("x\n", encoding="utf-8")
+                errs = cs.missing_bench_coverage(root, self.load_inventory())
+                self.assertEqual(len(errs), 1, msg=errs)
+                self.assertIn(rel.split("/")[1], errs[0])
+
+    def test_one_byte_change_to_a_bound_file_is_named(self):
+        import check_signoff as cs
+
+        for rel in (
+            self.BENCH_FILE,
+            "sim/reference-oscillator/testbench/reference_oscillator.spice",
+            "signoff/check_bench.py",
+            "LICENSE",
+            ".github/workflows/netlist-check.yml",
+        ):
+            with self.subTest(altered=rel), tempfile.TemporaryDirectory() as tmp:
+                root = copy_signoff_tree(Path(tmp))
+                append_byte(root / rel)
+                result = cs.check_offline(root)
+                self.assertEqual(result["status"], "fail")
+                self.assertTrue(
+                    any(rel in err for err in result["errors"]), msg=result["errors"]
+                )
+
+    def test_presence_only_readmes_may_change_but_not_vanish(self):
+        import check_signoff as cs
+
+        for rel in ("README.md", "sim/README.md"):
+            with self.subTest(readme=rel), tempfile.TemporaryDirectory() as tmp:
+                root = copy_signoff_tree(Path(tmp))
+                append_byte(root / rel)
+                errs = cs._check_inventory_envelope(
+                    root, cs.load_json_strict(root / "signoff/block-manifest.json"), 10
+                )
+                self.assertEqual(errs, [])
+                (root / rel).unlink()
+                result = cs.check_offline(root)
+                self.assertTrue(
+                    any(rel in err for err in result["errors"]), msg=result["errors"]
+                )
 
 
 def member_path(entry: dict) -> str:
@@ -538,6 +638,35 @@ class PinnedKltSignoffTests(unittest.TestCase):
         payload = json.loads(proc.stdout)
         self.assertEqual(payload["status"], "match")
         self.assertEqual(payload["fresh_status"], "pass")
+
+    def test_klt_attest_item9_check_names_an_altered_testbench(self):
+        rel = BenchAndHygieneAttestationTests.BENCH_FILE
+        with tempfile.TemporaryDirectory() as tmp:
+            root = copy_signoff_tree(Path(tmp))
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            append_byte(root / rel)
+            proc = subprocess.run(
+                [
+                    *self.klt_cmd,
+                    "signoff",
+                    "--attest",
+                    "9",
+                    "--inventory",
+                    "signoff/item9-inventory.json",
+                    "--check",
+                    "signoff/envelopes/item9.attest.json",
+                    "--format",
+                    "json",
+                ],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 3, msg=proc.stderr or proc.stdout)
+            payload = json.loads(proc.stdout)
+            self.assertEqual(payload["status"], "drifted")
+            self.assertIn(rel, json.dumps(payload["drift"]))
 
     def test_full_check_passes_with_live_export_regeneration(self):
         if not shutil.which("xschem"):

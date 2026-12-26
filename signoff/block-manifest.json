@@ -278,11 +278,18 @@
     "4": {
       "file": "layout/joined-loop-nodes/20261208T212439Z-046ba74.tt_um_mcml_vco.lvs.json",
       "content_hash": "sha256:d821e68c74d9579c38df62ab0f4e820109453742fa2d13bff7bab078fcc6cdbd"
+    },
+    "9": {
+      "file": "signoff/envelopes/item9.attest.json",
+      "content_hash": "sha256:1ad63396b4c114270ba87fa9f32c423a059b3c979e4ee7ec9d5454435eb065f4"
+    },
+    "10": {
+      "file": "signoff/envelopes/item10.attest.json",
+      "content_hash": "sha256:70c454c50978d468e010fb47fc38c2a8b7af01ded715681105ef639467733894"
     }
   },
   "disclosed_evidence": {
-    "7": "sim/max-frequency-joined/README.md",
-    "9": "sim/README.md"
+    "7": "sim/max-frequency-joined/README.md"
   },
   "unmet_items": {
     "4": {
@@ -317,18 +324,6 @@
       "reason": "no_evidence",
       "evidence_class": "missing_support",
       "summary": "No T1 characterization report envelope exists yet; spec ratification (#2) and coarse-code tuning (#7) remain open."
-    },
-    "9": {
-      "status": "unmet",
-      "reason": "evidence_not_klt_native",
-      "evidence_class": "missing_support",
-      "summary": "Custom ngspice testbenches are shipped under sim/, but no item-9 attestation envelope with cold-start signoff verification exists yet."
-    },
-    "10": {
-      "status": "unmet",
-      "reason": "no_evidence",
-      "evidence_class": "missing_support",
-      "summary": "No item-10 repo-hygiene attestation envelope has been minted."
     },
     "11": {
       "status": "unmet",

@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "kind": "t1-attestation-inventory",
+  "t1_item": 10,
+  "description": "README, reproduction guide, spec table, license and the repo-owned offline CI workflow. The two READMEs are living status files and are attested presence-only: their content is not bound and was not certified by this attestation. Audit commands are offline; PDK-backed integration tests are skipped.",
+  "hygiene": [
+    {
+      "path": "README.md",
+      "attest": "presence"
+    },
+    {
+      "path": "sim/README.md",
+      "attest": "presence"
+    },
+    "spec/target-spec.md",
+    "LICENSE",
+    ".github/workflows/netlist-check.yml"
+  ],
+  "checks": [
+    {
+      "name": "harness-and-evidence-format-tests",
+      "argv": [
+        "env",
+        "GF180_PDK_PATH=/nonexistent",
+        "python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "sim/tests",
+        "-t",
+        "sim/tests"
+      ]
+    },
+    {
+      "name": "netlists-match-their-inputs",
+      "argv": [
+        "python3",
+        "design/export_netlist.py",
+        "--check",
+        "--offline"
+      ]
+    },
+    {
+      "name": "upstream-extraction-reports",
+      "argv": [
+        "python3",
+        "layout/extract_upstream.py",
+        "--check"
+      ]
+    },
+    {
+      "name": "joined-extraction-reports",
+      "argv": [
+        "python3",
+        "layout/extract_upstream.py",
+        "--check",
+        "--gds",
+        "layout/joined-loop-nodes/tt_um_mcml_vco_joined.gds",
+        "--out-dir",
+        "layout/joined-loop-nodes"
+      ]
+    },
+    {
+      "name": "joined-gds-matches-upstream",
+      "argv": [
+        "python3",
+        "layout/join_loop_nodes.py",
+        "--check",
+        "--offline"
+      ]
+    }
+  ]
+}

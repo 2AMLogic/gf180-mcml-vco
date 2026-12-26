@@ -119,11 +119,11 @@
   "tier": null,
   "t1_item_count": 11,
   "build_t1_item_count": 11,
-  "t1_met_count": 3,
+  "t1_met_count": 5,
   "unmet_reason_counts": {
     "check_failed": 1,
-    "evidence_not_klt_native": 2,
-    "no_evidence": 4,
+    "evidence_not_klt_native": 1,
+    "no_evidence": 3,
     "partial_coverage": 1
   },
   "source_doc": "docs/design-evidence-tiers.md",
@@ -554,12 +554,35 @@
       "partition": null,
       "text": "every claimed measurement's testbench committed, with a documented cold-start invocation a third party can run; pinned PDK revision.",
       "notes": [],
-      "status": "unmet",
-      "reason": "evidence_not_klt_native",
+      "status": "met",
+      "reason": null,
       "graded_by_build": true,
-      "citation": null,
-      "detail": {
-        "disclosed_evidence": "sim/README.md"
+      "citation": {
+        "file": "signoff/envelopes/item9.attest.json",
+        "command": null,
+        "kind": "generic",
+        "check_status": "pass",
+        "content_hash": "sha256:1ad63396b4c114270ba87fa9f32c423a059b3c979e4ee7ec9d5454435eb065f4",
+        "input_verified": true,
+        "exit_status": 0,
+        "artifact_binding": {
+          "t1_item": 9,
+          "path": {
+            "path": "signoff/item9-inventory.json",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:1ad63396b4c114270ba87fa9f32c423a059b3c979e4ee7ec9d5454435eb065f4",
+          "input_verified": true,
+          "summary": "T1 item 9 (Testbenches shipped): 60/60 attestation checks passed (klt signoff --attest)",
+          "source": "signoff/item9-inventory.json",
+          "attestation": {
+            "producer": "klt signoff --attest",
+            "inventory_schema_version": 1,
+            "check_count": 60,
+            "passed_count": 60,
+            "description": "Every testbench under sim/ (manifest, netlist fragment, bench-local netlist). Cold starts only load and validate each bench; nothing is simulated, and documented_argv (run from sim/, never executed by klt) names the reproducing command. Coarse-code documented_argv reproduces one of its six corner records. DUT netlists and sim/harness/ sources are not bound here. No bench measures spec row 6 (issue #63) and row 8 (area) has no bench or measurement."
+          }
+        }
       }
     },
     {
@@ -569,10 +592,36 @@
       "partition": null,
       "text": "a README stating what the block is, its spec table, and how to reproduce every result; a license; CI that at minimum keeps the harness and evidence formats valid.",
       "notes": [],
-      "status": "unmet",
-      "reason": "no_evidence",
+      "status": "met",
+      "reason": null,
       "graded_by_build": true,
-      "citation": null
+      "citation": {
+        "file": "signoff/envelopes/item10.attest.json",
+        "command": null,
+        "kind": "generic",
+        "check_status": "pass",
+        "content_hash": "sha256:70c454c50978d468e010fb47fc38c2a8b7af01ded715681105ef639467733894",
+        "input_verified": true,
+        "exit_status": 0,
+        "artifact_binding": {
+          "t1_item": 10,
+          "path": {
+            "path": "signoff/item10-inventory.json",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:70c454c50978d468e010fb47fc38c2a8b7af01ded715681105ef639467733894",
+          "input_verified": true,
+          "summary": "T1 item 10 (Repo hygiene): 10/10 attestation checks passed (klt signoff --attest)",
+          "source": "signoff/item10-inventory.json",
+          "attestation": {
+            "producer": "klt signoff --attest",
+            "inventory_schema_version": 1,
+            "check_count": 10,
+            "passed_count": 10,
+            "description": "README, reproduction guide, spec table, license and the repo-owned offline CI workflow. The two READMEs are living status files and are attested presence-only: their content is not bound and was not certified by this attestation. Audit commands are offline; PDK-backed integration tests are skipped."
+          }
+        }
+      }
     },
     {
       "tier": "T1",
