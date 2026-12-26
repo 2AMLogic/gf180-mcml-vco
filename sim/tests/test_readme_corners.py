@@ -207,6 +207,70 @@ class TableTests(unittest.TestCase):
         self.assertEqual(readme.table([record]), tuning.summary_table([summary]))
 
 
+class FactsTableTests(unittest.TestCase):
+    """``--facts``: one row per covered corner with what the README's summary
+    sentences state across corners."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tuning = load_tuning()
+        cls.readme = load_readme()
+        scratch = SIM_DIR / BENCH / "_build"
+        scratch.mkdir(exist_ok=True)
+        cls.work = Path(tempfile.mkdtemp(prefix="test-readme-facts-", dir=scratch))
+        (cls.work / "records").mkdir()
+        cls.addClassCleanup(shutil.rmtree, cls.work, ignore_errors=True)
+
+    def row_of(self, rows):
+        path = self.work / "records" / "20261207-000000-abcdef0.md"
+        path.write_text(record_text(rows))
+        summary = self.tuning.summarise(self.tuning.read_corner(self.tuning.parse_record(path)))
+        lines = self.readme.facts_table([summary]).split("\n")
+        return lines[0].split(" | "), lines[2].split(" | ")
+
+    def test_a_row_places_code_0_names_the_codes_that_start_low_and_how_29_and_30_meet(self):
+        low = (("8u", 1.0), ("12.69921u", 0.8), ("16u", 0.9))
+        sweeps = [low for _ in range(31)]
+        sweeps[0] = (("14.25438u", 2.0), ("20u", 1.8), ("30u", 2.2))
+        sweeps[1] = (("8u", 1.9), ("12.69921u", 1.7), ("16u", 1.8))
+        sweeps[8] = (("8u", 2.1), ("12.69921u", 1.9), ("16u", 2.0))
+        sweeps[29] = (("8u", 1.5), ("12.69921u", 1.3), ("16u", 1.4))
+        sweeps[30] = (("8u", 1.2), ("12.69921u", 1.0), ("16u", 1.1))
+        header, cells = self.row_of(codes(*sweeps))
+        self.assertEqual(header[4:9], [
+            "Code 0's first rule pass", "Code 0's minimum at", "Codes with a first rule pass below 14.25438 µA",
+            "Codes 29 and 30", "Codes 8, 16 and 24 over 7, 15 and 23"])
+        self.assertEqual(cells[:7], ["| tt", "typical", "25", "3.30", "14.3 µA", "20 µA", "codes 1 to 30"])
+        self.assertEqual(cells[7:9], ["do not share; miss by 100.0000 MHz", "yes, no, no"])
+        self.assertEqual(cells[9:], ["--", "-- |"])
+
+    def test_a_code_that_does_not_oscillate_leaves_its_cells_empty(self):
+        header, cells = self.row_of(codes(THREE_POINTS, THREE_POINTS, THREE_POINTS))
+        self.assertEqual(len(cells), len(header))
+        self.assertEqual(cells[4:6], ["10 µA", "--"])
+        self.assertEqual(cells[7], "--")
+
+    def test_a_corner_with_no_early_first_pass_says_none(self):
+        late = (("16u", 1.0), ("20u", 0.8), ("30u", 0.9))
+        header, cells = self.row_of(codes(*[late for _ in range(32)]))
+        self.assertEqual(len(cells), len(header))
+        self.assertEqual(cells[6], "none")
+
+    def test_a_miss_s_width_is_taken_before_the_endpoints_are_rounded(self):
+        # Rounded to six decimals in GHz the ends are 0.249016 and 0.264120.
+        sweeps = [(("10u", 1.0), ("20u", 0.9)) for _ in range(29)]
+        sweeps.append((("10u", 0.2641198), ("20u", 0.27)))
+        sweeps.append((("10u", 0.24), ("20u", 0.2490162)))
+        _header, cells = self.row_of(codes(*sweeps))
+        self.assertEqual(cells[7], "do not share; miss by 15.1036 MHz")
+
+    def test_the_last_two_cells_are_how_far_the_points_outside_the_ratings_went(self):
+        outside = "FAIL - x1_xm6_vdb max=3.63 (got 3.6383); x1_xm5_vdb_fwd max=0 (got 0.000396)"
+        _header, cells = self.row_of([row(0, "10u", 2.0e9, verdict=outside), row(0, "20u", 2.1e9),
+                                      row(0, "30u", 2.2e9)])
+        self.assertEqual(cells[9:], ["3.6383 V", "0.396 mV |"])
+
+
 CURRENTS = [
     value["label"] if isinstance(value, dict) else value
     for axis in json.loads((SIM_DIR / BENCH / "testbench/tb.json").read_text())["sweep"]

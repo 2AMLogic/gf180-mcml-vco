@@ -298,6 +298,74 @@ def table(records: list[dict]) -> str:
     return diag.summary_table([diag.summarise(diag.read_corner(record)) for record in records])
 
 
+def _pair(codes: dict, low: int) -> str:
+    """How codes ``low`` and ``low + 1`` meet: whether they share a frequency
+    on their lock ranges, and the open intervals between their spans."""
+    first, second = codes.get(low), codes.get(low + 1)
+    if first is None or second is None:
+        return "--"
+    shared, gaps = tuning().adjacent_code_cells(first, second)
+    if shared.startswith("no range"):
+        return shared
+    text = "share" if shared != "none" else "do not share"
+    if gaps != "none":
+        # From the numeric intervals: the cells' endpoints are already rounded.
+        components = tuning().frequency_components(
+            (lo, hi, result.code) for result in (first, second) for lo, hi in result.intervals)
+        widths = [f"{(upper['lo'] - lower['hi']) / 1e6:.4f} MHz"
+                  for lower, upper in zip(components, components[1:])]
+        text += "; miss by " + ", ".join(widths)
+    return text
+
+
+def _reaches_above(codes: dict, high: int, low: int) -> str:
+    """``yes`` where code ``high``'s span tops out above code ``low``'s."""
+    tops = [max((lock.f_hi for lock in codes[code].ranges), default=None) if code in codes else None
+            for code in (high, low)]
+    return "--" if None in tops else "yes" if tops[0] > tops[1] else "no"
+
+
+def _worst(summary, pattern: str, form) -> str:
+    """The largest value the points outside the ratings reached on the checks
+    whose names match ``pattern``, in ``form``; ``--`` where there is none."""
+    values = [value for check, value in summary.worst.items() if re.search(pattern, check)]
+    return form(max(values)) if values else "--"
+
+
+def facts_table(summaries: list) -> str:
+    """One row per covered corner with the facts the README's summary
+    sentences state across corners: the tail current of code 0's first pass of
+    the provisional rule and that of its deepest minimum, the codes whose first
+    pass is below the sweep's sixth current (a first pass can be a decaying
+    transient, not a sustained oscillation), how codes 29 and 30 meet, whether each of codes
+    8, 16 and 24 reaches above codes 7, 15 and 23, and how far the oscillating
+    points outside the ratings went."""
+    diag = tuning()
+    below = diag.amps(diag.manifest_sweep()["tail_current"][5])
+    lines = [
+        "| Transistor | Resistor | Temp (C) | Supply (V) | Code 0's first rule pass | Code 0's minimum at | "
+        "Codes with a first rule pass below " + diag.ua(below) + " µA | Codes 29 and 30 | "
+        "Codes 8, 16 and 24 over 7, 15 and 23 | "
+        "Take-off pair's drains | Tail junction forward-biased by |",
+        "|" + "---|" * 11,
+    ]
+    for summary in summaries:
+        mos, res, temp, supply = summary.corner
+        codes = summary.codes
+        code0 = codes.get(0)
+        onset = ua(code0.oscillating[0].current) if code0 is not None and code0.oscillating else "--"
+        minima = _extrema({0: code0}, "minimum") if code0 is not None else []
+        early = sorted(code for code, result in codes.items()
+                       if result.oscillating and result.oscillating[0].current < below)
+        lines.append("| " + " | ".join([
+            mos, res, diag.minus(f"{temp:g}"), f"{supply:.2f}", onset,
+            ua(minima[0][0]) if minima else "--", codes_text(early) if early else "none", _pair(codes, 29),
+            ", ".join(_reaches_above(codes, high, low) for high, low in ((8, 7), (16, 15), (24, 23))),
+            _worst(summary, r"_xm[67]_vdb$", diag.volts), _worst(summary, r"_xm5_vdb_fwd$", diag.volts),
+        ]) + " |")
+    return "\n".join(lines)
+
+
 def link(record: dict) -> str:
     return f"[`{record['id']}`](records/{record['id']}.md)"
 
@@ -386,6 +454,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--coverage", action="store_true",
                         help="print the matrix's coverage table instead: a cell per PVT "
                              "combination, linking its earliest completed record")
+    parser.add_argument("--facts", action="store_true",
+                        help="print the cross-corner facts table instead: one row per covered "
+                             "corner with what the README's summary sentences state across corners")
     parser.add_argument("--no-bench", action="store_true",
                         help="do not name the top-frequency bench's reading beside this bench's top")
     args = parser.parse_args(argv)
@@ -399,11 +470,12 @@ def main(argv: list[str] | None = None) -> int:
     except (diag.RecordError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    if args.table:
+    if args.table or args.facts:
         if not args.record:
             held, _ = completed_corners(base)
             base = list(held.values())
-        print(table(base))
+        summaries = [diag.summarise(diag.read_corner(record)) for record in base]
+        print(facts_table(summaries) if args.facts else diag.summary_table(summaries))
         return 0
     tops = {} if args.no_bench else top_bench()
     for record in base:
