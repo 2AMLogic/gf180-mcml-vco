@@ -14,6 +14,7 @@ import importlib.util
 import json
 import math
 import re
+import shlex
 import shutil
 import sys
 import tempfile
@@ -27,7 +28,8 @@ sys.path.insert(0, str(SIM_DIR))
 sys.path.insert(0, str(REPO_ROOT / "design"))
 
 import export_netlist as en  # noqa: E402
-from harness import cli, corners, oscillator, stress  # noqa: E402
+from _fixtures import fake_pdk  # noqa: E402
+from harness import cli, corners, oscillator, runner, stress  # noqa: E402
 
 BENCH = str(SIM_DIR / "coarse-code-continuity")
 FINGERS = str(SIM_DIR / "max-frequency-pfet-fingers")
@@ -71,6 +73,35 @@ class SweepTests(unittest.TestCase):
         point = cli._grid(tb, selected, pvt=cli._point_pvt(tb, selected, 125, 2.97))
         self.assertEqual(len(point), 32 * 46)  # one `point` record
         self.assertTrue(all(p.corner_id.startswith("ss_res_max_125c_2.97v_") for p in point))
+
+    def test_documented_batch_commands_stage_single_threaded_decks(self):
+        values = {
+            "<corner>": "tt", "<temp>": "25", "<supply>": "3.3",
+            "<points a job>": "46", "<jobs>": "2",
+        }
+        parser = cli.build_parser()
+        for readme in (SIM_DIR / "README.md", Path(BENCH) / "README.md"):
+            with self.subTest(readme=readme.relative_to(REPO_ROOT)):
+                text = readme.read_text().replace("\\\n", " ")
+                command = re.search(r"^python3 -m harness\.cli (point coarse-code-continuity .+)$",
+                                    text, re.MULTILINE)
+                self.assertIsNotNone(command)
+                concrete_command = re.sub(r"<[^>]+>", lambda match: values[match[0]], command[1])
+                args = parser.parse_args(shlex.split(concrete_command))
+                self.assertEqual(args.backend, "batch")
+                selected = corners.resolve_corners([args.corner])
+                pvt = cli._point_pvt(self.tb, selected, args.temperature, args.supply)
+                point = cli._grid(self.tb, selected, pvt=pvt)[0]
+                with tempfile.TemporaryDirectory() as scratch:
+                    workdir = Path(scratch)
+                    pdk = fake_pdk(workdir / "pdk")
+                    (deck,) = runner._stage_batch_decks(
+                        self.tb, pdk, [point], workdir, workdir, runner.DEFAULT_TIMEOUT_S,
+                        args.num_threads, extra_subckts=None, refs_by_id={},
+                    )
+                    settings = [line for line in Path(deck["deck"]).read_text().splitlines()
+                                if line.startswith("set num_threads=")]
+                    self.assertEqual(settings, ["set num_threads=1"])
 
     def test_every_load_code_is_applied_as_the_bits_the_export_computes(self):
         self.assertEqual([axis.name for axis in self.tb.sweep], ["load_code", "tail_current"])
@@ -505,6 +536,25 @@ class StepComparisonTests(unittest.TestCase):
 class CommittedEvidenceTests(unittest.TestCase):
     """The committed per-corner tables are what the diagnostic derives from the
     committed records; skipped until the first record exists."""
+
+    def test_december_7_timing_estimate_spans_the_six_corner_records(self):
+        bench = Path(BENCH)
+        tuning = load_tuning()
+        record_ids = (
+            "20261207-010914-d87033f", "20261207-010915-d87033f", "20261207-010916-d87033f",
+            "20261207-012200-4ace1cb", "20261207-012201-4ace1cb", "20261207-012202-4ace1cb",
+        )
+        wall_seconds_per_point = []
+        for record_id in record_ids:
+            record = tuning.parse_record(bench / "records" / f"{record_id}.md")
+            wall_seconds = float(record["wall"].removesuffix("s"))
+            wall_seconds_per_point.append(wall_seconds / len(record["points"]))
+
+        # The guide illustrates two or four busy decks across both jobs.
+        low = 2 * min(wall_seconds_per_point)
+        high = 4 * max(wall_seconds_per_point)
+        estimate = f"{low:.1f} to {high:.1f} s per deck"
+        self.assertIn(estimate, " ".join((bench / "README.md").read_text().split()))
 
     def test_a_record_at_another_time_step_is_its_corner_s_check(self):
         tuning = load_tuning()
