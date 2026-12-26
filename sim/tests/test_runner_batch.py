@@ -162,6 +162,32 @@ class BatchSetTests(ExperimentFixture):
         request = json.loads((self.work / "klt_batch_request.json").read_text())
         self.assertEqual(request["options"], {"max_workers": 2, "timeout_s": runner.DEFAULT_TIMEOUT_S})
 
+    def test_the_client_s_own_output_is_kept_beside_the_request_as_it_is_written(self):
+        """``klt sim`` names its job on stderr first of all, then each refusal
+        of a launch while it waits: the run keeps that stream in a file, so a
+        job left pending is known by id before the client has exited."""
+        def klt(argv, **options):
+            options["stderr"].write("klt: batch job klt-sim-9eadc66cf083 submitting to "
+                                    "s3://bucket/jobs/klt-sim-9eadc66cf083\n")
+            return self.fake(argv)
+
+        with mock.patch.object(runner.subprocess, "run", klt):
+            self.run_batch(grid(4))
+        self.assertEqual(
+            (self.work / "klt_batch_client.log").read_text(),
+            "klt: batch job klt-sim-9eadc66cf083 submitting to s3://bucket/jobs/klt-sim-9eadc66cf083\n")
+
+    def test_a_submission_that_wrote_no_report_fails_naming_its_job(self):
+        def klt(_argv, **options):
+            options["stderr"].write(
+                "klt sim: waiting for capacity: job klt-sim-515825857887: launch refused "
+                "[batch_no_capacity] -- batch-fleet-provision.sh launch failed (exit 75)\n")
+            return mock.Mock(returncode=1, stdout="", stderr="")
+
+        with mock.patch.object(runner.subprocess, "run", klt):
+            with self.assertRaisesRegex(runner.BatchRunError, "klt-sim-515825857887.*batch_no_capacity"):
+                self.run_batch(grid(4))
+
     def test_a_grid_past_units_per_job_becomes_one_request_per_slice_of_the_grid(self):
         points = grid(6)
         results = self.run_batch(points, units_per_job=4, max_in_flight=3)
@@ -293,6 +319,35 @@ class PassThroughTests(ExperimentFixture):
         self.assertEqual(batch.call_args.kwargs["max_in_flight"], 3)
         self.assertEqual(batch.call_args.kwargs["capacity_retries"], 2)
         self.assertEqual(batch.call_args.kwargs["retry_interrupted"], 1)
+
+    def test_a_batch_run_names_where_the_client_s_output_is_kept_before_it_submits(self):
+        """The line comes before the grid runs, so the job's id is readable
+        from that file while the client waits for capacity."""
+        import contextlib
+        import io
+        import re
+
+        from harness import cli
+
+        self.load({
+            "netlist": "x.spice", "analyses": ["op"], "measure": {"vout": "v(a)"},
+            "checks": {"vout": {"min": 0}}, "nominal_supply_v": 3.3, "supply_tolerance": 0,
+            "temperatures_c": [25], "corners": ["tt"],
+        }, fragment="V1 a 0 1\n")
+        with mock.patch.object(cli, "_resolve_pdk", return_value=fake_pdk(self.root / "pdk")), \
+                mock.patch.object(cli, "_sections_ok", return_value=True), \
+                mock.patch.object(cli, "_toolchain_preflight", return_value=("ngspice-47", {})), \
+                mock.patch.object(cli, "run_grid_batch", side_effect=ok_results) as batch:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                code = cli.main(["run", str(self.tb_dir), "--corners", "tt", "--no-write",
+                                 "--backend", "batch", "--workdir", str(self.root / "scratch")])
+        self.assertEqual(code, 0)
+        text = out.getvalue()
+        workspace = re.search(r"^scratch workspace: (\S+)$", text, re.MULTILINE)[1]
+        self.assertIn(f"klt sim client log: {workspace}/klt_batch_client.log\n", text)
+        self.assertLess(text.index("klt sim client log:"), text.index("points ok"))
+        self.assertEqual(Path(batch.call_args.args[3]), Path(workspace))
 
 
 if __name__ == "__main__":

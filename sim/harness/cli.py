@@ -155,6 +155,7 @@ from .runner import (
     BatchRunError,
     NgspiceMissing,
     absolute_path,
+    client_log_path,
     ngspice_version,
     run_grid,
     run_grid_batch,
@@ -587,6 +588,7 @@ def _simulate_and_record(
         print(f"error: {exc}", file=sys.stderr)
         return 2
     if backend == "batch":
+        print(f"klt sim client log: {client_log_path(workdir)}", flush=True)
         try:
             results = run_grid_batch(
                 tb, pdk, points, workdir, log_dir=raw_dir,

@@ -753,6 +753,15 @@ def _collect_batch_report(
 #: With ``units_per_job``, each fleet job is named ``job-<index>`` in the
 #: request files, the member directories and every error that names one.
 BATCH_JOB_PREFIX = "job-"
+BATCH_CLIENT_LOGNAME = "klt_batch_client.log"
+
+
+def client_log_path(workdir: Path) -> Path:
+    """Where :func:`run_grid_batch` keeps the ``klt sim`` client's own output
+    as the client writes it: the job's id first of all, then each refusal of
+    a launch, so a job left pending is known by id while the client still
+    waits for capacity, and after the run that submitted it is gone."""
+    return workdir / BATCH_CLIENT_LOGNAME
 
 
 def run_grid_batch(
@@ -825,21 +834,24 @@ def run_grid_batch(
         req_path.write_text(json.dumps(request, indent=2) + "\n")
         outdir = workdir / "klt_batch_out"
         report_path = workdir / "klt_batch_report.json"
-        proc = subprocess.run(
-            [
-                klt_exe, "sim", str(req_path),
-                "--backend", "batch",
-                "--wait-for-capacity", str(capacity_wait_s),
-                "-o", str(outdir),
-                "--report-out", str(report_path),
-                "--format", "json",
-            ],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        client_log = client_log_path(workdir)
+        with client_log.open("w") as stream:
+            proc = subprocess.run(
+                [
+                    klt_exe, "sim", str(req_path),
+                    "--backend", "batch",
+                    "--wait-for-capacity", str(capacity_wait_s),
+                    "-o", str(outdir),
+                    "--report-out", str(report_path),
+                    "--format", "json",
+                ],
+                stdout=subprocess.PIPE,
+                stderr=stream,
+                text=True,
+                check=False,
+            )
         if not report_path.exists():
-            detail = (proc.stderr or proc.stdout).strip()
+            detail = (client_log.read_text() or proc.stdout).strip()
             raise BatchRunError(
                 f"klt sim batch failed without writing a report (exit {proc.returncode}): {detail}"
             )
@@ -866,9 +878,11 @@ def run_grid_batch(
         if retry_interrupted > 0:
             command += ["--retry-interrupted", str(retry_interrupted)]
         command += ["-o", str(outdir), "--report-out", str(envelope_path), "--format", "json"]
-        proc = subprocess.run(command, capture_output=True, text=True, check=False)
+        client_log = client_log_path(workdir)
+        with client_log.open("w") as stream:
+            proc = subprocess.run(command, stdout=subprocess.PIPE, stderr=stream, text=True, check=False)
         if not envelope_path.exists():
-            detail = (proc.stderr or proc.stdout).strip()
+            detail = (client_log.read_text() or proc.stdout).strip()
             raise BatchRunError(
                 f"klt sim --batch-set failed without writing an envelope (exit {proc.returncode}): {detail}"
             )

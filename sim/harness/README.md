@@ -259,6 +259,15 @@ reclaimed mid-run (`klt sim --batch-set --retry-interrupted`: only that job
 is re-run, from its own directory). A slice that returns no report fails the
 run, naming the slice and the cause.
 
+The `klt sim` client's own output — the job's id first of all, then each
+refusal of a launch while it waits for capacity — is kept in
+`<workdir>/klt_batch_client.log` as the client writes it, and a batch run
+prints `klt sim client log: <path>` before it submits. A job the fleet never
+admitted stays `pending` once the client's capacity wait has run out, and
+`klt sim --list-jobs` shows only jobs that have an instance, so that file is
+where its id is read for `klt sim --cancel <job id>`; when no report comes
+back, the run's error quotes the file.
+
 ### Which corners a run uses
 
 `run` and `selftest` pick their process corners in this order:
@@ -347,6 +356,7 @@ nearest existing ids). Blank means no supersession; `--no-write` and
 | Frozen inputs of a recorded run (exact `tb.json` and netlist fragment bytes) | `sim/<slug>/corners/<record-id>/frozen/` (read-only where the platform allows) |
 | Frozen inputs of a `--no-write` / `--sabotage` run and of `selftest` | `frozen/` inside that invocation's scratch workspace (nothing permanent) |
 | Executed decks and simulator scratch (`run`) | `<parent>/run-<UTC>-<random>/`, parent = `--workdir` or `sim/<slug>/_build/` |
+| `--backend batch`: the `klt sim` client's own output, as it is written | `klt_batch_client.log` inside that invocation's scratch workspace |
 | `--no-write` / `--sabotage` decks and logs | `<parent>/nowrite-…/` or `<parent>/sabotage-…/` (nothing under `corners/`) |
 | `selftest` grids | `<parent>/selftest-…/normal/` and `…/sabotaged/`, parent = `--workdir` or `sim/<slug>/_selftest/` |
 
