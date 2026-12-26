@@ -12,12 +12,14 @@ required.
 from __future__ import annotations
 
 import importlib.util
+import io
 import json
 import os
 import shutil
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # _fixtures, when run by path
@@ -102,8 +104,8 @@ class SectionTests(unittest.TestCase):
 
     def test_the_facts_state_the_codes_the_top_the_extremes_and_the_run_down_to_the_lowest(self):
         text = self.readme.facts(self.summary(OVERLAPPING))
-        self.assertIn("Codes 0 to 2 have a lock range; code 3 does not have one. 9 points sustain the "
-                      "oscillation. The top is 2.3000 GHz at code 0 and 20 µA. No code has a minimum "
+        self.assertIn("Codes 0 to 2 have a lock range; code 3 does not have one. 9 points pass the "
+                      "provisional crossing and amplitude rule. The top is 2.3000 GHz at code 0 and 20 µA. No code has a minimum "
                       "inside the grid; the maxima lie at 20 µA (codes 0 to 2). There is no gap: the "
                       "codes' spans meet down to 1.5000 GHz, at code 2 and 10 µA; the stretch's 1.25 GHz "
                       "is not reached, and the nominal 2.578125 GHz is not inside the interval, the top "
@@ -373,6 +375,15 @@ class CoverageTests(unittest.TestCase):
 
 
 class CommittedCoverageTests(unittest.TestCase):
+    def test_the_default_result_table_has_one_row_per_corner_in_the_readme(self):
+        readme = (Path(BENCH) / "README.md").read_text()
+        result = readme.split("## Result: one line per corner\n")[1].split("\n##", 1)[0]
+        expected = [line for line in result.splitlines() if line.startswith("|")]
+        output = io.StringIO()
+        with redirect_stdout(output):
+            self.assertEqual(load_readme().main(["--table"]), 0)
+        self.assertCountEqual(output.getvalue().splitlines(), expected)
+
     def test_the_readme_s_coverage_table_is_what_coverage_prints_of_the_committed_records(self):
         tuning, readme = load_tuning(), load_readme()
         text = readme.coverage(tuning.load_records([]))
