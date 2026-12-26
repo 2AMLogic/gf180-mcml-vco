@@ -74,6 +74,22 @@ def absolute_path(path: Path | str) -> Path:
     return Path(os.path.abspath(os.fspath(path)))
 
 
+#: The swept parameter that seeds a local-mismatch run (issue #63). ngspice
+#: takes its random seed from ``.option seed=``, which accepts a literal and
+#: not a ``.param``, so the harness writes the option line itself.
+MISMATCH_SEED_PARAM = "mismatch_seed"
+
+
+def _seed_option(sweep_params: tuple[tuple[str, str], ...]) -> list[str]:
+    """``.option seed=N`` for a point that sweeps :data:`MISMATCH_SEED_PARAM`."""
+    for key, value in sweep_params:
+        if key == MISMATCH_SEED_PARAM:
+            if not str(value).isdigit() or int(value) < 1:
+                raise ValueError(f"{MISMATCH_SEED_PARAM} must be a positive integer, got {value!r}")
+            return [f".option seed={int(value)}"]
+    return []
+
+
 class NgspiceMissing(RuntimeError):
     pass
 
@@ -187,6 +203,7 @@ def compose_deck(
         "",
         f".temp {point.temp_c!r}",
     ]
+    lines += _seed_option(sweep_params)
     for option in tb.options:
         lines.append(f".options {option}")
 
@@ -732,19 +749,24 @@ def run_grid_batch(
     units_per_job: int | None = None,
     max_in_flight: int = 4,
     capacity_retries: int = 0,
+    retry_interrupted: int = 0,
 ) -> list[PointResult]:
     """Run every PVT point off-host via ``klt sim`` ``decks`` mode on the Spot
     batch fleet, writing each unit's raw log into ``log_dir`` and parsing the
     same measurements as :func:`run_point`.
 
     The fleet kills a job at its whole-job ceiling (one hour) and runs a deck
-    list two units at a time, so a grid too large for one job is run as a set
+    list with the pool the request asks for (``options.max_workers``, which this
+    function always sets to ``max_workers``), so a grid too large for one job is run as a set
     of jobs: with ``units_per_job`` the points are cut, in grid order, into
     consecutive slices of at most that many points, each its own request, and
     one ``klt sim --batch-set`` invocation submits them all -- at most
     ``max_in_flight`` on the fleet at once, each with its own capacity wait of
     ``capacity_wait_s`` and up to ``capacity_retries`` re-submissions after a
-    capacity refusal -- and collects one report per slice. The results come
+    capacity refusal, and up to ``retry_interrupted`` resumptions of a job
+    whose Spot instance the fleet reclaimed (``klt sim --batch-set
+    --retry-interrupted``: only that job is re-run, from its own directory)
+    -- and collects one report per slice. The results come
     back in grid order whatever order the jobs finished in. Without
     ``units_per_job`` (or when the grid fits it) the grid is one request and
     one job, as before.
@@ -820,6 +842,8 @@ def run_grid_batch(
         ]
         if capacity_retries > 0:
             command += ["--capacity-retries", str(capacity_retries)]
+        if retry_interrupted > 0:
+            command += ["--retry-interrupted", str(retry_interrupted)]
         command += ["-o", str(outdir), "--report-out", str(envelope_path), "--format", "json"]
         proc = subprocess.run(command, capture_output=True, text=True, check=False)
         if not envelope_path.exists():
@@ -871,7 +895,6 @@ def run_grid(
     workdir: Path,
     jobs: int = 1,
     timeout_s: int = DEFAULT_TIMEOUT_S,
-    on_result=None,
     log_dir: Path | None = None,
     num_threads: int = 0,
     extra_subckts: ExtraSubckts | None = None,
@@ -892,8 +915,6 @@ def run_grid(
             num_threads=num_threads, extra_subckts=extra_subckts,
         )
         results[index] = result
-        if on_result is not None:
-            on_result(result)
         return result
 
     if jobs <= 1:

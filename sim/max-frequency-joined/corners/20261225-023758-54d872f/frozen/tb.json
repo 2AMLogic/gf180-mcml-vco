@@ -1,0 +1,848 @@
+{
+  "name": "max-frequency-joined",
+  "description": "The oscillation of the upstream layout with its eight open loop nodes joined, as extracted with parasitics, across the whole corner matrix (issue #43). The DUT is layout/joined-loop-nodes/tt_um_mcml_vco_joined.gds -- upstream/gds/tt_um_mcml_vco.gds with two via-1 drawn in vco_core_segment by layout/join_loop_nodes.py, eight in the layout -- through `klt extract --parasitics` at the pinned klt, renamed for ngspice (layout/joined-loop-nodes/tt_um_mcml_vco.extracted.spice): 52 nfet_03v3 and 16 ppolyf_u_1k devices with 277 parasitic resistors, 37 ground capacitors and 17 coupling capacitors. With the nodes joined each stage's loop loads and cross-coupled pair sit on its drain nodes, as in design/netlist/vco_core_supply_load.spice, and klt lvs pairs 24 of that schematic's 26 devices (layout/joined-loop-nodes/README.md); what the schematic does not have stays: the tile's own bias mirrors, one diode-connected device per stage on each bias line where the schematic testbench has one, and sixteen tied-off devices with eight resistors whose both ends are at ground once joined: twelve devices with gate and source at ground and drain on a bias line, and four on the tied-off halves' islands. Four of the eight joined islands are the tied-off halves' copies, and their metal-2 is the ground net: their via ties a gate and a 4 k resistor's end to ground, which leaves the device off, as the resistor already did. The fragment is sim/max-frequency-supply-load's on the joined tile's pins: the supply, two current sources into the bias pins, the start-up kick across stage 2's loop nodes, the four 1 G resistors from the loop nodes to ground and the tile. Because each bias line's mirror is two devices, a current into a bias pin reaches each stage's tail device as half of it, so each source pushes twice the schematic bench's and the bias parameter `tail_current` keeps that bench's meaning, the current each stage's loop tail is set to: 2 * tail_current into ua[1] and 2 * tail_current * vco_takeoff_ratio * vco_takeoff_tail_adjust into ua[0], with the upstream testbench's own take-off ratio. The tail current is swept over the schematic bench's fifteen points from 64 uA to 8192 uA at the same corners -- fifteen transistor x resistor bundles at -40, 25 and 125 C and 3.3 V +/- 10 %, 135 corners, 2025 points -- with the same measurement: stage 1's take-off pair clk_0_p and clk_0_n, 10 averaged rising zero-crossing periods of v(clk_0_p) - v(clk_0_n) from the first crossing after 20 ns, amplitude half the peak-to-peak of the same signal between 20 ns and 40 ns, and the time step 1/(80 x 5.2 GHz) = 2.403846153 ps. A point is sustained when at least 11 rising zero crossings of the differential output fall inside the window with a differential amplitude of at least 1 mV; a point that is not sustained is recorded, with its amplitude, and its clk_freq reads -1. Eight window measurements take the current of each finger of the two stages' loop tail devices, and loop_tail_1_current and loop_tail_2_current are their sums per stage: what each stage is delivered. The `stress` block checks every one of the 68 extracted devices against its PDK ratings over the whole transient, start-up and kick included, as every simulation in this repo does (DR-008).",
+  "claim": "A characterization, not a limit. On the upstream layout with its eight open loop nodes joined, as extracted with parasitics, at every one of the 135 corners of the matrix (fifteen transistor x resistor bundles, three temperatures, three supplies) the tail current is swept upward over fifteen points from 64 uA to 8192 uA, and each point states whether the oscillation is sustained and, with it, the frequency, the differential amplitude, the loop tail current delivered to each stage and the worst terminal-pair voltage of each of the 68 devices over the whole transient. This is the first extracted netlist in this repository that implements the supply-load ring; what it adds to the schematic is recorded beside it in sim/max-frequency-joined/README.md. The target row asks for the extracted netlist; no spec row is checked here.",
+  "netlist_provenance": "extracted: layout/joined-loop-nodes/tt_um_mcml_vco_joined.gds (upstream/gds/tt_um_mcml_vco.gds with eight via-1 by layout/join_loop_nodes.py) through klt extract --parasitics at the pinned klt commit (layout/joined-loop-nodes/), renamed for ngspice by layout/extract_upstream.py",
+  "dut": [
+    "layout/joined-loop-nodes/tt_um_mcml_vco.extracted.spice"
+  ],
+  "netlist": "tb_max_frequency_joined.spice",
+  "nominal_supply_v": 3.3,
+  "supply_tolerance": 0.1,
+  "temperatures_c": [
+    -40,
+    25,
+    125
+  ],
+  "corners": [
+    "mos_x_res"
+  ],
+  "options": [
+    "savecurrents"
+  ],
+  "sweep": [
+    {
+      "name": "tail_current",
+      "values": [
+        "64u",
+        "322.5398u",
+        "512u",
+        "645.0796u",
+        "812.7493u",
+        "1024u",
+        "1290.159u",
+        "1625.499u",
+        "2048u",
+        "2580.318u",
+        "3250.997u",
+        "4096u",
+        "5160.637u",
+        "6501.995u",
+        "8192u"
+      ]
+    }
+  ],
+  "analyses": [
+    "tran 2.403846153p 41n 0 2.403846153p"
+  ],
+  "measure": {
+    "loop_tail_1_current": "h_win_loop_tail_1_finger_1 + h_win_loop_tail_1_finger_2 + h_win_loop_tail_1_finger_3 + h_win_loop_tail_1_finger_4",
+    "loop_tail_2_current": "h_win_loop_tail_2_finger_1 + h_win_loop_tail_2_finger_2 + h_win_loop_tail_2_finger_3 + h_win_loop_tail_2_finger_4"
+  },
+  "oscillator": {
+    "t_start": "20n",
+    "t_stop": "40n",
+    "cycles": 10,
+    "outputs": {
+      "clk": [
+        "clk_0_p",
+        "clk_0_n"
+      ]
+    },
+    "sustained": {
+      "min_amplitude": "1m"
+    },
+    "window": {
+      "loop_tail_1_finger_1": "avg @m.xdut.xm7.m0[id]",
+      "loop_tail_1_finger_2": "avg @m.xdut.xm8.m0[id]",
+      "loop_tail_1_finger_3": "avg @m.xdut.xm9.m0[id]",
+      "loop_tail_1_finger_4": "avg @m.xdut.xm10.m0[id]",
+      "loop_tail_2_finger_1": "avg @m.xdut.xm27.m0[id]",
+      "loop_tail_2_finger_2": "avg @m.xdut.xm28.m0[id]",
+      "loop_tail_2_finger_3": "avg @m.xdut.xm29.m0[id]",
+      "loop_tail_2_finger_4": "avg @m.xdut.xm30.m0[id]"
+    }
+  },
+  "stress": {
+    "devices": [
+      {
+        "name": "xm1",
+        "model": "nfet_03v3",
+        "role": "stage 1: nfet_03v3 W=0.6 L=0.28 um, at (178.04, 17.82) um",
+        "terminals": [
+          "xdut.net_7__t1",
+          "xdut.out_n__t5",
+          "xdut.clk_0_p__t1",
+          "xdut.GND__t16"
+        ]
+      },
+      {
+        "name": "xm2",
+        "model": "nfet_03v3",
+        "role": "stage 1: nfet_03v3 W=0.6 L=0.28 um, at (178.04, 18.62) um",
+        "terminals": [
+          "xdut.clk_0_n__t0",
+          "xdut.out_p__t0",
+          "xdut.net_7__t2",
+          "xdut.GND__t20"
+        ]
+      },
+      {
+        "name": "xm3",
+        "model": "nfet_03v3",
+        "role": "stage 1: nfet_03v3 W=0.6 L=0.28 um, at (208.46, 17.82) um; gate and source at ground",
+        "terminals": [
+          "xdut.takeoff_tail_bias__t9",
+          "xdut.GND__t68",
+          "xdut.GND__t111",
+          "xdut.GND__t17"
+        ]
+      },
+      {
+        "name": "xm4",
+        "model": "nfet_03v3",
+        "role": "stage 1: nfet_03v3 W=0.6 L=0.28 um, at (208.46, 18.62) um",
+        "terminals": [
+          "xdut.GND__t102",
+          "xdut.GND__t104",
+          "xdut.takeoff_tail_bias__t6",
+          "xdut.GND__t21"
+        ]
+      },
+      {
+        "name": "xm5",
+        "model": "nfet_03v3",
+        "role": "stage 1: nfet_03v3 W=5 L=1 um, at (182.17, 18.98) um",
+        "terminals": [
+          "xdut.GND__t70",
+          "xdut.takeoff_tail_bias__t0",
+          "xdut.net_7__t0",
+          "xdut.GND__t24"
+        ]
+      },
+      {
+        "name": "xm6",
+        "model": "nfet_03v3",
+        "role": "stage 1: nfet_03v3 W=5 L=1 um, at (204.33, 18.98) um",
+        "terminals": [
+          "xdut.GND__t101",
+          "xdut.takeoff_tail_bias__t3",
+          "xdut.takeoff_tail_bias__t4",
+          "xdut.GND__t25"
+        ]
+      },
+      {
+        "name": "xm7",
+        "model": "nfet_03v3",
+        "role": "stage 1: nfet_03v3 W=12.5 L=1 um, at (185.23, 21.94) um",
+        "terminals": [
+          "xdut.net_11__t8",
+          "xdut.tail_bias__t0",
+          "xdut.GND__t69",
+          "xdut.GND__t28"
+        ]
+      },
+      {
+        "name": "xm8",
+        "model": "nfet_03v3",
+        "role": "stage 1: nfet_03v3 W=12.5 L=1 um, at (185.23, 23.46) um",
+        "terminals": [
+          "xdut.GND__t135",
+          "xdut.tail_bias__t1",
+          "xdut.net_11__t9",
+          "xdut.GND__t32"
+        ]
+      },
+      {
+        "name": "xm9",
+        "model": "nfet_03v3",
+        "role": "stage 1: nfet_03v3 W=12.5 L=1 um, at (185.23, 24.98) um",
+        "terminals": [
+          "xdut.net_11__t6",
+          "xdut.tail_bias__t14",
+          "xdut.GND__t134",
+          "xdut.GND__t34"
+        ]
+      },
+      {
+        "name": "xm10",
+        "model": "nfet_03v3",
+        "role": "stage 1: nfet_03v3 W=12.5 L=1 um, at (185.23, 26.50) um",
+        "terminals": [
+          "xdut.GND__t71",
+          "xdut.tail_bias__t2",
+          "xdut.net_11__t7",
+          "xdut.GND__t40"
+        ]
+      },
+      {
+        "name": "xm11",
+        "model": "nfet_03v3",
+        "role": "stage 1: nfet_03v3 W=12.5 L=1 um, at (201.27, 21.94) um",
+        "terminals": [
+          "xdut.tail_bias__t35",
+          "xdut.tail_bias__t19",
+          "xdut.GND__t108",
+          "xdut.GND__t29"
+        ]
+      },
+      {
+        "name": "xm12",
+        "model": "nfet_03v3",
+        "role": "stage 1: nfet_03v3 W=12.5 L=1 um, at (201.27, 23.46) um",
+        "terminals": [
+          "xdut.GND__t128",
+          "xdut.tail_bias__t8",
+          "xdut.tail_bias__t32",
+          "xdut.GND__t33"
+        ]
+      },
+      {
+        "name": "xm13",
+        "model": "nfet_03v3",
+        "role": "stage 1: nfet_03v3 W=12.5 L=1 um, at (201.27, 24.98) um",
+        "terminals": [
+          "xdut.tail_bias__t30",
+          "xdut.tail_bias__t9",
+          "xdut.GND__t131",
+          "xdut.GND__t35"
+        ]
+      },
+      {
+        "name": "xm14",
+        "model": "nfet_03v3",
+        "role": "stage 1: nfet_03v3 W=12.5 L=1 um, at (201.27, 26.50) um",
+        "terminals": [
+          "xdut.GND__t73",
+          "xdut.tail_bias__t4",
+          "xdut.tail_bias__t28",
+          "xdut.GND__t41"
+        ]
+      },
+      {
+        "name": "xm15",
+        "model": "nfet_03v3",
+        "role": "stage 1: nfet_03v3 W=3 L=0.28 um, at (175.48, 23.02) um",
+        "terminals": [
+          "xdut.out_p__t6",
+          "xdut.out_n__t02",
+          "xdut.net_11__t0",
+          "xdut.GND__t44"
+        ]
+      },
+      {
+        "name": "xm16",
+        "model": "nfet_03v3",
+        "role": "stage 1: nfet_03v3 W=3 L=0.28 um, at (175.48, 23.82) um",
+        "terminals": [
+          "xdut.net_11__t5",
+          "xdut.out_n__t12",
+          "xdut.out_p__t7",
+          "xdut.GND__t48"
+        ]
+      },
+      {
+        "name": "xm17",
+        "model": "nfet_03v3",
+        "role": "stage 1: nfet_03v3 W=3 L=0.28 um, at (175.48, 24.62) um",
+        "terminals": [
+          "xdut.out_n__t6",
+          "xdut.out_p__t22",
+          "xdut.net_11__t4",
+          "xdut.GND__t50"
+        ]
+      },
+      {
+        "name": "xm18",
+        "model": "nfet_03v3",
+        "role": "stage 1: nfet_03v3 W=3 L=0.28 um, at (175.48, 25.42) um",
+        "terminals": [
+          "xdut.net_11__t1",
+          "xdut.out_p__t02",
+          "xdut.out_n__t7",
+          "xdut.GND__t56"
+        ]
+      },
+      {
+        "name": "xm19",
+        "model": "nfet_03v3",
+        "role": "stage 1: nfet_03v3 W=3 L=0.28 um, at (211.02, 23.02) um",
+        "terminals": [
+          "xdut.GND__t126",
+          "xdut.GND__t85",
+          "xdut.tail_bias__t15",
+          "xdut.GND__t45"
+        ]
+      },
+      {
+        "name": "xm20",
+        "model": "nfet_03v3",
+        "role": "stage 1: nfet_03v3 W=3 L=0.28 um, at (211.02, 23.82) um; gate and source at ground",
+        "terminals": [
+          "xdut.tail_bias__t24",
+          "xdut.GND__t81",
+          "xdut.GND__t124",
+          "xdut.GND__t49"
+        ]
+      },
+      {
+        "name": "xm21",
+        "model": "nfet_03v3",
+        "role": "stage 1: nfet_03v3 W=3 L=0.28 um, at (211.02, 24.62) um",
+        "terminals": [
+          "xdut.GND__t123",
+          "xdut.GND__t84",
+          "xdut.tail_bias__t27",
+          "xdut.GND__t51"
+        ]
+      },
+      {
+        "name": "xm22",
+        "model": "nfet_03v3",
+        "role": "stage 1: nfet_03v3 W=3 L=0.28 um, at (211.02, 25.42) um; gate and source at ground",
+        "terminals": [
+          "xdut.tail_bias__t7",
+          "xdut.GND__t76",
+          "xdut.GND__t121",
+          "xdut.GND__t57"
+        ]
+      },
+      {
+        "name": "xm23",
+        "model": "nfet_03v3",
+        "role": "stage 1: nfet_03v3 W=4 L=0.28 um, at (170.60, 23.82) um",
+        "terminals": [
+          "xdut.net_11__t2",
+          "xdut.out_n__t1",
+          "xdut.out_p__t1",
+          "xdut.GND__t60"
+        ]
+      },
+      {
+        "name": "xm24",
+        "model": "nfet_03v3",
+        "role": "stage 1: nfet_03v3 W=4 L=0.28 um, at (170.60, 24.62) um",
+        "terminals": [
+          "xdut.out_n__t2",
+          "xdut.out_p__t2",
+          "xdut.net_11__t3",
+          "xdut.GND__t64"
+        ]
+      },
+      {
+        "name": "xm25",
+        "model": "nfet_03v3",
+        "role": "stage 1: nfet_03v3 W=4 L=0.28 um, at (215.90, 23.82) um; gate and source at ground",
+        "terminals": [
+          "xdut.tail_bias__t23",
+          "xdut.GND__t88",
+          "xdut.GND__t90",
+          "xdut.GND__t61"
+        ]
+      },
+      {
+        "name": "xm26",
+        "model": "nfet_03v3",
+        "role": "stage 1: nfet_03v3 W=4 L=0.28 um, at (215.90, 24.62) um",
+        "terminals": [
+          "xdut.GND__t78",
+          "xdut.GND__t80",
+          "xdut.tail_bias__t21",
+          "xdut.GND__t65"
+        ]
+      },
+      {
+        "name": "xm27",
+        "model": "nfet_03v3",
+        "role": "stage 2: nfet_03v3 W=12.5 L=1 um, at (185.23, 30.23) um",
+        "terminals": [
+          "xdut.net_15__t9",
+          "xdut.tail_bias__t18",
+          "xdut.GND__t107",
+          "xdut.GND__t30"
+        ]
+      },
+      {
+        "name": "xm28",
+        "model": "nfet_03v3",
+        "role": "stage 2: nfet_03v3 W=12.5 L=1 um, at (185.23, 31.75) um",
+        "terminals": [
+          "xdut.GND__t130",
+          "xdut.tail_bias__t12",
+          "xdut.net_15__t8",
+          "xdut.GND__t36"
+        ]
+      },
+      {
+        "name": "xm29",
+        "model": "nfet_03v3",
+        "role": "stage 2: nfet_03v3 W=12.5 L=1 um, at (185.23, 33.27) um",
+        "terminals": [
+          "xdut.net_15__t7",
+          "xdut.tail_bias__t13",
+          "xdut.GND__t133",
+          "xdut.GND__t38"
+        ]
+      },
+      {
+        "name": "xm30",
+        "model": "nfet_03v3",
+        "role": "stage 2: nfet_03v3 W=12.5 L=1 um, at (185.23, 34.79) um",
+        "terminals": [
+          "xdut.GND__t72",
+          "xdut.tail_bias__t3",
+          "xdut.net_15__t6",
+          "xdut.GND__t42"
+        ]
+      },
+      {
+        "name": "xm31",
+        "model": "nfet_03v3",
+        "role": "stage 2: nfet_03v3 W=12.5 L=1 um, at (201.27, 30.23) um",
+        "terminals": [
+          "xdut.tail_bias__t34",
+          "xdut.tail_bias__t17",
+          "xdut.GND__t106",
+          "xdut.GND__t31"
+        ]
+      },
+      {
+        "name": "xm32",
+        "model": "nfet_03v3",
+        "role": "stage 2: nfet_03v3 W=12.5 L=1 um, at (201.27, 31.75) um",
+        "terminals": [
+          "xdut.GND__t129",
+          "xdut.tail_bias__t11",
+          "xdut.tail_bias__t33",
+          "xdut.GND__t37"
+        ]
+      },
+      {
+        "name": "xm33",
+        "model": "nfet_03v3",
+        "role": "stage 2: nfet_03v3 W=12.5 L=1 um, at (201.27, 33.27) um",
+        "terminals": [
+          "xdut.tail_bias__t31",
+          "xdut.tail_bias__t10",
+          "xdut.GND__t132",
+          "xdut.GND__t39"
+        ]
+      },
+      {
+        "name": "xm34",
+        "model": "nfet_03v3",
+        "role": "stage 2: nfet_03v3 W=12.5 L=1 um, at (201.27, 34.79) um",
+        "terminals": [
+          "xdut.GND__t74",
+          "xdut.tail_bias__t5",
+          "xdut.tail_bias__t29",
+          "xdut.GND__t43"
+        ]
+      },
+      {
+        "name": "xm35",
+        "model": "nfet_03v3",
+        "role": "stage 2: nfet_03v3 W=3 L=0.28 um, at (175.48, 31.31) um",
+        "terminals": [
+          "xdut.out_n__t72",
+          "xdut.out_n__t4",
+          "xdut.net_15__t1",
+          "xdut.GND__t46"
+        ]
+      },
+      {
+        "name": "xm36",
+        "model": "nfet_03v3",
+        "role": "stage 2: nfet_03v3 W=3 L=0.28 um, at (175.48, 32.11) um",
+        "terminals": [
+          "xdut.net_15__t4",
+          "xdut.out_n__t3",
+          "xdut.out_n__t62",
+          "xdut.GND__t52"
+        ]
+      },
+      {
+        "name": "xm37",
+        "model": "nfet_03v3",
+        "role": "stage 2: nfet_03v3 W=3 L=0.28 um, at (175.48, 32.91) um",
+        "terminals": [
+          "xdut.out_p__t72",
+          "xdut.out_p__t4",
+          "xdut.net_15__t5",
+          "xdut.GND__t54"
+        ]
+      },
+      {
+        "name": "xm38",
+        "model": "nfet_03v3",
+        "role": "stage 2: nfet_03v3 W=3 L=0.28 um, at (175.48, 33.71) um",
+        "terminals": [
+          "xdut.net_15__t0",
+          "xdut.out_p__t3",
+          "xdut.out_p__t62",
+          "xdut.GND__t58"
+        ]
+      },
+      {
+        "name": "xm39",
+        "model": "nfet_03v3",
+        "role": "stage 2: nfet_03v3 W=3 L=0.28 um, at (211.02, 31.31) um",
+        "terminals": [
+          "xdut.GND__t127",
+          "xdut.GND__t86",
+          "xdut.tail_bias__t16",
+          "xdut.GND__t47"
+        ]
+      },
+      {
+        "name": "xm40",
+        "model": "nfet_03v3",
+        "role": "stage 2: nfet_03v3 W=3 L=0.28 um, at (211.02, 32.11) um; gate and source at ground",
+        "terminals": [
+          "xdut.tail_bias__t25",
+          "xdut.GND__t83",
+          "xdut.GND__t125",
+          "xdut.GND__t53"
+        ]
+      },
+      {
+        "name": "xm41",
+        "model": "nfet_03v3",
+        "role": "stage 2: nfet_03v3 W=3 L=0.28 um, at (211.02, 32.91) um",
+        "terminals": [
+          "xdut.GND__t122",
+          "xdut.GND__t82",
+          "xdut.tail_bias__t26",
+          "xdut.GND__t55"
+        ]
+      },
+      {
+        "name": "xm42",
+        "model": "nfet_03v3",
+        "role": "stage 2: nfet_03v3 W=3 L=0.28 um, at (211.02, 33.71) um; gate and source at ground",
+        "terminals": [
+          "xdut.tail_bias__t6",
+          "xdut.GND__t75",
+          "xdut.GND__t120",
+          "xdut.GND__t59"
+        ]
+      },
+      {
+        "name": "xm43",
+        "model": "nfet_03v3",
+        "role": "stage 2: nfet_03v3 W=4 L=0.28 um, at (170.60, 32.11) um",
+        "terminals": [
+          "xdut.net_15__t3",
+          "xdut.out_p__t32",
+          "xdut.out_n__t32",
+          "xdut.GND__t62"
+        ]
+      },
+      {
+        "name": "xm44",
+        "model": "nfet_03v3",
+        "role": "stage 2: nfet_03v3 W=4 L=0.28 um, at (170.60, 32.91) um",
+        "terminals": [
+          "xdut.out_p__t12",
+          "xdut.out_n__t22",
+          "xdut.net_15__t2",
+          "xdut.GND__t66"
+        ]
+      },
+      {
+        "name": "xm45",
+        "model": "nfet_03v3",
+        "role": "stage 2: nfet_03v3 W=4 L=0.28 um, at (215.90, 32.11) um; gate and source at ground",
+        "terminals": [
+          "xdut.tail_bias__t22",
+          "xdut.GND__t87",
+          "xdut.GND__t89",
+          "xdut.GND__t63"
+        ]
+      },
+      {
+        "name": "xm46",
+        "model": "nfet_03v3",
+        "role": "stage 2: nfet_03v3 W=4 L=0.28 um, at (215.90, 32.91) um",
+        "terminals": [
+          "xdut.GND__t77",
+          "xdut.GND__t79",
+          "xdut.tail_bias__t20",
+          "xdut.GND__t67"
+        ]
+      },
+      {
+        "name": "xm47",
+        "model": "nfet_03v3",
+        "role": "stage 2: nfet_03v3 W=5 L=1 um, at (182.17, 37.75) um",
+        "terminals": [
+          "xdut.net_18__t0",
+          "xdut.takeoff_tail_bias__t1",
+          "xdut.GND__t99",
+          "xdut.GND__t26"
+        ]
+      },
+      {
+        "name": "xm48",
+        "model": "nfet_03v3",
+        "role": "stage 2: nfet_03v3 W=5 L=1 um, at (204.33, 37.75) um",
+        "terminals": [
+          "xdut.takeoff_tail_bias__t5",
+          "xdut.takeoff_tail_bias__t2",
+          "xdut.GND__t100",
+          "xdut.GND__t27"
+        ]
+      },
+      {
+        "name": "xm49",
+        "model": "nfet_03v3",
+        "role": "stage 2: nfet_03v3 W=0.6 L=0.28 um, at (178.04, 38.11) um",
+        "terminals": [
+          "xdut.net_18__t2",
+          "xdut.out_p__t52",
+          "xdut.clk_1_p__t0",
+          "xdut.GND__t18"
+        ]
+      },
+      {
+        "name": "xm50",
+        "model": "nfet_03v3",
+        "role": "stage 2: nfet_03v3 W=0.6 L=0.28 um, at (178.04, 38.91) um",
+        "terminals": [
+          "xdut.clk_1_n__t0",
+          "xdut.out_n__t52",
+          "xdut.net_18__t1",
+          "xdut.GND__t22"
+        ]
+      },
+      {
+        "name": "xm51",
+        "model": "nfet_03v3",
+        "role": "stage 2: nfet_03v3 W=0.6 L=0.28 um, at (208.46, 38.11) um; gate and source at ground",
+        "terminals": [
+          "xdut.takeoff_tail_bias__t8",
+          "xdut.GND__t109",
+          "xdut.GND__t110",
+          "xdut.GND__t19"
+        ]
+      },
+      {
+        "name": "xm52",
+        "model": "nfet_03v3",
+        "role": "stage 2: nfet_03v3 W=0.6 L=0.28 um, at (208.46, 38.91) um",
+        "terminals": [
+          "xdut.GND__t103",
+          "xdut.GND__t105",
+          "xdut.takeoff_tail_bias__t7",
+          "xdut.GND__t23"
+        ]
+      },
+      {
+        "name": "xm53",
+        "model": "ppolyf_u_1k",
+        "role": "stage 1: ppolyf_u_1k W=1 L=40 um, at (154.46, 15.83) um",
+        "terminals": [
+          "xdut.VDD__t0",
+          "xdut.clk_0_p__t0",
+          "xdut.GND__t0"
+        ],
+        "width_um": 1.0,
+        "current_vector": "@r.xdut.xm53.rt1[i]"
+      },
+      {
+        "name": "xm54",
+        "model": "ppolyf_u_1k",
+        "role": "stage 1: ppolyf_u_1k W=1 L=40 um, at (232.04, 15.83) um; both ends at ground",
+        "terminals": [
+          "xdut.GND__t116",
+          "xdut.GND__t112",
+          "xdut.GND__t1"
+        ],
+        "width_um": 1.0,
+        "current_vector": "@r.xdut.xm54.rt1[i]"
+      },
+      {
+        "name": "xm55",
+        "model": "ppolyf_u_1k",
+        "role": "stage 1: ppolyf_u_1k W=1 L=40 um, at (154.46, 18.68) um",
+        "terminals": [
+          "xdut.VDD__t5",
+          "xdut.clk_0_n__t1",
+          "xdut.GND__t2"
+        ],
+        "width_um": 1.0,
+        "current_vector": "@r.xdut.xm55.rt1[i]"
+      },
+      {
+        "name": "xm56",
+        "model": "ppolyf_u_1k",
+        "role": "stage 1: ppolyf_u_1k W=1 L=40 um, at (232.04, 18.68) um; both ends at ground",
+        "terminals": [
+          "xdut.GND__t117",
+          "xdut.GND__t113",
+          "xdut.GND__t3"
+        ],
+        "width_um": 1.0,
+        "current_vector": "@r.xdut.xm56.rt1[i]"
+      },
+      {
+        "name": "xm57",
+        "model": "ppolyf_u_1k",
+        "role": "stage 1: ppolyf_u_1k W=1 L=4 um, at (163.07, 23.42) um",
+        "terminals": [
+          "xdut.VDD__t1",
+          "xdut.out_n__t0",
+          "xdut.GND__t8"
+        ],
+        "width_um": 1.0,
+        "current_vector": "@r.xdut.xm57.rt1[i]"
+      },
+      {
+        "name": "xm58",
+        "model": "ppolyf_u_1k",
+        "role": "stage 1: ppolyf_u_1k W=1 L=4 um, at (223.43, 23.42) um; both ends at ground",
+        "terminals": [
+          "xdut.GND__t98",
+          "xdut.GND__t94",
+          "xdut.GND__t9"
+        ],
+        "width_um": 1.0,
+        "current_vector": "@r.xdut.xm58.rt1[i]"
+      },
+      {
+        "name": "xm59",
+        "model": "ppolyf_u_1k",
+        "role": "stage 1: ppolyf_u_1k W=1 L=4 um, at (163.07, 25.02) um",
+        "terminals": [
+          "xdut.VDD__t4",
+          "xdut.out_p__t5",
+          "xdut.GND__t10"
+        ],
+        "width_um": 1.0,
+        "current_vector": "@r.xdut.xm59.rt1[i]"
+      },
+      {
+        "name": "xm60",
+        "model": "ppolyf_u_1k",
+        "role": "stage 1: ppolyf_u_1k W=1 L=4 um, at (223.43, 25.02) um; both ends at ground",
+        "terminals": [
+          "xdut.GND__t97",
+          "xdut.GND__t93",
+          "xdut.GND__t11"
+        ],
+        "width_um": 1.0,
+        "current_vector": "@r.xdut.xm60.rt1[i]"
+      },
+      {
+        "name": "xm61",
+        "model": "ppolyf_u_1k",
+        "role": "stage 2: ppolyf_u_1k W=1 L=4 um, at (163.07, 31.71) um",
+        "terminals": [
+          "xdut.VDD__t3",
+          "xdut.out_p__t42",
+          "xdut.GND__t12"
+        ],
+        "width_um": 1.0,
+        "current_vector": "@r.xdut.xm61.rt1[i]"
+      },
+      {
+        "name": "xm62",
+        "model": "ppolyf_u_1k",
+        "role": "stage 2: ppolyf_u_1k W=1 L=4 um, at (223.43, 31.71) um; both ends at ground",
+        "terminals": [
+          "xdut.GND__t96",
+          "xdut.GND__t92",
+          "xdut.GND__t13"
+        ],
+        "width_um": 1.0,
+        "current_vector": "@r.xdut.xm62.rt1[i]"
+      },
+      {
+        "name": "xm63",
+        "model": "ppolyf_u_1k",
+        "role": "stage 2: ppolyf_u_1k W=1 L=4 um, at (163.07, 33.31) um",
+        "terminals": [
+          "xdut.VDD__t2",
+          "xdut.out_n__t42",
+          "xdut.GND__t14"
+        ],
+        "width_um": 1.0,
+        "current_vector": "@r.xdut.xm63.rt1[i]"
+      },
+      {
+        "name": "xm64",
+        "model": "ppolyf_u_1k",
+        "role": "stage 2: ppolyf_u_1k W=1 L=4 um, at (223.43, 33.31) um; both ends at ground",
+        "terminals": [
+          "xdut.GND__t95",
+          "xdut.GND__t91",
+          "xdut.GND__t15"
+        ],
+        "width_um": 1.0,
+        "current_vector": "@r.xdut.xm64.rt1[i]"
+      },
+      {
+        "name": "xm65",
+        "model": "ppolyf_u_1k",
+        "role": "stage 2: ppolyf_u_1k W=1 L=40 um, at (154.46, 38.05) um",
+        "terminals": [
+          "xdut.VDD__t6",
+          "xdut.clk_1_p__t1",
+          "xdut.GND__t4"
+        ],
+        "width_um": 1.0,
+        "current_vector": "@r.xdut.xm65.rt1[i]"
+      },
+      {
+        "name": "xm66",
+        "model": "ppolyf_u_1k",
+        "role": "stage 2: ppolyf_u_1k W=1 L=40 um, at (232.04, 38.05) um; both ends at ground",
+        "terminals": [
+          "xdut.GND__t118",
+          "xdut.GND__t114",
+          "xdut.GND__t5"
+        ],
+        "width_um": 1.0,
+        "current_vector": "@r.xdut.xm66.rt1[i]"
+      },
+      {
+        "name": "xm67",
+        "model": "ppolyf_u_1k",
+        "role": "stage 2: ppolyf_u_1k W=1 L=40 um, at (154.46, 40.90) um",
+        "terminals": [
+          "xdut.VDD__t7",
+          "xdut.clk_1_n__t1",
+          "xdut.GND__t6"
+        ],
+        "width_um": 1.0,
+        "current_vector": "@r.xdut.xm67.rt1[i]"
+      },
+      {
+        "name": "xm68",
+        "model": "ppolyf_u_1k",
+        "role": "stage 2: ppolyf_u_1k W=1 L=40 um, at (232.04, 40.90) um; both ends at ground",
+        "terminals": [
+          "xdut.GND__t119",
+          "xdut.GND__t115",
+          "xdut.GND__t7"
+        ],
+        "width_um": 1.0,
+        "current_vector": "@r.xdut.xm68.rt1[i]"
+      }
+    ]
+  },
+  "evidence": {
+    "record_kind": "characterization",
+    "data_provenance": "simulated in ngspice: a transient of the tile extracted from layout/joined-loop-nodes/tt_um_mcml_vco_joined.gds with klt extract --parasitics at the pinned klt, renamed for ngspice -- its devices, connectivity and lumped-RC parasitics as extracted, and no schematic device"
+  }
+}

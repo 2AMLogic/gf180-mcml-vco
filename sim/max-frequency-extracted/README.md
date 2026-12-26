@@ -37,8 +37,8 @@ one of the 68 devices over the whole transient. Together they hold all 2025
 points: 135 corners over 15 tail currents. Every record's status is `fail`,
 because every point reads outside the PDK ratings (below).
 
-The batch fleet runs a deck-list job two units at a time under a one-hour
-ceiling, so the matrix was run as six jobs. An earlier attempt at the last six
+At the time of these runs the batch fleet ran a deck-list job two units at a
+time under a one-hour ceiling, so the matrix was run as six jobs. An earlier attempt at the last six
 bundles as one 810-point job did not run and left no record; the three
 270-point jobs above replaced it.
 

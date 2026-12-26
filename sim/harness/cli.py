@@ -59,12 +59,13 @@ BLOCK ADDITION (gf180-mcml-vco, issue #7): a fifth subcommand,
               evidence record, e.g. ``harness.cli point max-frequency-pfet-fingers
               ss_res_max 125 2.97``. It is ``corner`` with the temperature and
               the supply fixed too, and the record's justification written for
-              it. ``run``, ``corner`` and ``point`` take three flags for the
+              it. ``run``, ``corner`` and ``point`` take four flags for the
               batch backend: ``--units-per-job N`` cuts a grid too large for
               the fleet's whole-job ceiling into jobs of at most N points,
               ``--max-in-flight J`` bounds how many of them sit on the fleet at
-              once, and ``--capacity-retries R`` re-submits a job the fleet
-              refused for capacity (``runner.run_grid_batch``).
+              once, ``--capacity-retries R`` re-submits a job the fleet
+              refused for capacity, and ``--retry-interrupted R`` resumes a
+              job whose Spot instance the fleet reclaimed (``runner.run_grid_batch``).
 
 BLOCK ADDITION (gf180-mcml-vco, issue #10): ``load`` also accepts the
 ``startup`` key (``startup.py``: the time to reach 90 % of the settled
@@ -105,7 +106,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from . import HARNESS_VERSION, oscillator, startup, stress
+from . import HARNESS_VERSION, oscillator, phase, startup, stress
 from . import toolchain as toolchain_mod
 from .corners import (
     CORNER_SETS,
@@ -176,6 +177,7 @@ def _derive_block(
     freeze and hash."""
     oscillator.derive(manifest, path, tmax_scale=tmax_scale)
     startup.derive(manifest, path)
+    phase.derive(manifest, path)
     return stress.derive(manifest, path)
 
 
@@ -193,7 +195,9 @@ def load(experiment: str, tmax_scale: float | None = None) -> Testbench:
     """
     return load_testbench(
         experiment,
-        extra_keys=(*oscillator.EXTRA_KEYS, *startup.EXTRA_KEYS, *stress.EXTRA_KEYS),
+        extra_keys=(
+            *oscillator.EXTRA_KEYS, *startup.EXTRA_KEYS, *phase.EXTRA_KEYS, *stress.EXTRA_KEYS,
+        ),
         derive=lambda manifest, path: _derive_block(manifest, path, tmax_scale),
     )
 
@@ -592,6 +596,7 @@ def _simulate_and_record(
                 units_per_job=getattr(args, "units_per_job", None),
                 max_in_flight=getattr(args, "max_in_flight", 4),
                 capacity_retries=getattr(args, "capacity_retries", 0),
+                retry_interrupted=getattr(args, "retry_interrupted", 0),
             )
         except BatchRunError as exc:
             print(f"error: {exc}", file=sys.stderr)
@@ -918,6 +923,10 @@ def _add_run_flags(parser: argparse.ArgumentParser) -> None:
                         help="with --units-per-job: re-submit a job the fleet refused for "
                              "capacity up to this many more times, with doubling backoff "
                              "(default 0)")
+    parser.add_argument("--retry-interrupted", type=_int_at_least(0), default=0,
+                        help="with --units-per-job: resume a job whose Spot instance the fleet "
+                             "reclaimed mid-run up to this many more times (klt sim --batch-set "
+                             "--retry-interrupted; default 0)")
 
 
 def _experiment_dir(name: str) -> Path:

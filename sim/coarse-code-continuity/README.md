@@ -17,14 +17,65 @@ Whether the coarse load codes give continuous tuning, and whether the tuning slo
 
 Every record's status is `fail`, and that is a result, not a broken run: each corner has points where a device is outside its PDK rating (DR-008), and a point outside a rating fails the record. They are of two kinds. Code 31, every finger off, never oscillates at any corner: with no path from the loop loads to the supply its loop nodes float, and the solver leaves stage 2's outputs 3 to 19 mV below ground, which forward-biases two of its junctions by that much against a rating of 0 V (the harness allows 1 µV). Its 46 points fail at every corner; they are not operating points. The others are oscillating points, listed per corner below and left out of every lock range; each corner's reading says what counting them would change.
 
-To append a record, from `sim/` (one corner, two fleet jobs of 736 points, under the compact evidence form):
+To append a record, from `sim/`, under the compact evidence form:
 
 ```
-python3 -m harness.cli point coarse-code-continuity ss_res_max -40 2.97 --backend batch \
-    --wait-for-capacity 600 --units-per-job 736 --max-in-flight 2 --capacity-retries 2 \
-    --evidence-form compact
+python3 -m harness.cli point coarse-code-continuity <corner> <temp> <supply> \
+    --backend batch --num-threads 1 \
+    --wait-for-capacity 600 --units-per-job <points a job> --max-in-flight <jobs> \
+    --retry-interrupted 3 --evidence-form compact
 python3 coarse-code-continuity/diagnostics/tuning_continuity.py --write
+python3 coarse-code-continuity/diagnostics/readme_corners.py --record <record id>
 ```
+
+Each of the six 2026-12-07 records covers 1472 points, split into two fleet
+jobs of 736. Their wall times range from 2502.48 to 3672.35 s per corner.
+The bench command allowed both jobs in flight. At the time, the harness
+requested four workers per job by default and described the runner as processing
+two decks at a time per job. The records give neither actual worker counts nor
+job overlap. [Original bench command](https://github.com/2AMLogic/gf180-mcml-vco/blob/0eba91e8f48023530fa4a94671e90bf73af36aa4/sim/coarse-code-continuity/README.md#L20-L25)
+and [runner at the recorded revision](https://github.com/2AMLogic/gf180-mcml-vco/blob/d87033f9299dbaf8f6eb6386f34e741fd0b8ddf1/sim/harness/runner.py#L593-L608).
+
+For example, if two decks were busy per job, running the jobs successively
+would give two busy decks in total, and running them together would give four.
+Multiplying each corner's wall time by the assumed total and dividing by its
+1472 points gives **3.4 to 10.0 s per deck** across the six records and those
+two scenarios. This estimate includes time spent staging and waiting. Sizing a
+new job requires timing decks that finish at a known worker count.
+
+On 2026-12-08 jobs of 368 points exceeded the one-hour ceiling at the full step and at half of it, and of twelve jobs of 123 points at half the step one finished, three lost their Spot instance, one failed and seven stopped reporting four seconds after they started, so nothing was recorded either time ([klayout-tools#9412](https://github.com/2AMLogic/klayout-tools/issues/9412)). Those reports do not say why. They carry `environment.remote.concurrency: "1"`, a job-level figure (the instance's physical cores over 8), and no `environment.max_workers`, which is the deck pool, so whether those jobs ran their points one at a time is not established.
+
+On 2026-12-23, three small jobs requested eight workers, one worker and the
+fleet default. They reported `environment.max_workers` of 8, 1 and 2
+respectively, and their peak counts of concurrent decks matched. Two further
+jobs reported the four and eight workers they requested. These observations
+support using `--batch-workers` to set the deck pool. [klayout-tools#5332](https://github.com/2AMLogic/klayout-tools/issues/5332).
+
+On 2026-12-25 the time-step check (ff, low resistors, −40 °C, 3.63 V at `--tmax-scale 0.5`) was submitted twice and no record was taken. First as eight jobs of 184 points at the default four workers with `--capacity-retries 3`: the fleet's shared vCPU budget was over-reserved (`klt sim --list-jobs`: 47 to 71 launch reservations holding 1504 to 2272 vCPUs of 224, the oldest 17.5 hours old), no instance launched and every job stayed `pending`; after the 600 s capacity wait each member was resubmitted as a second job while its first stayed pending ([klayout-tools#11029](https://github.com/2AMLogic/klayout-tools/issues/11029)), so the client was stopped and all sixteen jobs cancelled by id. Then without `--capacity-retries`, four in flight: one job launched, three waited out the 600 s without launching and stayed `pending` on the fleet until cancelled by id, and the set could not complete.
+
+The job that ran, `klt-sim-2c6a0bf6abb6` (load codes 4 to 7, on an `m6i.4xlarge`), is this bench's first report at a known pool. Each of its 44 recovered units ran 300.0 s and timed out: every deck hit the request's own per-deck ceiling (`DEFAULT_TIMEOUT_S`) before it finished, and in one of them the transient had reached 39 ns of 91 ns. The 44 × 300 s of unit time over 3607 s of wall time give an average of 3.66 busy workers, consistent with the four requested. If all 368 decks in a job hit the same timeout, four workers would need 27,600 s before overhead. That could explain the December 8 timeouts, though those reports lack deck timings.
+
+On the dispatch worker two of the same staged decks took 77.5 s (code 4 at 32 µA, not sustained) and more than 600 s (code 4 at 512 µA) with `OMP_NUM_THREADS=1` (which did not hold ngspice to one thread: the second used 1458 s of user CPU). The cause of the slowdown for this bench remains open. The leading candidate is thread oversubscription: [klayout-tools#5332](https://github.com/2AMLogic/klayout-tools/issues/5332) traced a slowdown of about 30 times in another deck list on runner `klt` 0.10.0 to it, and `set num_threads=1` (`--num-threads 1`) removed it there without changing a printed value; that has not been tried on these decks. The December 25 batch decks used the harness default (`--num-threads 0`), so ngspice could use all logical CPUs on the instance while several decks ran at once.
+
+Before submitting, read the remaining vCPU budget from `klt sim --list-jobs`,
+which accounts for running instances and launch reservations. Divide the
+remaining vCPUs by the current vCPU reservation per launch and round down for
+an upper bound on `--max-in-flight`. If fewer vCPUs remain than one launch
+requires, wait for capacity before submitting. On 2026-12-25, the instance
+that ran used 16 vCPUs. Each launch reservation that day held 32 vCPUs, so even
+an empty 224-vCPU budget could fit at most seven such reservations
+([December 25 batch results](https://github.com/2AMLogic/klayout-tools/issues/11029#issuecomment-8075337099),
+[klayout-tools#11055](https://github.com/2AMLogic/klayout-tools/issues/11055)).
+
+Until #11029 is fixed, leave `--capacity-retries` at 0 and cancel by job ID
+any member left pending after its capacity wait. Each retry adds a pending
+job while the original stays pending. Keep `--retry-interrupted` for jobs
+whose Spot instances are reclaimed. Size `--units-per-job` from per-point
+times on decks that finish within their timeout, starting with a small job
+under `--num-threads 1`. The last command in the example prints the record's
+section of this page to paste under its corner.
+
+In a printed section, the paragraph's "minima lie" and "maxima lie" clauses place each code as the section's code table does (its deepest minimum, its highest maximum), so a maximum one grid point above the code's onset counts. The maxima ranges written by hand below, in the corner sections and in [What the codes do](#what-the-codes-do), leave such a maximum out. That affects three of the six corners: code 28 at ss, −40 °C (12.7 µA), code 28 at ff, −40 °C (20.16 µA) and code 29 at ff, 125 °C (14.3 µA), whose section gives no maxima range. Compare a printed maxima range with a hand-written one with that difference in mind.
 
 **The evidence form.** The six records here hold every point's raw log: 1472 committed files and 25 MB a record, so the remaining 129 corners would be about 3.2 GB and 190,000 files, the brake noted in PR #28. From now on a record is taken under the compact evidence form (`--evidence-form compact`): one committed file per record, `corners/<record-id>/points.txt`, with a block per point holding that point's ngspice output verbatim -- every measurement, every `.meas` result, every note, warning and error -- without the initial-transient solution table and the `Reference value` notices, and with the stress block's 214 per-device lines replaced by the largest value per device model and metric with the device that printed it (`s_<model>_<metric> = <value> <device>`). Every stress check is a `max` check against a limit the device model's rating sets (for `ires`, scaled by the device's width; the form refuses a group whose devices have different limits), so that is what each point's verdict is decided by; over the committed logs, the summary reproduces every sampled point's recorded verdict, PASS and FAIL both ([`sim/tests/test_evidence_form.py`](../tests/test_evidence_form.py)). A record is then 2.3 MB in one file, a tenth, and the 135-corner matrix about 310 MB in 135 files. The six records already committed are unchanged (append-only); a point's full log is regenerated from the record's `frozen/` inputs by `harness.runner.compose_deck`. What is kept and what is not: [`harness/README.md`](../harness/README.md#evidence-forms---evidence-form).
 
@@ -254,7 +305,7 @@ Record [`20261207-012201-4ace1cb`](records/20261207-012201-4ace1cb.md), 1472 poi
   - From 0.8318 GHz (code 27) up to 0.8806 GHz (code 22): 48.7854 MHz that no code reaches on a lock range.
 - Contains 2.578125 GHz: yes; reaches down to 1.25 GHz: yes.
 
-Every code from 0 to 30 has a lock range; 920 points sustain the oscillation, the fewest of the six corners, because hot the fast process needs the most current to start: 114 µA for code 0. The top is 3.0352 GHz at code 0 and 2048 µA, the grid's last current, where the frequency has not stopped rising (the top-frequency bench: 3.0352 GHz at 2048 µA); the nominal frequency is inside the interval. The minima lie between 143.7 µA (codes 10, 11, 16 and 17) and 203.2 µA (codes 0 and 1), and codes 0 to 4 have no maximum inside the grid. This corner is the one where the ratings bite hardest: 297 oscillating points of codes 14 to 30, from 161 µA up, are outside them, the take-off outputs reaching 3.6369 V, 7 mV above the supply. Left out, they cut these codes to their falling stretches, and the spans break four times between codes 30 and 22: the lowest frequency reached without a gap from the top is 0.8806 GHz. Counted, the spans meet all the way down to 0.1946 GHz with no gap.
+Every code from 0 to 30 has a lock range; 920 points sustain the oscillation, the fewest of the six corners, because hot the fast process needs the most current to start: 114 µA for code 0. The top is 3.0352 GHz at code 0 and 2048 µA, the grid's last current, where the frequency has not stopped rising (the top-frequency bench: 3.0352 GHz at 2048 µA); the nominal frequency is inside the interval. The minima lie between 143.7 µA (codes 13 and 17) and 203.2 µA (codes 0 and 1), and codes 0 to 4 have no maximum inside the grid. This corner is the one where the ratings bite hardest: 297 oscillating points of codes 14 to 30, from 161 µA up, are outside them, the take-off outputs reaching 3.6369 V, 7 mV above the supply. Left out, they cut these codes to their falling stretches, and the spans break four times between codes 30 and 22: the lowest frequency reached without a gap from the top is 0.8806 GHz. Counted, the spans meet all the way down to 0.1946 GHz with no gap.
 
 | Code | Oscillates from (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings |
 |---|---|---|---|---|---|---|---|
@@ -393,5 +444,5 @@ The grid and the window were chosen from a scouting run at the typical corner on
 - **The sweep** is 46 tail currents: six points per octave from 8 µA to 1024 µA -- twice the resolution of the upstream's `.STEP OCT vco_tail_current 4u 1024u 3`, whose every point from 8 µA up is one of the six -- and then that step's own three points per octave on to 2048 µA.
 - **The measurement**: 5 averaged rising zero-crossing periods of `v(clk_0) − v(clk_2)` from the first crossing after 20 ns; amplitude is half the peak-to-peak over the same 20 ns to 90 ns window; each stage's delivered loop-tail current is averaged over it. A point is sustained with at least 6 crossings in the window and an amplitude of at least 1 mV; otherwise it is recorded without a frequency.
 - **The time step** is 3.125 ps, 80 steps per cycle at 4 GHz. The fastest point recorded is 3.6599 GHz at ff transistors, low resistors, −40 °C, 3.63 V, which gives 87 steps per cycle.
-- **One record per corner**, by `harness.cli point`: 1472 points, run as two fleet jobs. The six records here keep each point's raw log; records appended from now on are taken under the compact evidence form (above).
+- **One record per corner**, by `harness.cli point`: 1472 points, run as two fleet jobs for the six records here, a slicing that no longer fits the fleet (above). They keep each point's raw log; records appended from now on are taken under the compact evidence form (above).
 - **The stress block** is `upstream-typical-point`'s: 46 devices, each against its PDK rating over the whole transient, start-up and kick included (DR-008).

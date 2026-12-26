@@ -51,7 +51,6 @@ DEFAULT_KLT_CMD = (
 )
 
 HOST_PATH_RE = re.compile(r"(?<![\w>])/(?:home|Users|tmp|root)/")
-SHA256_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
 
 COMMITTED_ENVELOPE_PATHS = (

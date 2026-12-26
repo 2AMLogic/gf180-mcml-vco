@@ -25,8 +25,9 @@ python3 -m harness.cli run upstream-typical-point --subset-reason "<why>"
 python3 -m harness.cli run upstream-typical-point --tmax-scale 0.5 --subset-reason "<why>"
 python3 -m harness.cli compare upstream-typical-point <record> <record>
 python3 -m harness.cli corner startup-no-kick tt --backend batch --wait-for-capacity 600
-python3 -m harness.cli point coarse-code-continuity tt 25 3.3 --backend batch --wait-for-capacity 600 \
-    --units-per-job 736 --max-in-flight 2 --capacity-retries 2 --evidence-form compact
+python3 -m harness.cli point coarse-code-continuity tt 25 3.3 --backend batch --num-threads 1 \
+    --wait-for-capacity 600 --units-per-job <points a job> --max-in-flight <jobs> \
+    --retry-interrupted 3 --evidence-form compact
 ```
 
 | Command | What it does |
@@ -43,23 +44,43 @@ ngspice to one thread; on a shared host take both, the second because an
 OpenMP ngspice otherwise starts one thread per processor.
 
 `--backend batch` sends every deck to the Spot batch fleet as one `klt sim`
-deck-list job. The fleet runs a job two units at a time and kills it at its
-whole-job ceiling, one hour, so a grid too large for one job is run as a
-set: `--units-per-job N` cuts it, in grid order, into consecutive slices of
+deck-list job, whose points run with the pool the request asks for
+(`--batch-workers`, default 4; the harness always names it), as live jobs showed
+on 2026-12-23
+([klayout-tools#5332](https://github.com/2AMLogic/klayout-tools/issues/5332)).
+The fleet kills a job at its whole-job ceiling, one hour, so a grid too large for
+one job is run as a set: `--units-per-job N` cuts it, in grid order, into consecutive slices of
 at most N points, each its own job, and one `klt sim --batch-set` invocation
 submits them -- at most `--max-in-flight J` (default 4) on the fleet at
 once, each waiting up to `--wait-for-capacity` seconds for capacity and
-re-submitted up to `--capacity-retries R` times after a capacity refusal --
-and collects one report per slice. Every slice's worker must be at the
+re-submitted up to `--capacity-retries R` times after a capacity refusal,
+and resumed up to `--retry-interrupted R` times after the fleet reclaimed
+its Spot instance -- and collects one report per slice. Size a job for the
+fleet as it runs today, from a per-point time measured on the fleet at that
+pool, and keep a job's points well under what an hour holds. Before
+submitting, read `klt sim --list-jobs`: a fleet whose launch reservations
+exceed its vCPU budget launches only a few instances, and a member that is
+not launched inside `--wait-for-capacity` stays `pending` on the fleet after
+the client gives it up. While
+[klayout-tools#11029](https://github.com/2AMLogic/klayout-tools/issues/11029)
+is open, `--capacity-retries` resubmits such a member as a new job and leaves
+the first pending, so leave it at 0 and cancel by job id. A request gives
+every deck the same per-deck ceiling (`DEFAULT_TIMEOUT_S`, 300 s), and a deck
+that needs longer is killed there whatever the job's size, so size a job from
+decks that finish inside it; the harness CLI has no option for that ceiling.
+Every slice's worker must be at the
 pinned PDK revision, and a job that returns no report fails the run, naming
 the job and the cause. Without `--units-per-job` the grid is one job.
 
 `--batch-workers N` is how many workers each request asks the fleet's job for
-(`options.max_workers`; default 4). On the fleet's runner of 2026-12-08 (`klt`
-0.10.0) a deck-list job asked for four workers stays `executing` without
-completing a unit, while the same decks asked for two finish in minutes
-([klayout-tools#5332](https://github.com/2AMLogic/klayout-tools/issues/5332));
-the records of `max-frequency-joined` were taken with `--batch-workers 2`.
+(`options.max_workers`; default 4). On 2026-12-08, on the fleet's runner of that
+day (`klt` 0.10.0), deck-list jobs asked for four workers were seen `executing`
+with no finished unit while the same decks asked for two finished in minutes,
+and the records of `max-frequency-joined` were taken with `--batch-workers 2`.
+[klayout-tools#5332](https://github.com/2AMLogic/klayout-tools/issues/5332)
+(closed 2026-12-23) found those jobs slow, not stuck: ngspice thread
+oversubscription, removed by `--num-threads 1`, so pass that with
+`--backend batch` as well.
 
 `--evidence-form compact` (issue #7) records a run's per-point evidence as
 one file per bundle, `corners/<record-id>/points.txt`, instead of one raw
@@ -149,6 +170,10 @@ without `--subset-reason`, or written by `corner` with its own justification.
 | [`coarse-code-continuity`](coarse-code-continuity/README.md) | `design/netlist/vco_core_pfet_fingers.spice` + bias mirrors (46 devices) | Coarse-code overlap and tuning-slope sign at every corner (issue #7), schematic level: every load code from 0 to 31 over 46 tail currents at six points per octave from 8 µA to 1024 µA, one record per PVT corner; from each record `diagnostics/tuning_continuity.py` reads each code's lock ranges, where the slope changes sign, and the gaps between the codes. |
 | [`max-frequency-extracted`](max-frequency-extracted/README.md) | [`layout/upstream-extraction/tt_um_mcml_vco.extracted.spice`](../layout/upstream-extraction/README.md): the upstream GDS through `klt extract --parasitics` at the pinned `klt`, renamed for ngspice (68 devices, 277 R, 45 C, 30 coupling C) | The same sweep and measurement on the upstream layout as extracted (issue #8): fifteen tail currents at each of the 135 corners. No point sustains the oscillation, because the layout's loop loads and cross-coupled gates sit on metal-1 islands no via joins to the drain nodes; the comparison with the schematic bench is in its README. |
 | [`max-frequency-joined`](max-frequency-joined/README.md) | [`layout/joined-loop-nodes/tt_um_mcml_vco.extracted.spice`](../layout/joined-loop-nodes/README.md): the upstream GDS with its eight open loop nodes closed by via-1s, through `klt extract --parasitics` at the pinned `klt`, renamed for ngspice (68 devices, 277 R, 37 C, 17 coupling C) | The same sweep and measurement on the first extracted netlist in this repository that is the supply-load ring (issue #43): fifteen tail currents at each of the 135 corners, one record per transistor × resistor bundle. Its README tabulates the schematic's top frequency against the joined netlist's at every corner, and states the worst corner's margin. |
+| [`reference-four-phase`](reference-four-phase/testbench/tb.json) | an ideal four-phase source at 2.578125 GHz with stated offsets between and within its two pairs | The phase measurement's self-test (issue #63): each offset is recovered within 0.01°, with the second pair after the first and before it. |
+| [`quadrature-supply-load`](quadrature-supply-load/README.md) | `design/netlist/vco_core_supply_load.spice` + bias mirrors (26 devices) | Edge spacing of the four outputs (issue #63): quadrature error between the pairs and 180° error within each, at the typical point and the worst top-frequency corner, with a 5 fF negative control. Characterization, no bound. Its README also reports the joined and mismatch benches below. |
+| [`quadrature-joined`](quadrature-supply-load/README.md) | `layout/joined-loop-nodes/tt_um_mcml_vco.extracted.spice` (68 devices) | The same measurement on the joined extracted netlist (issue #63). |
+| [`quadrature-mismatch-supply-load`](quadrature-supply-load/README.md) | as `quadrature-supply-load`, with NMOS local mismatch on, seeds 1 to 100 | Spread of the same figures at the typical point (issue #63), seeds 1 to 100 at the manifest's time step and at half of it. Every sample sustains the oscillation and passes the stress check. Characterization, no bound. Resistor mismatch is not modeled by the PDK. |
 
 `reference-oscillator` and `corner-probe` are harness self-tests, not design
 results. `upstream-typical-point` is the first frequency characterization of
@@ -284,6 +309,16 @@ record is the manifest's own `checks` to say. Beside it, a `startup` block
 reaches the declared fraction of its settled amplitude (−1 s where the
 oscillation is not sustained), and `<o>_dc`, the direct component left in
 the output over the window.
+
+## What a four-phase record adds
+
+A bench with a `phase` block on top of its `oscillator` block (issue #63) also
+reports the spacing of the two differential pairs' edges and of the two legs
+within each pair. The edge definitions, thresholds, sign convention and the
+value that stands for "no figure" (-999, at a point that does not sustain the
+oscillation) are in [`harness/phase.py`](harness/phase.py) and repeated in
+every record. A sweep axis named `mismatch_seed` makes the harness write
+`.option seed=N` into each deck; the fragment switches the PDK's mismatch on.
 
 ## Pins
 
