@@ -53,6 +53,7 @@ import re
 import sys
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from functools import cache
 from hashlib import sha256
 from itertools import product
 from math import isclose
@@ -61,7 +62,7 @@ from tempfile import TemporaryDirectory
 
 SIM_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SIM_DIR))
-from harness import corners, oscillator, report, runner
+from harness import cli, corners, oscillator, report, runner, stress
 
 BENCH = "coarse-code-continuity"
 # The published readings of these two historical records used the outer
@@ -343,25 +344,93 @@ def manifest_sweep() -> dict[str, list[str]]:
     ] for axis in manifest["sweep"]}
 
 
+#: The records committed with a raw log per point, before the compact form.
+#: Every later record must keep the compact evidence (issue #7).
+RAW_LOG_RECORDS = frozenset({
+    "20261207-010914-d87033f", "20261207-010915-d87033f", "20261207-010916-d87033f",
+    "20261207-012200-4ace1cb", "20261207-012201-4ace1cb", "20261207-012202-4ace1cb",
+})
+
+#: The table column each stress metric is rolled up into, and its scale. The
+#: substrate voltage (``vsub``) has no column; only the verdict carries it.
+_ROLLUPS = {
+    "vds": ("max \\|Vds\\| (V)", 1.0), "vgs": ("max \\|Vgs\\| (V)", 1.0),
+    "vgd": ("max \\|Vgd\\| (V)", 1.0), "vdb": ("max \\|Vdb\\| (V)", 1.0),
+    "vdb_fwd": ("max Vdb_fwd (V)", 1.0), "vres": ("max \\|Vres\\| (V)", 1.0),
+    "ires": ("max \\|Ires\\| (mA)", 1e3),
+}
+
+
+@cache
+def bench_measurements() -> tuple[tuple[str, ...], dict, dict]:
+    """The bench's plain measurement names, its stress groups as
+    ``{measurement: (device model, metric)}``, and its rating checks."""
+    tb = cli.load(BENCH)
+    path = tb.experiment_dir / "testbench/tb.json"
+    spec = stress.parse_stress(json.loads(path.read_text()), path)
+    groups = stress.compact_groups(spec.devices, tb.checks)
+    return tuple(name for name in tb.measure if name not in groups), groups, tb.checks
+
+
+def block_supports(point: dict, block: dict[str, float], devices: dict[str, str]) -> bool:
+    """Do a point's retained measurements give the row the record prints:
+    every plain measurement, every stress column, and the rating verdict?"""
+    plain, groups, checks = bench_measurements()
+    if any(name not in block or point.get(name) != report._fmt(block[name]) for name in plain):
+        return False
+
+    failures = {}
+    if point["verdict"] != "PASS":
+        for text in point["verdict"].removeprefix("FAIL - ").split("; "):
+            match = _EXCURSION_RE.fullmatch(text)
+            if match is None or match[1] not in groups:
+                return False
+            failures[match[1]] = (text, float(match[2]))
+
+    rolled: dict[str, float] = {}
+    for model, metric in set(groups.values()):
+        key = f"s_{model}_{metric}"
+        device = devices.get(key)
+        name = f"{device}_{metric}"
+        if key not in block or groups.get(name) != (model, metric):
+            return False
+        value, limit = block[key], checks[name]["max"]
+        rolled[metric] = max(rolled.get(metric, value), value)
+        named = [found for check, found in failures.items() if groups[check] == (model, metric)]
+        if value > limit:
+            expected = f"{name} max={report._fmt(limit)} (got {report._fmt(value)})"
+            if failures.get(name, ("",))[0] != expected:
+                return False
+            if any(found > float(report._fmt(value)) for _, found in named):
+                return False
+        elif named:
+            return False
+    return all(point.get(_ROLLUPS[metric][0]) == report._fmt(value * _ROLLUPS[metric][1])
+               for metric, value in rolled.items() if metric in _ROLLUPS)
+
+
 def retained_evidence(record: dict) -> bool:
-    """Match the point table to its finished bundle, in either harness evidence form."""
+    """Match the point table to its finished bundle: the compact measurements
+    behind every row, or the raw logs of the records that predate that form."""
     path = record["path"]
     bundle = path.parents[1] / report.EVIDENCE_DIR / record["id"]
-    expected = {point["corner-id"] for point in record["points"]}
+    expected = {point["corner-id"]: point for point in record["points"]}
     if (bundle / report.INCOMPLETE_MARKER).exists():
         return False
     evidence = path.read_text().partition("## Evidence\n")[2].partition("\n## ")[0]
     if "- **Evidence form**: `compact`" not in evidence:
-        return expected == {log.stem for log in bundle.glob("*.log") if log.is_file()}
+        return (record["id"] in RAW_LOG_RECORDS
+                and expected.keys() == {log.stem for log in bundle.glob("*.log") if log.is_file()})
 
     try:
         with (bundle / report.COMPACT_FILENAME).open() as stream:
             if not stream.readline().startswith(f"# Compact evidence of record {record['id']},"):
                 return False
-            for point_id, measurements in runner.iter_compact_points(stream):
-                if point_id not in expected or not {"clk_sustained", "clk_freq"} <= measurements.keys():
+            devices: dict[str, str] = {}
+            for point_id, block in runner.iter_compact_points(stream, devices):
+                point = expected.pop(point_id, None)
+                if point is None or not block_supports(point, block, devices):
                     return False
-                expected.remove(point_id)
     except (OSError, UnicodeError):
         return False
     return not expected
@@ -1017,7 +1086,14 @@ def main(argv: list[str] | None = None) -> int:
     summaries = []
     if args.write:
         folder.mkdir(exist_ok=True)
+    refused = False
     for record in base:
+        # A published reading is permanent, so only a finished corner earns one.
+        publishable = args.write and complete(record)
+        if args.write and not publishable:
+            refused = True
+            print(f"not publishing {record['id']}: the record or its evidence is incomplete",
+                  file=sys.stderr)
         documents = []
         for name, text in corner_documents(record):
             documents.append((corner_filename(record["id"], name), text))
@@ -1028,14 +1104,15 @@ def main(argv: list[str] | None = None) -> int:
             documents.append((f"{record['id']}__vs__{half['id']}.md", step_document(record, half)))
         for filename, text in documents:
             print(text)
-            if args.write:
+            if publishable:
                 publish(folder / filename, text)
     if summaries:
         print("One line per corner:")
         print()
         print(summary_table(summaries))
         print()
-    return 0
+    # Scanning every record passes over unfinished ones; naming one is an error.
+    return 1 if refused and args.record else 0
 
 
 if __name__ == "__main__":

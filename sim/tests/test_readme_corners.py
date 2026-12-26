@@ -26,7 +26,7 @@ sys.path.insert(0, str(SIM_DIR))
 
 from harness.corners import resolve_corners  # noqa: E402
 from test_coarse_code_continuity import (  # noqa: E402
-    curve, half_step_text, load_tuning, record_text, replay_fast_corner, retain_compact_points, row,
+    FAST_RECORD, curve, half_step_text, load_tuning, record_text, replay_fast_corner, retain_compact_points, row,
 )
 
 
@@ -331,9 +331,10 @@ class CoverageTests(unittest.TestCase):
             self.assertEqual("Time-step check, not counted" in text, comparison)
 
         check(0, False)
-        half_path = retain_compact_points(half)
+        logs = Path(BENCH) / "corners" / FAST_RECORD
+        half_path = retain_compact_points(half, logs)
         check(0, False)
-        retain_compact_points(full)
+        retain_compact_points(full, logs)
         check(1, True)
         original = half_path.read_text()
         first = "## " + half["points"][0]["corner-id"] + "\n"
@@ -358,7 +359,7 @@ class CoverageTests(unittest.TestCase):
         half_path = self.work / "records/half.md"
         half_path.write_text(half_step_text(full["path"].read_text()))
         half = self.tuning.parse_record(half_path)
-        retain_compact_points(half)
+        retain_compact_points(half, Path(BENCH) / "corners" / FAST_RECORD)
         text = self.readme.coverage([full, half, self.record(corner_rows(), step=1.5625, status="error")])
         self.assertIn("**1 of 135 corners recorded**", text)
         self.assertIn("Time-step check, not counted: [`half`](records/half.md)", text)

@@ -394,8 +394,14 @@ def compact_block(
     return "\n".join(lines) + "\n"
 
 
-def iter_compact_points(lines: Iterable[str]) -> Iterator[tuple[str, dict[str, float]]]:
-    """Yield each compact block in file order, including empty or repeated point IDs."""
+def iter_compact_points(
+    lines: Iterable[str], devices: dict[str, str] | None = None
+) -> Iterator[tuple[str, dict[str, float]]]:
+    """Yield each compact block in file order, including empty or repeated point IDs.
+
+    With ``devices``, it holds, while a block is yielded, the device each of
+    that block's stress summary lines names, as ``{s_<model>_<metric>: device}``.
+    """
     point_id = None
     block: dict[str, float] = {}
     for line in lines:
@@ -404,6 +410,8 @@ def iter_compact_points(lines: Iterable[str]) -> Iterator[tuple[str, dict[str, f
             if point_id is not None:
                 yield point_id, block
             point_id, block = head.group(1), {}
+            if devices is not None:
+                devices.clear()
             continue
         if point_id is None:
             continue
@@ -420,6 +428,8 @@ def iter_compact_points(lines: Iterable[str]) -> Iterator[tuple[str, dict[str, f
                 block[f"s_{summary.group(1)}"] = float(summary.group(2))
             except ValueError:
                 continue
+            if devices is not None:
+                devices[f"s_{summary.group(1)}"] = summary.group(3)
     if point_id is not None:
         yield point_id, block
 

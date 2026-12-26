@@ -20,7 +20,9 @@ import shutil
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
+from functools import cache
+from itertools import product
 from hashlib import sha256
 from pathlib import Path
 
@@ -258,13 +260,31 @@ def record_text(rows, status="characterized") -> str:
     return "\n".join(lines) + "\n"
 
 
-def retain_compact_points(record):
-    """Write the synthetic frequency measurements in the harness's compact format."""
+@cache
+def reduced_log(log, point_id):
+    """The harness's compact block of one raw log, reduced once per run."""
+    return runner.compact_block(point_id, log.read_text(), load_tuning().bench_measurements()[1])
+
+
+def retain_compact_points(record, logs=None):
+    """Write a record's compact evidence. With ``logs``, each block is the
+    harness's reduction of that point's raw log; otherwise it is synthesized
+    from the table row."""
+    tuning = load_tuning()
+    plain, groups, _ = tuning.bench_measurements()
     bundle = record["path"].parents[1] / report.EVIDENCE_DIR / record["id"]
     bundle.mkdir(parents=True, exist_ok=True)
-    blocks = [runner.compact_block(p["corner-id"],
-                                   f"m_clk_sustained = {p['clk_sustained']}\nm_clk_freq = {p['clk_freq']}\n")
-              for p in record["points"]]
+    blocks = []
+    for point in record["points"]:
+        point_id = point["corner-id"]
+        if logs is not None:
+            blocks.append(reduced_log(logs / f"{point_id}.log", point_id))
+            continue
+        lines = [f"m_{name} = {point[name]}" for name in plain]
+        for name, (_, metric) in groups.items():
+            column, scale = tuning._ROLLUPS["vres" if metric == "vsub" else metric]
+            lines.append(f"m_{name} = {float(point[column]) / scale!r}")
+        blocks.append(runner.compact_block(point_id, "\n".join(lines), groups))
     path = bundle / report.COMPACT_FILENAME
     path.write_text("\n".join(report.compact_header(record["id"], [])) + "\n" + "".join(blocks))
     return path
@@ -276,7 +296,7 @@ def row(code, tail, freq, *, sustained=1, verdict="PASS", amp=1.5, temp=25, supp
     return (
         f"`tt_{temp}c_{supply:.2f}v_load_code-{code}_tail_current-{tail}`", "typical", "res_typical",
         f"{temp:g}", f"{supply:.2f}", str(code), tail, str(sustained),
-        f"{freq:.6e}", f"{amp:.6f}", "2e-08", "9e-08", "5e-04", "5e-04",
+        *map(report._fmt, (float(freq), float(amp), 2e-8, 9e-8, 5e-4, 5e-4)),
         "2", "3", "3", "3", "-0.1", "1", "0.5", verdict,
     )
 
@@ -666,11 +686,11 @@ class StepPairTests(unittest.TestCase):
         path.write_text(text)
         record = self.tuning.parse_record(path)
         if "- **Evidence form**: `compact`" in text:
-            retain_compact_points(record)
+            retain_compact_points(record, Path(BENCH) / "corners" / FAST_RECORD)
         else:
             bundle = self.bench / "corners" / record_id
             if not bundle.exists():
-                bundle.symlink_to(Path(BENCH) / "corners" / FAST_RECORD, target_is_directory=True)
+                shutil.copytree(Path(BENCH) / "corners" / FAST_RECORD, bundle)
         return record
 
     def test_an_ineligible_retry_never_replaces_a_valid_pair(self):
@@ -715,6 +735,9 @@ class StepPairTests(unittest.TestCase):
             self.assertEqual(self.tuning.split_records([full, half, retry])[1], {"full": half})
 
     def test_comparison_reports_a_gap_closed_by_halving_the_step(self):
+        clean = next(p for p in self.full["points"] if p["verdict"] == "PASS")
+        ratings = {column: value for column, value in clean.items() if column.startswith("max")}
+
         def gap_record(record, code_one_low):
             frequencies = {
                 ("0", "8u"): 2.0e9, ("0", "8.979696u"): 2.1e9,
@@ -723,9 +746,13 @@ class StepPairTests(unittest.TestCase):
             points = []
             for point in record["points"]:
                 frequency = frequencies.get((point["load_code"], point["tail_current"]), -1)
-                points.append({**point, "clk_freq": str(frequency), "verdict": "PASS",
+                points.append({**point, **ratings, "clk_freq": report._fmt(float(frequency)),
+                               "verdict": "PASS",
                                "clk_sustained": str(int(frequency > 0))})
-            return dict(record, points=points)
+            altered = dict(record, points=points)
+            if altered["id"] != FAST_RECORD:   # that one keeps raw logs
+                retain_compact_points(altered)
+            return altered
 
         full = gap_record(self.full, 2.10001e9)
         half = gap_record(self.half, 2.09999e9)
@@ -740,7 +767,9 @@ class StepPairTests(unittest.TestCase):
     def test_retries_match_their_own_full_step_setup(self):
         old = "01262fcab2548fc4"
         new = "11262fcab2548fc4"
-        new_full = self.record("new-full", self.full_text.replace(old, new))
+        compact_full = self.full_text.replace(
+            "## Evidence\n", "## Evidence\n- **Evidence form**: `compact` -- one block per point\n")
+        new_full = self.record("new-full", compact_full.replace(old, new))
         new_half = self.record("new-half", self.half_text.replace(old, new))
         retry = self.record("later-half", self.half_text)
         _, checks = self.tuning.split_records([new_half, retry, new_full, self.half, self.full])
@@ -763,6 +792,53 @@ class StepPairTests(unittest.TestCase):
         self.assertEqual((folder / name).read_bytes(), original.read_bytes())
         for needle in (full_id, half_id, "235 at the manifest's step and 235 at half"):
             self.assertIn(needle, comparison.read_text())
+
+    def test_write_publishes_nothing_until_the_corner_is_complete(self):
+        self.half["path"].unlink()
+        folder = self.bench / "tuning"
+        reading = folder / f"{FAST_RECORD}__ff_res_min_-40c_3.63v__lock-ranges.md"
+        marker = self.bench / "corners" / FAST_RECORD / report.INCOMPLETE_MARKER
+        lines = self.full_text.split("\n")
+        rows = [i for i, line in enumerate(lines) if line.startswith("  | `ff_")]
+        partial = "\n".join(line for i, line in enumerate(lines) if i not in rows[46:])
+
+        for text, unfinished in ((partial, True), (partial, False), (self.full_text, True)):
+            self.full["path"].write_text(text)
+            marker.touch() if unfinished else marker.unlink(missing_ok=True)
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                self.assertEqual(self.tuning.main(["--write"]), 0)
+                self.assertEqual(self.tuning.main(["--write", "--record", FAST_RECORD]), 1)
+            self.assertEqual(list(folder.iterdir()), [])
+
+        marker.unlink()
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(self.tuning.main(["--write"]), 0)
+        self.assertIn("**1.0134 GHz**", reading.read_text())
+
+    def test_retained_measurements_must_support_the_rows(self):
+        full_text, half_text = replay_fast_corner(self.bench)
+        half = self.record("half", half_text)
+        path = self.bench / "corners/half" / report.COMPACT_FILENAME
+        original = path.read_text()
+        self.assertTrue(self.tuning.complete(half))
+        for label, text in (
+            ("no stress summaries", re.sub(r"(?m)^s_.*\n", "", original)),
+            ("one stress summary short", re.sub(r"(?m)^s_nfet_03v3_vdb = .*\n", "", original, count=1)),
+            ("every point stopped", re.sub(r"(?m)^(m_clk_sustained\s*=\s*)\S+", r"\g<1>0",
+                                           re.sub(r"(?m)^(m_clk_freq\s*=\s*)\S+", r"\g<1>-1", original))),
+            ("another amplitude", re.sub(r"(?m)^(m_clk_vdiff_amp\s*=\s*)\S+", r"\g<1>1", original, count=1)),
+            ("excursions gone", re.sub(r"(?m)^(s_\w+ = )\S+", r"\g<1>0", original)),
+            ("excursion unreported", re.sub(r"(?m)^(s_nfet_03v3_vdb = )\S+", r"\g<1>9", original, count=1)),
+        ):
+            with self.subTest(label):
+                self.assertNotEqual(text, original)
+                path.write_text(text)
+                self.assertFalse(self.tuning.complete(half))
+
+    def test_only_the_six_historical_records_may_keep_raw_logs(self):
+        later = self.record("later", self.full_text)
+        self.assertTrue(self.tuning.complete(self.full))
+        self.assertFalse(self.tuning.complete(later))
 
 
 class CommittedEvidenceTests(unittest.TestCase):
@@ -787,6 +863,21 @@ class CommittedEvidenceTests(unittest.TestCase):
         high = 4 * max(wall_seconds_per_point)
         estimate = f"{low:.1f} to {high:.1f} s per deck"
         self.assertIn(estimate, " ".join((bench / "README.md").read_text().split()))
+
+    def test_the_pilot_extract_supports_the_timings_the_readme_sizes_jobs_from(self):
+        bench = Path(BENCH)
+        lines = (bench / "pilot/klt-sim-788c7fc84de3.tsv").read_text().splitlines()
+        rows = [dict(zip(lines[0].split("\t"), line.split("\t"), strict=True)) for line in lines[1:]]
+        self.assertEqual(
+            sorted((r["load_code"], r["tail_current"], r["max_time_step_ps"]) for r in rows),
+            sorted(product("4567", ("32u", "128u", "512u", "2048u"), ("3.125", "1.5625"))))
+        self.assertEqual({(r["status"], r["timed_out"]) for r in rows}, {("pass", "false")})
+        text = " ".join((bench / "README.md").read_text().split())
+        for step, stated in (("3.125", "at the manifest's step took {} to {} s each"),
+                             ("1.5625", "at half the step {} to {} s")):
+            times = [float(r["elapsed_s"]) for r in rows if r["max_time_step_ps"] == step]
+            self.assertIn(stated.format(f"{min(times):.2f}", f"{max(times):.2f}"), text)
+        self.assertIn(f"{sum(float(r['elapsed_s']) for r in rows):.1f} s of deck time", text)
 
     def test_a_record_is_complete_when_it_holds_every_swept_point_once_at_one_pvt_point(self):
         tuning = load_tuning()

@@ -57,9 +57,11 @@ A full-step record covers a cell when its rows contain every pair of the manifes
 The displayed maximum step, the transient command and the stress evidence must
 agree with the manifest's full step for a record to cover a cell. Coverage and
 time-step comparisons also require the finished evidence bundle. In compact
-form, `corners/<record-id>/points.txt` must name that record and contain exactly one block per point
-ID, each with its sustained-oscillation and frequency measurements. For the six
-raw-log records, the log filenames identify the retained points.
+form, `corners/<record-id>/points.txt` must name that record and contain exactly
+one block per point ID. Each block must give its row: the oscillator
+measurements, the stress columns and the rating verdict. Every record after the
+six 2026-12-07 ones must use the compact form; for those six raw-log records,
+the log filenames identify the retained points.
 
 Each of the six 2026-12-07 records covers 1472 points, split into two fleet
 jobs of 736. Their wall times range from 2502.48 to 3672.35 s per corner.
@@ -96,14 +98,10 @@ On 2026-12-26 single decks of this bench were timed on the dispatch worker, one 
 
 **What the pilot sizes.** At 8 workers a corner's 1472 decks need about 1472 × 6.6 s / 8, 21 min, at the manifest's step and about 1472 × 13 s / 8, 40 min, at half of it. Both fit the fleet's 3600 s whole-job ceiling in one job, so a corner is submitted as one job with `--batch-workers 8` and no `--units-per-job`: one launch to wait for instead of several, and no member left behind to fail the set.
 
-The original pilot report is the fleet object `jobs/klt-sim-788c7fc84de3/outputs/report.json`.
-The repository currently holds the aggregate figures above. With a copy of the
-original report, this command prints the deck ID, deck filename, elapsed seconds,
-completion state and timeout flag for each sampled deck.
-
-```sh
-jq -r '.units[] | [.id, .deck, .duration_s, .status, .timed_out] | @tsv' pilot-report.json
-```
+The 32 rows, with each deck's elapsed time, completion state, timeout flag and
+hash, are in [`pilot/klt-sim-788c7fc84de3.tsv`](pilot/klt-sim-788c7fc84de3.tsv).
+They are the `units` of the job's `outputs/report.json`: `elapsed_s` is its
+`duration_s`, and the code, current and step are read from its unit id.
 
 Before submitting, read the remaining vCPU budget from `klt sim --list-jobs`,
 which accounts for running instances and launch reservations. Divide the
@@ -130,6 +128,8 @@ In a printed section, the paragraph's "minima lie" and "maxima lie" clauses plac
 `diagnostics/tuning_continuity.py` prints every table on this page and, with
 `--write`, puts each corner's full reading under `tuning/`: one document per
 corner and record, with every lock range, every sign change and every note.
+The readings are permanent, so it writes one only for a record that meets the
+coverage conditions above: the whole grid, with its finished evidence.
 The two revised fast-corner readings have the suffix `__lock-ranges.md`.
 They resolve the disconnected lock ranges within a code that the original
 reports combined into one frequency interval.
