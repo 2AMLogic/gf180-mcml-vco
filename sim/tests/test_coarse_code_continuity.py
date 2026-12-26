@@ -31,7 +31,7 @@ sys.path.insert(0, str(REPO_ROOT / "design"))
 
 import export_netlist as en  # noqa: E402
 from _fixtures import fake_pdk  # noqa: E402
-from harness import cli, corners, oscillator, runner, stress  # noqa: E402
+from harness import cli, corners, oscillator, report, runner, stress  # noqa: E402
 
 BENCH = str(SIM_DIR / "coarse-code-continuity")
 FINGERS = str(SIM_DIR / "max-frequency-pfet-fingers")
@@ -241,10 +241,14 @@ def record_text(rows, status="characterized") -> str:
     lines = [
         "# 20261207-000000-abcdef0", "", f"**Status**: {status}", "",
         "**Started (UTC)**: 2026-12-07T00:00:00+00:00", "**Wall time**: 1.00s", "",
+        "## Input provenance", "- **Analysis and measurement commands**:",
+        "  - `tran 3.125p 91n 0 3.125p`", "",
+        "## Evidence",
         "- **Averaged cycles**: 5 rising zero-crossing periods per differential output, taken after "
         "the window start",
         "- **Measurement window**: 20 ns to 90 ns after t = 0",
-        "- **Maximum time step**: 3.125 ps (tran tmax)", "",
+        "- **Maximum time step**: 3.125 ps (tran tmax)",
+        "- **Stress maximum time step**: 3.125 ps (tran tmax)", "",
         "## Result", "", "  | " + " | ".join(COLUMNS) + " |",
         "  |" + "---|" * len(COLUMNS),
     ]
@@ -514,7 +518,7 @@ class StepComparisonTests(unittest.TestCase):
         self.assertAlmostEqual(compared.max_delta_ppm, 300e3 / 2.1e9 * 1e6)
         self.assertAlmostEqual(compared.max_step_delta_hz, 200e3)  # +2.0000 GHz step against +2.0002 GHz at code 0
         self.assertEqual(compared.points, 5)
-        self.assertIn("No lock range and no sign change moves", "\n".join(self.tuning.step_lines(compared)))
+        self.assertIn("No lock range or sign change moves", "\n".join(self.tuning.step_lines(compared)))
 
     def test_a_range_that_moves_at_half_the_step_is_named(self):
         # At the manifest's step the change from 20u to 30u is under 129 kHz and
@@ -554,23 +558,48 @@ class StepComparisonTests(unittest.TestCase):
                       "step and at half of it: x1_xm6_vdb 3.6380 V and 3.6375 V; x2_xm5_vdb_fwd 0.2 mV "
                       "and none.", "\n".join(self.tuning.step_lines(compared)))
 
-    def test_stress_is_reported_without_a_shared_rated_frequency(self):
-        def unrated(voltage):
-            verdict = f"FAIL - vdb max=3.63 (got {voltage})"
+    def test_stress_is_reported_in_physical_units_without_a_shared_rated_frequency(self):
+        def unrated(voltage, current):
+            verdict = f"FAIL - vdb max=3.63 (got {voltage}); x1_xr1_ires max=0.001 (got {current})"
             return self.read([row(0, "8u", 2e9, verdict=verdict)], str(voltage))
 
-        compared = self.tuning.compare_step(unrated(3.638), unrated(3.637))
+        compared = self.tuning.compare_step(unrated(3.638, 0.0012), unrated(3.637, 0.0011))
         text = "\n".join(self.tuning.step_lines(compared))
         self.assertIn("share no point", text)
         self.assertIn("1 at the manifest's step and 1 at half of it", text)
         self.assertIn("vdb 3.6380 V and 3.6370 V", text)
+        self.assertIn("x1_xr1_ires 1.2 mA and 1.1 mA", text)
 
 
 def half_step_text(full_text):
-    """Model the harness's tmax-only change and a compact evidence location."""
+    """Model a historical half-step record using the same frozen inputs."""
     return full_text.replace("3.125 ps (tran tmax)", "1.5625 ps (tran tmax)").replace(
         "tran 3.125p 91n 0 3.125p", "tran 3.125p 91n 0 1.5625p").replace(
+        "/75p + PI)", "/37.5p + PI)").replace(
         "## Evidence\n", "## Evidence\n- **Evidence form**: `compact` -- one block per point\n")
+
+
+FAST_RECORD = "20261207-010915-d87033f"
+
+
+def replay_fast_corner(scratch):
+    """Use the current harness to render both setups from the same saved measurements."""
+    pdk = fake_pdk(scratch / "gf180mcuD")
+    full, half = (cli.load(BENCH, tmax_scale=scale) for scale in (None, 0.5))
+    process = next(c for c in corners.resolve_corners(["mos_x_res"]) if c.name == "ff_res_min")
+    points = corners.expand_sweep([corners.PvtPoint(process, -40, 3.63)],
+                                  [axis.values for axis in full.sweep])
+    logs = Path(BENCH) / "corners" / FAST_RECORD
+    results = [runner.PointResult(
+        point, "ok", runner.parse_measurements((logs / f"{point.corner_id}.log").read_text()))
+        for point in points]
+    return [
+        report.render_markdown(report.build_record(
+            tb, pdk, points, results, "ngspice-47", REPO_ROOT, record_id,
+            "2026-12-26T00:00:00+00:00", 1.0, git={"commit": "replay"},
+        ))
+        for tb, record_id in ((full, "20261226-000000-aaaaaaa"), (half, "20261226-000001-aaaaaaa"))
+    ]
 
 
 class StepPairTests(unittest.TestCase):
@@ -583,7 +612,9 @@ class StepPairTests(unittest.TestCase):
         source = Path(BENCH)
         shutil.copytree(source / "testbench", self.bench / "testbench")
         (self.bench / "records").mkdir()
-        full_id = "20261207-010915-d87033f"
+        full_id = FAST_RECORD
+        frozen = Path("corners") / full_id / "frozen"
+        shutil.copytree(source / frozen, self.bench / frozen)
         self.full_text = (source / "records" / f"{full_id}.md").read_text()
         self.full = self.record(full_id, self.full_text)
         self.half_text = half_step_text(self.full_text)
@@ -602,6 +633,7 @@ class StepPairTests(unittest.TestCase):
             ("5 rising zero-crossing", "4 rising zero-crossing"),
             ("1.5625p`", "3.125p`"),   # deck disagrees with reported tmax
             ("1.5625p`", "invalid`"),
+            ("/37.5p + PI)", "/75p + PI)"),
             ("tran 3.125p 91n", "tran 3.125p 81n"),
             ("meas tran h_clk_first", "meas tran a_different_node"),
             ("01262fcab2548fc4", "11262fcab2548fc4"),
@@ -616,6 +648,46 @@ class StepPairTests(unittest.TestCase):
         for full, half in ((dict(self.full, points=self.full["points"][:-1]), self.half),
                            (self.full, dict(self.half, points=self.half["points"][:1]))):
             self.assertEqual(self.tuning.split_records([full, half])[1], {})
+
+    def test_production_report_pairs_both_steps_and_rejects_changed_setup(self):
+        full_text, half_text = replay_fast_corner(self.bench)
+        self.assertIn("/75p + PI)", full_text)
+        self.assertIn("/37.5p + PI)", half_text)
+        full, half = self.record("full", full_text), self.record("half", half_text)
+        self.assertTrue(self.tuning.complete(full))
+        self.assertTrue(self.tuning.complete(half))
+        self.assertEqual(self.tuning.split_records([full, half]), ([full], {"full": half}))
+        for altered in (
+            half_text.replace("from=20n to=90n", "from=25n to=90n"),
+            re.sub(r"(- \*\*DUT netlist\*\*:.*sha256 `)[a-f0-9]{64}", r"\g<1>" + "0" * 64,
+                   half_text, count=1),
+        ):
+            retry = self.record("retry", altered)
+            self.assertEqual(self.tuning.split_records([full, retry]), ([full], {}))
+            self.assertEqual(self.tuning.split_records([full, half, retry])[1], {"full": half})
+
+    def test_comparison_reports_a_gap_closed_by_halving_the_step(self):
+        def gap_record(record, code_one_low):
+            frequencies = {
+                ("0", "8u"): 2.0e9, ("0", "8.979696u"): 2.1e9,
+                ("1", "8u"): code_one_low, ("1", "8.979696u"): 2.2e9,
+            }
+            points = []
+            for point in record["points"]:
+                frequency = frequencies.get((point["load_code"], point["tail_current"]), -1)
+                points.append({**point, "clk_freq": str(frequency), "verdict": "PASS",
+                               "clk_sustained": str(int(frequency > 0))})
+            return dict(record, points=points)
+
+        full = gap_record(self.full, 2.10001e9)
+        half = gap_record(self.half, 2.09999e9)
+        self.assertEqual(self.tuning.split_records([full, half])[1], {full["id"]: half})
+        comparison = self.tuning.step_document(full, half)
+        self.assertIn("**2.100010 GHz**", comparison)
+        self.assertIn("**2.000000 GHz**", comparison)
+        self.assertIn("- Gaps: 1.", comparison)
+        self.assertIn("0.0100 MHz", comparison)
+        self.assertIn("- Gaps: none.", comparison)
 
     def test_retries_match_their_own_full_step_setup(self):
         old = "01262fcab2548fc4"

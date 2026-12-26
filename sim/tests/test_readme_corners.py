@@ -274,6 +274,20 @@ class CoverageTests(unittest.TestCase):
         text = self.readme.coverage([failed])
         self.assertIn("**0 of 135 corners recorded**", text)
 
+    def test_a_full_step_label_cannot_cover_a_corner_with_half_step_decks(self):
+        full = (Path(BENCH) / "records/20261207-010915-d87033f.md").read_text()
+        for name, old, new in (
+            ("deck", "tran 3.125p 91n 0 3.125p", "tran 3.125p 91n 0 1.5625p"),
+            ("stress", "**Stress maximum time step**: 3.125 ps", "**Stress maximum time step**: 1.5625 ps"),
+            ("duplicate-tran", "tran 3.125p 91n 0 3.125p`", "tran 3.125p 91n 0 3.125p`\n  - `tran 3.125p 91n`"),
+        ):
+            with self.subTest(mismatch=name):
+                path = self.work / f"mislabeled-{name}.md"
+                path.write_text(full.replace(old, new))
+                text = self.readme.coverage([self.tuning.parse_record(path)])
+                self.assertIn("**0 of 135 corners recorded**", text)
+                self.assertTrue(all(cell == "--" for cell in self.cells(text).values()))
+
     def test_wrong_grid_and_out_of_matrix_rows_never_increase_the_count(self):
         def wrong_current():
             rows = corner_rows()

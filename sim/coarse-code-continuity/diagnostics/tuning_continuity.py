@@ -52,6 +52,7 @@ import json
 import re
 import sys
 from dataclasses import dataclass, field
+from hashlib import sha256
 from itertools import product
 from math import isclose
 from pathlib import Path
@@ -59,7 +60,7 @@ from tempfile import TemporaryDirectory
 
 SIM_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SIM_DIR))
-from harness import corners
+from harness import corners, oscillator
 
 BENCH = "coarse-code-continuity"
 #: The record reader of the top-frequency diagnostic (``parse_record`` and
@@ -81,7 +82,10 @@ ALIVE_V = 10e-3
 
 _WINDOW_RE = re.compile(r"^- \*\*Measurement window\*\*: (.+?) to (.+?) after t = 0", re.MULTILINE)
 _STEP_RE = re.compile(r"^- \*\*Maximum time step\*\*: (.+?) \(tran tmax\)", re.MULTILINE)
-_TRAN_RE = re.compile(r"^tran\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)")
+_STRESS_STEP_RE = re.compile(r"^- \*\*Stress maximum time step\*\*: (.+?) \(tran tmax\)", re.MULTILINE)
+_ANALYSES_RE = re.compile(
+    r"^- \*\*Analysis and measurement commands\*\*:\n((?:  - `[^`\n]+`\n)+)", re.MULTILINE
+)
 _EXCURSION_RE = re.compile(r"(\S+) max=[-+0-9.e]+ \(got ([-+0-9.e]+)\)")
 _CYCLES_RE = re.compile(r"^- \*\*Averaged cycles\*\*: (\d+) ", re.MULTILINE)
 _SCALE = {"f": 1e-15, "p": 1e-12, "n": 1e-9, "u": 1e-6, "m": 1e-3, "": 1.0, "k": 1e3}
@@ -111,8 +115,8 @@ def seconds(text: str) -> float:
     return float(match.group(1)) * _SCALE[match.group(2)]
 
 
-def ghz(hz: float) -> str:
-    return f"{hz / 1e9:.4f}"
+def ghz(hz: float, digits: int = 4) -> str:
+    return f"{hz / 1e9:.{digits}f}"
 
 
 def mhz(hz: float) -> str:
@@ -293,22 +297,37 @@ def measurement_floor(record: dict) -> float:
     return int(cycles.group(1)) / span
 
 
+def analysis_commands(provenance: str) -> list[str]:
+    blocks = _ANALYSES_RE.findall(provenance)
+    return re.findall(r"^  - `([^`]+)`$", blocks[0], re.MULTILINE) if len(blocks) == 1 else []
+
+
 def stated_step(record: dict) -> float:
-    """The maximum time step a record says its decks took, in seconds."""
-    found = _STEP_RE.search(record["path"].read_text())
-    if found is None:
-        raise RecordError(f"{record['path']}: no maximum-time-step line")
-    return seconds(found.group(1))
+    """The step agreed by the display, deck command and stress evidence."""
+    text = record["path"].read_text()
+    provenance = text.partition("## Input provenance\n")[2].partition("\n## ")[0]
+    evidence = text.partition("## Evidence\n")[2].partition("\n## ")[0]
+    display = _STEP_RE.findall(evidence)
+    stress = _STRESS_STEP_RE.findall(evidence)
+    transients = [line for line in analysis_commands(provenance)
+                  if re.match(r"^\s*tran(?:\s|$)", line, re.IGNORECASE)]
+    if len(display) != 1 or len(stress) != 1 or len(transients) != 1:
+        raise RecordError("missing or ambiguous step in the evidence or transient command")
+    step = seconds(display[0])
+    transient_step = oscillator.parse_tran(transients[0], record["path"]).tmax
+    if not all(isclose(value, step, rel_tol=1e-6) for value in (transient_step, seconds(stress[0]))):
+        raise RecordError("displayed, transient command and stress maximum steps disagree")
+    return step
 
 
 def manifest_step() -> float:
     """The maximum time step the committed manifest states: the fourth
     operand of its one ``tran`` line."""
-    manifest = json.loads((SIM_DIR / BENCH / "testbench/tb.json").read_text())
-    found = _TRAN_RE.search(manifest["analyses"][0])
-    if found is None:
-        raise RecordError("tb.json: no four-operand tran line")
-    return seconds(found.group(4))
+    path = SIM_DIR / BENCH / "testbench/tb.json"
+    try:
+        return oscillator.parse_oscillator(json.loads(path.read_text()), path).tran.tmax
+    except ValueError as exc:
+        raise RecordError(str(exc)) from exc
 
 
 def manifest_sweep() -> dict[str, list[str]]:
@@ -356,35 +375,50 @@ def complete(record: dict) -> bool:
     return seen == expected
 
 
-def comparison_setup(record: dict, step: float) -> tuple | None:
+def expected_analyses(provenance: str, scale: float | None) -> list[str] | None:
+    """Generate the bench commands at this scale from the hashed manifest."""
+    digest = re.search(r"^- \*\*Manifest sha256\*\*: `([0-9a-f]{64})`$", provenance, re.MULTILINE)
+    if digest is None:
+        return None
+    retained = re.search(r"^- \*\*Retained manifest\*\*: `(corners/[\w-]+/frozen/tb\.json)`$",
+                         provenance, re.MULTILINE)
+    bench = SIM_DIR / BENCH
+    paths = [bench / "testbench/tb.json"]
+    if retained:
+        paths.insert(0, bench / retained[1])
+    for path in paths:
+        if not path.is_file():
+            continue
+        data = path.read_bytes()
+        if sha256(data).hexdigest() != digest[1]:
+            continue
+        try:
+            manifest = json.loads(data)
+            oscillator.derive(manifest, path, tmax_scale=scale)
+            return manifest["analyses"]
+        except ValueError:
+            return None
+    return None
+
+
+def comparison_setup(record: dict, scale: float | None) -> tuple | None:
     """Identify the circuit, model revision and measurement setup from the
-    recorded inputs and commands. Only the tran maximum step may differ."""
+    recorded inputs and commands. Allow command changes generated by the
+    requested time-step scale, including the oscillator's padding period."""
     text = record["path"].read_text()
     provenance = text.partition("## Input provenance\n")[2].partition("\n## ")[0]
     evidence = text.partition("## Evidence\n")[2].partition("\n## ")[0]
-    for label in ("DUT netlist", "Bench fragment", "Manifest sha256"):
+    for label in ("DUT netlist", "Bench fragment"):
         if not re.search(rf"^- \*\*{label}\*\*: .*`[0-9a-f]{{64}}`", provenance, re.MULTILINE):
             return None
     if not (_WINDOW_RE.search(evidence) and _CYCLES_RE.search(evidence)):
         return None
 
-    # The generated commands are part of the setup. Even with the same
-    # frozen manifest, a change to a derived measurement can change results.
-    transients = re.findall(r"^  - `(tran [^`]+)`$", provenance, re.MULTILINE)
-    if len(transients) != 1:
+    analyses = analysis_commands(provenance)
+    if not analyses or analyses != expected_analyses(provenance, scale):
         return None
-    words = transients[0].split()
-    stress_step = re.search(r"^- \*\*Stress maximum time step\*\*: (.+?) \(tran tmax\)", evidence, re.MULTILINE)
-    if len(words) < 5 or stress_step is None:
-        return None
-    try:
-        if not all(isclose(seconds(value), step, rel_tol=1e-6) for value in (words[4], stress_step[1])):
-            return None
-    except ValueError:
-        return None
-    words[4] = "<tmax>"
-    provenance = provenance.replace(transients[0], " ".join(words), 1)
-    commands = tuple(line for line in provenance.splitlines() if not line.startswith("- **Retained "))
+    inputs = _ANALYSES_RE.sub("", provenance)
+    setup = tuple(line for line in inputs.splitlines() if not line.startswith("- **Retained "))
     fields = tuple(line for line in evidence.splitlines() if not line.startswith((
         "- **Maximum time step**:", "- **Stress maximum time step**:", "- **Evidence form**:",
         "- **Note**: maximum time step scaled by ")))
@@ -393,7 +427,7 @@ def comparison_setup(record: dict, step: float) -> tuple | None:
     simulator = re.search(r"^- ngspice: (.+)$", text, re.MULTILINE)
     if model is None or simulator is None:
         return None
-    return (corner_of(record["points"][0]), commands, fields, model[1], simulator[1])
+    return (corner_of(record["points"][0]), setup, fields, model[1], simulator[1])
 
 
 def split_records(records: list[dict]) -> tuple[list[dict], dict[str, dict]]:
@@ -418,13 +452,13 @@ def split_records(records: list[dict]) -> tuple[list[dict], dict[str, dict]]:
     newest = {}
     for half in halves:
         if complete(half):
-            setup = comparison_setup(half, own / 2)
+            setup = comparison_setup(half, 0.5)
             if setup is not None:
                 newest[setup] = half
     checks = {}
     for full in base:
         if newest and complete(full):
-            half = newest.pop(comparison_setup(full, own), None)
+            half = newest.pop(comparison_setup(full, None), None)
             if half is not None:
                 checks[full["id"]] = half
     return base, checks
@@ -634,8 +668,12 @@ def _outside(codes: dict[int, CodeResult]) -> dict[tuple[int, str], Sample]:
             for code, result in codes.items() for sample in result.outside_ratings}
 
 
-def _excursion(value: float | None) -> str:
-    return "none" if value is None else volts(value)
+def _excursion(check: str, value: float | None) -> str:
+    if value is None:
+        return "none"
+    if check.endswith("_ires"):
+        return f"{value * 1e3:.6g} mA"
+    return volts(value)
 
 
 def _shape(result: CodeResult) -> tuple:
@@ -698,14 +736,13 @@ def step_lines(compared: StepComparison) -> list[str]:
         out.append(f"- The lock ranges or the sign changes of {len(compared.moved)} code(s) read "
                    "differently at half the step: " + ", ".join(map(str, sorted(compared.moved))) + ".")
     else:
-        out.append("- No lock range and no sign change moves at half the step: every code reads the "
-                   "same at both steps.")
+        out.append("- No lock range or sign change moves to different current samples at half the step.")
     full, half, both = compared.outside
     line = (f"- The oscillating points outside the ratings: {full} at the manifest's step and {half} at "
             f"half of it, {both} of them the same points.")
     if compared.worst:
         line += (" The worst excursions, at the manifest's step and at half of it: "
-                 + "; ".join(f"{check} {_excursion(a)} and {_excursion(b)}"
+                 + "; ".join(f"{check} {_excursion(check, a)} and {_excursion(check, b)}"
                              for check, (a, b) in compared.worst.items()) + ".")
     out.append(line)
     return out
@@ -808,23 +845,26 @@ def summary_table(summaries: list[CornerSummary]) -> str:
 
 
 def summary_lines(summary: CornerSummary) -> list[str]:
-    out: list[str] = []
-    if summary.unrated:
-        out.append(unrated_line(summary))
+    stress = [unrated_line(summary)] if summary.unrated else []
+    return stress + continuity_lines(summary)
+
+
+def continuity_lines(summary: CornerSummary, digits: int = 4) -> list[str]:
+    """The rated lock spans and gaps, with finer precision in step comparisons."""
     if summary.top is None:
-        out.append("No code has a lock range at this corner: none oscillates inside the ratings with "
-                   "a slope of a determined sign on more than one point.")
-        return out
-    out += [
-        f"- Top frequency on a lock range: **{ghz(summary.top[0])} GHz**, at load code {summary.top[1]}.",
-        f"- Lowest frequency reached without a gap from the top: **{ghz(summary.lowest_gap_free[0])} GHz**, "
-        f"at load code {summary.lowest_gap_free[1]}.",
+        return ["No code has a lock range at this corner: none oscillates inside the ratings with "
+                "a slope of a determined sign on more than one point."]
+    out = [
+        f"- Top frequency on a lock range: **{ghz(summary.top[0], digits)} GHz**, "
+        f"at load code {summary.top[1]}.",
+        f"- Lowest frequency reached without a gap from the top: "
+        f"**{ghz(summary.lowest_gap_free[0], digits)} GHz**, at load code {summary.lowest_gap_free[1]}.",
     ]
     if summary.gaps:
         out.append(f"- Gaps: {len(summary.gaps)}.")
         for gap in summary.gaps:
-            out.append(f"  - From {ghz(gap['lo'])} GHz (code {', '.join(map(str, gap['below_codes']))}) "
-                       f"up to {ghz(gap['hi'])} GHz (code {', '.join(map(str, gap['above_codes']))}): "
+            out.append(f"  - From {ghz(gap['lo'], digits)} GHz (code {', '.join(map(str, gap['below_codes']))}) "
+                       f"up to {ghz(gap['hi'], digits)} GHz (code {', '.join(map(str, gap['above_codes']))}): "
                        f"{mhz(gap['width'])} MHz that no code reaches on a lock range.")
     else:
         out.append("- Gaps: none. Every frequency from the top down to the lowest above lies on some "
@@ -838,7 +878,7 @@ def unrated_line(summary: CornerSummary) -> str:
     """The oscillating points outside the PDK ratings: how many, the worst
     excursion of each check, and what counting them would give."""
     points = summary.unrated
-    worst = ", ".join(f"{check} {volts(value)}" for check, value in sorted(summary.worst.items()))
+    worst = ", ".join(f"{check} {_excursion(check, value)}" for check, value in sorted(summary.worst.items()))
     many = points != 1
     text = (f"- {points} point{'s are' if many else ' is'} outside the PDK ratings and "
             f"{'are' if many else 'is'} left out of every lock range; the worst excursions: {worst}.")
@@ -875,11 +915,15 @@ def render(reading: CornerReading, record: dict | None = None, name: str | None 
 
 def step_document(full: dict, half: dict) -> str:
     """The comparison of a validated pair, published alongside their readings."""
-    compared = compare_step(read_corner(full), read_corner(half))
+    full_reading, half_reading = read_corner(full), read_corner(half)
+    compared = compare_step(full_reading, half_reading)
     lines = [f"# Time-step check for {corner_id(full['points'][0])}", "",
              f"Full step: [`{full['id']}`](../records/{full['id']}.md) ({ps(stated_step(full))} ps).",
              f"Half step: [`{half['id']}`](../records/{half['id']}.md) ({ps(stated_step(half))} ps).", "",
-             *step_lines(compared), "", step_table(compared), ""]
+             *step_lines(compared), "",
+             "## Full-step tuning continuity", "", *continuity_lines(summarise(full_reading), digits=6), "",
+             "## Half-step tuning continuity", "", *continuity_lines(summarise(half_reading), digits=6), "",
+             "## Per-code comparison", "", step_table(compared), ""]
     return "\n".join(lines)
 
 

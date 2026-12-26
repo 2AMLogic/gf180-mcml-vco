@@ -54,6 +54,9 @@ python3 coarse-code-continuity/diagnostics/readme_corners.py --coverage
 
 A full-step record covers a cell when its rows contain every pair of the manifest's 32 codes and 46 currents exactly once. The point IDs and the transistor, resistor, temperature and supply columns must all identify that cell. A complete electrical `fail` counts. A later record of the same cell is listed below the table as a duplicate.
 
+The displayed maximum step, the transient command and the stress evidence must
+agree with the manifest's full step for a record to cover a cell.
+
 Each of the six 2026-12-07 records covers 1472 points, split into two fleet
 jobs of 736. Their wall times range from 2502.48 to 3672.35 s per corner.
 The bench command allowed both jobs in flight. At the time, the harness
@@ -127,15 +130,17 @@ Pass `--record <id>` for each record to read, or omit it to read every finished
 record. For a time-step check, include both the full-step and half-step records.
 Both must cover the complete grid at the same PVT point. The diagnostic matches
 their input hashes, simulator and PDK versions, measurement settings and deck
-commands, allowing the maximum step to halve. If the circuit inputs have
-changed since a historical run, acquire a full-step baseline with the same
-inputs as the half-step run.
+commands. It generates the expected commands from the record's hashed manifest
+at each step, including the shorter oscillator padding period at half step.
+If the circuit inputs have changed since a historical run, acquire a full-step
+baseline with the same inputs as the half-step run.
 
 For each setup, the coverage table links the earliest eligible full-step record
 to the newest matching half-step check. `--write` adds the comparison under
 `tuning/<full-id>__vs__<half-id>.md` alongside the historical tuning report.
-The comparison gives the counts and worst voltages of oscillating points
-outside ratings even when the records share no rated frequency.
+The comparison reports each step's gaps and the lowest frequency reachable
+from the top. It gives the counts and worst voltage and current excursions of
+oscillating points outside ratings even when the records share no rated frequency.
 
 ## How a corner is read
 
