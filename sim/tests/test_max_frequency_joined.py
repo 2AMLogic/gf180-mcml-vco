@@ -12,10 +12,14 @@ tests, which are skipped when either is missing.
 
 from __future__ import annotations
 
+import contextlib
+import hashlib
+import io
 import json
 import re
 import sys
 import tempfile
+import types
 import unittest
 from collections import defaultdict
 from pathlib import Path
@@ -30,7 +34,7 @@ sys.path.insert(0, str(REPO_ROOT / "layout"))
 
 import export_netlist as en  # noqa: E402
 import extract_upstream  # noqa: E402
-from _fixtures import REQUIRES_TOOLS  # noqa: E402
+from _fixtures import REQUIRES_TOOLS, fake_pdk  # noqa: E402
 from harness import cli, corners, oscillator, runner, stress  # noqa: E402
 
 JOINED = str(SIM_DIR / "max-frequency-joined")
@@ -527,6 +531,219 @@ class WiringGroupTests(unittest.TestCase):
         with mock.patch.dict(self.mod.GROUPS, {"again": ("out_n",)}):
             with self.assertRaisesRegex(SystemExit, "is in 2 groups"):
                 self.mod.capacitor_groups(self.netlist("C1 out_n vsubs 1e-15"))
+
+
+class WiringGroupReportTests(unittest.TestCase):
+    """What ``what_the_layout_costs.py --by-group`` keeps of a run and prints
+    from it (issue #62): on decks made up here, and on the evidence the bench
+    README's table is read from. No PDK and no ngspice is required."""
+
+    #: The rise in GHz when each group alone is removed, for the made-up ring.
+    GAINS = {"loop nodes": 0.400, "loop common sources": 0.100, "take-off pins": 0.000,
+             "take-off common sources": 0.000, "bias lines": 0.000, "supplies": 0.000,
+             "unused pins": 0.000, "coupling": 0.011}
+    LOOP_ROW = "| loop nodes | 4 | 22.410 | 2.9000 | +400.0 | 0.900 | +17.85 |"
+    #: A stand-in for the resolved PDK the evidence names.
+    PDK = types.SimpleNamespace(name="gf180", variant="gf180mcuD", version="open_pdks deadbeef")
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = load_costs()
+        cls.tb = cli.load(SIM_DIR / JOINED)
+        cls.groups = cls.mod.capacitor_groups(DUT)
+
+    def output(self, ghz, sustained=1, amp=0.9, tail_ua=750.0, **extra):
+        """ngspice's output for a deck: every measurement the bench reads, the
+        five of the table set here."""
+        values = {name: 1e-12 for name in self.tb.measure}
+        values.update(clk_sustained=float(sustained), clk_freq=ghz * 1e9, clk_vdiff_amp=amp,
+                      loop_tail_1_current=tail_ua * 1e-6, loop_tail_2_current=(tail_ua + 2) * 1e-6, **extra)
+        return "".join(f"m_{name} = {value:.10e}\n" for name, value in values.items())
+
+    def linear(self, args, key):
+        """A deck of a ring whose frequency rises with ``GAINS`` in proportion to
+        the capacitance taken from the group."""
+        if key == "as extracted":
+            return 2.5, {}
+        if key == "all removed":
+            return 3.0, {}
+        name, kind = key.split(": ")
+        total_ff = sum(self.groups[name].values()) * 1e15
+        step = {"removed": total_ff, "less": self.mod.SLOPE_STEP_FF, "more": -self.mod.SLOPE_STEP_FF}[kind]
+        return 2.5 + self.GAINS[name] * step / total_ff, {}
+
+    def evidence(self, frequency, drop=(), fail=()):
+        """The evidence of a run whose decks' ``(GHz, extra measurements)``
+        ``frequency(point, key)`` gives; ``drop`` were never run, ``fail``
+        exited 1 on an error."""
+        points, outputs = {}, {}
+        for args in self.mod.POINTS:
+            for key, _text in self.mod.group_variants(DUT):
+                deck_id = f"{args.corner}-{key}"
+                points[deck_id] = (args, key)
+                ghz, extra = frequency(args, key)
+                outputs[deck_id] = (self.output(ghz, **extra), 0, 1.0, None)
+        for deck_id in drop:
+            del outputs[deck_id]
+        for deck_id in fail:
+            outputs[deck_id] = ("Error: no such device\n", 1, 1.0, None)
+        return self.mod._evidence(DUT, self.groups, points, outputs, "klt sim batch job test", {}, self.PDK, self.tb)
+
+    def report(self, evidence):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = self.mod.print_report(evidence)
+        return code, out.getvalue()
+
+    def test_the_table_gives_each_group_s_capacitance_gain_and_slope_at_both_points(self):
+        code, text = self.report(self.evidence(self.linear))
+        self.assertEqual(code, 0)
+        self.assertIn("netlist tt_um_mcml_vco.extracted.spice (extracted), sha256 270aa447ea16b129; "
+                      "52 decks, klt sim batch job test", text)
+        self.assertIn("| none (as extracted) | 0 | 0.000 | 2.5000 | +0.0 | 0.900 | -- |", text)
+        self.assertIn(self.LOOP_ROW, text)
+        self.assertIn("| coupling | 17 | 7.533 | 2.5110 | +11.0 | 0.900 | +1.46 |", text)
+        self.assertIn("| all | 54 | 339.950 | 3.0000 | +500.0 | 0.900 | -- |", text)
+        self.assertEqual(text.count(self.LOOP_ROW), 2)
+        self.assertIn("#### tt, -40 C, 2.97 V, tail current set 812.7493u", text)
+        self.assertIn("#### ss_res_max, -40 C, 2.97 V, tail current set 2580.318u", text)
+        self.assertIn("Ratings: 308 checks on each of 26 decks, all inside", text)
+        self.assertIn("Tail delivered to a stage: 750.0 to 752.0 uA.", text)
+
+    def test_whether_the_separate_removals_add_up_is_stated_with_the_difference(self):
+        _code, text = self.report(self.evidence(self.linear))
+        self.assertEqual(text.count("\nThe separate removals add to +511.0 MHz; removing all gives +500.0 MHz; "
+                                    "all minus the sum is -11.0 MHz."), 2)
+
+    def test_a_deck_reading_outside_the_ratings_is_counted_per_check(self):
+        def reading(args, key):
+            ghz, extra = self.linear(args, key)
+            return ghz, {"xm1_vds": 3.7} if key == "loop nodes: less" else extra
+
+        _code, text = self.report(self.evidence(reading))
+        self.assertEqual(text.count("Ratings: 308 checks on each of 26 decks, outside:\n- xm1_vds = 3.7 on 1 deck(s)"), 2)
+        self.assertNotIn("all inside", text)
+
+    def test_a_deck_that_does_not_sustain_is_reported_with_its_amplitude_not_a_frequency(self):
+        def silent(args, key):
+            ghz, extra = self.linear(args, key)
+            return (-1.0, {"sustained": 0, "amp": 1e-14}) if (args.corner, key) == ("tt", "loop nodes: removed") \
+                else (ghz, extra)
+
+        _code, text = self.report(self.evidence(silent))
+        self.assertIn("| loop nodes | 4 | 22.410 | not sustained (1e-14 V) | -- | 0.000 | +17.85 |", text)
+        self.assertNotIn("| 2.9000 | +400.0 |", text.split("#### ss_res_max")[0])
+        self.assertIn("The separate removals are not summed: a deck did not sustain.", text)
+        self.assertEqual(text.count("The separate removals add to +511.0 MHz"), 1)
+
+    def test_the_kept_evidence_prints_the_same_report_when_read_back(self):
+        evidence = self.evidence(self.linear)
+        _code, live = self.report(evidence)
+        kept = json.loads(json.dumps(evidence, allow_nan=False))
+        self.assertEqual(self.report(kept), (0, live))
+        self.assertEqual(kept["netlist"], {"file": DUT.name, "sha256": hashlib.sha256(DUT.read_bytes()).hexdigest()})
+        self.assertEqual(kept["groups"], {name: dict(held) for name, held in self.groups.items()})
+        self.assertEqual(kept["ratings"], 308)
+        self.assertEqual(kept["slope_step_ff"], 1.0)
+        self.assertEqual([p["corner_id"] for p in kept["points"]],
+                         ["tt_-40c_2.97v_tail_current-812.7493u", "ss_res_max_-40c_2.97v_tail_current-2580.318u"])
+        self.assertEqual([len(p["decks"]) for p in kept["points"]], [26, 26])
+        self.assertEqual(kept["points"][0]["decks"]["all removed"]["measurements"]["clk_freq"], 3.0e9)
+
+    def test_a_deck_that_did_not_run_is_kept_with_its_message_and_costs_its_point_the_table(self):
+        evidence = self.evidence(self.linear, drop=("tt-loop nodes: removed",),
+                                 fail=("tt-supplies: more", "ss_res_max-all removed"))
+        self.assertEqual(evidence["points"][0]["decks"]["loop nodes: removed"],
+                         {"status": "error", "exit_code": None, "seconds": 0.0, "message": "not run",
+                          "measurements": {}, "outside": {}})
+        code, text = self.report(evidence)
+        self.assertEqual(code, 1)
+        self.assertEqual(text.count("2 of 26 decks did not run to ok: no table here."), 1)
+        self.assertEqual(text.count("1 of 26 decks did not run to ok: no table here."), 1)
+        self.assertIn("deck tt, loop nodes: removed: not run", text)
+        self.assertIn("deck tt, supplies: more: ngspice exit 1: Error: no such device", text)
+        self.assertIn("deck ss_res_max, all removed: ngspice exit 1: Error: no such device", text)
+        self.assertNotIn("| Group removed |", text)
+
+    def test_from_prints_a_kept_file_without_running_anything(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name) / self.mod.EVIDENCE_FILENAME
+        path.write_text(json.dumps(self.evidence(self.linear)), encoding="utf-8")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), \
+                mock.patch.object(self.mod.subprocess, "run", side_effect=AssertionError("ran something")):
+            self.assertEqual(self.mod.main(["--from", str(path)]), 0)
+        self.assertIn(self.LOOP_ROW, out.getvalue())
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as refused:
+            self.mod.main(["--by-group", "--from", str(path)])
+        self.assertEqual(refused.exception.code, 2)
+
+    def test_a_toolchain_that_is_not_the_pinned_one_is_refused_before_anything_is_submitted(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        pdk = fake_pdk(Path(tmp.name))
+        with mock.patch.object(runner, "ngspice_version", return_value="ngspice-47 : Circuit level simulation program"):
+            with self.assertRaisesRegex(SystemExit, "different PDK revision"):
+                self.mod._refuse_drift(pdk)
+            (pdk.path / "SOURCES").write_text("open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7\n", encoding="utf-8")
+            self.assertIsNone(self.mod._refuse_drift(pdk))
+
+    def test_the_committed_evidence_is_the_joined_netlist_and_reproduces_the_committed_figures(self):
+        readme = (SIM_DIR / JOINED / "README.md").read_text(encoding="utf-8")
+        named = re.findall(r"wiring-groups/([0-9A-Za-z-]+\.json)", readme)
+        self.assertTrue(named, "the README names the evidence its table is read from")
+        evidence = self.committed()
+        self.assertIn(evidence["netlist"]["file"], readme)
+        self.assertIn(evidence["netlist"]["sha256"][:16], readme)
+        self.assertIn("diagnostic decks, not records", readme)
+        self.assertEqual(evidence["netlist"]["sha256"], hashlib.sha256(DUT.read_bytes()).hexdigest())
+        self.assertEqual({name: dict(held) for name, held in evidence["groups"].items()},
+                         {name: dict(held) for name, held in self.groups.items()})
+        self.assertEqual(evidence["pdk"]["version"], "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7")
+        self.assertTrue(evidence["where"].startswith("klt sim batch job "), evidence["where"])
+        self.assertEqual(evidence["ratings"], 308)
+        self.assertEqual([(p["corner"], p["temperature"], p["supply"], p["tail"]) for p in evidence["points"]],
+                         [("tt", -40.0, 2.97, "812.7493u"), ("ss_res_max", -40.0, 2.97, "2580.318u")])
+        decks = [deck for p in evidence["points"] for deck in p["decks"].values()]
+        self.assertEqual(len(decks), 52)
+        self.assertTrue(all(deck["status"] == "ok" and not deck["outside"] for deck in decks))
+        self.assertTrue(all(deck["measurements"]["clk_sustained"] == 1 for deck in decks), "every deck sustained")
+        tt, worst = (p["decks"] for p in evidence["points"])
+        self.assertEqual(self.ghz(tt["as extracted"]), "2.4685")
+        self.assertEqual(self.ghz(tt["all removed"]), "3.0796")
+        self.assertEqual(self.ghz(worst["as extracted"]), "1.9283")
+        self.assertEqual(self.ghz(worst["all removed"]), "2.3915")
+        remote = evidence["environment"]["remote"]
+        self.assertIn(remote["job_id"], evidence["where"])
+        self.assertIn(remote["job_id"], readme)
+        self.assertEqual((remote["state"], evidence["environment"]["max_workers"]), ("done", 2))
+        self.assertEqual(remote["worker_environment"]["pdk"]["stamp_text"], evidence["pdk"]["version"])
+        self.assertEqual(self.report(evidence)[0], 0)
+
+    def test_the_readme_table_is_the_committed_evidence_printed(self):
+        readme = (SIM_DIR / JOINED / "README.md").read_text(encoding="utf-8")
+        _code, text = self.report(self.committed())
+        tables = re.findall(r"(?m)^\| Group removed \|.*?(?=\n\n)", text, re.S)
+        self.assertEqual(len(tables), 2)
+        for table in tables:
+            self.assertIn(table, readme)
+        sums = re.findall(r"(?m)^The separate removals add to .*MHz\.$", text)
+        self.assertEqual(sums, ["The separate removals add to +592.4 MHz; removing all gives +611.1 MHz; all minus the sum is +18.6 MHz.",
+                                "The separate removals add to +449.6 MHz; removing all gives +463.2 MHz; all minus the sum is +13.6 MHz."])
+        for line in sums:
+            self.assertIn(line, readme)
+        self.assertIn("Ratings: 308 checks on each of 26 decks, all inside", text)
+
+    @staticmethod
+    def ghz(deck):
+        return f"{deck['measurements']['clk_freq'] / 1e9:.4f}"
+
+    def committed(self):
+        """The evidence the README names, read from the committed copy."""
+        readme = (SIM_DIR / JOINED / "README.md").read_text(encoding="utf-8")
+        return json.loads((self.mod.EVIDENCE_DIR / re.findall(
+            r"wiring-groups/([0-9A-Za-z-]+\.json)", readme)[0]).read_text(encoding="utf-8"))
 
 
 class TimeStepCheckTests(unittest.TestCase):
