@@ -312,11 +312,146 @@ Read from the bottom up at that point:
 - **What remains at "no wiring C"**, 3.0796 against 3.1067 GHz, about −0.9 %,
   is the wiring's resistance (every leg is under 36 Ω) and the devices as
   drawn, with the tile's doubled mirrors and its tied-off devices on the bias
-  lines. Nothing more is attributed here.
+  lines. Nothing more is attributed here; which nets' wiring carries the
+  capacitance is taken apart [below](#which-nets-carry-it-group-by-group).
 
 The delivered loop tail current agrees within 1 % between the two netlists at
 every one of these decks, so the doubled mirrors are accounted for by the
 twice-over bias current and take no part in the change.
+
+#### Which nets carry it, group by group
+
+The five decks above scale every parasitic capacitor together, so they say
+what the wiring costs and not where. The same script with `--by-group`
+(issue #62) puts each of the extracted netlist's 54 capacitor cards into
+exactly one group and, at two points, runs the joined netlist as extracted,
+with every group removed, with each group removed alone, and with 1 fF taken
+from and added to each group alone for its slope: 52 decks, run as one
+`klt sim` job of two workers on the batch fleet (`klt-sim-4d681d6b0907`,
+2026-12-26, ngspice-47 on the fleet's worker at open_pdks `f6eeac7`). Every
+deck's measurements, as the harness parsed them, are kept in
+[`diagnostics/wiring-groups/20261226-071027-4d681d6b0907.json`](diagnostics/wiring-groups/20261226-071027-4d681d6b0907.json),
+and the two tables below are printed from that file:
+
+```
+python3 sim/max-frequency-joined/diagnostics/what_the_layout_costs.py \
+    --from sim/max-frequency-joined/diagnostics/wiring-groups/20261226-071027-4d681d6b0907.json
+```
+
+**These are diagnostic decks, not records: no specification row is read from
+them.** Both points are on the extracted netlist
+[`tt_um_mcml_vco.extracted.spice`](../../layout/joined-loop-nodes/tt_um_mcml_vco.extracted.spice)
+(sha256 `270aa447ea16b129…`) under this bench's fragment:
+
+| | `tt` point | `ss_res_max` point |
+|---|---|---|
+| Transistors, resistors | typical, typical | ss, the highest (`res_ss`) |
+| Temperature, supply | −40 °C, 2.97 V | −40 °C, 2.97 V |
+| Tail current set | 812.7493 µA | 2580.318 µA |
+| Load code | none: the bench sweeps `tail_current` only, and the take-off pairs keep the tile's own 40 kΩ loads | the same |
+| Measurement window | 10 averaged rising zero-crossing periods of `v(clk_0_p) − v(clk_0_n)` from the first crossing after 20 ns; amplitude half the peak-to-peak between 20 ns and 40 ns | the same |
+| Time-step limit | 2.403846153 ps, to 41 ns | the same |
+| As extracted | 2.4685 GHz, 0.871 V: the `joined` deck above | 1.9283 GHz, 1.034 V: the worst corner of record `20261208-221428-2376173` |
+
+A card to the substrate node `vsubs` is counted by its net. The 17 cards
+between two nets are one group, `coupling`, whatever they join: the six that
+touch `GND` or `VDD` (1.28 fF from `GND` to `VDD`, 1.38 fF from `GND` to
+`tail_bias`, 0.75 fF from `GND` to `takeoff_tail_bias`, 0.63 fF from `VDD` to
+`clk_1_n`, and 0.02 fF each from `GND` to `out_n_1` and `out_p_1`) and the
+eleven that join two other nets, 2.56 fF of them from `tail_bias` to
+`takeoff_tail_bias`. A group's slope is taken with its 1 fF spread over its
+cards in proportion to their size, so it is the group's average: for
+`coupling`, whose cards sit on different nets, not that of its most active
+card. The slope column reads "MHz gained per fF removed".
+
+#### `tt`, −40 °C, 2.97 V, tail current set 812.7493 µA
+
+| Group removed | Cards | Capacitance (fF) | Frequency (GHz) | Against joined (MHz) | Amplitude (V) | Slope (MHz gained per fF removed, +-1 fF) |
+|---|---|---|---|---|---|---|
+| none (as extracted) | 0 | 0.000 | 2.4685 | +0.0 | 0.871 | -- |
+| loop nodes | 4 | 22.410 | 3.0258 | +557.3 | 0.732 | +20.27 |
+| loop common sources | 2 | 8.235 | 2.4721 | +3.5 | 0.869 | +0.42 |
+| take-off pins | 4 | 23.568 | 2.4690 | +0.4 | 1.950 | +0.06 |
+| take-off common sources | 2 | 1.315 | 2.4685 | +0.0 | 0.868 | -0.00 |
+| bias lines | 2 | 59.275 | 2.4685 | +0.0 | 0.871 | -0.00 |
+| supplies | 2 | 215.683 | 2.4688 | +0.3 | 0.871 | +0.00 |
+| unused pins | 21 | 1.930 | 2.4685 | +0.0 | 0.871 | +0.00 |
+| coupling | 17 | 7.533 | 2.4994 | +30.9 | 0.866 | +4.03 |
+| all | 54 | 339.950 | 3.0796 | +611.1 | 1.783 | -- |
+
+The separate removals add to +592.4 MHz; removing all gives +611.1 MHz; all minus the sum is +18.6 MHz. Ratings: 308 checks on each of 26 decks, all inside. Tail delivered to a stage: 748.3 to 751.2 µA.
+
+#### `ss_res_max`, −40 °C, 2.97 V, tail current set 2580.318 µA
+
+| Group removed | Cards | Capacitance (fF) | Frequency (GHz) | Against joined (MHz) | Amplitude (V) | Slope (MHz gained per fF removed, +-1 fF) |
+|---|---|---|---|---|---|---|
+| none (as extracted) | 0 | 0.000 | 1.9283 | +0.0 | 1.034 | -- |
+| loop nodes | 4 | 22.410 | 2.3529 | +424.6 | 0.862 | +15.54 |
+| loop common sources | 2 | 8.235 | 1.9283 | -0.1 | 1.034 | -0.01 |
+| take-off pins | 4 | 23.568 | 1.9284 | +0.0 | 2.173 | +0.07 |
+| take-off common sources | 2 | 1.315 | 1.9284 | +0.0 | 1.034 | +0.03 |
+| bias lines | 2 | 59.275 | 1.9283 | -0.0 | 1.034 | +0.00 |
+| supplies | 2 | 215.683 | 1.9288 | +0.4 | 1.034 | +0.00 |
+| unused pins | 21 | 1.930 | 1.9283 | +0.0 | 1.034 | +0.00 |
+| coupling | 17 | 7.533 | 1.9530 | +24.6 | 1.023 | +3.22 |
+| all | 54 | 339.950 | 2.3915 | +463.2 | 2.011 | -- |
+
+The separate removals add to +449.6 MHz; removing all gives +463.2 MHz; all minus the sum is +13.6 MHz. Ratings: 308 checks on each of 26 decks, all inside. Tail delivered to a stage: 691.5 to 695.1 µA.
+
+Read from the tables:
+
+- **The loop nodes' wiring is the frequency cost.** `out_n`, `out_p`,
+  `out_n_1` and `out_p_1` carry 22.4 fF to the substrate, 6.6 % of the wiring
+  capacitance, and removing it alone gains 557.3 MHz at `tt` and 424.6 MHz at
+  `ss_res_max`: 91 % and 92 % of the 611.1 and 463.2 MHz that all the wiring
+  costs there. Its slope is 20.3 MHz per fF at `tt` and 15.5 MHz per fF at
+  the worst corner. A new layout shortens this wiring first.
+- **The capacitance between nets is the next.** Removing `coupling` alone
+  gains 30.9 MHz at `tt` and 24.6 MHz at `ss_res_max`: 5 % of the whole from
+  2.2 % of the capacitance. The run does not separate a group's cards. Those
+  of this group that touch a loop node or a loop common source come to
+  0.75 fF: 0.23 fF from `out_n_1` to `out_p_1`, 0.16 fF each from `net_11`
+  and `net_15` to `out_p_1`, 0.07 fF each to `out_n_1`, 0.009 fF each from a
+  take-off pin to a loop node, and 0.017 fF each from `GND` to `out_n_1` and
+  `out_p_1`. The group's other 6.8 fF sit on the supplies, the bias lines and
+  a take-off pin, where 277 fF and 23.6 fF to the substrate gain 0.7 MHz
+  together at `tt`; so the 0.75 fF on the ring's own nets are the likely
+  carriers. That is a reading of the netlist, not a measurement.
+- **The take-off pins cost the amplitude, not the frequency.** `clk_0_n`,
+  `clk_0_p`, `clk_1_n` and `clk_1_p` carry 23.6 fF behind their 40 kΩ loads,
+  as much as the loop nodes do. Removing it gains 0.4 MHz at `tt` and 0.0 MHz
+  at `ss_res_max`, and raises the amplitude at the take-off pair from 0.871 V
+  to 1.950 V at `tt` and from 1.034 V to 2.173 V at `ss_res_max`. The ring's
+  speed is set where the take-off pair loads its loop nodes, with its gates
+  alone. A layout without tile pins behind the 40 kΩ loads would give the
+  take-off pair back its amplitude; by these decks it would not make the ring
+  faster.
+- **The rest of the wiring capacitance costs nothing measurable.** `GND` and
+  `VDD` (215.7 fF), the bias lines (59.3 fF) and the unused pins (1.9 fF) are
+  81 % of the wiring capacitance and gain 0.3 MHz together at `tt` and
+  0.4 MHz at `ss_res_max`. The loop common sources, `net_11` and `net_15`,
+  gain 3.5 MHz at `tt` and nothing resolvable at `ss_res_max`.
+- **The separate effects do not add up to the whole.** At `tt` the eight
+  removals alone add to +592.4 MHz, and removing every group together gives
+  +611.1 MHz: 18.6 MHz more, 3.0 % of the whole. At `ss_res_max` they add to
+  +449.6 MHz against +463.2 MHz: 13.6 MHz more, 2.9 %. Each group costs a
+  little more once the others are gone, as a delay that falls with the total
+  capacitance has it.
+
+Two limits on reading the tables. The bench's time-step check
+([below](#the-time-step-check)) moved the points of `ss_res_max` by up to
+144 kHz between the full and the half step, so a difference of a tenth of a
+MHz at that corner is not resolved: the −0.1 MHz of the loop common sources
+there is within it. And the slopes are taken 1 fF either side of the
+extracted netlist, where every other group is still present.
+
+All 52 decks sustained the oscillation and read inside all 308 rating checks.
+Over all the decks the tail delivered to a stage stayed at 748.3 to 751.2 µA
+at `tt` and 691.5 to 695.1 µA at `ss_res_max`, the joined deck's own figures
+among them, so no variant moved the bias. The `as extracted` and `all
+removed` decks at `tt` read 2.4685 and 3.0796 GHz, the figures of the five
+decks above, which ran locally: there is no difference to explain. At
+`ss_res_max` no all-removed figure was committed before; it reads 2.3915 GHz.
 
 ### The worst corner
 
@@ -506,6 +641,11 @@ Tops moved by 129 kHz or more: 9 of 9. Largest movement of any point that counts
   repository's own, with shared-finger devices, shorter loop-node wiring and no
   tile pins behind the 40 kΩ loads, has not been drawn; the cost measured here
   is what this layout costs, not what a layout must cost.
+  [Which nets carry it](#which-nets-carry-it-group-by-group) says which of its
+  wiring to shorten first.
+- **Which cards of a group carry its cost.** Each group was removed as a
+  whole and once: the 30.9 MHz of `coupling` is not followed to its cards,
+  no other grouping was run, and no point but the two above.
 - **A time-step check beyond two bundles.** Only `ss_res_max` and
   `ff_res_min` were re-run at a finer step. `ff_res_min` did not meet DR-004's
   129 kHz at the one halving tried, and the other thirteen bundles were not
