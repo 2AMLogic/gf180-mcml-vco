@@ -15,8 +15,7 @@ named instead, and with ``--coverage`` the matrix's coverage table: one line
 per transistor x resistor bundle, one column per temperature and supply, each
 cell a link to the earliest completed record of that PVT combination, and
 under it how many of the 135 corners are recorded, the later records that
-duplicate a corner held, and the records at another maximum time step, which
-are the time-step checks and are not counted.
+duplicate a corner held, and the matched half-step checks. Only full-step records count.
 
 Every sentence of the paragraph is assembled from what ``tuning_continuity.py``
 reads off the record, so a corner's section can go into the README as
@@ -312,14 +311,18 @@ def coverage(records: list[dict], checks: dict[str, dict] | None = None) -> str:
     completed record of that PVT combination at the manifest's own maximum
     time step, or ``--``. A record is completed by ``tuning_continuity.complete``;
     a later completed record of a corner already held is a duplicate and adds
-    nothing, and is named under the table. ``checks`` maps a corner id to its
-    record at another maximum time step (``tuning_continuity.split_records``):
-    those are the time-step checks, named under the table and not counted."""
+    nothing, and is named under the table. A complete, comparable half-step
+    record and its full-step baseline are named below the table."""
     reader = _load("top_frequency", _TOP_FREQUENCY)
     diag = tuning()
+    # Callers may supply the full-step and alternate-step records separately.
+    # Apply the same eligibility rules even when an index was supplied.
+    if checks:
+        records = [*records, *checks.values()]
+    base, checks = diag.split_records(records)
     held: dict[tuple, dict] = {}
     duplicates: list[dict] = []
-    for record in sorted(records, key=lambda record: record["id"]):
+    for record in base:
         if not diag.complete(record):
             continue
         corner = diag.corner_of(record["points"][0])
@@ -346,13 +349,12 @@ def coverage(records: list[dict], checks: dict[str, dict] | None = None) -> str:
     if duplicates:
         lines.append("Later completed records of corners already held are duplicates and are not "
                      "counted: " + ", ".join(link(record) for record in duplicates) + ".")
-    for check in sorted(checks or {}, key=lambda name: checks[name]["id"]):
-        record = checks[check]
+    for full_id, record in checks.items():
         mos, res, temp, supply = diag.corner_of(record["points"][0])
         lines.append(f"Time-step check, not counted: {link(record)}, at a maximum time step of "
                      f"{diag.ps(diag.stated_step(record))} ps: {mos} transistors, "
                      f"{_RESISTORS.get(res, res)} resistors, {diag.minus(f'{temp:g}')} °C, "
-                     f"{supply:.2f} V.")
+                     f"{supply:.2f} V. [Comparison with `{full_id}`](tuning/{full_id}__vs__{record['id']}.md).")
     return "\n".join(lines)
 
 
@@ -382,16 +384,16 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     diag = tuning()
     try:
-        base, checks = diag.split_records(diag.load_records(args.record))
+        records = diag.load_records(args.record)
+        if args.coverage:
+            print(coverage(records))
+            return 0
+        base, _ = diag.split_records(records)
     except (diag.RecordError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    base = [record for record in base if record["status"] != "error"]
     if args.table:
         print(table(base))
-        return 0
-    if args.coverage:
-        print(coverage(base, checks))
         return 0
     tops = {} if args.no_bench else top_bench()
     for record in base:

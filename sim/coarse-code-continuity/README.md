@@ -52,7 +52,7 @@ python3 coarse-code-continuity/diagnostics/readme_corners.py --record <record id
 python3 coarse-code-continuity/diagnostics/readme_corners.py --coverage
 ```
 
-A record covers its corner in the table under [Coverage of the matrix](#coverage-of-the-matrix) when it is complete: not `error`, and holding each of the 1472 code/current points exactly once at one PVT point. A later complete record of a corner already held is a duplicate and adds nothing; a record at another maximum time step is the corner's time-step check and is counted separately.
+A full-step record covers a cell when its rows contain every pair of the manifest's 32 codes and 46 currents exactly once. The point IDs and the transistor, resistor, temperature and supply columns must all identify that cell. A complete electrical `fail` counts. A later record of the same cell is listed below the table as a duplicate.
 
 Each of the six 2026-12-07 records covers 1472 points, split into two fleet
 jobs of 736. Their wall times range from 2502.48 to 3672.35 s per corner.
@@ -89,6 +89,15 @@ On 2026-12-26 single decks of this bench were timed on the dispatch worker, one 
 
 **What the pilot sizes.** At 8 workers a corner's 1472 decks need about 1472 × 6.6 s / 8, 21 min, at the manifest's step and about 1472 × 13 s / 8, 40 min, at half of it. Both fit the fleet's 3600 s whole-job ceiling in one job, so a corner is submitted as one job with `--batch-workers 8` and no `--units-per-job`: one launch to wait for instead of several, and no member left behind to fail the set.
 
+The original pilot report is the fleet object `jobs/klt-sim-788c7fc84de3/outputs/report.json`.
+The repository currently holds the aggregate figures above. With a copy of the
+original report, this command prints the deck ID, deck filename, elapsed seconds,
+completion state and timeout flag for each sampled deck.
+
+```sh
+jq -r '.units[] | [.id, .deck, .duration_s, .status, .timed_out] | @tsv' pilot-report.json
+```
+
 Before submitting, read the remaining vCPU budget from `klt sim --list-jobs`,
 which accounts for running instances and launch reservations. Divide the
 remaining vCPUs by the current vCPU reservation per launch and round down for
@@ -114,10 +123,19 @@ In a printed section, the paragraph's "minima lie" and "maxima lie" clauses plac
 `diagnostics/tuning_continuity.py` prints every table on this page and, with
 `--write`, puts each corner's full reading under `tuning/`: one document per
 corner and record, with every lock range, every sign change and every note.
-It reads the records it is named (`--record <id>`, repeatable) or every
-finished record of the bench; it writes no record. A record taken at another
-maximum time step (`--tmax-scale 0.5`) is read as its corner's time-step
-check.
+Pass `--record <id>` for each record to read, or omit it to read every finished
+record. For a time-step check, include both the full-step and half-step records.
+Both must cover the complete grid at the same PVT point. The diagnostic matches
+their input hashes, simulator and PDK versions, measurement settings and deck
+commands, allowing the maximum step to halve. If the circuit inputs have
+changed since a historical run, acquire a full-step baseline with the same
+inputs as the half-step run.
+
+For each setup, the coverage table links the earliest eligible full-step record
+to the newest matching half-step check. `--write` adds the comparison under
+`tuning/<full-id>__vs__<half-id>.md` alongside the historical tuning report.
+The comparison gives the counts and worst voltages of oscillating points
+outside ratings even when the records share no rated frequency.
 
 ## How a corner is read
 

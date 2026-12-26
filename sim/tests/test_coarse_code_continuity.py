@@ -11,6 +11,7 @@ of the shape the harness writes. No PDK and no ngspice is required.
 from __future__ import annotations
 
 import importlib.util
+import io
 import json
 import math
 import re
@@ -19,6 +20,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # _fixtures, when run by path
@@ -552,6 +554,94 @@ class StepComparisonTests(unittest.TestCase):
                       "step and at half of it: x1_xm6_vdb 3.6380 V and 3.6375 V; x2_xm5_vdb_fwd 0.2 mV "
                       "and none.", "\n".join(self.tuning.step_lines(compared)))
 
+    def test_stress_is_reported_without_a_shared_rated_frequency(self):
+        def unrated(voltage):
+            verdict = f"FAIL - vdb max=3.63 (got {voltage})"
+            return self.read([row(0, "8u", 2e9, verdict=verdict)], str(voltage))
+
+        compared = self.tuning.compare_step(unrated(3.638), unrated(3.637))
+        text = "\n".join(self.tuning.step_lines(compared))
+        self.assertIn("share no point", text)
+        self.assertIn("1 at the manifest's step and 1 at half of it", text)
+        self.assertIn("vdb 3.6380 V and 3.6370 V", text)
+
+
+def half_step_text(full_text):
+    """Model the harness's tmax-only change and a compact evidence location."""
+    return full_text.replace("3.125 ps (tran tmax)", "1.5625 ps (tran tmax)").replace(
+        "tran 3.125p 91n 0 3.125p", "tran 3.125p 91n 0 1.5625p").replace(
+        "## Evidence\n", "## Evidence\n- **Evidence form**: `compact` -- one block per point\n")
+
+
+class StepPairTests(unittest.TestCase):
+    def setUp(self):
+        self.tuning = load_tuning()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tuning.SIM_DIR = Path(tmp.name)
+        self.bench = self.tuning.SIM_DIR / self.tuning.BENCH
+        source = Path(BENCH)
+        shutil.copytree(source / "testbench", self.bench / "testbench")
+        (self.bench / "records").mkdir()
+        full_id = "20261207-010915-d87033f"
+        self.full_text = (source / "records" / f"{full_id}.md").read_text()
+        self.full = self.record(full_id, self.full_text)
+        self.half_text = half_step_text(self.full_text)
+        self.half = self.record("20261226-000001-aaaaaaa", self.half_text)
+
+    def record(self, record_id, text):
+        path = self.bench / "records" / f"{record_id}.md"
+        path.write_text(text)
+        return self.tuning.parse_record(path)
+
+    def test_an_ineligible_retry_never_replaces_a_valid_pair(self):
+        for old, new in (
+            ("1.5625", "0.78125"),
+            ("**Status**: fail", "**Status**: error"),
+            ("20 ns to 90 ns", "25 ns to 90 ns"),
+            ("5 rising zero-crossing", "4 rising zero-crossing"),
+            ("1.5625p`", "3.125p`"),   # deck disagrees with reported tmax
+            ("1.5625p`", "invalid`"),
+            ("tran 3.125p 91n", "tran 3.125p 81n"),
+            ("meas tran h_clk_first", "meas tran a_different_node"),
+            ("01262fcab2548fc4", "11262fcab2548fc4"),
+            ("**DUT netlist**:", "**Missing DUT netlist**:"),
+            ("open_pdks f6eeac", "open_pdks 16eeac"),
+        ):
+            with self.subTest(change=new):
+                retry = self.record("later", self.half_text.replace(old, new))
+                self.assertEqual(self.tuning.split_records([self.full, retry])[1], {})
+                checks = self.tuning.split_records([retry, self.half, self.full])[1]
+                self.assertEqual(checks, {self.full["id"]: self.half})
+        for full, half in ((dict(self.full, points=self.full["points"][:-1]), self.half),
+                           (self.full, dict(self.half, points=self.half["points"][:1]))):
+            self.assertEqual(self.tuning.split_records([full, half])[1], {})
+
+    def test_retries_match_their_own_full_step_setup(self):
+        old = "01262fcab2548fc4"
+        new = "11262fcab2548fc4"
+        new_full = self.record("new-full", self.full_text.replace(old, new))
+        new_half = self.record("new-half", self.half_text.replace(old, new))
+        retry = self.record("later-half", self.half_text)
+        _, checks = self.tuning.split_records([new_half, retry, new_full, self.half, self.full])
+        self.assertEqual(checks, {self.full["id"]: retry, "new-full": new_half})
+
+    def test_write_publishes_both_ids_and_preserves_the_historical_report_bytes(self):
+        folder = self.bench / "tuning"
+        folder.mkdir()
+        full_id, half_id = self.full["id"], self.half["id"]
+        name = f"{full_id}__ff_res_min_-40c_3.63v.md"
+        original = Path(BENCH) / "tuning" / name
+        shutil.copyfile(original, folder / name)
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(self.tuning.main(["--write"]), 0)
+            self.assertEqual(self.tuning.main(["--write"]), 0)
+        comparison = folder / f"{full_id}__vs__{half_id}.md"
+        self.assertEqual(set(folder.iterdir()), {folder / name, comparison})
+        self.assertEqual((folder / name).read_bytes(), original.read_bytes())
+        for needle in (full_id, half_id, "235 at the manifest's step and 235 at half"):
+            self.assertIn(needle, comparison.read_text())
+
 
 class CommittedEvidenceTests(unittest.TestCase):
     """The committed per-corner tables are what the diagnostic derives from the
@@ -575,28 +665,6 @@ class CommittedEvidenceTests(unittest.TestCase):
         high = 4 * max(wall_seconds_per_point)
         estimate = f"{low:.1f} to {high:.1f} s per deck"
         self.assertIn(estimate, " ".join((bench / "README.md").read_text().split()))
-
-    def test_a_record_at_another_time_step_is_its_corner_s_check(self):
-        tuning = load_tuning()
-        scratch = SIM_DIR / BENCH / "_build"   # the harness's scratch root, absent in a fresh checkout
-        scratch.mkdir(exist_ok=True)
-        work = Path(tempfile.mkdtemp(prefix="test-split-", dir=scratch))
-        self.addCleanup(shutil.rmtree, work, ignore_errors=True)
-        rows = curve(0, [("10u", 2.0)])
-        (work / "20261207-000000-aaaaaaa.md").write_text(record_text(rows))
-        half = record_text(rows).replace("- **Maximum time step**: 3.125 ps (tran tmax)",
-                                         "- **Maximum time step**: 1.5625 ps (tran tmax)")
-        (work / "20261207-000001-bbbbbbb.md").write_text(half)
-        (work / "20261207-000002-ccccccc.md").write_text(half)
-        parsed = [tuning.parse_record(path) for path in sorted(work.glob("*.md"))]
-        base, checks = tuning.split_records(parsed)
-        self.assertEqual([record["id"] for record in base], ["20261207-000000-aaaaaaa"])
-        self.assertEqual(checks["tt_25c_3.30v"]["id"], "20261207-000002-ccccccc")  # the newest
-        text = tuning.corner_documents(base[0], checks["tt_25c_3.30v"])[0][1]
-        self.assertIn("## The time-step check", text)
-        self.assertIn("Record `20261207-000002-ccccccc` is this corner at a maximum time step of 1.5625 ps",
-                      text)
-        self.assertNotIn("time-step check", tuning.corner_documents(base[0])[0][1])
 
     def test_a_record_is_complete_when_it_holds_every_swept_point_once_at_one_pvt_point(self):
         tuning = load_tuning()
@@ -630,12 +698,21 @@ class CommittedEvidenceTests(unittest.TestCase):
             self.skipTest("no record of the bench is committed yet")
         folder = SIM_DIR / BENCH / "tuning"
         committed = {path.name: path.read_text() for path in folder.glob("*.md")}
-        base, checks = tuning.split_records([tuning.parse_record(record) for record in records])
+        by_id = {path.stem: tuning.parse_record(path) for path in records}
+        base, checks = tuning.split_records(list(by_id.values()))
         expected = {}
         for record in base:
-            check = checks.get(tuning.corner_id(record["points"][0]))
-            for corner, text in tuning.corner_documents(record, check):
+            for corner, text in tuning.corner_documents(record):
                 expected[f"{record['id']}__{corner}.md"] = text
+        for full_id, half in checks.items():
+            self.assertIn(f"{full_id}__vs__{half['id']}.md", committed)
+        # A newer retry can supersede a comparison in the index. Its predecessor
+        # is still an append-only document, reproducible from its two records.
+        for path in folder.glob("*__vs__*.md"):
+            full_id, half_id = path.stem.split("__vs__")
+            full, half = by_id[full_id], by_id[half_id]
+            self.assertEqual(tuning.split_records([full, half])[1], {full_id: half})
+            expected[path.name] = tuning.step_document(full, half)
         self.assertEqual(committed, expected)
 
 

@@ -7,7 +7,8 @@ gap, read off the records of the coarse-code bench (issue #7).
 
 With no ``--record``, every finished record under the bench's ``records/``
 is read. The script prints one document per corner -- and, with ``--write``,
-puts each under ``tuning/<record>__<corner>.md`` -- then one line per corner.
+puts each under ``tuning/<record>__<corner>.md``. A matched half-step comparison
+goes alongside it in ``tuning/<full>__vs__<half>.md``. A corner summary follows.
 It writes no record and changes nothing: the tables are a reading of the
 records they name, and the README states which records.
 
@@ -50,11 +51,16 @@ import importlib.util
 import json
 import re
 import sys
-from math import isclose, prod
 from dataclasses import dataclass, field
+from itertools import product
+from math import isclose
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 SIM_DIR = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(SIM_DIR))
+from harness import corners
+
 BENCH = "coarse-code-continuity"
 #: The record reader of the top-frequency diagnostic (``parse_record`` and
 #: its helpers): both benches write the same point table.
@@ -321,31 +327,106 @@ def complete(record: dict) -> bool:
     record, and only such a one, is a completed corner: a run that stopped
     short, a run of part of the grid and a run whose decks failed are not,
     and its corner is not covered by it."""
+    if record["status"] not in {"pass", "fail", "characterized"} or not record["points"]:
+        return False
     axes = manifest_sweep()
-    names = list(axes)
-    expected = prod(len(levels) for levels in axes.values())
+    expected = set(product(axes["load_code"], axes["tail_current"]))
     points = record["points"]
-    if record["status"] == "error" or len(points) != expected:
+    if len(points) != len(expected):
         return False
-    if len({corner_id(point) for point in points}) != 1:
+    seen = set()
+    try:
+        first = points[0]
+        pvt = corner_of(first)
+        _, _, temp, supply = pvt
+        if temp not in _records.TEMPS or supply not in _records.SUPPLIES:
+            return False
+        process = next(c for c in corners.resolve_corners(["mos_x_res"])
+                       if c.sections == (first["mos"], first["resistor"]))
+        prefix = corners.PvtPoint(process, temp, supply).corner_id
+        for point in points:
+            code, current = point["load_code"], point["tail_current"]
+            if (corner_of(point) != pvt
+                    or point["corner-id"] != f"{prefix}_load_code-{code}_tail_current-{current}"
+                    or not (point["verdict"] == "PASS" or point["verdict"].startswith("FAIL - "))):
+                return False
+            seen.add((code, current))
+    except (KeyError, ValueError, StopIteration):
         return False
-    return len({tuple(point[name] for name in names) for point in points}) == expected
+    return seen == expected
+
+
+def comparison_setup(record: dict, step: float) -> tuple | None:
+    """Identify the circuit, model revision and measurement setup from the
+    recorded inputs and commands. Only the tran maximum step may differ."""
+    text = record["path"].read_text()
+    provenance = text.partition("## Input provenance\n")[2].partition("\n## ")[0]
+    evidence = text.partition("## Evidence\n")[2].partition("\n## ")[0]
+    for label in ("DUT netlist", "Bench fragment", "Manifest sha256"):
+        if not re.search(rf"^- \*\*{label}\*\*: .*`[0-9a-f]{{64}}`", provenance, re.MULTILINE):
+            return None
+    if not (_WINDOW_RE.search(evidence) and _CYCLES_RE.search(evidence)):
+        return None
+
+    # The generated commands are part of the setup. Even with the same
+    # frozen manifest, a change to a derived measurement can change results.
+    transients = re.findall(r"^  - `(tran [^`]+)`$", provenance, re.MULTILINE)
+    if len(transients) != 1:
+        return None
+    words = transients[0].split()
+    stress_step = re.search(r"^- \*\*Stress maximum time step\*\*: (.+?) \(tran tmax\)", evidence, re.MULTILINE)
+    if len(words) < 5 or stress_step is None:
+        return None
+    try:
+        if not all(isclose(seconds(value), step, rel_tol=1e-6) for value in (words[4], stress_step[1])):
+            return None
+    except ValueError:
+        return None
+    words[4] = "<tmax>"
+    provenance = provenance.replace(transients[0], " ".join(words), 1)
+    commands = tuple(line for line in provenance.splitlines() if not line.startswith("- **Retained "))
+    fields = tuple(line for line in evidence.splitlines() if not line.startswith((
+        "- **Maximum time step**:", "- **Stress maximum time step**:", "- **Evidence form**:",
+        "- **Note**: maximum time step scaled by ")))
+    # A PDK root is local to a worker. The model name and open_pdks revision identify the models.
+    model = re.search(r"^- PDK: ([^\n]+?), via ", text, re.MULTILINE)
+    simulator = re.search(r"^- ngspice: (.+)$", text, re.MULTILINE)
+    if model is None or simulator is None:
+        return None
+    return (corner_of(record["points"][0]), commands, fields, model[1], simulator[1])
 
 
 def split_records(records: list[dict]) -> tuple[list[dict], dict[str, dict]]:
-    """A bench's records as ``(records at the manifest's own maximum time
-    step, {{corner id: its newest record at another step}})``: a record whose
-    decks took another step is the time-step check of its corner."""
-    base: list[dict] = []
-    checks: dict[str, dict] = {}
+    """Full-step readings, and the newest eligible half-step for the earliest
+    matching full-step record of each setup, keyed by that full record's id."""
+    base = []
+    halves = []
     own = manifest_step()
-    for record in records:
-        if isclose(stated_step(record), own, rel_tol=1e-6):
-            base.append(record)
+    for record in sorted(records, key=lambda r: r["id"]):
+        if record["status"] == "error":
             continue
-        name = corner_id(record["points"][0])
-        if name not in checks or record["id"] > checks[name]["id"]:
-            checks[name] = record
+        try:
+            step = stated_step(record)
+        except ValueError as exc:
+            print(f"skipping {record['id']}: {exc}", file=sys.stderr)
+            continue
+        if isclose(step, own, rel_tol=1e-6):
+            base.append(record)
+        elif isclose(step, own / 2, rel_tol=1e-6):
+            halves.append(record)
+
+    newest = {}
+    for half in halves:
+        if complete(half):
+            setup = comparison_setup(half, own / 2)
+            if setup is not None:
+                newest[setup] = half
+    checks = {}
+    for full in base:
+        if newest and complete(full):
+            half = newest.pop(comparison_setup(full, own), None)
+            if half is not None:
+                checks[full["id"]] = half
     return base, checks
 
 
@@ -525,7 +606,7 @@ class StepComparison:
     ratings at each step, with the worst excursion of each check."""
 
     corner: tuple[str, str, float, float]
-    points: int                  # on a lock range in both records
+    points: int                  # sustained with a rated frequency in both records
     max_delta_hz: float          # the largest movement of one frequency
     max_delta_ppm: float         # ... as a fraction of that frequency
     max_step_delta_hz: float     # the largest movement of a difference between neighbours
@@ -606,12 +687,13 @@ def compare_step(full: CornerReading, half: CornerReading) -> StepComparison:
 
 def step_lines(compared: StepComparison) -> list[str]:
     if compared.points == 0:
-        return ["The two records share no point that is on a lock range in both."]
-    out = [f"- Over {compared.points} points that are on a lock range in both records, halving the "
-           f"maximum time step moves a frequency by at most {mhz(compared.max_delta_hz)} MHz "
-           f"({compared.max_delta_ppm:.0f} ppm), and the difference between two neighbouring points "
-           f"by at most {compared.max_step_delta_hz / 1e3:.1f} kHz, against the "
-           f"{mhz(STEP_LIMIT_HZ)} MHz that gives a change a sign."]
+        out = ["The two records share no point with a sustained frequency inside the ratings at both steps."]
+    else:
+        out = [f"- Over {compared.points} points with a sustained frequency inside the ratings in both records, halving the "
+               f"maximum time step moves a frequency by at most {mhz(compared.max_delta_hz)} MHz "
+               f"({compared.max_delta_ppm:.0f} ppm), and the difference between two neighbouring points "
+               f"by at most {compared.max_step_delta_hz / 1e3:.1f} kHz, against the "
+               f"{mhz(STEP_LIMIT_HZ)} MHz that gives a change a sign."]
     if compared.moved:
         out.append(f"- The lock ranges or the sign changes of {len(compared.moved)} code(s) read "
                    "differently at half the step: " + ", ".join(map(str, sorted(compared.moved))) + ".")
@@ -768,11 +850,9 @@ def unrated_line(summary: CornerSummary) -> str:
     return text
 
 
-def render(reading: CornerReading, record: dict | None = None, name: str | None = None,
-           check: dict | None = None) -> str:
+def render(reading: CornerReading, record: dict | None = None, name: str | None = None) -> str:
     """One corner's document: what it was read from, what it adds up to, and
-    every code's lock ranges; with ``check``, the record of the same corner
-    at another maximum time step, and what moves there. ``name`` is the
+    every code's lock ranges. ``name`` is the
     corner's artifact id."""
     summary = summarise(reading)
     mos, res, temp, supply = reading.corner
@@ -790,14 +870,16 @@ def render(reading: CornerReading, record: dict | None = None, name: str | None 
     lines += summary_lines(summary)
     lines += ["", "One row per code:", "", code_table(summary), "",
               "Every lock range:", "", corner_table(summary), ""]
-    if check is not None and record is not None:
-        compared = compare_step(reading, read_corner(check))
-        lines += ["## The time-step check", "",
-                  f"Record `{check['id']}` is this corner at a maximum time step of "
-                  f"{ps(stated_step(check))} ps, against the {ps(stated_step(record))} ps of the "
-                  "record read above.", ""]
-        lines += step_lines(compared)
-        lines += ["", step_table(compared), ""]
+    return "\n".join(lines)
+
+
+def step_document(full: dict, half: dict) -> str:
+    """The comparison of a validated pair, published alongside their readings."""
+    compared = compare_step(read_corner(full), read_corner(half))
+    lines = [f"# Time-step check for {corner_id(full['points'][0])}", "",
+             f"Full step: [`{full['id']}`](../records/{full['id']}.md) ({ps(stated_step(full))} ps).",
+             f"Half step: [`{half['id']}`](../records/{half['id']}.md) ({ps(stated_step(half))} ps).", "",
+             *step_lines(compared), "", step_table(compared), ""]
     return "\n".join(lines)
 
 
@@ -805,14 +887,12 @@ def ps(seconds_value: float) -> str:
     return f"{seconds_value * 1e12:.6g}"
 
 
-def corner_documents(record: dict, check: dict | None = None) -> list[tuple[str, str]]:
-    """``(corner id, markdown)`` for every corner the record holds rows of;
-    ``check`` is a record of that corner at another maximum time step."""
+def corner_documents(record: dict) -> list[tuple[str, str]]:
+    """``(corner id, markdown)`` for every corner the record holds rows of."""
     by_corner: dict[str, list[dict]] = {}
     for point in record["points"]:
         by_corner.setdefault(corner_id(point), []).append(point)
-    return [(name, render(read_corner(dict(record, points=rows)), record, name,
-                          check if check is not None and corner_id(check["points"][0]) == name else None))
+    return [(name, render(read_corner(dict(record, points=rows)), record, name))
             for name, rows in by_corner.items()]
 
 
@@ -830,12 +910,25 @@ def load_records(ids: list[str]) -> list[dict]:
     return found
 
 
+def publish(path: Path, text: str) -> None:
+    """Publish a complete reading once, including when two writers overlap."""
+    if path.exists():
+        return
+    with TemporaryDirectory(dir=path.parent) as scratch:
+        draft = Path(scratch) / path.name
+        draft.write_text(text)
+        try:
+            path.hardlink_to(draft)
+        except FileExistsError:
+            pass
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--record", action="append", default=[], metavar="ID",
                         help="a record id of the bench; repeatable (default: every finished record)")
     parser.add_argument("--write", action="store_true",
-                        help="also write each corner's document to tuning/<record>__<corner>.md")
+                        help="add corner readings and matched time-step comparisons under tuning/")
     args = parser.parse_args(argv)
     try:
         base, checks = split_records(load_records(args.record))
@@ -844,18 +937,21 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     folder = SIM_DIR / BENCH / "tuning"
     summaries = []
+    if args.write:
+        folder.mkdir(exist_ok=True)
     for record in base:
-        if record["status"] == "error":
-            print(f"skipping record {record['id']}: its status is error", file=sys.stderr)
-            continue
-        check = checks.get(corner_id(record["points"][0]))
-        for name, text in corner_documents(record, check):
-            print(text)
-            if args.write:
-                folder.mkdir(exist_ok=True)
-                (folder / f"{record['id']}__{name}.md").write_text(text)
+        documents = []
+        for name, text in corner_documents(record):
+            documents.append((f"{record['id']}__{name}.md", text))
             rows = [point for point in record["points"] if corner_id(point) == name]
             summaries.append(summarise(read_corner(dict(record, points=rows))))
+        half = checks.get(record["id"])
+        if half is not None:
+            documents.append((f"{record['id']}__vs__{half['id']}.md", step_document(record, half)))
+        for filename, text in documents:
+            print(text)
+            if args.write:
+                publish(folder / filename, text)
     if summaries:
         print("One line per corner:")
         print()

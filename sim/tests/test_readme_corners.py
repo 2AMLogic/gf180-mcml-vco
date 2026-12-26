@@ -24,7 +24,8 @@ SIM_DIR = Path(__file__).resolve().parents[1]
 BENCH = str(SIM_DIR / "coarse-code-continuity")
 sys.path.insert(0, str(SIM_DIR))
 
-from test_coarse_code_continuity import curve, load_tuning, record_text, row  # noqa: E402
+from harness.corners import resolve_corners  # noqa: E402
+from test_coarse_code_continuity import curve, half_step_text, load_tuning, record_text, row  # noqa: E402
 
 
 def load_readme():
@@ -183,10 +184,11 @@ def corner_rows(mos="typical", res="res_typical", *, temp=25, supply=3.3, codes=
     """Every code at every tail current of one PVT point: the 1472 rows of a
     completed corner."""
     rows = []
+    process = next(c.name for c in resolve_corners(["mos_x_res"]) if c.sections == (mos, res))
     for code in codes:
         for tail in CURRENTS:
             cells = list(row(code, tail, 2.0e9, temp=temp, supply=supply))
-            cells[0] = f"`{mos}_{temp}c_{supply:.2f}v_load_code-{code}_tail_current-{tail}`"
+            cells[0] = f"`{process}_{temp}c_{supply:.2f}v_load_code-{code}_tail_current-{tail}`"
             cells[1], cells[2] = mos, res
             rows.append(cells)
     return rows
@@ -272,23 +274,42 @@ class CoverageTests(unittest.TestCase):
         text = self.readme.coverage([failed])
         self.assertIn("**0 of 135 corners recorded**", text)
 
-    def test_a_record_at_another_time_step_is_a_time_step_check_and_is_not_counted(self):
-        full = self.record(corner_rows())
-        half = self.record(corner_rows(), step=1.5625)
-        base, checks = self.tuning.split_records([half, full])
-        text = self.readme.coverage(base, checks)
+    def test_wrong_grid_and_out_of_matrix_rows_never_increase_the_count(self):
+        def wrong_current():
+            rows = corner_rows()
+            rows[0][0] = rows[0][0].replace("current-8u", "current-9u")
+            rows[0][6] = "9u"
+            return rows
+
+        def mixed_temperature():
+            rows = corner_rows()
+            rows[-1][3] = "-40"
+            return rows
+
+        for rows in (wrong_current(), corner_rows(temp=26), mixed_temperature()):
+            with self.subTest(first=rows[0][0], last_temperature=rows[-1][3]):
+                text = self.readme.coverage([self.record(rows)])
+                self.assertTrue(all(cell == "--" for cell in self.cells(text).values()))
+                self.assertIn("**0 of 135 corners recorded**", text)
+
+    def test_coverage_links_the_matching_half_step_and_excludes_it_from_the_count(self):
+        full = self.tuning.parse_record(Path(BENCH) / "records/20261207-010915-d87033f.md")
+        half_path = self.work / "half.md"
+        half_path.write_text(half_step_text(full["path"].read_text()))
+        half = self.tuning.parse_record(half_path)
+        text = self.readme.coverage([full, half, self.record(corner_rows(), step=1.5625, status="error")])
         self.assertIn("**1 of 135 corners recorded**", text)
-        self.assertIn(f"Time-step check, not counted: [`{half['id']}`](records/{half['id']}.md), at a "
-                      "maximum time step of 1.5625 ps: tt transistors, typical resistors, 25 °C, 3.30 V.",
-                      text)
-        self.assertNotIn(half["id"], text.split("\n\n")[0])
+        self.assertIn("Time-step check, not counted: [`half`](records/half.md)", text)
+        self.assertIn(f"(tuning/{full['id']}__vs__half.md)", text)
+        self.assertIn("**0 of 135 corners recorded**", self.readme.coverage([half]))
+        base, checks = self.tuning.split_records([full, half])
+        self.assertEqual(text, self.readme.coverage(base, checks))
 
 
 class CommittedCoverageTests(unittest.TestCase):
     def test_the_readme_s_coverage_table_is_what_coverage_prints_of_the_committed_records(self):
         tuning, readme = load_tuning(), load_readme()
-        base, checks = tuning.split_records(tuning.load_records([]))
-        text = readme.coverage([record for record in base if record["status"] != "error"], checks)
+        text = readme.coverage(tuning.load_records([]))
         self.assertIn(text, (SIM_DIR / BENCH / "README.md").read_text())
 
 
