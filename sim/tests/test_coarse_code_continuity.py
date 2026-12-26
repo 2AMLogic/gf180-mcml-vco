@@ -11,6 +11,7 @@ of the shape the harness writes. No PDK and no ngspice is required.
 from __future__ import annotations
 
 import importlib.util
+import io
 import json
 import math
 import re
@@ -19,6 +20,10 @@ import shutil
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from functools import cache
+from itertools import product
+from hashlib import sha256
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # _fixtures, when run by path
@@ -29,7 +34,7 @@ sys.path.insert(0, str(REPO_ROOT / "design"))
 
 import export_netlist as en  # noqa: E402
 from _fixtures import fake_pdk  # noqa: E402
-from harness import cli, corners, oscillator, runner, stress  # noqa: E402
+from harness import cli, corners, oscillator, report, runner, stress  # noqa: E402
 
 BENCH = str(SIM_DIR / "coarse-code-continuity")
 FINGERS = str(SIM_DIR / "max-frequency-pfet-fingers")
@@ -75,10 +80,7 @@ class SweepTests(unittest.TestCase):
         self.assertTrue(all(p.corner_id.startswith("ss_res_max_125c_2.97v_") for p in point))
 
     def test_documented_batch_commands_stage_single_threaded_decks(self):
-        values = {
-            "<corner>": "tt", "<temp>": "25", "<supply>": "3.3",
-            "<points a job>": "46", "<jobs>": "2",
-        }
+        values = {"<corner>": "tt", "<temp>": "25", "<supply>": "3.3"}
         parser = cli.build_parser()
         for readme in (SIM_DIR / "README.md", Path(BENCH) / "README.md"):
             with self.subTest(readme=readme.relative_to(REPO_ROOT)):
@@ -89,6 +91,7 @@ class SweepTests(unittest.TestCase):
                 concrete_command = re.sub(r"<[^>]+>", lambda match: values[match[0]], command[1])
                 args = parser.parse_args(shlex.split(concrete_command))
                 self.assertEqual(args.backend, "batch")
+                self.assertEqual((args.batch_workers, args.units_per_job), (8, None))
                 selected = corners.resolve_corners([args.corner])
                 pvt = cli._point_pvt(self.tb, selected, args.temperature, args.supply)
                 point = cli._grid(self.tb, selected, pvt=pvt)[0]
@@ -241,10 +244,14 @@ def record_text(rows, status="characterized") -> str:
     lines = [
         "# 20261207-000000-abcdef0", "", f"**Status**: {status}", "",
         "**Started (UTC)**: 2026-12-07T00:00:00+00:00", "**Wall time**: 1.00s", "",
+        "## Input provenance", "- **Analysis and measurement commands**:",
+        "  - `tran 3.125p 91n 0 3.125p`", "",
+        "## Evidence", "- **Evidence form**: `compact` -- one block per point",
         "- **Averaged cycles**: 5 rising zero-crossing periods per differential output, taken after "
         "the window start",
         "- **Measurement window**: 20 ns to 90 ns after t = 0",
-        "- **Maximum time step**: 3.125 ps (tran tmax)", "",
+        "- **Maximum time step**: 3.125 ps (tran tmax)",
+        "- **Stress maximum time step**: 3.125 ps (tran tmax)", "",
         "## Result", "", "  | " + " | ".join(COLUMNS) + " |",
         "  |" + "---|" * len(COLUMNS),
     ]
@@ -253,13 +260,43 @@ def record_text(rows, status="characterized") -> str:
     return "\n".join(lines) + "\n"
 
 
+@cache
+def reduced_log(log, point_id):
+    """The harness's compact block of one raw log, reduced once per run."""
+    return runner.compact_block(point_id, log.read_text(), load_tuning().bench_measurements()[1])
+
+
+def retain_compact_points(record, logs=None):
+    """Write a record's compact evidence. With ``logs``, each block is the
+    harness's reduction of that point's raw log; otherwise it is synthesized
+    from the table row."""
+    tuning = load_tuning()
+    plain, groups, _ = tuning.bench_measurements()
+    bundle = record["path"].parents[1] / report.EVIDENCE_DIR / record["id"]
+    bundle.mkdir(parents=True, exist_ok=True)
+    blocks = []
+    for point in record["points"]:
+        point_id = point["corner-id"]
+        if logs is not None:
+            blocks.append(reduced_log(logs / f"{point_id}.log", point_id))
+            continue
+        lines = [f"m_{name} = {point[name]}" for name in plain]
+        for name, (_, metric) in groups.items():
+            column, scale = tuning._ROLLUPS["vres" if metric == "vsub" else metric]
+            lines.append(f"m_{name} = {float(point[column]) / scale!r}")
+        blocks.append(runner.compact_block(point_id, "\n".join(lines), groups))
+    path = bundle / report.COMPACT_FILENAME
+    path.write_text("\n".join(report.compact_header(record["id"], [])) + "\n" + "".join(blocks))
+    return path
+
+
 def row(code, tail, freq, *, sustained=1, verdict="PASS", amp=1.5, temp=25, supply=3.3):
     """One record row: ``tail`` is the sweep label (``"64u"``), ``freq`` the
     frequency in Hz (−1 where the point is not sustained)."""
     return (
         f"`tt_{temp}c_{supply:.2f}v_load_code-{code}_tail_current-{tail}`", "typical", "res_typical",
         f"{temp:g}", f"{supply:.2f}", str(code), tail, str(sustained),
-        f"{freq:.6e}", f"{amp:.6f}", "2e-08", "9e-08", "5e-04", "5e-04",
+        *map(report._fmt, (float(freq), float(amp), 2e-8, 9e-8, 5e-4, 5e-4)),
         "2", "3", "3", "3", "-0.1", "1", "0.5", verdict,
     )
 
@@ -321,7 +358,7 @@ class ReaderTests(unittest.TestCase):
         dip, peak = result.changes
         self.assertEqual((dip.before.label, dip.after.label), ("30u", "30u"))  # the extremum is at that point
         self.assertEqual((dip.before.freq, peak.before.label, peak.after.label), (1.80e9, "70u", "70u"))
-        self.assertEqual(result.interval, (1.80e9, 2.15e9))
+        self.assertEqual(result.intervals, [(1.80e9, 2.15e9)])
         self.assertEqual(result.notes, ["still sustained at the grid's lowest current, 10u",
                                         "still sustained at the grid's highest current, 100u"])
 
@@ -365,7 +402,7 @@ class ReaderTests(unittest.TestCase):
     def test_a_slope_never_resolved_out_of_the_uncertainty_is_no_lock_range(self):
         result = self.code([("10u", 2.0000), ("20u", 2.0001), ("30u", 2.00005), ("40u", 1.99995)])
         self.assertEqual(result.ranges, [])
-        self.assertIsNone(result.interval)
+        self.assertEqual(result.intervals, [])
         self.assertIn("no sign", " ".join(result.notes))
 
     def test_an_amplitude_without_a_frequency_is_flagged_and_a_dead_point_is_not(self):
@@ -383,7 +420,7 @@ class ReaderTests(unittest.TestCase):
 
     def test_a_code_that_never_oscillates_has_no_interval_and_no_ranges(self):
         result = self.code([("10u", None), ("20u", None)])
-        self.assertEqual((result.ranges, result.interval), ([], None))
+        self.assertEqual((result.ranges, result.intervals), ([], []))
 
     def test_adjacent_codes_that_overlap_leave_no_gap_and_the_top_runs_down_to_the_lowest(self):
         rows = (curve(0, [("10u", 2.0), ("20u", 2.3)]) + curve(1, [("10u", 1.8), ("20u", 2.1)])
@@ -396,6 +433,34 @@ class ReaderTests(unittest.TestCase):
                          [(1.5e9, 2.3e9, [0, 1, 2])])
         self.assertFalse(summary.contains_nominal)  # the top, 2.3 GHz, is under the nominal frequency
         self.assertFalse(summary.reaches_stretch)   # and the lowest, 1.5 GHz, is over 1.25 GHz
+
+    def test_a_ratings_failure_splits_one_codes_reachable_frequencies(self):
+        rows = curve(7, [("10u", 2.0), ("20u", 2.1), ("30u", 2.2), ("40u", 2.3), ("50u", 2.4)])
+        rows[2] = row(7, "30u", 2.2e9, verdict="FAIL - vdb max=3.63 (got 3.638)")
+        summary = self.tuning.summarise(self.read(rows))
+        (gap,) = summary.gaps
+        self.assertEqual((gap["lo"], gap["hi"], gap["below_codes"], gap["above_codes"]),
+                         (2.1e9, 2.3e9, [7], [7]))
+        self.assertEqual(summary.lowest_gap_free, (2.3e9, 7))
+        self.assertEqual(summary.counted.gaps, [])
+        self.assertEqual(summary.counted.lowest_gap_free, (2.0e9, 7))
+        self.assertIn("2.0000 to 2.1000, 2.3000 to 2.4000", self.tuning.code_table(summary))
+
+        full = self.tuning.parse_record(self.write("split-full", rows))
+        half_path = self.write("split-half", [*rows[:2], row(7, "30u", 2.2e9), *rows[3:]])
+        half_path.write_text(half_step_text(half_path.read_text()))
+        half = self.tuning.parse_record(half_path)
+        comparison = self.tuning.step_document(full, half)
+        full_section, half_section = comparison.split("## Half-step tuning continuity")
+        self.assertIn("200.0000 MHz", full_section)
+        self.assertIn("**2.300000 GHz**", full_section)
+        self.assertIn("- Gaps: none.", half_section)
+        self.assertIn("**2.000000 GHz**", half_section)
+
+        # Another code can bridge the interruption exactly at both endpoints.
+        bridged = self.tuning.summarise(self.read(rows + curve(8, [("10u", 2.1), ("20u", 2.3)])))
+        self.assertEqual(bridged.gaps, [])
+        self.assertEqual(bridged.lowest_gap_free, (2.0e9, 7))
 
     def test_a_gap_between_two_codes_is_listed_with_its_edges_and_the_codes_at_them(self):
         rows = (curve(0, [("10u", 2.0), ("20u", 2.3)]) + curve(1, [("10u", 1.8), ("20u", 2.1)])
@@ -426,7 +491,7 @@ class ReaderTests(unittest.TestCase):
         self.assertEqual(strict.ranges, [])
         counted = self.tuning.summarise(self.read(rows, "counted", count_unrated=True)).codes[0]
         self.assertEqual(spans(counted), [(1, 10, 30)])
-        self.assertEqual(counted.interval, (2.0e9, 2.2e9))
+        self.assertEqual(counted.intervals, [(2.0e9, 2.2e9)])
         self.assertEqual([sample.label for sample in counted.outside_ratings], ["20u"])
         self.assertEqual(counted.unrated, {"x1_xm6_vdb": 3.635})
 
@@ -514,7 +579,7 @@ class StepComparisonTests(unittest.TestCase):
         self.assertAlmostEqual(compared.max_delta_ppm, 300e3 / 2.1e9 * 1e6)
         self.assertAlmostEqual(compared.max_step_delta_hz, 200e3)  # +2.0000 GHz step against +2.0002 GHz at code 0
         self.assertEqual(compared.points, 5)
-        self.assertIn("No lock range and no sign change moves", "\n".join(self.tuning.step_lines(compared)))
+        self.assertIn("No lock range or sign change moves", "\n".join(self.tuning.step_lines(compared)))
 
     def test_a_range_that_moves_at_half_the_step_is_named(self):
         # At the manifest's step the change from 20u to 30u is under 129 kHz and
@@ -531,6 +596,249 @@ class StepComparisonTests(unittest.TestCase):
         text = self.tuning.step_table(compared)
         self.assertIn("| 0 | moved |", text)
         self.assertIn("| 1 | same |", text)
+
+    def test_the_points_outside_the_ratings_are_counted_at_both_steps_with_their_worst_excursions(self):
+        def rows(*cells):
+            return [row(code, label, ghz * 1e9, verdict=verdict) for code, label, ghz, verdict in cells]
+
+        full = self.read(rows(
+            (0, "10u", 2.0000, "PASS"), (0, "20u", 2.1000, "PASS"),
+            (1, "10u", 1.5, "FAIL - x1_xm6_vdb max=3.63 (got 3.638)"),
+            (1, "20u", 1.6, "FAIL - x2_xm5_vdb_fwd max=0 (got 0.0002)"),
+        ), "full")
+        half = self.read(rows(
+            (0, "10u", 2.0001, "PASS"), (0, "20u", 2.1001, "PASS"),
+            (1, "10u", 1.5, "FAIL - x1_xm6_vdb max=3.63 (got 3.6375)"),
+            (1, "20u", 1.6, "PASS"),
+        ), "half")
+        compared = self.tuning.compare_step(full, half)
+        self.assertEqual(compared.outside, (2, 1, 1))
+        self.assertEqual(compared.worst, {"x1_xm6_vdb": (3.638, 3.6375), "x2_xm5_vdb_fwd": (0.0002, None)})
+        self.assertIn("- The oscillating points outside the ratings: 2 at the manifest's step and 1 at "
+                      "half of it, 1 of them the same points. The worst excursions, at the manifest's "
+                      "step and at half of it: x1_xm6_vdb 3.6380 V and 3.6375 V; x2_xm5_vdb_fwd 0.2 mV "
+                      "and none.", "\n".join(self.tuning.step_lines(compared)))
+
+    def test_stress_is_reported_in_physical_units_without_a_shared_rated_frequency(self):
+        def unrated(voltage, current):
+            verdict = f"FAIL - vdb max=3.63 (got {voltage}); x1_xr1_ires max=0.001 (got {current})"
+            return self.read([row(0, "8u", 2e9, verdict=verdict)], str(voltage))
+
+        compared = self.tuning.compare_step(unrated(3.638, 0.0012), unrated(3.637, 0.0011))
+        text = "\n".join(self.tuning.step_lines(compared))
+        self.assertIn("share no point", text)
+        self.assertIn("1 at the manifest's step and 1 at half of it", text)
+        self.assertIn("vdb 3.6380 V and 3.6370 V", text)
+        self.assertIn("x1_xr1_ires 1.2 mA and 1.1 mA", text)
+
+
+def half_step_text(full_text):
+    """Model a historical half-step record using the same frozen inputs."""
+    return full_text.replace("3.125 ps (tran tmax)", "1.5625 ps (tran tmax)").replace(
+        "tran 3.125p 91n 0 3.125p", "tran 3.125p 91n 0 1.5625p").replace(
+        "/75p + PI)", "/37.5p + PI)").replace(
+        "## Evidence\n", "## Evidence\n- **Evidence form**: `compact` -- one block per point\n")
+
+
+FAST_RECORD = "20261207-010915-d87033f"
+
+
+def replay_fast_corner(scratch, record_ids=("full", "half")):
+    """Use the current harness to render both setups from the same saved measurements."""
+    pdk = fake_pdk(scratch / "gf180mcuD")
+    full, half = (cli.load(BENCH, tmax_scale=scale) for scale in (None, 0.5))
+    process = next(c for c in corners.resolve_corners(["mos_x_res"]) if c.name == "ff_res_min")
+    points = corners.expand_sweep([corners.PvtPoint(process, -40, 3.63)],
+                                  [axis.values for axis in full.sweep])
+    logs = Path(BENCH) / "corners" / FAST_RECORD
+    results = [runner.PointResult(
+        point, "ok", runner.parse_measurements((logs / f"{point.corner_id}.log").read_text()))
+        for point in points]
+    return [
+        report.render_markdown(report.build_record(
+            tb, pdk, points, results, "ngspice-47", REPO_ROOT, record_id,
+            "2026-12-26T00:00:00+00:00", 1.0, git={"commit": "replay"},
+            evidence_dir=tb.experiment_dir / "corners" / record_id, evidence_form=runner.COMPACT_FORM,
+        ))
+        for tb, record_id in zip((full, half), record_ids, strict=True)
+    ]
+
+
+class StepPairTests(unittest.TestCase):
+    def setUp(self):
+        self.tuning = load_tuning()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tuning.SIM_DIR = Path(tmp.name)
+        self.bench = self.tuning.SIM_DIR / self.tuning.BENCH
+        source = Path(BENCH)
+        shutil.copytree(source / "testbench", self.bench / "testbench")
+        (self.bench / "records").mkdir()
+        full_id = FAST_RECORD
+        (self.bench / "corners").mkdir()
+        self.full_text = (source / "records" / f"{full_id}.md").read_text()
+        self.full = self.record(full_id, self.full_text)
+        self.half_text = half_step_text(self.full_text)
+        self.half = self.record("20261226-000001-aaaaaaa", self.half_text)
+
+    def record(self, record_id, text):
+        path = self.bench / "records" / f"{record_id}.md"
+        path.write_text(text)
+        record = self.tuning.parse_record(path)
+        if "- **Evidence form**: `compact`" in text:
+            retain_compact_points(record, Path(BENCH) / "corners" / FAST_RECORD)
+        else:
+            bundle = self.bench / "corners" / record_id
+            if not bundle.exists():
+                shutil.copytree(Path(BENCH) / "corners" / FAST_RECORD, bundle)
+        return record
+
+    def test_an_ineligible_retry_never_replaces_a_valid_pair(self):
+        for old, new in (
+            ("1.5625", "0.78125"),
+            ("**Status**: fail", "**Status**: error"),
+            ("20 ns to 90 ns", "25 ns to 90 ns"),
+            ("5 rising zero-crossing", "4 rising zero-crossing"),
+            ("1.5625p`", "3.125p`"),   # deck disagrees with reported tmax
+            ("1.5625p`", "invalid`"),
+            ("/37.5p + PI)", "/75p + PI)"),
+            ("tran 3.125p 91n", "tran 3.125p 81n"),
+            ("meas tran h_clk_first", "meas tran a_different_node"),
+            ("01262fcab2548fc4", "11262fcab2548fc4"),
+            ("**DUT netlist**:", "**Missing DUT netlist**:"),
+            ("open_pdks f6eeac", "open_pdks 16eeac"),
+        ):
+            with self.subTest(change=new):
+                retry = self.record("later", self.half_text.replace(old, new))
+                self.assertEqual(self.tuning.split_records([self.full, retry])[1], {})
+                checks = self.tuning.split_records([retry, self.half, self.full])[1]
+                self.assertEqual(checks, {self.full["id"]: self.half})
+        for full, half in ((dict(self.full, points=self.full["points"][:-1]), self.half),
+                           (self.full, dict(self.half, points=self.half["points"][:1]))):
+            self.assertEqual(self.tuning.split_records([full, half])[1], {})
+
+    def test_production_report_pairs_both_steps_and_rejects_changed_setup(self):
+        full_text, half_text = replay_fast_corner(self.bench)
+        self.assertIn("/75p + PI)", full_text)
+        self.assertIn("/37.5p + PI)", half_text)
+        full, half = self.record("full", full_text), self.record("half", half_text)
+        self.assertTrue(self.tuning.complete(full))
+        self.assertTrue(self.tuning.complete(half))
+        self.assertEqual(self.tuning.split_records([full, half]), ([full], {"full": half}))
+        for altered in (
+            half_text.replace("from=20n to=90n", "from=25n to=90n"),
+            re.sub(r"(- \*\*DUT netlist\*\*:.*sha256 `)[a-f0-9]{64}", r"\g<1>" + "0" * 64,
+                   half_text, count=1),
+        ):
+            retry = self.record("retry", altered)
+            self.assertEqual(self.tuning.split_records([full, retry]), ([full], {}))
+            self.assertEqual(self.tuning.split_records([full, half, retry])[1], {"full": half})
+
+    def test_comparison_reports_a_gap_closed_by_halving_the_step(self):
+        clean = next(p for p in self.full["points"] if p["verdict"] == "PASS")
+        ratings = {column: value for column, value in clean.items() if column.startswith("max")}
+
+        def gap_record(record, code_one_low):
+            frequencies = {
+                ("0", "8u"): 2.0e9, ("0", "8.979696u"): 2.1e9,
+                ("1", "8u"): code_one_low, ("1", "8.979696u"): 2.2e9,
+            }
+            points = []
+            for point in record["points"]:
+                frequency = frequencies.get((point["load_code"], point["tail_current"]), -1)
+                points.append({**point, **ratings, "clk_freq": report._fmt(float(frequency)),
+                               "verdict": "PASS",
+                               "clk_sustained": str(int(frequency > 0))})
+            altered = dict(record, points=points)
+            if altered["id"] != FAST_RECORD:   # that one keeps raw logs
+                retain_compact_points(altered)
+            return altered
+
+        full = gap_record(self.full, 2.10001e9)
+        half = gap_record(self.half, 2.09999e9)
+        self.assertEqual(self.tuning.split_records([full, half])[1], {full["id"]: half})
+        comparison = self.tuning.step_document(full, half)
+        self.assertIn("**2.100010 GHz**", comparison)
+        self.assertIn("**2.000000 GHz**", comparison)
+        self.assertIn("- Gaps: 1.", comparison)
+        self.assertIn("0.0100 MHz", comparison)
+        self.assertIn("- Gaps: none.", comparison)
+
+    def test_retries_match_their_own_full_step_setup(self):
+        old = "01262fcab2548fc4"
+        new = "11262fcab2548fc4"
+        compact_full = self.full_text.replace(
+            "## Evidence\n", "## Evidence\n- **Evidence form**: `compact` -- one block per point\n")
+        new_full = self.record("new-full", compact_full.replace(old, new))
+        new_half = self.record("new-half", self.half_text.replace(old, new))
+        retry = self.record("later-half", self.half_text)
+        _, checks = self.tuning.split_records([new_half, retry, new_full, self.half, self.full])
+        self.assertEqual(checks, {self.full["id"]: retry, "new-full": new_half})
+
+    def test_write_publishes_both_ids_and_preserves_the_historical_report_bytes(self):
+        folder = self.bench / "tuning"
+        folder.mkdir()
+        full_id, half_id = self.full["id"], self.half["id"]
+        name = f"{full_id}__ff_res_min_-40c_3.63v.md"
+        original = Path(BENCH) / "tuning" / name
+        shutil.copyfile(original, folder / name)
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(self.tuning.main(["--write"]), 0)
+            self.assertEqual(self.tuning.main(["--write"]), 0)
+        comparison = folder / f"{full_id}__vs__{half_id}.md"
+        correction = folder / f"{Path(name).stem}__lock-ranges.md"
+        self.assertEqual(set(folder.iterdir()), {folder / name, comparison, correction})
+        self.assertIn("**1.0134 GHz**", correction.read_text())
+        self.assertEqual((folder / name).read_bytes(), original.read_bytes())
+        for needle in (full_id, half_id, "235 at the manifest's step and 235 at half"):
+            self.assertIn(needle, comparison.read_text())
+
+    def test_write_publishes_nothing_until_the_corner_is_complete(self):
+        self.half["path"].unlink()
+        folder = self.bench / "tuning"
+        reading = folder / f"{FAST_RECORD}__ff_res_min_-40c_3.63v__lock-ranges.md"
+        marker = self.bench / "corners" / FAST_RECORD / report.INCOMPLETE_MARKER
+        lines = self.full_text.split("\n")
+        rows = [i for i, line in enumerate(lines) if line.startswith("  | `ff_")]
+        partial = "\n".join(line for i, line in enumerate(lines) if i not in rows[46:])
+
+        for text, unfinished in ((partial, True), (partial, False), (self.full_text, True)):
+            self.full["path"].write_text(text)
+            marker.touch() if unfinished else marker.unlink(missing_ok=True)
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                self.assertEqual(self.tuning.main(["--write"]), 0)
+                self.assertEqual(self.tuning.main(["--write", "--record", FAST_RECORD]), 1)
+            self.assertEqual(list(folder.iterdir()), [])
+
+        marker.unlink()
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(self.tuning.main(["--write"]), 0)
+        self.assertIn("**1.0134 GHz**", reading.read_text())
+
+    def test_retained_measurements_must_support_the_rows(self):
+        full_text, half_text = replay_fast_corner(self.bench)
+        half = self.record("half", half_text)
+        path = self.bench / "corners/half" / report.COMPACT_FILENAME
+        original = path.read_text()
+        self.assertTrue(self.tuning.complete(half))
+        for label, text in (
+            ("no stress summaries", re.sub(r"(?m)^s_.*\n", "", original)),
+            ("one stress summary short", re.sub(r"(?m)^s_nfet_03v3_vdb = .*\n", "", original, count=1)),
+            ("every point stopped", re.sub(r"(?m)^(m_clk_sustained\s*=\s*)\S+", r"\g<1>0",
+                                           re.sub(r"(?m)^(m_clk_freq\s*=\s*)\S+", r"\g<1>-1", original))),
+            ("another amplitude", re.sub(r"(?m)^(m_clk_vdiff_amp\s*=\s*)\S+", r"\g<1>1", original, count=1)),
+            ("excursions gone", re.sub(r"(?m)^(s_\w+ = )\S+", r"\g<1>0", original)),
+            ("excursion unreported", re.sub(r"(?m)^(s_nfet_03v3_vdb = )\S+", r"\g<1>9", original, count=1)),
+        ):
+            with self.subTest(label):
+                self.assertNotEqual(text, original)
+                path.write_text(text)
+                self.assertFalse(self.tuning.complete(half))
+
+    def test_only_the_six_historical_records_may_keep_raw_logs(self):
+        later = self.record("later", self.full_text)
+        self.assertTrue(self.tuning.complete(self.full))
+        self.assertFalse(self.tuning.complete(later))
 
 
 class CommittedEvidenceTests(unittest.TestCase):
@@ -556,27 +864,48 @@ class CommittedEvidenceTests(unittest.TestCase):
         estimate = f"{low:.1f} to {high:.1f} s per deck"
         self.assertIn(estimate, " ".join((bench / "README.md").read_text().split()))
 
-    def test_a_record_at_another_time_step_is_its_corner_s_check(self):
+    def test_the_pilot_extract_supports_the_timings_the_readme_sizes_jobs_from(self):
+        bench = Path(BENCH)
+        lines = (bench / "pilot/klt-sim-788c7fc84de3.tsv").read_text().splitlines()
+        rows = [dict(zip(lines[0].split("\t"), line.split("\t"), strict=True)) for line in lines[1:]]
+        self.assertEqual(
+            sorted((r["load_code"], r["tail_current"], r["max_time_step_ps"]) for r in rows),
+            sorted(product("4567", ("32u", "128u", "512u", "2048u"), ("3.125", "1.5625"))))
+        self.assertEqual({(r["status"], r["timed_out"]) for r in rows}, {("pass", "false")})
+        text = " ".join((bench / "README.md").read_text().split())
+        for step, stated in (("3.125", "at the manifest's step took {} to {} s each"),
+                             ("1.5625", "at half the step {} to {} s")):
+            times = [float(r["elapsed_s"]) for r in rows if r["max_time_step_ps"] == step]
+            self.assertIn(stated.format(f"{min(times):.2f}", f"{max(times):.2f}"), text)
+        self.assertIn(f"{sum(float(r['elapsed_s']) for r in rows):.1f} s of deck time", text)
+
+    def test_a_record_is_complete_when_it_holds_every_swept_point_once_at_one_pvt_point(self):
         tuning = load_tuning()
         scratch = SIM_DIR / BENCH / "_build"   # the harness's scratch root, absent in a fresh checkout
         scratch.mkdir(exist_ok=True)
-        work = Path(tempfile.mkdtemp(prefix="test-split-", dir=scratch))
+        work = Path(tempfile.mkdtemp(prefix="test-complete-", dir=scratch))
         self.addCleanup(shutil.rmtree, work, ignore_errors=True)
-        rows = curve(0, [("10u", 2.0)])
-        (work / "20261207-000000-aaaaaaa.md").write_text(record_text(rows))
-        half = record_text(rows).replace("- **Maximum time step**: 3.125 ps (tran tmax)",
-                                         "- **Maximum time step**: 1.5625 ps (tran tmax)")
-        (work / "20261207-000001-bbbbbbb.md").write_text(half)
-        (work / "20261207-000002-ccccccc.md").write_text(half)
-        parsed = [tuning.parse_record(path) for path in sorted(work.glob("*.md"))]
-        base, checks = tuning.split_records(parsed)
-        self.assertEqual([record["id"] for record in base], ["20261207-000000-aaaaaaa"])
-        self.assertEqual(checks["tt_25c_3.30v"]["id"], "20261207-000002-ccccccc")  # the newest
-        text = tuning.corner_documents(base[0], checks["tt_25c_3.30v"])[0][1]
-        self.assertIn("## The time-step check", text)
-        self.assertIn("Record `20261207-000002-ccccccc` is this corner at a maximum time step of 1.5625 ps",
-                      text)
-        self.assertNotIn("time-step check", tuning.corner_documents(base[0])[0][1])
+        axes = tuning.manifest_sweep()
+        self.assertEqual((len(axes["load_code"]), len(axes["tail_current"]), axes["tail_current"][0]),
+                         (32, 46, "8u"))
+        every = [row(code, tail, 2.0e9) for code in range(32) for tail in axes["tail_current"]]
+
+        def complete(rows, status="characterized"):
+            path = work / "records/record.md"
+            path.parent.mkdir(exist_ok=True)
+            path.write_text(record_text(rows, status))
+            record = tuning.parse_record(path)
+            retain_compact_points(record)
+            return tuning.complete(record)
+
+        self.assertTrue(complete(every))
+        self.assertFalse(complete(every[:-1]))                       # a point short of the grid
+        self.assertFalse(complete(every + [every[0]]))               # a point twice
+        self.assertFalse(complete(every, status="error"))            # a deck that failed
+        two_points = [list(cells) for cells in every]
+        two_points[5][:5] = ["`tt_-40c_3.63v_load_code-0_tail_current-8u`", "typical", "res_typical",
+                             "-40", "3.63"]
+        self.assertFalse(complete(two_points))                       # two PVT points in one record
 
     def test_the_committed_corner_tables_match_the_committed_records(self):
         tuning = load_tuning()
@@ -585,12 +914,30 @@ class CommittedEvidenceTests(unittest.TestCase):
             self.skipTest("no record of the bench is committed yet")
         folder = SIM_DIR / BENCH / "tuning"
         committed = {path.name: path.read_text() for path in folder.glob("*.md")}
-        base, checks = tuning.split_records([tuning.parse_record(record) for record in records])
+        by_id = {path.stem: tuning.parse_record(path) for path in records}
+        base, checks = tuning.split_records(list(by_id.values()))
+        historical = {
+            "20261207-010915-d87033f__ff_res_min_-40c_3.63v.md":
+                "09b049914ed138d00bda58185d24de63d2299f4c6c4d11bbcf2274ee20d67040",
+            "20261207-012201-4ace1cb__ff_res_min_125c_3.63v.md":
+                "6282ef4886db2664e2f79c66010cc21ae9d0a4b84d677e1588dc6d3231d10a02",
+        }
+        for name, digest in historical.items():
+            self.assertEqual(sha256((folder / name).read_bytes()).hexdigest(), digest)
+            del committed[name]
         expected = {}
         for record in base:
-            check = checks.get(tuning.corner_id(record["points"][0]))
-            for corner, text in tuning.corner_documents(record, check):
-                expected[f"{record['id']}__{corner}.md"] = text
+            for corner, text in tuning.corner_documents(record):
+                expected[tuning.corner_filename(record["id"], corner)] = text
+        for full_id, half in checks.items():
+            self.assertIn(f"{full_id}__vs__{half['id']}.md", committed)
+        # A newer retry can supersede a comparison in the index. Its predecessor
+        # is still an append-only document, reproducible from its two records.
+        for path in folder.glob("*__vs__*.md"):
+            full_id, half_id = path.stem.split("__vs__")
+            full, half = by_id[full_id], by_id[half_id]
+            self.assertEqual(tuning.split_records([full, half])[1], {full_id: half})
+            expected[path.name] = tuning.step_document(full, half)
         self.assertEqual(committed, expected)
 
 

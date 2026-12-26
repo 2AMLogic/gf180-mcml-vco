@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""The per-corner sections and the one-line table of the coarse-code bench's
-README, printed from its records (issue #7).
+"""The per-corner sections, the one-line table and the coverage table of the
+coarse-code bench's README, printed from its records (issue #7).
 
     python3 sim/coarse-code-continuity/diagnostics/readme_corners.py \\
-        [--record <id> ...] [--table] [--no-bench]
+        [--record <id> ...] [--table] [--coverage] [--no-bench]
 
 For every record named -- by default every finished record of the bench at
 the manifest's own maximum time step -- this prints the section the bench's
@@ -11,7 +11,11 @@ README gives a corner: its heading, the line that names the record, the
 summary bullets of ``tuning_continuity.py``, a paragraph that states the
 corner's facts, and that diagnostic's one-row-per-code table. With
 ``--table`` it prints the README's one-line-per-corner table over the records
-named instead.
+named instead, and with ``--coverage`` the matrix's coverage table: one line
+per transistor x resistor bundle, one column per temperature and supply, each
+cell a link to the earliest completed record of that PVT combination, and
+under it how many of the 135 corners are recorded, the later records that
+duplicate a corner held, and the matched half-step checks. Only full-step records count.
 
 Every sentence of the paragraph is assembled from what ``tuning_continuity.py``
 reads off the record, so a corner's section can go into the README as
@@ -107,11 +111,9 @@ def _have(codes: list[int], negative: bool = False) -> str:
     return f"{codes_text(codes)} {verb}"
 
 
-def _at(code: int, result, highest: bool) -> object | None:
-    """The code's valid point of its highest (``highest``) or lowest
-    frequency: where the corner's top, or its lowest gap-free frequency, sits."""
-    points = [sample for sample in result.samples if sample.valid]
-    return (max if highest else min)(points, key=lambda sample: sample.freq) if points else None
+def _at(result, frequency: float):
+    """The lock-range sample at the reported edge, including on a split code."""
+    return next(sample for lock in result.ranges for sample in lock.samples if sample.freq == frequency)
 
 
 def _extrema(codes: dict, kind: str) -> list[tuple[float, int]]:
@@ -192,7 +194,7 @@ def _unrated(summary) -> str:
             and [(g["lo"], g["hi"]) for g in counted.gaps] == [(g["lo"], g["hi"]) for g in summary.gaps])
     if same:
         return text + f"; counting {them} changes nothing."
-    lowest = _at(counted.lowest_gap_free[1], counted.codes[counted.lowest_gap_free[1]], highest=False)
+    lowest = _at(counted.codes[counted.lowest_gap_free[1]], counted.lowest_gap_free[0])
     text += (f"; counting {them}, the lowest frequency reached without a gap from the top is "
              f"{tuning().ghz(counted.lowest_gap_free[0])} GHz, at code {counted.lowest_gap_free[1]} "
              f"and {ua(lowest.current)}")
@@ -223,7 +225,7 @@ def facts(summary, top: dict | None = None) -> str:
     out.append(f"{sustained} point{'s' if sustained != 1 else ''} sustain{'s' if sustained == 1 else ''} "
                "the oscillation.")
     code = summary.top[1]
-    peak = _at(code, codes[code], highest=True)
+    peak = _at(codes[code], summary.top[0])
     rising = (f", the grid's last current, where the frequency had not stopped rising"
               if peak is codes[code].samples[-1] else "")
     bench = (f" (the top-frequency bench: {diag.ghz(top['freq'])} GHz at {ua(top['set'])})"
@@ -248,10 +250,10 @@ def facts(summary, top: dict | None = None) -> str:
         times = {1: "once", 2: "twice"}.get(len(summary.gaps), f"{len(summary.gaps)} times")
         out.append(f"The spans break {times}, so the lowest frequency reached without a gap from the top is "
                    f"{diag.ghz(lowest[0])} GHz, at code {lowest[1]} and "
-                   f"{ua(_at(lowest[1], codes[lowest[1]], highest=False).current)};")
+                   f"{ua(_at(codes[lowest[1]], lowest[0]).current)};")
     else:
         out.append(f"There is no gap: the codes' spans meet down to {diag.ghz(lowest[0])} GHz, at code "
-                   f"{lowest[1]} and {ua(_at(lowest[1], codes[lowest[1]], highest=False).current)};")
+                   f"{lowest[1]} and {ua(_at(codes[lowest[1]], lowest[0]).current)};")
     stretch = ("the stretch's 1.25 GHz is inside the interval" if summary.reaches_stretch
                else "the stretch's 1.25 GHz is not reached")
     if summary.contains_nominal:
@@ -294,6 +296,66 @@ def table(records: list[dict]) -> str:
     return diag.summary_table([diag.summarise(diag.read_corner(record)) for record in records])
 
 
+def link(record: dict) -> str:
+    return f"[`{record['id']}`](records/{record['id']}.md)"
+
+
+def coverage(records: list[dict], checks: dict[str, dict] | None = None) -> str:
+    """The README's coverage table over the records named, with the lines
+    that follow it.
+
+    One line per transistor x resistor bundle and one column per temperature
+    and supply of the matrix, every cell of the 135: a link to the earliest
+    completed record of that PVT combination at the manifest's own maximum
+    time step, or ``--``. A record is completed by ``tuning_continuity.complete``;
+    a later completed record of a corner already held is a duplicate and adds
+    nothing, and is named under the table. A complete, comparable half-step
+    record and its full-step baseline are named below the table."""
+    reader = _load("top_frequency", _TOP_FREQUENCY)
+    diag = tuning()
+    # Callers may supply the full-step and alternate-step records separately.
+    # Apply the same eligibility rules even when an index was supplied.
+    if checks:
+        records = [*records, *checks.values()]
+    base, checks = diag.split_records(records)
+    held: dict[tuple, dict] = {}
+    duplicates: list[dict] = []
+    for record in base:
+        if not diag.complete(record):
+            continue
+        corner = diag.corner_of(record["points"][0])
+        if corner in held:
+            duplicates.append(record)
+        else:
+            held[corner] = record
+    columns = [(temp, supply) for temp in reader.TEMPS for supply in reader.SUPPLIES]
+    lines = [
+        "| Transistor | Resistor | " + " | ".join(
+            f"{diag.minus(f'{temp:g}')} °C, {supply:.2f} V" for temp, supply in columns) + " |",
+        "|" + "---|" * (2 + len(columns)),
+    ]
+    for mos in reader.CORNER_ORDER:
+        for res in reader.RES_ORDER:
+            cells = []
+            for temp, supply in columns:
+                record = held.get((mos, res, float(temp), float(supply)))
+                cells.append("--" if record is None else link(record))
+            lines.append(f"| {mos} | {res} | " + " | ".join(cells) + " |")
+    total = len(reader.CORNER_ORDER) * len(reader.RES_ORDER) * len(columns)
+    lines += ["", f"**{len(held)} of {total} corners recorded**, each by the earliest completed "
+              "record of its PVT combination at the manifest's maximum time step."]
+    if duplicates:
+        lines.append("Later completed records of corners already held are duplicates and are not "
+                     "counted: " + ", ".join(link(record) for record in duplicates) + ".")
+    for full_id, record in checks.items():
+        mos, res, temp, supply = diag.corner_of(record["points"][0])
+        lines.append(f"Time-step check, not counted: {link(record)}, at a maximum time step of "
+                     f"{diag.ps(diag.stated_step(record))} ps: {mos} transistors, "
+                     f"{_RESISTORS.get(res, res)} resistors, {diag.minus(f'{temp:g}')} °C, "
+                     f"{supply:.2f} V. [Comparison with `{full_id}`](tuning/{full_id}__vs__{record['id']}.md).")
+    return "\n".join(lines)
+
+
 def top_bench() -> dict:
     """``{(transistor, resistor, temperature, supply): {freq, set}}``: the
     top-frequency bench's reading of every corner it holds; ``{}`` when that
@@ -312,16 +374,22 @@ def main(argv: list[str] | None = None) -> int:
                         help="a record id of the bench; repeatable (default: every finished record)")
     parser.add_argument("--table", action="store_true",
                         help="print the one-line-per-corner table instead of the sections")
+    parser.add_argument("--coverage", action="store_true",
+                        help="print the matrix's coverage table instead: a cell per PVT "
+                             "combination, linking its earliest completed record")
     parser.add_argument("--no-bench", action="store_true",
                         help="do not name the top-frequency bench's reading beside this bench's top")
     args = parser.parse_args(argv)
     diag = tuning()
     try:
-        base, _ = diag.split_records(diag.load_records(args.record))
+        records = diag.load_records(args.record)
+        if args.coverage:
+            print(coverage(records))
+            return 0
+        base, _ = diag.split_records(records)
     except (diag.RecordError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    base = [record for record in base if record["status"] != "error"]
     if args.table:
         print(table(base))
         return 0

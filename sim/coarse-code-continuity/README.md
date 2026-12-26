@@ -2,7 +2,7 @@
 
 Whether the coarse load codes give continuous tuning, and whether the tuning slope keeps one sign over the range a loop would use, at the corners of the matrix recorded so far (issue #7), at schematic level: the exported netlist with the switched PMOS load fingers ([`design/netlist/vco_core_pfet_fingers.spice`](../../design/netlist/vco_core_pfet_fingers.spice), the upstream schematic as drawn) at every load code from 0 to 31, each over 46 tail currents. 6 of the 135 corners are recorded, one record each: tt, typical resistors, 25 °C, 3.30 V; ss, high resistors, 125 °C, 2.97 V; ff, low resistors, −40 °C, 3.63 V; ss, high resistors, −40 °C, 2.97 V; ff, low resistors, 125 °C, 3.63 V; tt, typical resistors, 125 °C, 2.97 V. The other 129 are not yet run, and nothing on this page says anything about them. Everything here is schematic level, with no layout parasitics, and not a spec result: the [spec](../../spec/target-spec.md) rows 4 and 5 name the extracted netlist, which is issue #8. [`diagnostics/tuning_continuity.py`](diagnostics/tuning_continuity.py) reads each record into every code's lock ranges (DR-006), the tail currents between which the slope changes sign, whether the codes' frequency spans meet, and the lowest frequency reached without a gap from the corner's top (DR-005).
 
-**In two lines.** At six corners -- the typical, the slowest, the fastest, the slow process cold, the fast process hot and the typical process hot -- every code from 0 to 30 has a lock range, with a minimum and a maximum in tail current, and code 31 never oscillates. The typical corner is continuous from 2.3152 GHz down to 0.1559 GHz with no gap. At each of the other five, codes 30 and 29 do not meet: by 5 to 28 MHz at the three slow and typical-process corners, where the lowest frequency reached without a gap from the top is 0.1677 to 0.2268 GHz, and by more at the two fast corners, where 235 and 297 points of codes 14 to 30 are outside the ratings -- the take-off outputs ring up to 8 mV above the 3.63 V supply -- and the lowest such frequency is 0.8809 and 0.8806 GHz; counting those points, the fast corners are continuous down to 0.2635 and 0.1946 GHz. The nominal 2.578125 GHz is inside the interval only at the two fast corners.
+**In two lines.** At six corners -- the typical, the slowest, the fastest, the slow process cold, the fast process hot and the typical process hot -- every code from 0 to 30 has a lock range, with a minimum and a maximum in tail current, and code 31 never oscillates. The typical corner is continuous from 2.3152 GHz down to 0.1559 GHz with no gap. At each of the other five, codes 30 and 29 do not meet: by 5 to 28 MHz at the three slow and typical-process corners, where the lowest frequency reached without a gap from the top is 0.1677 to 0.2268 GHz, and by more at the two fast corners, where 235 and 297 points of codes 14 to 30 are outside the ratings -- the take-off outputs ring up to 8 mV above the 3.63 V supply -- and the lowest such frequencies are 1.0134 GHz at −40 °C and 1.0241 GHz at 125 °C; counting those points, the fast corners are continuous down to 0.2635 and 0.1946 GHz. The nominal 2.578125 GHz is inside the interval only at the two fast corners.
 
 ## The records
 
@@ -17,16 +17,51 @@ Whether the coarse load codes give continuous tuning, and whether the tuning slo
 
 Every record's status is `fail`, and that is a result, not a broken run: each corner has points where a device is outside its PDK rating (DR-008), and a point outside a rating fails the record. They are of two kinds. Code 31, every finger off, never oscillates at any corner: with no path from the loop loads to the supply its loop nodes float, and the solver leaves stage 2's outputs 3 to 19 mV below ground, which forward-biases two of its junctions by that much against a rating of 0 V (the harness allows 1 µV). Its 46 points fail at every corner; they are not operating points. The others are oscillating points, listed per corner below and left out of every lock range; each corner's reading says what counting them would change.
 
+### Coverage of the matrix
+
+One cell per PVT combination of the 135 (5 transistor sections × 3 resistor sections × 3 temperatures × 3 supplies), printed by `readme_corners.py --coverage` over the bench's finished records at the manifest's own maximum time step. A cell links the earliest complete record of its corner; `--` is a corner not yet recorded.
+
+| Transistor | Resistor | −40 °C, 2.97 V | −40 °C, 3.30 V | −40 °C, 3.63 V | 25 °C, 2.97 V | 25 °C, 3.30 V | 25 °C, 3.63 V | 125 °C, 2.97 V | 125 °C, 3.30 V | 125 °C, 3.63 V |
+|---|---|---|---|---|---|---|---|---|---|---|
+| tt | typical | -- | -- | -- | -- | [`20261207-010914-d87033f`](records/20261207-010914-d87033f.md) | -- | [`20261207-012200-4ace1cb`](records/20261207-012200-4ace1cb.md) | -- | -- |
+| tt | min | -- | -- | -- | -- | -- | -- | -- | -- | -- |
+| tt | max | -- | -- | -- | -- | -- | -- | -- | -- | -- |
+| ff | typical | -- | -- | -- | -- | -- | -- | -- | -- | -- |
+| ff | min | -- | -- | [`20261207-010915-d87033f`](records/20261207-010915-d87033f.md) | -- | -- | -- | -- | -- | [`20261207-012201-4ace1cb`](records/20261207-012201-4ace1cb.md) |
+| ff | max | -- | -- | -- | -- | -- | -- | -- | -- | -- |
+| ss | typical | -- | -- | -- | -- | -- | -- | -- | -- | -- |
+| ss | min | -- | -- | -- | -- | -- | -- | -- | -- | -- |
+| ss | max | [`20261207-012202-4ace1cb`](records/20261207-012202-4ace1cb.md) | -- | -- | -- | -- | -- | [`20261207-010916-d87033f`](records/20261207-010916-d87033f.md) | -- | -- |
+| fs | typical | -- | -- | -- | -- | -- | -- | -- | -- | -- |
+| fs | min | -- | -- | -- | -- | -- | -- | -- | -- | -- |
+| fs | max | -- | -- | -- | -- | -- | -- | -- | -- | -- |
+| sf | typical | -- | -- | -- | -- | -- | -- | -- | -- | -- |
+| sf | min | -- | -- | -- | -- | -- | -- | -- | -- | -- |
+| sf | max | -- | -- | -- | -- | -- | -- | -- | -- | -- |
+
+**6 of 135 corners recorded**, each by the earliest completed record of its PVT combination at the manifest's maximum time step.
+
 To append a record, from `sim/`, under the compact evidence form:
 
 ```
 python3 -m harness.cli point coarse-code-continuity <corner> <temp> <supply> \
-    --backend batch --num-threads 1 \
-    --wait-for-capacity 600 --units-per-job <points a job> --max-in-flight <jobs> \
-    --retry-interrupted 3 --evidence-form compact
+    --backend batch --num-threads 1 --batch-workers 8 \
+    --wait-for-capacity 600 --evidence-form compact
 python3 coarse-code-continuity/diagnostics/tuning_continuity.py --write
 python3 coarse-code-continuity/diagnostics/readme_corners.py --record <record id>
+python3 coarse-code-continuity/diagnostics/readme_corners.py --coverage
 ```
+
+A full-step record covers a cell when its rows contain every pair of the manifest's 32 codes and 46 currents exactly once. The point IDs and the transistor, resistor, temperature and supply columns must all identify that cell. A complete electrical `fail` counts. A later record of the same cell is listed below the table as a duplicate.
+
+The displayed maximum step, the transient command and the stress evidence must
+agree with the manifest's full step for a record to cover a cell. Coverage and
+time-step comparisons also require the finished evidence bundle. In compact
+form, `corners/<record-id>/points.txt` must name that record and contain exactly
+one block per point ID. Each block must give its row: the oscillator
+measurements, the stress columns and the rating verdict. Every record after the
+six 2026-12-07 ones must use the compact form; for those six raw-log records,
+the log filenames identify the retained points.
 
 Each of the six 2026-12-07 records covers 1472 points, split into two fleet
 jobs of 736. Their wall times range from 2502.48 to 3672.35 s per corner.
@@ -57,6 +92,17 @@ The job that ran, `klt-sim-2c6a0bf6abb6` (load codes 4 to 7, on an `m6i.4xlarge`
 
 On the dispatch worker two of the same staged decks took 77.5 s (code 4 at 32 µA, not sustained) and more than 600 s (code 4 at 512 µA) with `OMP_NUM_THREADS=1` (which did not hold ngspice to one thread: the second used 1458 s of user CPU). The cause of the slowdown for this bench remains open. The leading candidate is thread oversubscription: [klayout-tools#5332](https://github.com/2AMLogic/klayout-tools/issues/5332) traced a slowdown of about 30 times in another deck list on runner `klt` 0.10.0 to it, and `set num_threads=1` (`--num-threads 1`) removed it there without changing a printed value; that has not been tried on these decks. The December 25 batch decks used the harness default (`--num-threads 0`), so ngspice could use all logical CPUs on the instance while several decks ran at once.
 
+On 2026-12-26 single decks of this bench were timed on the dispatch worker, one at a time, each composed by the harness with `--num-threads 1`'s `set num_threads=1` in its control block (16 vCPUs, a load average of 25 to 64 from other sweeps), at ff, low resistors, −40 °C, 3.63 V, load code 4. At the manifest's step, 512 µA took 7.96 s of wall time and 6.59 s of CPU time, and the same deck without the setting, at ngspice's default threads, 9.27 s and 57.14 s: eight times the CPU for no gain, printing the same measurements. Code 4 at 32 µA, not sustained, took 8.65 s and 7.94 s. At half the step (`--tmax-scale 0.5`, 1.5625 ps; 58259 data rows against 29140) the two decks took 24.28 s and 28.93 s of wall time, 17.72 s and 17.76 s of CPU time. The December 25 dispatch-worker times (77.5 s and more than 600 s) did not come back. A deck of this bench is seconds long single-threaded on this worker, so what made the fleet's decks run to their 300 s limit was next measured on the fleet.
+
+**The pilot on the fleet (2026-12-26).** Thirty-two decks of the attempted corner (ff, low resistors, −40 °C, 3.63 V): load codes 4 to 7 at 32, 128, 512 and 2048 µA, each at the manifest's step and at half of it, composed by the harness with `--num-threads 1`, so every deck carries `set num_threads=1`; `options.max_workers: 8`, 300 s per deck. The first two submissions launched nothing: `klt-sim-2de409471ea2` (submitted 01:26 UTC; five launches refused with `batch_no_capacity`, 32 to 64 vCPU running under 192 to 448 vCPU of launch reservations, the oldest 23 h old; the client gave up at 01:37 UTC) and `klt-sim-ba00a6ca6a75` (01:40 UTC; six refusals; gave up at 01:50 UTC). Both stayed `pending` after their 600 s wait and were cancelled by id. The third, `klt-sim-788c7fc84de3` (submitted 01:51:02 UTC), launched at 01:53:34 UTC after a 19 s wait on an `m6i.4xlarge` Spot instance and was done at 01:54:37 UTC: `elapsed_seconds: 51`, runner `klt` 0.10.0, `environment.max_workers: 8`, `physical_cores: 8`. All 32 decks finished and none timed out. The 16 at the manifest's step took 6.34 to 6.89 s each and the 16 at half the step 12.54 to 13.45 s, 311.4 s of deck time in all, and printed the same measurements as the dispatch worker's runs of the same decks. The runner is the December 25 job's (`klt` 0.10.0) and so is the instance type; what differs is the line in the deck and the pool width, and with the line no deck comes near the 300 s limit. The job's report records no thread pin of the runner's own (`environment.threads_per_worker` is absent), so the line in the deck is the only pin on record: keep `--num-threads 1` on every submission of this bench.
+
+**What the pilot sizes.** At 8 workers a corner's 1472 decks need about 1472 × 6.6 s / 8, 21 min, at the manifest's step and about 1472 × 13 s / 8, 40 min, at half of it. Both fit the fleet's 3600 s whole-job ceiling in one job, so a corner is submitted as one job with `--batch-workers 8` and no `--units-per-job`: one launch to wait for instead of several, and no member left behind to fail the set.
+
+The 32 rows, with each deck's elapsed time, completion state, timeout flag and
+hash, are in [`pilot/klt-sim-788c7fc84de3.tsv`](pilot/klt-sim-788c7fc84de3.tsv).
+They are the `units` of the job's `outputs/report.json`: `elapsed_s` is its
+`duration_s`, and the code, current and step are read from its unit id.
+
 Before submitting, read the remaining vCPU budget from `klt sim --list-jobs`,
 which accounts for running instances and launch reservations. Divide the
 remaining vCPUs by the current vCPU reservation per launch and round down for
@@ -68,12 +114,12 @@ an empty 224-vCPU budget could fit at most seven such reservations
 [klayout-tools#11055](https://github.com/2AMLogic/klayout-tools/issues/11055)).
 
 Until #11029 is fixed, leave `--capacity-retries` at 0 and cancel by job ID
-any member left pending after its capacity wait. Each retry adds a pending
-job while the original stays pending. Keep `--retry-interrupted` for jobs
-whose Spot instances are reclaimed. Size `--units-per-job` from per-point
-times on decks that finish within their timeout, starting with a small job
-under `--num-threads 1`. The last command in the example prints the record's
-section of this page to paste under its corner.
+any job left pending after its capacity wait: each retry adds a pending job
+while the original stays pending. One job per corner has no
+`--retry-interrupted` (it belongs to a set of jobs), so a job whose Spot
+instance is reclaimed is submitted again. The last two commands in the example
+print the record's section of this page to paste under its corner, and the
+coverage table to paste back over the one under [The records](#the-records).
 
 In a printed section, the paragraph's "minima lie" and "maxima lie" clauses place each code as the section's code table does (its deepest minimum, its highest maximum), so a maximum one grid point above the code's onset counts. The maxima ranges written by hand below, in the corner sections and in [What the codes do](#what-the-codes-do), leave such a maximum out. That affects three of the six corners: code 28 at ss, −40 °C (12.7 µA), code 28 at ff, −40 °C (20.16 µA) and code 29 at ff, 125 °C (14.3 µA), whose section gives no maxima range. Compare a printed maxima range with a hand-written one with that difference in mind.
 
@@ -82,10 +128,26 @@ In a printed section, the paragraph's "minima lie" and "maxima lie" clauses plac
 `diagnostics/tuning_continuity.py` prints every table on this page and, with
 `--write`, puts each corner's full reading under `tuning/`: one document per
 corner and record, with every lock range, every sign change and every note.
-It reads the records it is named (`--record <id>`, repeatable) or every
-finished record of the bench; it writes no record. A record taken at another
-maximum time step (`--tmax-scale 0.5`) is read as its corner's time-step
-check.
+The readings are permanent, so it writes one only for a record that meets the
+coverage conditions above: the whole grid, with its finished evidence.
+The two revised fast-corner readings have the suffix `__lock-ranges.md`.
+They resolve the disconnected lock ranges within a code that the original
+reports combined into one frequency interval.
+Pass `--record <id>` for each record to read, or omit it to read every finished
+record. For a time-step check, include both the full-step and half-step records.
+Both must cover the complete grid at the same PVT point. The diagnostic matches
+their input hashes, simulator and PDK versions, measurement settings and deck
+commands. It generates the expected commands from the record's hashed manifest
+at each step, including the shorter oscillator padding period at half step.
+If the circuit inputs have changed since a historical run, acquire a full-step
+baseline with the same inputs as the half-step run.
+
+For each setup, the coverage table links the earliest eligible full-step record
+to the newest matching half-step check. `--write` adds the comparison under
+`tuning/<full-id>__vs__<half-id>.md` alongside the historical tuning report.
+The comparison reports each step's gaps and the lowest frequency reachable
+from the top. It gives the counts and worst voltage and current excursions of
+oscillating points outside ratings even when the records share no rated frequency.
 
 ## How a corner is read
 
@@ -99,9 +161,9 @@ The top frequency is the highest frequency on any code's lock range; at the thre
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | tt | typical | 25 | 3.30 | 2.3152 | 0 | 0.1559 | 30 | 0 | -- | no | yes | 8 | 0.1559 | 30 |
 | ss | max | 125 | 2.97 | 1.3186 | 0 | 0.1677 | 29 | 1 | 16.2615 | no | yes | 15 | 0.1677 | 29 |
-| ff | min | −40 | 3.63 | 3.6599 | 0 | 0.8809 | 28 | 2 | 267.3815 | yes | yes | 235 | 0.2635 | 30 |
+| ff | min | −40 | 3.63 | 3.6599 | 0 | 1.0134 | 27 | 3 | 267.3815 | yes | yes | 235 | 0.2635 | 30 |
 | ss | max | −40 | 2.97 | 1.6458 | 0 | 0.2268 | 29 | 1 | 28.3928 | no | yes | 38 | 0.2268 | 29 |
-| ff | min | 125 | 3.63 | 3.0352 | 0 | 0.8806 | 22 | 4 | 200.0977 | yes | yes | 297 | 0.1946 | 30 |
+| ff | min | 125 | 3.63 | 3.0352 | 0 | 1.0241 | 21 | 5 | 200.0977 | yes | yes | 297 | 0.1946 | 30 |
 | tt | typical | 125 | 2.97 | 1.8097 | 0 | 0.2232 | 29 | 1 | 4.9724 | no | yes | 3 | 0.2232 | 29 |
 
 ### tt transistors, typical resistors, 25 °C, 3.30 V
@@ -199,16 +261,17 @@ Every code from 0 to 30 has a lock range; 1100 points sustain the oscillation. T
 
 ### ff transistors, low resistors, −40 °C, 3.63 V
 
-Record [`20261207-010915-d87033f`](records/20261207-010915-d87033f.md), 1472 points, 2502 s on the fleet.
+Record [`20261207-010915-d87033f`](records/20261207-010915-d87033f.md), 1472 points, 2502 s on the fleet. [Corrected lock ranges](tuning/20261207-010915-d87033f__ff_res_min_-40c_3.63v__lock-ranges.md).
 
 - Top frequency on a lock range: **3.6599 GHz**, at load code 0.
-- Lowest frequency reached without a gap from the top: **0.8809 GHz**, at load code 28.
-- Gaps: 2.
+- Lowest frequency reached without a gap from the top: **1.0134 GHz**, at load code 27.
+- Gaps: 3.
   - From 0.3880 GHz (code 30) up to 0.6553 GHz (code 29): 267.3815 MHz that no code reaches on a lock range.
   - From 0.7126 GHz (code 29) up to 0.8809 GHz (code 28): 168.2620 MHz that no code reaches on a lock range.
+  - From 0.9942 GHz (code 23) up to 1.0134 GHz (code 27): 19.2009 MHz that no code reaches on a lock range.
 - Contains 2.578125 GHz: yes; reaches down to 1.25 GHz: yes.
 
-Every code from 0 to 30 has a lock range; 1024 points sustain the oscillation. The top is 3.6599 GHz at code 0 and 912 µA (the top-frequency bench: 3.6596 GHz at 1024 µA), and the nominal frequency is inside the interval. The minima lie between 128 µA (codes 0 to 4, 8 and 9) and 161 µA (codes 7, 11 to 13, 17 and 18); the maxima between 362 µA (code 27) and 912 µA (codes 0 to 4 and 8). Here the ratings bite. At 235 oscillating points of codes 14 to 30, from about 100 µA up, the take-off pair's drains -- the `clk` outputs -- reach 3.638 V, 8 mV above the 3.63 V supply, which is also the rating, and their |Vds| reaches 3.633 V; the tail junctions are forward-biased by up to 0.4 mV. Those points are left out, and with them most of these codes' rising ranges: inside the ratings the spans break between codes 30 and 29 (0.3880 to 0.6553 GHz) and between codes 29 and 28 (0.7126 to 0.8809 GHz), and the lowest frequency reached without a gap from the top is 0.8809 GHz. Counting the 235 points, the spans meet all the way down to 0.2635 GHz with no gap.
+Every code from 0 to 30 has a lock range; 1024 points sustain the oscillation. The top is 3.6599 GHz at code 0 and 912 µA (the top-frequency bench: 3.6596 GHz at 1024 µA), and the nominal frequency is inside the interval. The minima lie between 128 µA (codes 0 to 4, 8 and 9) and 161 µA (codes 7, 11 to 13, 17 and 18); the maxima between 362 µA (code 27) and 912 µA (codes 0 to 4 and 8). Here the ratings bite. At 235 oscillating points of codes 14 to 30, from about 100 µA up, the take-off pair's drains -- the `clk` outputs -- reach 3.638 V, 8 mV above the 3.63 V supply, which is also the rating, and their |Vds| reaches 3.633 V; the tail junctions are forward-biased by up to 0.4 mV. Excluding those points leaves three gaps. The highest runs from 994.1621 MHz (code 23) to 1013.363 MHz (code 27). Starting at the top, the lowest reachable frequency is therefore 1.013363 GHz at code 27 and 40.31747 µA. Counting the 235 points, the spans meet all the way down to 0.2635 GHz with no gap.
 
 | Code | Oscillates from (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings |
 |---|---|---|---|---|---|---|---|
@@ -227,19 +290,19 @@ Every code from 0 to 30 has a lock range; 1024 points sustain the oscillation. T
 | 12 | 45.25483 | 161.2699 | 1.6993 | 724.0773 | 2.9618 | 1.6993 to 2.9618 | 0 |
 | 13 | 40.31747 | 161.2699 | 1.5889 | 724.0773 | 2.8087 | 1.5889 to 2.8087 | 0 |
 | 14 | 40.31747 | -- | -- | 645.0796 | 2.6386 | 1.4717 to 2.6386 | 3 |
-| 15 | 35.91879 | -- | -- | 574.7006 | 2.4415 | 1.3641 to 2.4415 | 8 |
+| 15 | 35.91879 | -- | -- | 574.7006 | 2.4415 | 1.3641 to 1.5350, 1.6230 to 2.4415 | 8 |
 | 16 | 45.25483 | 143.6751 | 1.7582 | 724.0773 | 3.0180 | 1.7582 to 3.0180 | 0 |
 | 17 | 40.31747 | 161.2699 | 1.6563 | 724.0773 | 2.8723 | 1.6563 to 2.8723 | 0 |
 | 18 | 40.31747 | 161.2699 | 1.5402 | 645.0796 | 2.7032 | 1.5402 to 2.7032 | 0 |
 | 19 | 35.91879 | -- | -- | 574.7006 | 2.5063 | 1.4350 to 2.5063 | 6 |
-| 20 | 35.91879 | -- | -- | 574.7006 | 2.3353 | 1.3610 to 2.3353 | 9 |
-| 21 | 28.50876 | -- | -- | 456.1401 | 2.0903 | 1.2276 to 2.0903 | 12 |
-| 22 | 25.39842 | -- | -- | 406.3747 | 1.8159 | 1.0887 to 1.8159 | 15 |
-| 23 | 20.15874 | -- | -- | -- | -- | 0.9130 to 1.4774 | 21 |
+| 20 | 35.91879 | -- | -- | 574.7006 | 2.3353 | 1.3610 to 1.5111, 1.6290 to 2.3353 | 9 |
+| 21 | 28.50876 | -- | -- | 456.1401 | 2.0903 | 1.2276 to 1.3630, 1.6535 to 2.0903 | 12 |
+| 22 | 25.39842 | -- | -- | 406.3747 | 1.8159 | 1.0887 to 1.2032, 1.5704 to 1.8159 | 15 |
+| 23 | 20.15874 | -- | -- | -- | -- | 0.9130 to 0.9942, 1.4108 to 1.4774 | 21 |
 | 24 | 35.91879 | -- | -- | 574.7006 | 2.4134 | 1.4231 to 2.4134 | 6 |
-| 25 | 32 | -- | -- | 512 | 2.1662 | 1.3119 to 2.1662 | 10 |
-| 26 | 28.50876 | -- | -- | 406.3747 | 1.8966 | 1.1873 to 1.8966 | 14 |
-| 27 | 22.62742 | -- | -- | 362.0387 | 1.5922 | 1.0134 to 1.5922 | 17 |
+| 25 | 32 | -- | -- | 512 | 2.1662 | 1.3119 to 1.4662, 1.6146 to 2.1662 | 10 |
+| 26 | 28.50876 | -- | -- | 406.3747 | 1.8966 | 1.1873 to 1.3035, 1.6304 to 1.8966 | 14 |
+| 27 | 22.62742 | -- | -- | 362.0387 | 1.5922 | 1.0134 to 1.1248, 1.4913 to 1.5922 | 17 |
 | 28 | 17.95939 | -- | -- | 20.15874 | 0.9670 | 0.8809 to 0.9670 | 33 |
 | 29 | 12.69921 | -- | -- | -- | -- | 0.6553 to 0.7126 | 37 |
 | 30 | 8 | -- | -- | -- | -- | 0.3761 to 0.3880 | 44 |
@@ -294,18 +357,19 @@ Every code from 0 to 30 has a lock range; 1158 points sustain the oscillation, t
 
 ### ff transistors, low resistors, 125 °C, 3.63 V
 
-Record [`20261207-012201-4ace1cb`](records/20261207-012201-4ace1cb.md), 1472 points, 3655 s on the fleet.
+Record [`20261207-012201-4ace1cb`](records/20261207-012201-4ace1cb.md), 1472 points, 3655 s on the fleet. [Corrected lock ranges](tuning/20261207-012201-4ace1cb__ff_res_min_125c_3.63v__lock-ranges.md).
 
 - Top frequency on a lock range: **3.0352 GHz**, at load code 0.
-- Lowest frequency reached without a gap from the top: **0.8806 GHz**, at load code 22.
-- Gaps: 4.
+- Lowest frequency reached without a gap from the top: **1.0241 GHz**, at load code 21.
+- Gaps: 5.
   - From 0.2537 GHz (code 30) up to 0.4538 GHz (code 29): 200.0977 MHz that no code reaches on a lock range.
   - From 0.4925 GHz (code 29) up to 0.6417 GHz (code 28): 149.2358 MHz that no code reaches on a lock range.
   - From 0.7000 GHz (code 28) up to 0.7321 GHz (code 23): 32.1671 MHz that no code reaches on a lock range.
   - From 0.8318 GHz (code 27) up to 0.8806 GHz (code 22): 48.7854 MHz that no code reaches on a lock range.
+  - From 0.9947 GHz (code 26) up to 1.0241 GHz (code 21): 29.3545 MHz that no code reaches on a lock range.
 - Contains 2.578125 GHz: yes; reaches down to 1.25 GHz: yes.
 
-Every code from 0 to 30 has a lock range; 920 points sustain the oscillation, the fewest of the six corners, because hot the fast process needs the most current to start: 114 µA for code 0. The top is 3.0352 GHz at code 0 and 2048 µA, the grid's last current, where the frequency has not stopped rising (the top-frequency bench: 3.0352 GHz at 2048 µA); the nominal frequency is inside the interval. The minima lie between 143.7 µA (codes 13 and 17) and 203.2 µA (codes 0 and 1), and codes 0 to 4 have no maximum inside the grid. This corner is the one where the ratings bite hardest: 297 oscillating points of codes 14 to 30, from 161 µA up, are outside them, the take-off outputs reaching 3.6369 V, 7 mV above the supply. Left out, they cut these codes to their falling stretches, and the spans break four times between codes 30 and 22: the lowest frequency reached without a gap from the top is 0.8806 GHz. Counted, the spans meet all the way down to 0.1946 GHz with no gap.
+Every code from 0 to 30 has a lock range; 920 points sustain the oscillation, the fewest of the six corners, because hot the fast process needs the most current to start: 114 µA for code 0. The top is 3.0352 GHz at code 0 and 2048 µA, the grid's last current, where the frequency has not stopped rising (the top-frequency bench: 3.0352 GHz at 2048 µA); the nominal frequency is inside the interval. The minima lie between 143.7 µA (codes 13 and 17) and 203.2 µA (codes 0 and 1), and codes 0 to 4 have no maximum inside the grid. This corner is the one where the ratings bite hardest: 297 oscillating points of codes 14 to 30, from 161 µA up, are outside them, the take-off outputs reaching 3.6369 V, 7 mV above the supply. Excluding those points leaves five gaps. The highest runs from 994.7115 MHz (code 26) to 1024.066 MHz (code 21). Starting at the top, the lowest reachable frequency is therefore 1.024066 GHz at code 21 and 71.83757 µA. Counted, the spans meet all the way down to 0.1946 GHz with no gap.
 
 | Code | Oscillates from (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings |
 |---|---|---|---|---|---|---|---|
@@ -323,19 +387,19 @@ Every code from 0 to 30 has a lock range; 920 points sustain the oscillation, th
 | 11 | 71.83757 | 161.2699 | 1.6228 | 724.0773 | 2.4168 | 1.6228 to 2.4168 | 0 |
 | 12 | 71.83757 | 161.2699 | 1.5519 | 645.0796 | 2.3282 | 1.5519 to 2.3282 | 0 |
 | 13 | 64 | 143.6751 | 1.4452 | 574.7006 | 2.2036 | 1.4452 to 2.2036 | 0 |
-| 14 | 57.01752 | -- | -- | 574.7006 | 2.0685 | 1.3291 to 2.0685 | 4 |
-| 15 | 50.79683 | -- | -- | 512 | 1.9222 | 1.2189 to 1.9222 | 8 |
+| 14 | 57.01752 | -- | -- | 574.7006 | 2.0685 | 1.3291 to 1.4389, 1.5495 to 2.0685 | 4 |
+| 15 | 50.79683 | -- | -- | 512 | 1.9222 | 1.2189 to 1.3193, 1.5586 to 1.9222 | 8 |
 | 16 | 71.83757 | 161.2699 | 1.5676 | 645.0796 | 2.3218 | 1.5676 to 2.3218 | 0 |
 | 17 | 64 | 143.6751 | 1.4625 | 574.7006 | 2.1946 | 1.4625 to 2.1946 | 0 |
-| 18 | 57.01752 | -- | -- | 512 | 2.0548 | 1.3488 to 2.0548 | 4 |
-| 19 | 50.79683 | -- | -- | 456.1401 | 1.9030 | 1.2399 to 1.9030 | 8 |
-| 20 | 45.25483 | -- | -- | 456.1401 | 1.7737 | 1.1511 to 1.7737 | 10 |
-| 21 | 40.31747 | -- | -- | -- | -- | 1.0241 to 1.6001 | 13 |
-| 22 | 32 | -- | -- | -- | -- | 0.8806 to 1.3609 | 24 |
+| 18 | 57.01752 | -- | -- | 512 | 2.0548 | 1.3488 to 1.4704, 1.5710 to 2.0548 | 4 |
+| 19 | 50.79683 | -- | -- | 456.1401 | 1.9030 | 1.2399 to 1.3512, 1.5781 to 1.9030 | 8 |
+| 20 | 45.25483 | -- | -- | 456.1401 | 1.7737 | 1.1511 to 1.2479, 1.6130 to 1.7737 | 10 |
+| 21 | 40.31747 | -- | -- | -- | -- | 1.0241 to 1.1233, 1.5348 to 1.6001 | 13 |
+| 22 | 32 | -- | -- | -- | -- | 0.8806 to 0.9602, 1.3468 to 1.3609 | 24 |
 | 23 | 25.39842 | -- | -- | -- | -- | 0.7321 to 0.7977 | 31 |
-| 24 | 45.25483 | -- | -- | 406.3747 | 1.7533 | 1.1769 to 1.7533 | 10 |
-| 25 | 40.31747 | -- | -- | -- | -- | 1.0523 to 1.5675 | 14 |
-| 26 | 32 | -- | -- | -- | -- | 0.9112 to 1.3184 | 26 |
+| 24 | 45.25483 | -- | -- | 406.3747 | 1.7533 | 1.1769 to 1.2828, 1.6274 to 1.7533 | 10 |
+| 25 | 40.31747 | -- | -- | -- | -- | 1.0523 to 1.1517, 1.5035 to 1.5675 | 14 |
+| 26 | 32 | -- | -- | -- | -- | 0.9112 to 0.9947, 1.3139 to 1.3184 | 26 |
 | 27 | 25.39842 | -- | -- | -- | -- | 0.7652 to 0.8318 | 31 |
 | 28 | 20.15874 | -- | -- | -- | -- | 0.6417 to 0.7000 | 33 |
 | 29 | 12.69921 | -- | -- | 14.25438 | 0.4925 | 0.4538 to 0.4925 | 37 |
@@ -394,7 +458,7 @@ Every code from 0 to 30 has a lock range; 1041 points sustain the oscillation. T
 - **The codes are not in frequency order.** Codes 8, 16 and 24 are faster than codes 7, 15 and 23 at every corner recorded: at the typical corner code 7's span tops out at 1.7798 GHz and code 8's at 2.0940 GHz, code 15's at 1.3575 and code 16's at 1.7895, code 23's at 0.8085 and code 24's at 1.3555. A code turns the fingers of its set bits off, and turning off the eight fingers of bit 3 or the sixteen of bit 4 costs less resistance than turning off the lighter fingers of the bits below it, because in ngspice the multi-finger PMOS devices conduct about half of what the same fingers conduct as single-finger devices ([`upstream-typical-point`](../upstream-typical-point/README.md)). The spans still meet across those three pairs at every corner where all their points are inside the ratings, but a loop cannot walk the code in one direction to move the frequency in one direction across them.
 - **Every code has a minimum and a maximum in tail current.** From its onset a code's frequency falls to a minimum, rises to a maximum, and falls slowly above it. The minimum lies between 11.3 µA (code 30, at the slowest corner) and 203 µA (codes 0 and 1, at the fast process hot); the maximum between 28.5 µA (code 30, at the slowest corner) and 1625 µA (code 0, at the typical process hot), and at the fast process hot codes 0 to 4 have no maximum inside the grid: their frequency is still rising at 2048 µA. The lock range a loop would use is the rising stretch between the two; the falling stretch below the minimum lies under the code's maximum in frequency at every corner recorded, so it adds nothing to the span.
 - **The onset moves with the corner more than the minimum does.** The lowest current at which code 0 oscillates is 36 µA at the slow process cold, 57 µA at the typical, the slowest and the fastest corners, and 114 µA at the fast process hot; its minimum moves only between 128 µA and 203 µA over the same corners. Code 30 oscillates at 8 µA, the grid's lowest current, at every corner; codes 28 and 29, and at the slowest corner code 23, oscillate below 14.25 µA, and no other code does. The oscillation starts with a differential amplitude of between 1 and 138 mV and grows with the current.
-- **Codes 30 and 29 part at five of the six corners.** Their spans overlap at the typical corner and miss each other by 5.0 MHz (typical process hot), 16.3 MHz (slowest corner) and 28.4 MHz (slow process cold). At the two fast corners their rising ranges are among the points outside the ratings (next bullet), and what is left of them misses by 200 MHz and more. Everywhere else the codes' spans form one unbroken interval from the top: at the slow and typical-process corners down to code 29's minimum, and at the fast corners down to 0.8809 and 0.8806 GHz inside the ratings, or to 0.2635 and 0.1946 GHz with every oscillating point counted.
+- **Codes 30 and 29 part at five of the six corners.** Their spans overlap at the typical corner and miss each other by 5.0 MHz (typical process hot), 16.3 MHz (slowest corner) and 28.4 MHz (slow process cold). At the two fast corners their rising ranges are among the points outside the ratings (next bullet), and what is left of them misses by 200 MHz and more. At the two fast corners, interruptions within a code also leave gaps. The continuous rated interval from the top ends at 1.0134 GHz at −40 °C and 1.0241 GHz at 125 °C. Counting every oscillating point extends those intervals to 0.2635 and 0.1946 GHz, respectively.
 - **The take-off outputs exceed the supply on the fast process.** At both fast corners the drains of the take-off pair, the `clk` outputs, reach 3.637 to 3.638 V on the codes whose loop swing is largest, 7 to 8 mV above the 3.63 V supply, which is also the rating (DR-008); at the four other corners no take-off output exceeds 3.63 V. At the typical, the slow and the typical-process corners the tail node's junction is forward-biased by 0.07 to 2.1 mV at the highest currents of codes 22 to 30, and at the fastest corner by up to 0.4 mV.
 - **Code 31 never oscillates.** With every finger off the loop loads have no path to the supply; its differential output stays within a nanovolt of itself at all 46 currents of every corner.
 

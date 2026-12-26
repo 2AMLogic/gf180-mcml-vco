@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """``diagnostics/readme_corners.py`` of the coarse-code bench: the per-corner
 section it prints for a record is the diagnostic's own bullets and code table
-around a paragraph that states the corner's facts, and its one-line table is
-the diagnostic's. No PDK and no ngspice is required.
+around a paragraph that states the corner's facts, its one-line table is the
+diagnostic's, and its coverage table holds a completed record per PVT
+combination, no record twice and no time-step check. No PDK and no ngspice is
+required.
 
     python3 -m unittest sim/tests/test_readme_corners.py -v
 """
@@ -10,6 +12,8 @@ the diagnostic's. No PDK and no ngspice is required.
 from __future__ import annotations
 
 import importlib.util
+import json
+import os
 import shutil
 import sys
 import tempfile
@@ -21,7 +25,10 @@ SIM_DIR = Path(__file__).resolve().parents[1]
 BENCH = str(SIM_DIR / "coarse-code-continuity")
 sys.path.insert(0, str(SIM_DIR))
 
-from test_coarse_code_continuity import curve, load_tuning, record_text, row  # noqa: E402
+from harness.corners import resolve_corners  # noqa: E402
+from test_coarse_code_continuity import (  # noqa: E402
+    FAST_RECORD, curve, half_step_text, load_tuning, record_text, replay_fast_corner, retain_compact_points, row,
+)
 
 
 def load_readme():
@@ -115,6 +122,11 @@ class SectionTests(unittest.TestCase):
                       "top is 1.8000 GHz, at code 1 and 10 µA; ", text)
         self.assertNotIn("There is no gap", text)
 
+    def test_disconnected_ranges_locate_the_reported_frequency_at_its_own_current(self):
+        rows = curve(7, [("10u", 2.0), ("20u", 2.1), ("30u", None), ("40u", 2.3), ("50u", 2.4)])
+        text = self.readme.facts(self.summary(rows))
+        self.assertIn("2.3000 GHz, at code 7 and 40 µA", text)
+
     def test_the_top_frequency_bench_s_reading_is_named_beside_this_bench_s_top(self):
         summary = self.summary(OVERLAPPING)
         self.assertNotIn("top-frequency bench", self.readme.facts(summary))
@@ -167,6 +179,204 @@ class TableTests(unittest.TestCase):
         record = tuning.parse_record(path)
         summary = tuning.summarise(tuning.read_corner(record))
         self.assertEqual(readme.table([record]), tuning.summary_table([summary]))
+
+
+CURRENTS = [
+    value["label"] if isinstance(value, dict) else value
+    for axis in json.loads((SIM_DIR / BENCH / "testbench/tb.json").read_text())["sweep"]
+    for value in axis["values"] if axis["name"] == "tail_current"
+]
+
+
+def corner_rows(mos="typical", res="res_typical", *, temp=25, supply=3.3, codes=range(32)):
+    """Every code at every tail current of one PVT point: the 1472 rows of a
+    completed corner."""
+    rows = []
+    process = next(c.name for c in resolve_corners(["mos_x_res"]) if c.sections == (mos, res))
+    for code in codes:
+        for tail in CURRENTS:
+            cells = list(row(code, tail, 2.0e9, temp=temp, supply=supply))
+            cells[0] = f"`{process}_{temp}c_{supply:.2f}v_load_code-{code}_tail_current-{tail}`"
+            cells[1], cells[2] = mos, res
+            rows.append(cells)
+    return rows
+
+
+class CoverageTests(unittest.TestCase):
+    """``--coverage``: the matrix's coverage table."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tuning = load_tuning()
+        cls.readme = load_readme()
+        scratch = SIM_DIR / BENCH / "_build"
+        scratch.mkdir(exist_ok=True)
+        cls.work = Path(tempfile.mkdtemp(prefix="test-readme-coverage-", dir=scratch))
+        (cls.work / "records").mkdir()
+        cls.addClassCleanup(shutil.rmtree, cls.work, ignore_errors=True)
+        cls.counter = 0
+
+    def record(self, rows, step=None, status="characterized"):
+        cls = type(self)
+        cls.counter += 1
+        path = self.work / "records" / f"20261207-{cls.counter:06d}-abcdef0.md"
+        text = record_text(rows, status)
+        if step is not None:
+            text = text.replace("3.125 ps (tran tmax)", f"{step} ps (tran tmax)")
+        path.write_text(text)
+        record = self.tuning.parse_record(path)
+        retain_compact_points(record)
+        return record
+
+    def cells(self, text):
+        """``{(transistor, resistor, column): cell}`` of a printed table."""
+        lines = text.split("\n")
+        columns = [cell.strip() for cell in lines[0].strip("|").split("|")][2:]
+        table = {}
+        for line in lines[2:]:
+            if not line.startswith("|"):
+                break
+            cells = [cell.strip() for cell in line.strip("|").split("|")]
+            for column, cell in zip(columns, cells[2:]):
+                table[(cells[0], cells[1], column)] = cell
+        return table
+
+    def test_a_completed_record_fills_its_own_cell_from_a_scratch_directory(self):
+        record = self.record(corner_rows())
+        self.addCleanup(os.chdir, Path.cwd())
+        os.chdir(self.work)
+        text = load_readme().coverage([record])
+        cells = self.cells(text)
+        self.assertEqual(len(cells), 15 * 9)
+        self.assertEqual(cells[("tt", "typical", "25 °C, 3.30 V")],
+                         f"[`{record['id']}`](records/{record['id']}.md)")
+        self.assertEqual(cells[("tt", "typical", "25 °C, 3.63 V")], "--")
+        self.assertEqual(cells[("ff", "min", "125 °C, 2.97 V")], "--")
+        self.assertEqual(sum(cell != "--" for cell in cells.values()), 1)
+        self.assertIn("**1 of 135 corners recorded**", text)
+
+    def test_the_cells_are_the_matrix_in_order(self):
+        text = self.readme.coverage([self.record(corner_rows("ff", "res_ff", temp=-40, supply=3.63))])
+        lines = text.split("\n")
+        self.assertEqual(lines[0], "| Transistor | Resistor | " + " | ".join(
+            f"{temp} °C, {supply:.2f} V"
+            for temp in ("−40", "25", "125") for supply in (2.97, 3.30, 3.63)) + " |")
+        self.assertEqual([(line.split("|")[1].strip(), line.split("|")[2].strip()) for line in lines[2:17]],
+                         [(mos, res) for mos in ("tt", "ff", "ss", "fs", "sf")
+                          for res in ("typical", "min", "max")])
+        self.assertIn("| ff | min | -- | -- | [`", text)
+
+    def test_a_later_completed_record_of_a_corner_held_is_a_duplicate_and_is_named(self):
+        first = self.record(corner_rows())
+        second = self.record(corner_rows())
+        text = self.readme.coverage([second, first])
+        self.assertIn(f"**1 of 135 corners recorded**", text)
+        self.assertIn(f"[`{first['id']}`](records/{first['id']}.md)", self.cells(text)[
+            ("tt", "typical", "25 °C, 3.30 V")])
+        self.assertIn("Later completed records of corners already held are duplicates and are not "
+                      f"counted: [`{second['id']}`](records/{second['id']}.md).", text)
+
+    def test_a_record_short_of_the_grid_does_not_cover_its_corner(self):
+        short = self.record(corner_rows(codes=range(31)))
+        text = self.readme.coverage([short])
+        self.assertEqual(sum(cell != "--" for cell in self.cells(text).values()), 0)
+        self.assertIn("**0 of 135 corners recorded**", text)
+
+    def test_a_record_with_a_failed_point_does_not_cover_its_corner(self):
+        failed = self.record(corner_rows(), status="error")
+        text = self.readme.coverage([failed])
+        self.assertIn("**0 of 135 corners recorded**", text)
+
+    def test_a_full_step_label_cannot_cover_a_corner_with_half_step_decks(self):
+        full = (Path(BENCH) / "records/20261207-010915-d87033f.md").read_text()
+        for name, old, new in (
+            ("deck", "tran 3.125p 91n 0 3.125p", "tran 3.125p 91n 0 1.5625p"),
+            ("stress", "**Stress maximum time step**: 3.125 ps", "**Stress maximum time step**: 1.5625 ps"),
+            ("duplicate-tran", "tran 3.125p 91n 0 3.125p`", "tran 3.125p 91n 0 3.125p`\n  - `tran 3.125p 91n`"),
+        ):
+            with self.subTest(mismatch=name):
+                path = self.work / f"mislabeled-{name}.md"
+                path.write_text(full.replace(old, new))
+                text = self.readme.coverage([self.tuning.parse_record(path)])
+                self.assertIn("**0 of 135 corners recorded**", text)
+                self.assertTrue(all(cell == "--" for cell in self.cells(text).values()))
+
+    def test_wrong_grid_and_out_of_matrix_rows_never_increase_the_count(self):
+        def wrong_current():
+            rows = corner_rows()
+            rows[0][0] = rows[0][0].replace("current-8u", "current-9u")
+            rows[0][6] = "9u"
+            return rows
+
+        def mixed_temperature():
+            rows = corner_rows()
+            rows[-1][3] = "-40"
+            return rows
+
+        for rows in (wrong_current(), corner_rows(temp=26), mixed_temperature()):
+            with self.subTest(first=rows[0][0], last_temperature=rows[-1][3]):
+                text = self.readme.coverage([self.record(rows)])
+                self.assertTrue(all(cell == "--" for cell in self.cells(text).values()))
+                self.assertIn("**0 of 135 corners recorded**", text)
+
+    def test_coverage_and_comparison_require_both_records_compact_evidence(self):
+        names = ("full-bundle", "half-bundle")
+        records = []
+        for name, text in zip(names, replay_fast_corner(self.work, names), strict=True):
+            path = self.work / "records" / f"{name}.md"
+            path.write_text(text)
+            records.append(self.tuning.parse_record(path))
+        full, half = records
+
+        def check(count, comparison):
+            text = self.readme.coverage(records)
+            self.assertIn(f"**{count} of 135 corners recorded**", text)
+            self.assertEqual("Time-step check, not counted" in text, comparison)
+
+        check(0, False)
+        logs = Path(BENCH) / "corners" / FAST_RECORD
+        half_path = retain_compact_points(half, logs)
+        check(0, False)
+        retain_compact_points(full, logs)
+        check(1, True)
+        original = half_path.read_text()
+        first = "## " + half["points"][0]["corner-id"] + "\n"
+        header, rest = original.split(first, 1)
+        for label, text in (("missing", header + rest),
+                            ("duplicate", original + first),
+                            ("wrong id", header + "## different-id\n" + rest),
+                            ("other record", original.replace("record half-bundle,", "record full-bundle,")),
+                            ("empty block", header + first + rest[rest.index("## "):])):
+            with self.subTest(bundle=label):
+                half_path.write_text(text)
+                check(1, False)
+        half_path.write_text(original)
+        (half_path.parent / "INCOMPLETE").touch()
+        check(1, False)
+        (half_path.parent / "INCOMPLETE").unlink()
+        half_path.unlink()
+        check(1, False)
+
+    def test_coverage_links_the_matching_half_step_and_excludes_it_from_the_count(self):
+        full = self.tuning.parse_record(Path(BENCH) / "records/20261207-010915-d87033f.md")
+        half_path = self.work / "records/half.md"
+        half_path.write_text(half_step_text(full["path"].read_text()))
+        half = self.tuning.parse_record(half_path)
+        retain_compact_points(half, Path(BENCH) / "corners" / FAST_RECORD)
+        text = self.readme.coverage([full, half, self.record(corner_rows(), step=1.5625, status="error")])
+        self.assertIn("**1 of 135 corners recorded**", text)
+        self.assertIn("Time-step check, not counted: [`half`](records/half.md)", text)
+        self.assertIn(f"(tuning/{full['id']}__vs__half.md)", text)
+        self.assertIn("**0 of 135 corners recorded**", self.readme.coverage([half]))
+        base, checks = self.tuning.split_records([full, half])
+        self.assertEqual(text, self.readme.coverage(base, checks))
+
+
+class CommittedCoverageTests(unittest.TestCase):
+    def test_the_readme_s_coverage_table_is_what_coverage_prints_of_the_committed_records(self):
+        tuning, readme = load_tuning(), load_readme()
+        text = readme.coverage(tuning.load_records([]))
+        self.assertIn(text, (SIM_DIR / BENCH / "README.md").read_text())
 
 
 if __name__ == "__main__":
