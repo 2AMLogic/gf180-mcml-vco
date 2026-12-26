@@ -30,7 +30,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Iterator
 
 from .corners import PvtPoint, check_unique_artifact_ids
 from .pdk import Pdk
@@ -394,21 +394,18 @@ def compact_block(
     return "\n".join(lines) + "\n"
 
 
-def parse_compact(text: str) -> dict[str, dict[str, float]]:
-    """``{artifact id: {measurement: value}}`` for a compact evidence file:
-    each block's ``m_<name> = <value>`` lines as :func:`parse_measurements`
-    reads them from a raw log, and its stress summary lines as
-    ``s_<model>_<metric>``. The file's own header lines come before the first
-    block and are skipped.
-    """
-    found: dict[str, dict[str, float]] = {}
-    block: dict[str, float] | None = None
-    for line in text.splitlines():
+def iter_compact_points(lines: Iterable[str]) -> Iterator[tuple[str, dict[str, float]]]:
+    """Yield each compact block in file order, including empty or repeated point IDs."""
+    point_id = None
+    block: dict[str, float] = {}
+    for line in lines:
         head = _COMPACT_POINT_RE.match(line)
         if head:
-            block = found.setdefault(head.group(1), {})
+            if point_id is not None:
+                yield point_id, block
+            point_id, block = head.group(1), {}
             continue
-        if block is None:
+        if point_id is None:
             continue
         match = _MEAS_RE.match(line)
         if match:
@@ -423,6 +420,20 @@ def parse_compact(text: str) -> dict[str, dict[str, float]]:
                 block[f"s_{summary.group(1)}"] = float(summary.group(2))
             except ValueError:
                 continue
+    if point_id is not None:
+        yield point_id, block
+
+
+def parse_compact(text: str) -> dict[str, dict[str, float]]:
+    """``{artifact id: {measurement: value}}`` for a compact evidence file:
+    each block's ``m_<name> = <value>`` lines as :func:`parse_measurements`
+    reads them from a raw log, and its stress summary lines as
+    ``s_<model>_<metric>``. The file's own header lines come before the first
+    block and are skipped.
+    """
+    found: dict[str, dict[str, float]] = {}
+    for point_id, block in iter_compact_points(text.splitlines()):
+        found.setdefault(point_id, {}).update(block)
     return found
 
 

@@ -21,6 +21,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from hashlib import sha256
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # _fixtures, when run by path
@@ -243,7 +244,7 @@ def record_text(rows, status="characterized") -> str:
         "**Started (UTC)**: 2026-12-07T00:00:00+00:00", "**Wall time**: 1.00s", "",
         "## Input provenance", "- **Analysis and measurement commands**:",
         "  - `tran 3.125p 91n 0 3.125p`", "",
-        "## Evidence",
+        "## Evidence", "- **Evidence form**: `compact` -- one block per point",
         "- **Averaged cycles**: 5 rising zero-crossing periods per differential output, taken after "
         "the window start",
         "- **Measurement window**: 20 ns to 90 ns after t = 0",
@@ -255,6 +256,18 @@ def record_text(rows, status="characterized") -> str:
     lines += ["  | " + " | ".join(row) + " |" for row in rows]
     lines += ["", "## Per-device worst-case stress", ""]
     return "\n".join(lines) + "\n"
+
+
+def retain_compact_points(record):
+    """Write the synthetic frequency measurements in the harness's compact format."""
+    bundle = record["path"].parents[1] / report.EVIDENCE_DIR / record["id"]
+    bundle.mkdir(parents=True, exist_ok=True)
+    blocks = [runner.compact_block(p["corner-id"],
+                                   f"m_clk_sustained = {p['clk_sustained']}\nm_clk_freq = {p['clk_freq']}\n")
+              for p in record["points"]]
+    path = bundle / report.COMPACT_FILENAME
+    path.write_text("\n".join(report.compact_header(record["id"], [])) + "\n" + "".join(blocks))
+    return path
 
 
 def row(code, tail, freq, *, sustained=1, verdict="PASS", amp=1.5, temp=25, supply=3.3):
@@ -325,7 +338,7 @@ class ReaderTests(unittest.TestCase):
         dip, peak = result.changes
         self.assertEqual((dip.before.label, dip.after.label), ("30u", "30u"))  # the extremum is at that point
         self.assertEqual((dip.before.freq, peak.before.label, peak.after.label), (1.80e9, "70u", "70u"))
-        self.assertEqual(result.interval, (1.80e9, 2.15e9))
+        self.assertEqual(result.intervals, [(1.80e9, 2.15e9)])
         self.assertEqual(result.notes, ["still sustained at the grid's lowest current, 10u",
                                         "still sustained at the grid's highest current, 100u"])
 
@@ -369,7 +382,7 @@ class ReaderTests(unittest.TestCase):
     def test_a_slope_never_resolved_out_of_the_uncertainty_is_no_lock_range(self):
         result = self.code([("10u", 2.0000), ("20u", 2.0001), ("30u", 2.00005), ("40u", 1.99995)])
         self.assertEqual(result.ranges, [])
-        self.assertIsNone(result.interval)
+        self.assertEqual(result.intervals, [])
         self.assertIn("no sign", " ".join(result.notes))
 
     def test_an_amplitude_without_a_frequency_is_flagged_and_a_dead_point_is_not(self):
@@ -387,7 +400,7 @@ class ReaderTests(unittest.TestCase):
 
     def test_a_code_that_never_oscillates_has_no_interval_and_no_ranges(self):
         result = self.code([("10u", None), ("20u", None)])
-        self.assertEqual((result.ranges, result.interval), ([], None))
+        self.assertEqual((result.ranges, result.intervals), ([], []))
 
     def test_adjacent_codes_that_overlap_leave_no_gap_and_the_top_runs_down_to_the_lowest(self):
         rows = (curve(0, [("10u", 2.0), ("20u", 2.3)]) + curve(1, [("10u", 1.8), ("20u", 2.1)])
@@ -400,6 +413,34 @@ class ReaderTests(unittest.TestCase):
                          [(1.5e9, 2.3e9, [0, 1, 2])])
         self.assertFalse(summary.contains_nominal)  # the top, 2.3 GHz, is under the nominal frequency
         self.assertFalse(summary.reaches_stretch)   # and the lowest, 1.5 GHz, is over 1.25 GHz
+
+    def test_a_ratings_failure_splits_one_codes_reachable_frequencies(self):
+        rows = curve(7, [("10u", 2.0), ("20u", 2.1), ("30u", 2.2), ("40u", 2.3), ("50u", 2.4)])
+        rows[2] = row(7, "30u", 2.2e9, verdict="FAIL - vdb max=3.63 (got 3.638)")
+        summary = self.tuning.summarise(self.read(rows))
+        (gap,) = summary.gaps
+        self.assertEqual((gap["lo"], gap["hi"], gap["below_codes"], gap["above_codes"]),
+                         (2.1e9, 2.3e9, [7], [7]))
+        self.assertEqual(summary.lowest_gap_free, (2.3e9, 7))
+        self.assertEqual(summary.counted.gaps, [])
+        self.assertEqual(summary.counted.lowest_gap_free, (2.0e9, 7))
+        self.assertIn("2.0000 to 2.1000, 2.3000 to 2.4000", self.tuning.code_table(summary))
+
+        full = self.tuning.parse_record(self.write("split-full", rows))
+        half_path = self.write("split-half", [*rows[:2], row(7, "30u", 2.2e9), *rows[3:]])
+        half_path.write_text(half_step_text(half_path.read_text()))
+        half = self.tuning.parse_record(half_path)
+        comparison = self.tuning.step_document(full, half)
+        full_section, half_section = comparison.split("## Half-step tuning continuity")
+        self.assertIn("200.0000 MHz", full_section)
+        self.assertIn("**2.300000 GHz**", full_section)
+        self.assertIn("- Gaps: none.", half_section)
+        self.assertIn("**2.000000 GHz**", half_section)
+
+        # Another code can bridge the interruption exactly at both endpoints.
+        bridged = self.tuning.summarise(self.read(rows + curve(8, [("10u", 2.1), ("20u", 2.3)])))
+        self.assertEqual(bridged.gaps, [])
+        self.assertEqual(bridged.lowest_gap_free, (2.0e9, 7))
 
     def test_a_gap_between_two_codes_is_listed_with_its_edges_and_the_codes_at_them(self):
         rows = (curve(0, [("10u", 2.0), ("20u", 2.3)]) + curve(1, [("10u", 1.8), ("20u", 2.1)])
@@ -430,7 +471,7 @@ class ReaderTests(unittest.TestCase):
         self.assertEqual(strict.ranges, [])
         counted = self.tuning.summarise(self.read(rows, "counted", count_unrated=True)).codes[0]
         self.assertEqual(spans(counted), [(1, 10, 30)])
-        self.assertEqual(counted.interval, (2.0e9, 2.2e9))
+        self.assertEqual(counted.intervals, [(2.0e9, 2.2e9)])
         self.assertEqual([sample.label for sample in counted.outside_ratings], ["20u"])
         self.assertEqual(counted.unrated, {"x1_xm6_vdb": 3.635})
 
@@ -582,7 +623,7 @@ def half_step_text(full_text):
 FAST_RECORD = "20261207-010915-d87033f"
 
 
-def replay_fast_corner(scratch):
+def replay_fast_corner(scratch, record_ids=("full", "half")):
     """Use the current harness to render both setups from the same saved measurements."""
     pdk = fake_pdk(scratch / "gf180mcuD")
     full, half = (cli.load(BENCH, tmax_scale=scale) for scale in (None, 0.5))
@@ -597,8 +638,9 @@ def replay_fast_corner(scratch):
         report.render_markdown(report.build_record(
             tb, pdk, points, results, "ngspice-47", REPO_ROOT, record_id,
             "2026-12-26T00:00:00+00:00", 1.0, git={"commit": "replay"},
+            evidence_dir=tb.experiment_dir / "corners" / record_id, evidence_form=runner.COMPACT_FORM,
         ))
-        for tb, record_id in ((full, "20261226-000000-aaaaaaa"), (half, "20261226-000001-aaaaaaa"))
+        for tb, record_id in zip((full, half), record_ids, strict=True)
     ]
 
 
@@ -613,8 +655,7 @@ class StepPairTests(unittest.TestCase):
         shutil.copytree(source / "testbench", self.bench / "testbench")
         (self.bench / "records").mkdir()
         full_id = FAST_RECORD
-        frozen = Path("corners") / full_id / "frozen"
-        shutil.copytree(source / frozen, self.bench / frozen)
+        (self.bench / "corners").mkdir()
         self.full_text = (source / "records" / f"{full_id}.md").read_text()
         self.full = self.record(full_id, self.full_text)
         self.half_text = half_step_text(self.full_text)
@@ -623,7 +664,14 @@ class StepPairTests(unittest.TestCase):
     def record(self, record_id, text):
         path = self.bench / "records" / f"{record_id}.md"
         path.write_text(text)
-        return self.tuning.parse_record(path)
+        record = self.tuning.parse_record(path)
+        if "- **Evidence form**: `compact`" in text:
+            retain_compact_points(record)
+        else:
+            bundle = self.bench / "corners" / record_id
+            if not bundle.exists():
+                bundle.symlink_to(Path(BENCH) / "corners" / FAST_RECORD, target_is_directory=True)
+        return record
 
     def test_an_ineligible_retry_never_replaces_a_valid_pair(self):
         for old, new in (
@@ -709,7 +757,9 @@ class StepPairTests(unittest.TestCase):
             self.assertEqual(self.tuning.main(["--write"]), 0)
             self.assertEqual(self.tuning.main(["--write"]), 0)
         comparison = folder / f"{full_id}__vs__{half_id}.md"
-        self.assertEqual(set(folder.iterdir()), {folder / name, comparison})
+        correction = folder / f"{Path(name).stem}__lock-ranges.md"
+        self.assertEqual(set(folder.iterdir()), {folder / name, comparison, correction})
+        self.assertIn("**1.0134 GHz**", correction.read_text())
         self.assertEqual((folder / name).read_bytes(), original.read_bytes())
         for needle in (full_id, half_id, "235 at the manifest's step and 235 at half"):
             self.assertIn(needle, comparison.read_text())
@@ -750,9 +800,12 @@ class CommittedEvidenceTests(unittest.TestCase):
         every = [row(code, tail, 2.0e9) for code in range(32) for tail in axes["tail_current"]]
 
         def complete(rows, status="characterized"):
-            path = work / "record.md"
+            path = work / "records/record.md"
+            path.parent.mkdir(exist_ok=True)
             path.write_text(record_text(rows, status))
-            return tuning.complete(tuning.parse_record(path))
+            record = tuning.parse_record(path)
+            retain_compact_points(record)
+            return tuning.complete(record)
 
         self.assertTrue(complete(every))
         self.assertFalse(complete(every[:-1]))                       # a point short of the grid
@@ -772,10 +825,19 @@ class CommittedEvidenceTests(unittest.TestCase):
         committed = {path.name: path.read_text() for path in folder.glob("*.md")}
         by_id = {path.stem: tuning.parse_record(path) for path in records}
         base, checks = tuning.split_records(list(by_id.values()))
+        historical = {
+            "20261207-010915-d87033f__ff_res_min_-40c_3.63v.md":
+                "09b049914ed138d00bda58185d24de63d2299f4c6c4d11bbcf2274ee20d67040",
+            "20261207-012201-4ace1cb__ff_res_min_125c_3.63v.md":
+                "6282ef4886db2664e2f79c66010cc21ae9d0a4b84d677e1588dc6d3231d10a02",
+        }
+        for name, digest in historical.items():
+            self.assertEqual(sha256((folder / name).read_bytes()).hexdigest(), digest)
+            del committed[name]
         expected = {}
         for record in base:
             for corner, text in tuning.corner_documents(record):
-                expected[f"{record['id']}__{corner}.md"] = text
+                expected[tuning.corner_filename(record["id"], corner)] = text
         for full_id, half in checks.items():
             self.assertIn(f"{full_id}__vs__{half['id']}.md", committed)
         # A newer retry can supersede a comparison in the index. Its predecessor

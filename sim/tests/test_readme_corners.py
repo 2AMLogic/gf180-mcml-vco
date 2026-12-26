@@ -25,7 +25,9 @@ BENCH = str(SIM_DIR / "coarse-code-continuity")
 sys.path.insert(0, str(SIM_DIR))
 
 from harness.corners import resolve_corners  # noqa: E402
-from test_coarse_code_continuity import curve, half_step_text, load_tuning, record_text, row  # noqa: E402
+from test_coarse_code_continuity import (  # noqa: E402
+    curve, half_step_text, load_tuning, record_text, replay_fast_corner, retain_compact_points, row,
+)
 
 
 def load_readme():
@@ -119,6 +121,11 @@ class SectionTests(unittest.TestCase):
                       "top is 1.8000 GHz, at code 1 and 10 µA; ", text)
         self.assertNotIn("There is no gap", text)
 
+    def test_disconnected_ranges_locate_the_reported_frequency_at_its_own_current(self):
+        rows = curve(7, [("10u", 2.0), ("20u", 2.1), ("30u", None), ("40u", 2.3), ("50u", 2.4)])
+        text = self.readme.facts(self.summary(rows))
+        self.assertIn("2.3000 GHz, at code 7 and 40 µA", text)
+
     def test_the_top_frequency_bench_s_reading_is_named_beside_this_bench_s_top(self):
         summary = self.summary(OVERLAPPING)
         self.assertNotIn("top-frequency bench", self.readme.facts(summary))
@@ -204,18 +211,21 @@ class CoverageTests(unittest.TestCase):
         scratch = SIM_DIR / BENCH / "_build"
         scratch.mkdir(exist_ok=True)
         cls.work = Path(tempfile.mkdtemp(prefix="test-readme-coverage-", dir=scratch))
+        (cls.work / "records").mkdir()
         cls.addClassCleanup(shutil.rmtree, cls.work, ignore_errors=True)
         cls.counter = 0
 
     def record(self, rows, step=None, status="characterized"):
         cls = type(self)
         cls.counter += 1
-        path = self.work / f"20261207-{cls.counter:06d}-abcdef0.md"
+        path = self.work / "records" / f"20261207-{cls.counter:06d}-abcdef0.md"
         text = record_text(rows, status)
         if step is not None:
             text = text.replace("3.125 ps (tran tmax)", f"{step} ps (tran tmax)")
         path.write_text(text)
-        return self.tuning.parse_record(path)
+        record = self.tuning.parse_record(path)
+        retain_compact_points(record)
+        return record
 
     def cells(self, text):
         """``{(transistor, resistor, column): cell}`` of a printed table."""
@@ -306,11 +316,49 @@ class CoverageTests(unittest.TestCase):
                 self.assertTrue(all(cell == "--" for cell in self.cells(text).values()))
                 self.assertIn("**0 of 135 corners recorded**", text)
 
+    def test_coverage_and_comparison_require_both_records_compact_evidence(self):
+        names = ("full-bundle", "half-bundle")
+        records = []
+        for name, text in zip(names, replay_fast_corner(self.work, names), strict=True):
+            path = self.work / "records" / f"{name}.md"
+            path.write_text(text)
+            records.append(self.tuning.parse_record(path))
+        full, half = records
+
+        def check(count, comparison):
+            text = self.readme.coverage(records)
+            self.assertIn(f"**{count} of 135 corners recorded**", text)
+            self.assertEqual("Time-step check, not counted" in text, comparison)
+
+        check(0, False)
+        half_path = retain_compact_points(half)
+        check(0, False)
+        retain_compact_points(full)
+        check(1, True)
+        original = half_path.read_text()
+        first = "## " + half["points"][0]["corner-id"] + "\n"
+        header, rest = original.split(first, 1)
+        for label, text in (("missing", header + rest),
+                            ("duplicate", original + first),
+                            ("wrong id", header + "## different-id\n" + rest),
+                            ("other record", original.replace("record half-bundle,", "record full-bundle,")),
+                            ("empty block", header + first + rest[rest.index("## "):])):
+            with self.subTest(bundle=label):
+                half_path.write_text(text)
+                check(1, False)
+        half_path.write_text(original)
+        (half_path.parent / "INCOMPLETE").touch()
+        check(1, False)
+        (half_path.parent / "INCOMPLETE").unlink()
+        half_path.unlink()
+        check(1, False)
+
     def test_coverage_links_the_matching_half_step_and_excludes_it_from_the_count(self):
         full = self.tuning.parse_record(Path(BENCH) / "records/20261207-010915-d87033f.md")
-        half_path = self.work / "half.md"
+        half_path = self.work / "records/half.md"
         half_path.write_text(half_step_text(full["path"].read_text()))
         half = self.tuning.parse_record(half_path)
+        retain_compact_points(half)
         text = self.readme.coverage([full, half, self.record(corner_rows(), step=1.5625, status="error")])
         self.assertIn("**1 of 135 corners recorded**", text)
         self.assertIn("Time-step check, not counted: [`half`](records/half.md)", text)

@@ -51,6 +51,7 @@ import importlib.util
 import json
 import re
 import sys
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from hashlib import sha256
 from itertools import product
@@ -60,9 +61,12 @@ from tempfile import TemporaryDirectory
 
 SIM_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SIM_DIR))
-from harness import corners, oscillator
+from harness import corners, oscillator, report, runner
 
 BENCH = "coarse-code-continuity"
+# The published readings of these two historical records used the outer
+# bounds of each code. Their corrected readings are separate documents.
+REVISED_LOCK_RANGES = {"20261207-010915-d87033f", "20261207-012201-4ace1cb"}
 #: The record reader of the top-frequency diagnostic (``parse_record`` and
 #: its helpers): both benches write the same point table.
 _READER = SIM_DIR / "max-frequency-pfet-fingers/diagnostics/top_frequency.py"
@@ -225,11 +229,10 @@ class CodeResult:
     unrated: dict[str, float] = field(default_factory=dict)       # check -> the worst value a point reached
 
     @property
-    def interval(self) -> tuple[float, float] | None:
-        """The code's frequency span: the union of its lock ranges' spans."""
-        if not self.ranges:
-            return None
-        return (min(lock.f_lo for lock in self.ranges), max(lock.f_hi for lock in self.ranges))
+    def intervals(self) -> list[tuple[float, float]]:
+        """The disjoint frequency intervals reached on this code's lock ranges."""
+        spans = ((r.f_lo, r.f_hi, self.code) for r in self.ranges)
+        return [(c["lo"], c["hi"]) for c in frequency_components(spans)]
 
     @property
     def oscillating(self) -> list[Sample]:
@@ -340,12 +343,33 @@ def manifest_sweep() -> dict[str, list[str]]:
     ] for axis in manifest["sweep"]}
 
 
+def retained_evidence(record: dict) -> bool:
+    """Match the point table to its finished bundle, in either harness evidence form."""
+    path = record["path"]
+    bundle = path.parents[1] / report.EVIDENCE_DIR / record["id"]
+    expected = {point["corner-id"] for point in record["points"]}
+    if (bundle / report.INCOMPLETE_MARKER).exists():
+        return False
+    evidence = path.read_text().partition("## Evidence\n")[2].partition("\n## ")[0]
+    if "- **Evidence form**: `compact`" not in evidence:
+        return expected == {log.stem for log in bundle.glob("*.log") if log.is_file()}
+
+    try:
+        with (bundle / report.COMPACT_FILENAME).open() as stream:
+            if not stream.readline().startswith(f"# Compact evidence of record {record['id']},"):
+                return False
+            for point_id, measurements in runner.iter_compact_points(stream):
+                if point_id not in expected or not {"clk_sustained", "clk_freq"} <= measurements.keys():
+                    return False
+                expected.remove(point_id)
+    except (OSError, UnicodeError):
+        return False
+    return not expected
+
+
 def complete(record: dict) -> bool:
-    """Does the record hold every code/current point of the manifest's sweep
-    exactly once, at one PVT point, with no failed or missing point? Such a
-    record, and only such a one, is a completed corner: a run that stopped
-    short, a run of part of the grid and a run whose decks failed are not,
-    and its corner is not covered by it."""
+    """Does the table cover the manifest grid once at one PVT point with a
+    finished evidence bundle for those same points? Electrical failures count."""
     if record["status"] not in {"pass", "fail", "characterized"} or not record["points"]:
         return False
     axes = manifest_sweep()
@@ -372,7 +396,7 @@ def complete(record: dict) -> bool:
             seen.add((code, current))
     except (KeyError, ValueError, StopIteration):
         return False
-    return seen == expected
+    return seen == expected and retained_evidence(record)
 
 
 def expected_analyses(provenance: str, scale: float | None) -> list[str] | None:
@@ -598,31 +622,33 @@ def summarise(reading: CornerReading) -> CornerSummary:
     return summary
 
 
-def _summarise_codes(corner: tuple[str, str, float, float], codes: dict[int, CodeResult]) -> CornerSummary:
-    spans = sorted((lo, hi, code) for code, result in codes.items()
-                   if (interval := result.interval) for lo, hi in (interval,))
+def frequency_components(spans: Iterable[tuple[float, float, int]]) -> list[dict]:
+    """Merge touching or overlapping lock ranges and keep the codes at their edges."""
     components: list[dict] = []
-    for lo, hi, code in spans:
-        if components and lo <= components[-1]["hi"]:
-            component = components[-1]
-            component["codes"].append(code)
-            component["codes"].sort()
-            if hi > component["hi"]:
-                component["hi"], component["at_hi"] = hi, code
-        else:
-            components.append({"lo": lo, "hi": hi, "codes": [code], "at_lo": code, "at_hi": code})
+    for lo, hi, code in sorted(spans):
+        if not components or lo > components[-1]["hi"]:
+            components.append({"lo": lo, "hi": hi, "codes": set(), "at_lo": code, "at_hi": code})
+        component = components[-1]
+        component["codes"].add(code)
+        if hi > component["hi"]:
+            component["hi"], component["at_hi"] = hi, code
+    for component in components:
+        component["codes"] = sorted(component["codes"])
+    return components
+
+
+def _summarise_codes(corner: tuple[str, str, float, float], codes: dict[int, CodeResult]) -> CornerSummary:
+    spans = [(lock.f_lo, lock.f_hi, code) for code, result in codes.items() for lock in result.ranges]
+    components = frequency_components(spans)
     gaps = []
     for below, above in zip(components, components[1:]):
         gaps.append({
             "lo": below["hi"], "hi": above["lo"], "width": above["lo"] - below["hi"],
-            "below_codes": sorted(code for _, hi, code in spans if isclose(hi, below["hi"], abs_tol=1.0)),
-            "above_codes": sorted(code for lo, _, code in spans if isclose(lo, above["lo"], abs_tol=1.0)),
+            "below_codes": sorted({code for _, hi, code in spans if hi == below["hi"]}),
+            "above_codes": sorted({code for lo, _, code in spans if lo == above["lo"]}),
         })
     top = (components[-1]["hi"], components[-1]["at_hi"]) if components else None
-    lowest = None
-    if top is not None:
-        component = next(c for c in components if c["lo"] <= top[0] <= c["hi"])
-        lowest = (component["lo"], component["at_lo"])
+    lowest = (components[-1]["lo"], components[-1]["at_lo"]) if components else None
     return CornerSummary(
         corner=corner, codes=codes, top=top, components=components, gaps=gaps,
         lowest_gap_free=lowest,
@@ -805,8 +831,7 @@ def code_table(summary: CornerSummary) -> str:
             maximum = f"{ua(peak.before.current)} | {ghz(peak.before.freq)}"
         else:
             maximum = "-- | --"
-        span = (f"{ghz(result.interval[0])} to {ghz(result.interval[1])}"
-                if result.interval else "--")
+        span = ", ".join(f"{ghz(lo)} to {ghz(hi)}" for lo, hi in result.intervals) or "--"
         lines.append(f"| {code} | {onset} | {minimum} | {maximum} | {span} | "
                      f"{len(result.outside_ratings)} |")
     return "\n".join(lines)
@@ -907,6 +932,10 @@ def render(reading: CornerReading, record: dict | None = None, name: str | None 
             f"smaller than {mhz(STEP_LIMIT_HZ)} MHz has no sign (DR-004)."
         )
         lines.append("")
+        if name and record["id"] in REVISED_LOCK_RANGES:
+            original = f"{record['id']}__{name}.md"
+            lines += [f"This reading merges each rated lock range separately. "
+                      f"[Source record](../records/{record['id']}.md) · [Original tuning report]({original}).", ""]
     lines += summary_lines(summary)
     lines += ["", "One row per code:", "", code_table(summary), "",
               "Every lock range:", "", corner_table(summary), ""]
@@ -938,6 +967,11 @@ def corner_documents(record: dict) -> list[tuple[str, str]]:
         by_corner.setdefault(corner_id(point), []).append(point)
     return [(name, render(read_corner(dict(record, points=rows)), record, name))
             for name, rows in by_corner.items()]
+
+
+def corner_filename(record_id: str, corner: str) -> str:
+    suffix = "__lock-ranges" if record_id in REVISED_LOCK_RANGES else ""
+    return f"{record_id}__{corner}{suffix}.md"
 
 
 def load_records(ids: list[str]) -> list[dict]:
@@ -986,7 +1020,7 @@ def main(argv: list[str] | None = None) -> int:
     for record in base:
         documents = []
         for name, text in corner_documents(record):
-            documents.append((f"{record['id']}__{name}.md", text))
+            documents.append((corner_filename(record["id"], name), text))
             rows = [point for point in record["points"] if corner_id(point) == name]
             summaries.append(summarise(read_corner(dict(record, points=rows))))
         half = checks.get(record["id"])

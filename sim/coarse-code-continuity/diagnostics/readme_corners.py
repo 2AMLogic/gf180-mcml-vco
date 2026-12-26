@@ -111,11 +111,9 @@ def _have(codes: list[int], negative: bool = False) -> str:
     return f"{codes_text(codes)} {verb}"
 
 
-def _at(code: int, result, highest: bool) -> object | None:
-    """The code's valid point of its highest (``highest``) or lowest
-    frequency: where the corner's top, or its lowest gap-free frequency, sits."""
-    points = [sample for sample in result.samples if sample.valid]
-    return (max if highest else min)(points, key=lambda sample: sample.freq) if points else None
+def _at(result, frequency: float):
+    """The lock-range sample at the reported edge, including on a split code."""
+    return next(sample for lock in result.ranges for sample in lock.samples if sample.freq == frequency)
 
 
 def _extrema(codes: dict, kind: str) -> list[tuple[float, int]]:
@@ -196,7 +194,7 @@ def _unrated(summary) -> str:
             and [(g["lo"], g["hi"]) for g in counted.gaps] == [(g["lo"], g["hi"]) for g in summary.gaps])
     if same:
         return text + f"; counting {them} changes nothing."
-    lowest = _at(counted.lowest_gap_free[1], counted.codes[counted.lowest_gap_free[1]], highest=False)
+    lowest = _at(counted.codes[counted.lowest_gap_free[1]], counted.lowest_gap_free[0])
     text += (f"; counting {them}, the lowest frequency reached without a gap from the top is "
              f"{tuning().ghz(counted.lowest_gap_free[0])} GHz, at code {counted.lowest_gap_free[1]} "
              f"and {ua(lowest.current)}")
@@ -227,7 +225,7 @@ def facts(summary, top: dict | None = None) -> str:
     out.append(f"{sustained} point{'s' if sustained != 1 else ''} sustain{'s' if sustained == 1 else ''} "
                "the oscillation.")
     code = summary.top[1]
-    peak = _at(code, codes[code], highest=True)
+    peak = _at(codes[code], summary.top[0])
     rising = (f", the grid's last current, where the frequency had not stopped rising"
               if peak is codes[code].samples[-1] else "")
     bench = (f" (the top-frequency bench: {diag.ghz(top['freq'])} GHz at {ua(top['set'])})"
@@ -252,10 +250,10 @@ def facts(summary, top: dict | None = None) -> str:
         times = {1: "once", 2: "twice"}.get(len(summary.gaps), f"{len(summary.gaps)} times")
         out.append(f"The spans break {times}, so the lowest frequency reached without a gap from the top is "
                    f"{diag.ghz(lowest[0])} GHz, at code {lowest[1]} and "
-                   f"{ua(_at(lowest[1], codes[lowest[1]], highest=False).current)};")
+                   f"{ua(_at(codes[lowest[1]], lowest[0]).current)};")
     else:
         out.append(f"There is no gap: the codes' spans meet down to {diag.ghz(lowest[0])} GHz, at code "
-                   f"{lowest[1]} and {ua(_at(lowest[1], codes[lowest[1]], highest=False).current)};")
+                   f"{lowest[1]} and {ua(_at(codes[lowest[1]], lowest[0]).current)};")
     stretch = ("the stretch's 1.25 GHz is inside the interval" if summary.reaches_stretch
                else "the stretch's 1.25 GHz is not reached")
     if summary.contains_nominal:
