@@ -102,6 +102,30 @@ class SectionTests(unittest.TestCase):
         self.assertEqual(text.split("\n\n", 2)[2].split("\n\n", 1)[0], "\n".join(bullets))
         self.assertIn(self.tuning.code_table(summary), text)
 
+    def test_a_third_code_can_bridge_a_gap_between_numerical_neighbours(self):
+        rows = codes([("10u", 1.1), ("20u", 1.2)], [("10u", 1.3), ("20u", 1.4)],
+                     [("10u", 1.2), ("20u", 1.3)], [("10u", None), ("20u", None)])
+        record = self.record(rows)
+        section = self.readme.section(record)
+        self.assertIn("- Gaps: none.", section)
+        pairs = [line for line in section.splitlines() if line.startswith(("| 0 |", "| 1 |", "| 2 |", "| 3 |"))]
+        self.assertEqual([line.strip("| ").split(" | ")[-2:] for line in pairs], [
+            ["none", "1.200000 to 1.300000"],
+            ["1.300000 (touch)", "none"],
+            ["no range for 3", "--"],
+            ["--", "--"],
+        ])
+        (_, document), = self.tuning.corner_documents(record)
+        for line in pairs:
+            self.assertIn(line, document)
+
+    def test_pair_columns_preserve_holes_in_the_rated_lock_ranges(self):
+        rows = curve(0, [("10u", 1.0), ("20u", 1.2), ("30u", 1.3), ("40u", 1.4), ("50u", 1.5)])
+        rows[2] = row(0, "30u", 1.3e9, verdict="FAIL - vdb max=3.63 (got 3.638)")
+        rows += curve(1, [("10u", 1.1), ("20u", 1.15), ("30u", None), ("40u", 1.45), ("50u", 1.6)])
+        text = self.readme.section(self.record(rows))
+        self.assertIn("| 1.100000 to 1.150000, 1.450000 to 1.500000 | 1.200000 to 1.400000 |", text)
+
     def test_the_facts_state_the_codes_the_top_the_extremes_and_the_run_down_to_the_lowest(self):
         text = self.readme.facts(self.summary(OVERLAPPING))
         self.assertIn("Codes 0 to 2 have a lock range; code 3 does not have one. 9 points pass the "
