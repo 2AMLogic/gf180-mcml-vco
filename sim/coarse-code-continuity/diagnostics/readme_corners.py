@@ -309,8 +309,11 @@ def _pair(codes: dict, low: int) -> str:
         return shared
     text = "share" if shared != "none" else "do not share"
     if gaps != "none":
-        widths = [f"{(float(hi) - float(lo)) * 1e3:.4f} MHz" for lo, hi in
-                  (gap.split(" to ") for gap in gaps.split(", "))]
+        # From the numeric intervals: the cells' endpoints are already rounded.
+        components = tuning().frequency_components(
+            (lo, hi, result.code) for result in (first, second) for lo, hi in result.intervals)
+        widths = [f"{(upper['lo'] - lower['hi']) / 1e6:.4f} MHz"
+                  for lower, upper in zip(components, components[1:])]
         text += "; miss by " + ", ".join(widths)
     return text
 
@@ -331,16 +334,17 @@ def _worst(summary, pattern: str, form) -> str:
 
 def facts_table(summaries: list) -> str:
     """One row per covered corner with the facts the README's summary
-    sentences state across corners: the tail current code 0 first oscillates
-    at and that of its deepest minimum, the codes that first oscillate below
-    the sweep's sixth current, how codes 29 and 30 meet, whether each of codes
+    sentences state across corners: the tail current of code 0's first pass of
+    the provisional rule and that of its deepest minimum, the codes whose first
+    pass is below the sweep's sixth current (a first pass can be a decaying
+    transient, not a sustained oscillation), how codes 29 and 30 meet, whether each of codes
     8, 16 and 24 reaches above codes 7, 15 and 23, and how far the oscillating
     points outside the ratings went."""
     diag = tuning()
     below = diag.amps(diag.manifest_sweep()["tail_current"][5])
     lines = [
-        "| Transistor | Resistor | Temp (C) | Supply (V) | Code 0 oscillates from | Code 0's minimum at | "
-        "Codes first oscillating below " + diag.ua(below) + " µA | Codes 29 and 30 | "
+        "| Transistor | Resistor | Temp (C) | Supply (V) | Code 0's first rule pass | Code 0's minimum at | "
+        "Codes with a first rule pass below " + diag.ua(below) + " µA | Codes 29 and 30 | "
         "Codes 8, 16 and 24 over 7, 15 and 23 | "
         "Take-off pair's drains | Tail junction forward-biased by |",
         "|" + "---|" * 11,
@@ -355,7 +359,7 @@ def facts_table(summaries: list) -> str:
                        if result.oscillating and result.oscillating[0].current < below)
         lines.append("| " + " | ".join([
             mos, res, diag.minus(f"{temp:g}"), f"{supply:.2f}", onset,
-            ua(minima[0][0]) if minima else "--", codes_text(early) or "none", _pair(codes, 29),
+            ua(minima[0][0]) if minima else "--", codes_text(early) if early else "none", _pair(codes, 29),
             ", ".join(_reaches_above(codes, high, low) for high, low in ((8, 7), (16, 15), (24, 23))),
             _worst(summary, r"_xm[67]_vdb$", diag.volts), _worst(summary, r"_xm5_vdb_fwd$", diag.volts),
         ]) + " |")
