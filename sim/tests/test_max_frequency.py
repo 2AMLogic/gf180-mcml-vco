@@ -27,7 +27,7 @@ sys.path.insert(0, str(SIM_DIR))
 sys.path.insert(0, str(REPO_ROOT / "design"))
 
 import export_netlist as en
-from _fixtures import REQUIRES_TOOLS
+from _fixtures import REQUIRES_TOOLS, cards
 from harness import cli, corners, oscillator, runner, stress
 
 # Bench slugs resolve against the caller's directory: the tests name the directory.
@@ -61,10 +61,6 @@ FASTEST_HZ = {FINGERS: 3.659e9, SUPPLY: 4.88e9}
 def si(label: str) -> float:
     """An ngspice scale-suffixed current in ampères (``"64u"`` -> ``64e-6``)."""
     return oscillator.parse_scaled_number(label, "tail", Path("tb.json"), "a current")
-
-
-def cards(text: str, pattern: str) -> list[str]:
-    return re.findall(r"(?m)^(?:" + pattern + r")\s+\S.*$", text)
 
 
 class MatrixTests(unittest.TestCase):
