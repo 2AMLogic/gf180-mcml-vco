@@ -1,0 +1,174 @@
+{
+  "name": "quadrature-mismatch-supply-load",
+  "description": "Seeded local-mismatch samples of the four-phase measurement (issue #63) on the supply-load schematic netlist: quadrature-supply-load's circuit without the added capacitor, with sw_stat_mismatch = 1 and one ngspice run per seed (.option seed=N), seeds 1 to 100. The pinned PDK has local mismatch on nfet_03v3 (delvto, mulu0 per instance), so every NMOS of the ring and of the two bias mirrors is drawn. ppolyf_u_1k has no local mismatch term: load-resistor mismatch is NOT modeled, and the spread reported is not the whole spread. Global variation is off. Characterization only: no bound exists on phase error, and no record of this bench is a pass of spec/target-spec.md row 6.",
+  "claim": "A characterization, not a limit, and not a pass of row 6: the spread of the quadrature and in-pair errors over 100 seeded NMOS local-mismatch samples of the supply-load schematic netlist. Load-resistor mismatch is not modeled by the PDK and is not included.",
+  "netlist_provenance": "schematic",
+  "dut": [
+    "design/netlist/vco_core_supply_load.spice",
+    "design/netlist/vco_bias_mirrors.spice"
+  ],
+  "netlist": "tb_quadrature_mismatch_supply_load.spice",
+  "nominal_supply_v": 3.3,
+  "supply_tolerance": 0.1,
+  "temperatures_c": [
+    -40,
+    25
+  ],
+  "corners": [
+    "tt",
+    "ss_res_max"
+  ],
+  "options": [
+    "savecurrents"
+  ],
+  "params": {
+    "tail_current": "2580.318u"
+  },
+  "sweep": [
+    {
+      "name": "mismatch_seed",
+      "values": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19",
+        "20",
+        "21",
+        "22",
+        "23",
+        "24",
+        "25",
+        "26",
+        "27",
+        "28",
+        "29",
+        "30",
+        "31",
+        "32",
+        "33",
+        "34",
+        "35",
+        "36",
+        "37",
+        "38",
+        "39",
+        "40",
+        "41",
+        "42",
+        "43",
+        "44",
+        "45",
+        "46",
+        "47",
+        "48",
+        "49",
+        "50",
+        "51",
+        "52",
+        "53",
+        "54",
+        "55",
+        "56",
+        "57",
+        "58",
+        "59",
+        "60",
+        "61",
+        "62",
+        "63",
+        "64",
+        "65",
+        "66",
+        "67",
+        "68",
+        "69",
+        "70",
+        "71",
+        "72",
+        "73",
+        "74",
+        "75",
+        "76",
+        "77",
+        "78",
+        "79",
+        "80",
+        "81",
+        "82",
+        "83",
+        "84",
+        "85",
+        "86",
+        "87",
+        "88",
+        "89",
+        "90",
+        "91",
+        "92",
+        "93",
+        "94",
+        "95",
+        "96",
+        "97",
+        "98",
+        "99",
+        "100"
+      ]
+    }
+  ],
+  "analyses": [
+    "tran 2.403846153p 41n 0 2.403846153p"
+  ],
+  "oscillator": {
+    "t_start": "20n",
+    "t_stop": "40n",
+    "cycles": 10,
+    "outputs": {
+      "clk": [
+        "clk_0",
+        "clk_2"
+      ],
+      "clkq": [
+        "clk_1",
+        "clk_3"
+      ]
+    },
+    "sustained": {
+      "min_amplitude": "1m"
+    },
+    "window": {
+      "loop_tail_1_current": "avg @m.xvco.x1.xm5.m0[id]",
+      "loop_tail_2_current": "avg @m.xvco.x2.xm5.m0[id]"
+    }
+  },
+  "phase": {
+    "reference": "clk",
+    "quadrature": "clkq"
+  },
+  "stress": {
+    "devices": "design/netlist/vco_core_supply_load.devices.json"
+  },
+  "evidence": {
+    "record_kind": "characterization",
+    "data_provenance": "simulated in ngspice: a transient of the exported schematic netlist at schematic level, with no layout parasitics; NMOS local mismatch drawn by the PDK model from the stated seed",
+    "notes": [
+      "Resistor mismatch is not modeled: ppolyf_u_1k in the pinned PDK has no local mismatch term, so this spread covers the NMOS devices only.",
+      "Tail current set: 2580.318 uA per stage (params.tail_current); what each stage is delivered is measured (loop_tail_*_current). Characterization, not a pass of spec/target-spec.md row 6."
+    ]
+  }
+}

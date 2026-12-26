@@ -19,8 +19,9 @@ The spacing of the four output edges (issue #63): the quadrature error between t
 - **The schematic is symmetric**, so its errors are zero to within the measurement's resolution: under 0.002°, no larger than what halving the step moves them.
 - **The joined layout is not.** Its errors are a few degrees: up to 2.7° (3.9 ps) in quadrature and 8.9° (12.8 ps) within pair A, both at the worst corner. The amplitudes of the two pairs differ too. These are layout figures only: no device mismatch is included in them.
 - **The single-ended outputs are very sensitive to loading**: 5 fF on `clk_0` moves pair A's in-pair error by tens of degrees. The take-off loads are 40 kΩ. No output load is defined for this block, and none is applied here.
-- **The seeded mismatch run has not been taken** (issue #63, still open for it). The bench [`quadrature-mismatch-supply-load`](../quadrature-mismatch-supply-load/testbench/tb.json) is committed (seeds 1 to 100), but on 2026-12-25 the batch fleet refused every submit for capacity (`batch_no_capacity` on the shared vCPU budget, or `batch_concurrency_cap`), both from about 08:57 to 11:16 UTC and from 14:12 to 16:48 UTC, so **no mismatch mean or spread is reported here**. The summary script reports each recorded PVT point separately and names any sample that is missing, does not sustain oscillation or does not pass its checks. A sample that fails a check stays in the mean and spread; only one without a phase figure is left out.
-- **When taken, mismatch** will cover the NMOS devices only (ring and bias mirrors, global variation off). `ppolyf_u_1k` has no local mismatch term in the pinned PDK, so **load-resistor mismatch is not modeled** and the spread is not the whole spread. It will be a schematic figure: it does not include the layout's offset above.
+- **NMOS local mismatch moves the edges by a few degrees** (the seeded run: seeds 1 to 100 at the typical point on the schematic, tables below). At the manifest's time step the quadrature error has mean +0.11° and standard deviation 1.92° (1.48 ps) over the 100 samples, the in-pair error +0.12° and 2.31° (1.79 ps) in pair A, and +0.09° and 2.31° (1.79 ps) in pair B. The samples reach -4.07° to +4.61° in quadrature and -6.22° to +5.81° within the pairs. Halving the time step moves no sample's error by more than 0.01°. For scale, the joined layout's quadrature offset above (+2.5° to +2.7°) is inside the samples' range, and its in-pair offset in pair A (+7.8° to +8.9°) is beyond it.
+- **All 100 samples sustain the oscillation and pass the stress check**, at both time steps. The summary script reports each recorded PVT point separately and names any sample that is missing, does not sustain oscillation or does not pass its checks; none is. A sample that fails a check stays in the mean and spread; only one without a phase figure is left out.
+- **The mismatch covers the NMOS devices only** (ring and bias mirrors, global variation off). `ppolyf_u_1k` has no local mismatch term in the pinned PDK, so **resistor mismatch is not modeled** and the spread is not the whole spread. It is a schematic figure: it does not include the layout's offset above.
 
 The tables below are printed by [`diagnostics/phase_summary.py`](diagnostics/phase_summary.py) from the committed records.
 
@@ -55,7 +56,42 @@ The tables below are printed by [`diagnostics/phase_summary.py`](diagnostics/pha
 
 ## Seeded NMOS local mismatch (schematic)
 
-No record yet.
+The bench [`quadrature-mismatch-supply-load`](../quadrature-mismatch-supply-load/testbench/tb.json) is this bench's circuit with the PDK's local mismatch switched on, one ngspice run per seed, seeds 1 to 100 (`.option seed=N`). One PVT point: tt, typical resistors, 25 C, 3.30 V, tail current set 2580.318 uA, schematic netlist. Two records, one at the manifest's time step and one at half of it; the tables are printed by the summary script.
+
+### PVT point `tt_25c_3.30v`
+
+| Time step | Samples requested | Measured | Not measured | Without sustained oscillation | Verdict not PASS (stress check) | Record |
+|---|---|---|---|---|---|---|
+| full | 100 | 100 | 0 | 0 | 0 | `20261225-231346-fe4b393` |
+| halved | 100 | 100 | 0 | 0 | 0 | `20261225-211206-fe4b393` |
+
+| Figure | Unit | Samples | Mean | Standard deviation | Minimum | Maximum | Mean at halved step | Standard deviation at halved step | Largest per-seed change on halving |
+|---|---|---|---|---|---|---|---|---|---|
+| quad_err | deg | 100 | +0.106 | 1.920 | -4.067 | +4.610 | +0.106 | 1.920 | 0.0084 |
+| quad_err | ps | 100 | +0.081 | 1.483 | -3.129 | +3.528 | +0.081 | 1.483 | 0.0062 |
+| in_a_err | deg | 100 | +0.124 | 2.313 | -5.003 | +5.811 | +0.124 | 2.313 | 0.0096 |
+| in_a_err | ps | 100 | +0.096 | 1.787 | -3.862 | +4.500 | +0.095 | 1.787 | 0.0071 |
+| in_b_err | deg | 100 | +0.090 | 2.312 | -6.221 | +5.025 | +0.089 | 2.313 | 0.0077 |
+| in_b_err | ps | 100 | +0.070 | 1.788 | -4.761 | +3.897 | +0.070 | 1.788 | 0.0058 |
+
+Largest stress figure over the samples (V; ires in A), with the seed that printed it:
+
+| Device model and figure | Full step | Halved step |
+|---|---|---|
+| `nfet_03v3_vdb` | 2.78527 (seed 42) | 2.7851 (seed 42) |
+| `nfet_03v3_vdb_fwd` | -0.0785324 (seed 74) | -0.0785004 (seed 74) |
+| `nfet_03v3_vds` | 2.69437 (seed 42) | 2.69472 (seed 42) |
+| `nfet_03v3_vgd` | 1.97155 (seed 42) | 1.97133 (seed 42) |
+| `nfet_03v3_vgs` | 2.09386 (seed 5) | 2.09404 (seed 5) |
+| `ppolyf_u_1k_ires` | 0.000677729 (seed 28) | 0.000677724 (seed 28) |
+| `ppolyf_u_1k_vres` | 2.91291 (seed 28) | 2.91289 (seed 28) |
+| `ppolyf_u_1k_vsub` | 3.3 (seed 100) | 3.3 (seed 100) |
+
+Seeds: 1 to 100; 100 carry a phase figure at both steps.
+
+**Resistor mismatch is not modeled.** The mismatch covers the NMOS devices only, ring and bias mirrors, with global variation off: `ppolyf_u_1k` has no local mismatch term in the pinned PDK, so the spread is not the whole spread.
+
+Stress: every sample carries the whole-transient device-stress block, and each record holds the per-device result and every sample's verdict: 100 PASS in each record. The largest figures over the samples are below the ratings in the records: 3.63 V for the `nfet_03v3` voltages and the `ppolyf_u_1k` voltages, the 0 V limit for `Vdb_fwd`, and 1 mA for `|Ires|` at the resistors' 1 um width.
 
 ## Reproducing
 
