@@ -7,7 +7,7 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-25T14:00:50Z (snapshot; compare against live labels)_
+_Generated: 2026-12-26T16:25:32Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -31,8 +31,7 @@ _None._
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#63**: Measure the quadrature phase error of the four outputs on the schematic and joined netlists
-- **#71**: Delete three unreferenced definitions: _node_expr, SHA256_RE, SWEEP_ORDER
+_None._
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -64,13 +63,11 @@ PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-me
 Issues carrying `loom:curated`.
 
 - **#7**: Coarse-code overlap and tuning-slope sign across corners *(curated)*
-- **#62**: Attribute the joined layout's frequency loss to individual nets' wiring capacitance *(curated)* *(held)*
-- **#63**: Measure the quadrature phase error of the four outputs on the schematic and joined netlists *(curated)*
 - **#64**: Attest T1 items 9 and 10 with bound inventories and regenerate the tier report *(curated)*
 
 ## Proposed (Architect / Hermit)
 
-- **#71**: Delete three unreferenced definitions: _node_expr, SHA256_RE, SWEEP_ORDER *(hermit)*
+- **#83**: Remove the unused extra_subckts deck-injection hook from the sim harness *(hermit)* *(held)*
 
 ## Epics
 
@@ -83,12 +80,12 @@ _None._
 | Operator merge-risk holds | 1 |
 | Very important | 0 |
 | Important | 2 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 2 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 1 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 1 |
-| Curated | 4 |
+| Curated | 2 |
 | Architect / Hermit proposals | 1 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

@@ -10,8 +10,25 @@ None yet.
 
 ## Entries
 
+### 2026-12-26
+
+- **PR #84**: fix: report frequency overlap for adjacent coarse codes
+- **PR #82**: Record the coarse-code time-step check at the fast corner on a current full-step baseline (Part of #7)
+- **PR #80**: feat(sim): coverage table of the coarse-code matrix and the fleet deck-time pilot (Part of #7)
+- **PR #81**: feat(sim): attribute the joined layout's frequency cost to net groups (#62)
+- **PR #79**: refactor(sim): remove three unused harness options
+- **PR #76**: docs(sim): coarse-code fleet guidance from the first job run at a known pool
+- **PR #78**: feat(sim): record the seeded NMOS mismatch run of the quadrature errors (#63)
+- **Issue #62** (closed): Attribute the joined layout's frequency loss to individual nets' wiring capacitance
+- **Issue #77** (closed): Remove three unused harness options: allow_unswept_axes, statistical_convention, on_result
+- **Issue #63** (closed): Measure the quadrature phase error of the four outputs on the schematic and joined netlists
+
 ### 2026-12-25
 
+- **PR #74**: fix(sim): report bad mismatch samples in the phase summary (#63)
+- **PR #75**: refactor(sim, signoff): delete three unreferenced definitions (#71)
+- **PR #41**: feat(sim): README corner sections from records, --retry-interrupted on batch sets, fleet job sizing
+- **Issue #71** (closed): Delete three unreferenced definitions: _node_expr, SHA256_RE, SWEEP_ORDER
 - **PR #70**: test(sim): add the joined netlist's time-step comparison (issue #61)
 - **PR #72**: feat(sim): measure quadrature phase error on the schematic and joined netlists
 - **PR #67**: Reuse finished_records from schematic_against_extracted in schematic_against_joined
