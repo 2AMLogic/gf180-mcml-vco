@@ -232,6 +232,26 @@ class BatchSetTests(ExperimentFixture):
                  for text in self.fake.calls[0][3:6]]
         self.assertEqual(sizes, [2, 2, 1])
 
+    def test_the_results_come_back_in_grid_order_however_the_envelope_lists_its_members(self):
+        """Each report is collected with the points its own request staged, so
+        a set whose envelope lists its members in another order than they were
+        submitted -- as one whose jobs finished out of order does -- still
+        yields every point of the grid, in grid order, from its own unit."""
+        def klt(argv, **options):
+            done = self.fake(argv, **options)
+            envelope_path = Path(argv[argv.index("--report-out") + 1])
+            envelope = json.loads(envelope_path.read_text())
+            envelope["requests"].reverse()
+            envelope_path.write_text(json.dumps(envelope))
+            return done
+
+        points = grid(5)
+        with mock.patch.object(runner.subprocess, "run", klt):
+            results = self.run_batch(points, units_per_job=2)
+        self.assertEqual([r.status for r in results], ["ok"] * 5)
+        self.assertEqual([r.point.corner_id for r in results], [p.corner_id for p in points])
+        self.assertEqual([r.log_path.name for r in results], [f"{p.corner_id}.log" for p in points])
+
     def test_capacity_retries_are_asked_for_only_when_set(self):
         self.run_batch(grid(2))
         self.assertNotIn("--capacity-retries", self.fake.calls[0])
