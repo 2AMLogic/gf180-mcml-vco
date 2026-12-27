@@ -826,7 +826,7 @@ def run_grid_batch(
             tb, pdk, part, workdir, log_dir, timeout_s, num_threads, extra_subckts, refs_by_id
         )
 
-    collected: list[tuple[str, dict, Path]] = []   # (job, report, the dir its unit paths sit in)
+    collected: list[tuple[str, dict, Path, list[PvtPoint]]] = []   # (job, report, its unit dir, its points)
     if len(slices) == 1:
         request = _batch_request(stage(points), pdk, timeout_s, max_workers, capacity_wait_s,
                                  runner_version_check)
@@ -855,20 +855,20 @@ def run_grid_batch(
             raise BatchRunError(
                 f"klt sim batch failed without writing a report (exit {proc.returncode}): {detail}"
             )
-        collected.append(("", json.loads(report_path.read_text()), outdir))
+        collected.append(("", json.loads(report_path.read_text()), outdir, points))
     else:
-        requests: list[tuple[str, Path]] = []
+        requests: list[tuple[str, Path, list[PvtPoint]]] = []
         for index, part in enumerate(slices):
             job = f"{BATCH_JOB_PREFIX}{index:03d}"
             request = _batch_request(stage(part), pdk, timeout_s, max_workers, capacity_wait_s,
                                      runner_version_check)
             req_path = workdir / f"{job}.request.json"
             req_path.write_text(json.dumps(request, indent=2) + "\n")
-            requests.append((job, req_path))
+            requests.append((job, req_path, part))
         outdir = workdir / "klt_batch_out"
         envelope_path = workdir / "klt_batch_set.json"
         command = [
-            klt_exe, "sim", "--batch-set", *(str(path) for _, path in requests),
+            klt_exe, "sim", "--batch-set", *(str(path) for _, path, _ in requests),
             "--backend", "batch",
             "--max-in-flight", str(max_in_flight),
             "--wait-for-capacity", str(capacity_wait_s),
@@ -890,7 +890,7 @@ def run_grid_batch(
         members = {Path(entry.get("request", "")).name: entry
                    for entry in envelope.get("requests", [])}
         missing: list[str] = []
-        for job, req_path in requests:
+        for job, req_path, part in requests:
             entry = members.get(req_path.name)
             report_path = Path(entry.get("report") or "") if entry else Path()
             if not report_path.is_absolute():
@@ -899,28 +899,20 @@ def run_grid_batch(
                 code = ((entry or {}).get("error") or {}).get("code") or "no report"
                 missing.append(f"{job} ({code})")
                 continue
-            collected.append((job, json.loads(report_path.read_text()), report_path.parent))
+            collected.append((job, json.loads(report_path.read_text()), report_path.parent, part))
         if missing:
             raise BatchRunError(
                 f"klt sim --batch-set: {len(missing)} of {len(requests)} job(s) returned no "
                 "report: " + ", ".join(missing)
             )
 
-    for job, rep, _ in collected:
+    for job, rep, _, _ in collected:
         _check_worker_pdk(rep, pdk, job)
 
     results: list[PointResult] = []
-    for job, rep, outdir in collected:
-        results += _collect_batch_report(tb, points_of(slices, job), rep, outdir, refs_by_id, timeout_s)
+    for _job, rep, outdir, part in collected:
+        results += _collect_batch_report(tb, part, rep, outdir, refs_by_id, timeout_s)
     return results
-
-
-def points_of(slices: list[list[PvtPoint]], job: str) -> list[PvtPoint]:
-    """The points of the slice a collected report ran: ``""`` is the single
-    request (every point), ``job-<index>`` one slice of a set."""
-    if not job:
-        return [point for part in slices for point in part]
-    return slices[int(job[len(BATCH_JOB_PREFIX):])]
 
 
 def run_grid(
