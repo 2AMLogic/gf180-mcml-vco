@@ -115,7 +115,7 @@ class SectionTests(unittest.TestCase):
             ["no range for 3", "--"],
             ["--", "--"],
         ])
-        (_, document), = self.tuning.corner_documents(record)
+        (_, document, _), = self.tuning.corner_documents(record)
         for line in pairs:
             self.assertIn(line, document)
 
