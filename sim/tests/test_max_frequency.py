@@ -259,7 +259,9 @@ class JudgementTests(unittest.TestCase):
                 self.assertEqual(tb.measure["clk_freq"], "h_clk_sustained*(1/h_clk_late_period + 1) - 1")
                 criterion = tb.evidence.sustained_criterion
                 self.assertIn("at least 11 rising zero crossings", criterion)
+                self.assertIn("Each of the last two", criterion)
                 self.assertIn("half peak-to-peak of at least 1 mV", criterion)
+                self.assertIn("preceding period by at most one maximum time step", criterion)
                 self.assertIn("one mean period plus one maximum time step", criterion)
                 self.assertIn("last 10 complete periods", criterion)
 

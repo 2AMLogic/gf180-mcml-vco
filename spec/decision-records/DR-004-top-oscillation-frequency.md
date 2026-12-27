@@ -38,11 +38,12 @@ oscillator itself (main `a3aa7a0`, 2026-12-05).
 
    - Count at least N + 1 rising zero crossings after settling within the
      stated window. Average up to the last N complete periods within its
-     final quarter. Require at least one such period. The last complete
-     period must have differential half peak-to-peak of at least 1 mV and
-     end within one measured mean period plus one maximum time step of the
-     window's end. Record the quarter's half peak-to-peak. Extend the
-     window if too few late cycles fit to qualify the measurement.
+     final quarter. Require at least two complete periods there. Each of the
+     last two must have differential half peak-to-peak of at least 1 mV.
+     The last period may exceed the preceding period by at most one maximum
+     time step. Its final crossing must be within one measured mean period
+     plus one maximum time step of the window's end. Record the quarter's
+     half peak-to-peak. Extend the window if too few late cycles fit.
    - Repeat the point at half the maximum time step. The measured frequency
      must change by less than 129 kHz.
    - Check the bench against a source of known frequency. Its bias must be

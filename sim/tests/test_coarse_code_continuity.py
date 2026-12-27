@@ -453,6 +453,14 @@ class ReaderTests(unittest.TestCase):
         self.assertFalse(summary.contains_nominal)  # the top, 2.3 GHz, is under the nominal frequency
         self.assertFalse(summary.reaches_stretch)   # and the lowest, 1.5 GHz, is over 1.25 GHz
 
+    def test_the_top_interval_must_contain_the_stretch_frequency(self):
+        for lo, hi, expected in ((0.8, 1.0, False), (0.8, 1.25, True),
+                                 (1.25, 1.5, True), (1.3, 1.5, False)):
+            with self.subTest(lo=lo, hi=hi):
+                rows = curve(0, [("10u", lo), ("20u", hi)])
+                summary = self.tuning.summarise(self.read(rows))
+                self.assertEqual(summary.reaches_stretch, expected)
+
     def test_a_ratings_failure_splits_one_codes_reachable_frequencies(self):
         rows = curve(7, [("10u", 2.0), ("20u", 2.1), ("30u", 2.2), ("40u", 2.3), ("50u", 2.4)])
         rows[2] = row(7, "30u", 2.2e9, verdict="FAIL - vdb max=3.63 (got 3.638)")

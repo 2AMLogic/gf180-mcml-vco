@@ -3,9 +3,8 @@
 (``oscillator.sustained``) and for the start-up measurement built on it
 (``startup``): the padded crossings, the 0 / 1 verdict, the ``-1`` a point
 without a sustained oscillation reads, and the time to reach 90 % of the
-settled amplitude. No PDK and no ngspice is required, except one integration
-test that runs two ideal sources through the real deck and is skipped when
-either is missing.
+settled amplitude. The ideal-source tests run the composed deck with ngspice
+and a stand-in library. They need no PDK.
 
     python3 -m unittest sim/tests/test_startup.py -v
 """
@@ -274,7 +273,7 @@ class SustainedIdealSourceTests(unittest.TestCase):
 
     def measure(self, amplitude: float, *, signal: str | None = None,
                 require_late_cycle: bool = False, step_ps: float = 10,
-                cycles: int = 20) -> dict[str, float]:
+                cycles: int = 20, start_ns: int = 5, stop_ns: int = 30) -> dict[str, float]:
         """Run a differential sine or a supplied behavioral voltage expression."""
         import json
         from unittest import mock
@@ -294,9 +293,9 @@ class SustainedIdealSourceTests(unittest.TestCase):
             )
             (tb_dir / "tb.json").write_text(json.dumps({
                 "netlist": "x.spice",
-                "analyses": [f"tran {step_ps}p 36n 0 {step_ps}p"],
+                "analyses": [f"tran {step_ps}p {stop_ns + 6}n 0 {step_ps}p"],
                 "oscillator": {
-                    "t_start": "5n", "t_stop": "30n", "cycles": cycles,
+                    "t_start": f"{start_ns}n", "t_stop": f"{stop_ns}n", "cycles": cycles,
                     "outputs": {"osc": ["p", "n"]},
                     "sustained": {"min_amplitude": "1m", "require_late_cycle": require_late_cycle},
                 },
@@ -360,6 +359,15 @@ class SustainedIdealSourceTests(unittest.TestCase):
                     for name in ("osc_freq", "osc_t_first", "osc_t_last", "osc_t90"):
                         self.assertEqual(m[name], -1)
 
+    def test_a_single_above_floor_swing_at_the_end_is_not_enough(self):
+        # Only the final complete period clears the floor. The previous
+        # period has the same frequency but a sub-millivolt swing.
+        signal = f"(time < 28.5n ? 50u : 0.5)*sin({math.tau}*1e9*(time-0.5n))"
+        m = self.measure(0.5, signal=signal, require_late_cycle=True)
+        self.assertGreater(m["osc_vdiff_amp"], 0.49)
+        self.assertEqual(m["osc_sustained"], 0)
+        self.assertEqual(m["osc_freq"], -1)
+
     def test_frequency_uses_the_late_cycles_after_the_oscillator_changes_rate(self):
         signal = f"0.5*sin({math.tau}*(time < 20n ? 3e9*time : 60 + 1e9*(time-20n)))"
         for step_ps in (10, 5):
@@ -371,13 +379,44 @@ class SustainedIdealSourceTests(unittest.TestCase):
                 self.assertGreaterEqual(m["osc_t_last"], 29e-9 - 1e-12)
                 self.assertLessEqual(m["osc_t_last"], 30e-9 + 1e-15)
 
-    def test_a_steady_point_can_qualify_with_one_complete_period_in_the_final_quarter(self):
+    def test_a_dc_recovery_after_a_burst_cannot_supply_the_last_crossing(self):
+        # The EE and Judge traces both leave a full swing between the last
+        # two crossings. The second crossing is a slow return through zero.
+        for start, stop, cycles, rate, cutoff, recovery, zero, step in (
+            (5, 30, 20, 2e9, 24.76, 25, 29.5, 10),
+            (20, 40, 10, 4e9, 38.66, 38.75, 39.9, 3.125),
+        ):
+            carrier = f"0.5*sin({math.tau}*{rate}*time)"
+            initial = 0.5 * math.sin(math.tau * rate * cutoff * 1e-9)
+            final = (recovery - zero) * 1e-5  # 10 µV/ns
+            signal = (
+                f"time < {cutoff}n ? {carrier} : time < {recovery}n ? "
+                f"({initial}) + ({final - initial})*(time-{cutoff}n)/{recovery - cutoff}n : "
+                f"1e4*(time-{zero}n)"
+            )
+            for step_ps in (step, step / 2):
+                with self.subTest(rate=rate, step_ps=step_ps):
+                    m = self.measure(0.5, signal=signal, require_late_cycle=True,
+                                     start_ns=start, stop_ns=stop, cycles=cycles, step_ps=step_ps)
+                    self.assertGreater(m["osc_vdiff_amp"], 0.49)
+                    self.assertEqual(m["osc_sustained"], 0, m)
+                    for name in ("osc_freq", "osc_t_first", "osc_t_last", "osc_t90"):
+                        self.assertEqual(m[name], -1)
+
+    def test_a_steady_slow_source_needs_a_longer_window_for_two_complete_periods(self):
         signal = f"0.5*sin({math.tau}*250e6*time)"
-        m = self.measure(0.5, signal=signal, require_late_cycle=True, cycles=5)
-        self.assertEqual(m["osc_sustained"], 1)
-        self.assertAlmostEqual(m["osc_freq"], 250e6, delta=129e3)
-        self.assertAlmostEqual(m["osc_t_first"], 24e-9, delta=1e-12)
-        self.assertAlmostEqual(m["osc_t_last"], 28e-9, delta=1e-12)
+        for step_ps in (10, 5):
+            with self.subTest(step_ps=step_ps):
+                short = self.measure(0.5, signal=signal, require_late_cycle=True, cycles=5,
+                                     step_ps=step_ps)
+                self.assertEqual(short["osc_sustained"], 0)
+                self.assertEqual(short["osc_freq"], -1)
+                m = self.measure(0.5, signal=signal, require_late_cycle=True, cycles=5,
+                                 step_ps=step_ps, stop_ns=45)
+                self.assertEqual(m["osc_sustained"], 1)
+                self.assertAlmostEqual(m["osc_freq"], 250e6, delta=129e3)
+                self.assertAlmostEqual(m["osc_t_first"], 36e-9, delta=1e-12)
+                self.assertAlmostEqual(m["osc_t_last"], 44e-9, delta=1e-12)
 
     def test_the_late_frequency_averages_up_to_the_configured_count_near_the_bound(self):
         frequency = 2.5794140625e9

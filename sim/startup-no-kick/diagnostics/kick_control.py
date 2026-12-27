@@ -14,10 +14,9 @@ scratch directory and nothing is recorded; a point is one local ngspice run.
     python3 sim/startup-no-kick/diagnostics/kick_control.py \\
         tt 125 3.30 0 64u tt 25 3.30 30 128u
 
-A point that reads ``clk_sustained = 0`` here does not oscillate with the
-kick either: it is outside the oscillation range of this schematic at that
-operating point, not a start-up failure. One that reads 1 here and 0 in the
-bench's records starts only when it is kicked.
+The verdict uses the active manifest's window and counter. A zero can
+also mean too few cycles fit. Compare runs with the same counter and
+window before attributing a change in verdict to the start-up stimulus.
 """
 
 from __future__ import annotations

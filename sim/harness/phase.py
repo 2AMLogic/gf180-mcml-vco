@@ -13,13 +13,14 @@ which already measures each pair's frequency and sustained amplitude::
 its ``p`` leg and its second its ``n`` leg.
 
 **Edges.** Over the oscillator block's own window, the first ``N + 1`` rising
-crossings after ``t_start`` (the edges that bound the ``N`` periods the
-frequency is averaged over) are taken of five signals per pair-of-pairs: each
+crossings after ``t_start`` are taken of six signals per pair-of-pairs: each
 pair's differential voltage ``v(p) - v(n)`` through zero, and each leg's
 single-ended voltage through its pair's threshold, the time average of
 ``(v(p) + v(n)) / 2`` over the window -- one level for both legs of a pair.
 Each signal's edge time is the mean of those ``N + 1`` crossing times, and the
-period ``T`` is pair A's ``span / N``.
+period ``T`` is pair A's ``span / N`` over those early edges. With late-cycle
+qualification, the oscillator block reports frequency separately over the
+final quarter. The phase calculation still uses the early edges.
 
 **Figures.**
 

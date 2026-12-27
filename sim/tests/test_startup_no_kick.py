@@ -205,7 +205,7 @@ class JudgementTests(unittest.TestCase):
         self.assertEqual(sum(1 for name in self.tb.measure if name.endswith("_vds")), 38)
         criterion = self.tb.evidence.sustained_criterion
         self.assertIn("at least 21 rising zero crossings", criterion)
-        self.assertIn("one complete period in its final quarter", criterion)
+        self.assertIn("two complete periods in its final quarter", criterion)
         self.assertIn("half peak-to-peak of at least 1 mV", criterion)
         self.assertIn("last 20 complete periods", criterion)
         self.assertIn("final quarter of the measurement window", self.tb.evidence.t90_definition)

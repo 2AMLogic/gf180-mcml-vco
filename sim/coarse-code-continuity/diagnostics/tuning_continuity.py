@@ -796,7 +796,7 @@ def _summarise_codes(corner: tuple[str, str, float, float], codes: dict[int, Cod
         corner=corner, codes=codes, top=top, components=components, gaps=gaps,
         lowest_gap_free=lowest,
         contains_nominal=lowest is not None and lowest[0] <= NOMINAL_HZ <= top[0],
-        reaches_stretch=lowest is not None and lowest[0] <= STRETCH_HZ,
+        reaches_stretch=lowest is not None and lowest[0] <= STRETCH_HZ <= top[0],
     )
 
 

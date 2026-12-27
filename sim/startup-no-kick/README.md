@@ -24,9 +24,10 @@ with its kick taken out and three things in its place:
   two bias mirrors are fed by current sources as before, so the tail current
   is programmed from `t = 0`.
 - **The asymmetry.** `G3` draws 1 µA × `v(vdd)/vdd_nom` out of stage 1's
-  `out_p`: nothing while the supply is at 0, the full current once it is up.
-  Across the 4 kΩ loop load that is about 4 mV, the order of the input offset
-  of a 6 µm × 0.28 µm pair, and 1.6 % of the lowest tail current swept. With
+  `out_p`: zero at 0 V and 0.9, 1.0 or 1.1 µA once the supply settles at
+  2.97, 3.30 or 3.63 V, respectively. At nominal supply this gives about 4 mV
+  across the 4 kΩ loop load, the order of the input offset of a 6 µm × 0.28 µm
+  pair, and 1.6 % of the lowest tail current swept. With
   the kick gone it is the only thing that decides which way the ring leaves
   the symmetry of the ramp.
 - **The initial conditions.** An `.ic` line holds the four loop nodes at the
@@ -51,26 +52,31 @@ point of the upstream's octave step, 128 µA, the schematic's default, and
 1024 µA, its highest, at all fifteen transistor × resistor corners, three
 temperatures and three supplies: 6075 points, 405 to a corner's record.
 
-**How a point is judged.** A point is *sustained* when at least 21 rising
-zero crossings of `v(clk_0) - v(clk_2)` — stage 1's take-off pair, the
-upstream's measured output — fall between 60 ns and 100 ns with a
-differential amplitude of at least 1 mV there ([`harness/oscillator.py`](../harness/oscillator.py),
-`sustained`). That is the [spec](../../spec/target-spec.md)'s definition of a
-sustained oscillation with this bench's 20 averaged cycles, plus a floor that
-keeps numerical noise from reading as one. The count also sets a frequency
-floor: 20 periods fit in the 40 ns window only at 500 MHz or above, so a
-slower signal reads as not sustained however steady it is. "Sustained" and
-"not sustained" below mean this criterion's verdict. A point that is not sustained is a
-recorded outcome, not a failed simulation: `clk_sustained` reads 0,
-`clk_freq`, `clk_t_first` and `clk_t_last` read −1, and the record fails the
-`clk_sustained` check on that row. `clk_vdiff_amp` and `clk_dc` still state
-the amplitude and the direct component the window holds, which is how a ring
-at rest is told from one that is bursting and from one that is latched.
+**Historical records below.** The original counter required at least 21
+rising zero crossings of `v(clk_0) - v(clk_2)` (stage 1's take-off pair)
+and at least 1 mV differential half peak-to-peak over the whole 60–100 ns
+window. It averaged the first 20 periods. Both counters require 21 crossings
+in 40 ns, so a steady signal below 500 MHz fails the count. The verdicts
+and time-to-90 % readings below use the historical rule.
+
+**Active bench.** The [manifest](testbench/tb.json) enables the
+[DR-004 check](../../spec/decision-records/DR-004-top-oscillation-frequency.md).
+The final quarter (90–100 ns) must contain at least two complete periods.
+Each of the last two must reach 1 mV differential half peak-to-peak. The
+last may exceed the preceding period by at most one maximum time step and
+must end within one measured mean period plus one maximum time step of
+100 ns. Frequency uses up to the last 20 complete periods in that quarter.
+Extend the window if too few cycles fit to decide.
+
+When the check fails, `clk_sustained` reads 0 and `clk_freq`, `clk_t_first`
+and `clk_t_last` read −1. The simulation still records `clk_vdiff_amp` over
+90–100 ns in new runs and 60–100 ns historically. `clk_dc` averages the
+whole 60–100 ns window in both cases.
 
 **Time to 90 %.** `clk_t90` ([`harness/startup.py`](../harness/startup.py)) is
 the time after `t = 0` at which `|v(clk_0) - v(clk_2)|` first rises through
-90 % of the settled amplitude, half the peak-to-peak over the window; −1 s
-where the oscillation is not sustained.
+90 % of `clk_vdiff_amp` for that run. It reads −1 s where the oscillation
+fails the check.
 
 The deck runs to 102.4 ns at a 4.166666666 ps maximum time step, with 2.4 ns
 of padding after the window that lets the crossing count succeed at a point
@@ -168,7 +174,7 @@ What the sweep shows:
 
 - **Codes 0 and 16 at 128 µA and 1024 µA start from every start at every
   corner, temperature and supply.** All 2700 points are sustained, from the
-  ramp with nothing but the 1 µA asymmetry and from each of the four latched
+  ramp with only the supply-scaled asymmetry and from each of the four latched
   initial conditions.
 - **Code 0 at 64 µA does not sustain at the hot corner of the matrix.** At
   every corner except `ss_res_max` and `fs_res_max` there are temperatures and
@@ -329,7 +335,7 @@ is one more reason to read start-up time from the ramp.
 
 On this schematic, in ngspice, the upstream's start-up kick is not what makes
 the oscillator start where the criterion can see it. Wherever a point meets
-the criterion it does so from a supply ramp with a 1 µA asymmetry as the only disturbance,
+the criterion it does so from a supply ramp with the supply-scaled asymmetry as the only disturbance,
 and from each of the four latched initial conditions of the two stages, at
 every one of the 1215 operating points but the marginal `ss_res_min` one
 (which meets it from the ramp alone).
@@ -337,6 +343,8 @@ These are statements about the take-off output. Whether a point that is not
 sustained there holds its loop nodes apart is not measured.
 
 The 46 at-rest points do not start: all are at 64 µA, mostly at the hot end of
-the matrix. The 399 code-30 points are open. Classifying them needs a window
+the matrix. [DR-012](../../spec/decision-records/DR-012-start-up-row-owed.md#comparison-with-the-tuning-sweep)
+identifies three at provisional lock-range endpoints in the kicked sweep.
+The 399 code-30 points are open. Classifying them needs a window
 long enough for the rates the coarse-code sweep records, and a check that the
 last cycles persist.

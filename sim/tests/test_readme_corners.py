@@ -634,8 +634,10 @@ class CommittedCoverageTests(unittest.TestCase):
         union_with_nominal = 0
         disjoint_pair_in_union = 0
         no_code_30_range = Counter()
+        stretch_coverage = 0
         for record in held.values():
             summary = tuning.summarise(tuning.read_corner(record))
+            stretch_coverage += summary.reaches_stretch
             codes = summary.codes
             if not codes[30].ranges:
                 self.assertEqual(summary.corner[-1], 3.63, record["id"])
@@ -653,6 +655,8 @@ class CommittedCoverageTests(unittest.TestCase):
         spec = (SIM_DIR.parent / "spec/target-spec.md").read_text()
         tuning_row = next(line for line in spec.splitlines() if line.startswith("| 4 |"))
         slope_row = next(line for line in spec.splitlines() if line.startswith("| 5 |"))
+        self.assertEqual(stretch_coverage, len(held))
+        self.assertIn(f"contains 1.25 GHz in all {stretch_coverage} sampled readings", tuning_row)
         matches = union_with_nominal - disjoint_pair_in_union
         self.assertIn(
             f"Of the {union_with_nominal} corners with an ungapped union containing nominal, "
@@ -670,6 +674,26 @@ class CommittedCoverageTests(unittest.TestCase):
             f"passing the counting and stress checks and {no_code_30_range[('8u',)]} have one at 8 µA",
             slope_row,
         )
+
+    def test_dr012_identifies_the_three_at_rest_points_on_provisional_lock_ranges(self):
+        tuning = load_tuning()
+        decision = (SIM_DIR.parent / "spec/decision-records/DR-012-start-up-row-owed.md").read_text()
+        cases = re.findall(r"startup-no-kick/records/([^/]+)\.md\).*?"
+                           r"coarse-code-continuity/records/([^/]+)\.md\).*?([\d.]+) mV", decision)
+        self.assertEqual(len(cases), 3)
+        for startup_id, tuning_id, amplitude in cases:
+            with self.subTest(tuning_id=tuning_id):
+                record, = tuning.load_records([tuning_id])
+                reading = tuning.read_corner(record)
+                starts = tuning.parse_record(SIM_DIR / "startup-no-kick/records" / f"{startup_id}.md")
+                points = [p for p in starts["points"] if tuning.corner_of(p) == reading.corner
+                          and p["load_code"] == "0" and p["tail_current"] == "64u"]
+                self.assertEqual(len(points), 5)
+                self.assertTrue(all(float(p["clk_vdiff_amp"]) < 0.00025 for p in points))
+                lock = reading.codes[0].ranges[0]
+                self.assertEqual((lock.samples[0].label, lock.samples[-1].label, lock.sign),
+                                 ("64u", "71.83757u", 1))
+                self.assertAlmostEqual(lock.samples[0].amp * 1000, float(amplitude), places=4)
 
     def test_record_notes_with_dates_match_their_record_ids(self):
         readme = (Path(BENCH) / "README.md").read_text()

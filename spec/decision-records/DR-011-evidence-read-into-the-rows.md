@@ -91,14 +91,20 @@ as provisional observations. To use a deciding point for rows 3–5,
 repeat it on the matching extraction under DR-004's late-cycle rule at
 both time steps and qualify its stress under DR-008.
 
-DR-004 requires the final complete period to reach the existing 1 mV
-counting floor and to end within one measured mean period plus one maximum
-time step of the window's end. Frequency uses only complete periods from the
-final quarter. This rejects bursts that stop within the quarter and measures
-the late rate when a waveform changes frequency earlier in the window. The
-floor sets the measurement sensitivity. Row 6 remains an interface
-specification. If the window is too short to resolve the late oscillation,
-extend it and record the new window before classifying the point.
+DR-004 requires two complete periods in the final quarter. Each of the last
+two must reach the 1 mV differential half peak-to-peak floor. The last may
+exceed the preceding period by at most one maximum time step and must end
+within one measured mean period plus one maximum time step of the window's
+end. Frequency uses up to the last N complete periods in that quarter.
+
+A burst can supply the peak and trough between the last two rising edges
+even if the last edge is a slow return through zero. That gap also increases
+the mean period. Comparing the last interval with its predecessor limits
+the gap independently of the mean. The [ideal-source tests](../../sim/tests/test_startup.py)
+exercise both recovery traces at two time steps and a steady 250 MHz source
+with a longer window. These checks describe the sampled window. If too few
+cycles fit, extend the window and record it before classifying the point.
+Row 6 remains an interface specification.
 
 ## Alternatives considered
 

@@ -120,13 +120,12 @@ with no sustained oscillation becomes a recorded outcome instead::
     }
 
 With ``sustained`` declared, each output gains the measurement
-``<o>_sustained``, which is ``1`` when the differential output has at least
-``N + 1`` rising zero-crossings inside the measurement window *and* a
-differential amplitude there of at least ``min_amplitude`` (the historical
-counting rule), and ``0`` otherwise. ``<o>_freq``, ``<o>_t_first``
-and ``<o>_t_last`` then read ``-1`` at such a point -- a frequency the circuit
-did not produce is never a number -- while ``<o>_vdiff_amp`` keeps reporting
-what amplitude, if any, the window holds. The deck never fails a ``meas``
+``<o>_sustained``. The historical rule returns ``1`` when the differential
+output has at least ``N + 1`` rising zero-crossings inside the measurement
+window and a differential amplitude there of at least ``min_amplitude``.
+In both modes, a verdict of ``0`` sets ``<o>_freq``, ``<o>_t_first`` and
+``<o>_t_last`` to ``-1``. The reported ``<o>_vdiff_amp`` still gives the
+measured amplitude. The deck never fails a ``meas``
 for want of a crossing: the crossings are counted on a copy of the
 differential signal that is *padded* beyond the window, and the time of the
 ``(N + 1)``-th crossing says whether it lies inside the window::
@@ -144,10 +143,11 @@ differential signal that is *padded* beyond the window, and the time of the
     let h_<o>_sustained = (h_<o>_last <= <t_stop>)*(h_<o>_amp >= <floor>)
 
 For qualification, set ``"require_late_cycle": true`` inside ``sustained``.
-The final quarter must contain at least one complete period. The last
-complete period must reach the amplitude floor and end within one measured
-mean period plus one maximum time step of the window's end. Frequency and
-its crossing times use up to the last ``N`` complete periods in that quarter.
+The final quarter must contain at least two complete periods. Each of the
+last two must reach the amplitude floor. The last may exceed the preceding
+period by at most one maximum time step and must end within one measured mean
+period plus one maximum time step of the window's end. Frequency and its
+crossing times use up to the last ``N`` complete periods in that quarter.
 The reported ``<o>_vdiff_amp`` is the half peak-to-peak over the quarter,
 including for rejected points. Omitting the switch reproduces the historical
 counter.
@@ -398,10 +398,10 @@ class Output:
             f"meas tran h_{self.name}_vlo min {self.sig} from={amplitude_start} to={stop}",
             f"let {self.amp} = (h_{self.name}_vhi - h_{self.name}_vlo)/2",
         ]
-        last_in_window = f"(h_{self.name}_last <= {_number(t_stop)})"
         if require_late_cycle:
             lines += self.late_cycle_analyses(amplitude_start, t_stop, cycles, floor, tmax)
         else:
+            last_in_window = f"(h_{self.name}_last <= {_number(t_stop)})"
             lines.append(f"let {self.sustained} = {last_in_window}*({self.amp} >= {_number(floor)})")
         return lines
 
@@ -432,7 +432,7 @@ class Output:
             f"let {late}_last = 0",
             f"let {late}_period = 1",
             f"let {self.sustained} = 0",
-            f"if {late}_count >= 2",
+            f"if {late}_count >= 3",
             f"  let {late}_first_rank = {late}_count - {cycles}",
             f"  if {late}_first_rank < 1",
             f"    let {late}_first_rank = 1",
@@ -441,13 +441,19 @@ class Output:
             f"  let {late}_first = vecmax({late}_times*({late}_rank = {late}_first_rank))",
             f"  let {late}_last = vecmax({late}_times)",
             f"  let {late}_prev = vecmax({late}_times*({late}_rank = {late}_count-1))",
+            f"  let {late}_prior = vecmax({late}_times*({late}_rank = {late}_count-2))",
             f"  let {late}_period = ({late}_last - {late}_first)/({late}_count - {late}_first_rank)",
-            # Only the terminal period can supply the qualifying amplitude.
-            # Samples outside it are masked to zero, the crossing level.
-            f"  let {late}_cycle = {self.sig}*(time >= {late}_prev)*(time <= {late}_last)",
-            f"  let {late}_amp = (vecmax({late}_cycle) - vecmin({late}_cycle))/2",
+            # Mask each period separately to the crossing level outside it.
+            # A burst followed by a DC recovery can supply a full swing
+            # between the last two edges. Bound that interval independently
+            # of the mean, which already includes the recovery gap.
+            f"  let {late}_previous = {self.sig}*(time >= {late}_prior)*(time <= {late}_prev)",
+            f"  let {late}_final = {self.sig}*(time >= {late}_prev)*(time <= {late}_last)",
+            f"  let {late}_previous_amp = (vecmax({late}_previous) - vecmin({late}_previous))/2",
+            f"  let {late}_final_amp = (vecmax({late}_final) - vecmin({late}_final))/2",
             f"  let {self.sustained} = (h_{self.name}_last <= {stop})"
-            f"*({late}_amp >= {_number(floor)})"
+            f"*({late}_previous_amp >= {_number(floor)})*({late}_final_amp >= {_number(floor)})"
+            f"*({late}_last - {late}_prev <= {late}_prev - {late}_prior + {_number(tmax)})"
             f"*({stop} - {late}_last <= {late}_period + {_number(tmax)})",
             "end",
         ]
@@ -580,8 +586,10 @@ class Oscillator:
             remaining_rule = f"a differential amplitude there of at least {floor}"
             if self.require_late_cycle:
                 remaining_rule = (
-                    "at least one complete period in its final quarter. The last complete period "
-                    f"must have differential half peak-to-peak of at least {floor} and end within "
+                    "at least two complete periods in its final quarter. Each of the last two "
+                    f"must have differential half peak-to-peak of at least {floor}. The last "
+                    "may exceed the preceding period by at most one maximum time step "
+                    "and must end within "
                     "one mean period plus one maximum time step of the window's end. "
                     f"Frequency uses up to the last {self.cycles} complete periods in that quarter"
                 )

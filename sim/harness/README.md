@@ -178,9 +178,10 @@ stderr and exits 1. A recorded run still writes its error record first.
     Frequency, tuning, quadrature and start-up benches set
     `sustained.require_late_cycle` to
     `true`. They require N + 1 rising crossings in the window and at
-    least one complete period in its final quarter. The last complete
-    period must reach `min_amplitude` in differential half peak-to-peak
-    and end within one measured mean period plus one maximum time step of
+    least two complete periods in its final quarter. Each of the last two
+    must reach `min_amplitude` in differential half peak-to-peak. The last
+    may exceed the preceding period by at most one maximum time step and
+    must end within one measured mean period plus one maximum time step of
     the window's end. Frequency uses up to the last N complete periods in
     that quarter. The reported `<output>_vdiff_amp` is the quarter's
     half peak-to-peak. Frozen manifests without this setting reproduce

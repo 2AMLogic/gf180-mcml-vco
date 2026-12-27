@@ -75,12 +75,14 @@ are not a bound on phase error.
 - **Sustained oscillation for rows 3–5.** Let the measurement window start
   after settling and end at the stated stop time. Count at least N + 1
   rising zero crossings of the differential output within that window.
-  Its final quarter must contain a complete period between rising zero
-  crossings. The last complete period must have a differential amplitude
-  (half peak-to-peak) of at least 1 mV and end within one measured mean
-  period plus one maximum time step of the window's end. Record the
-  final quarter's half peak-to-peak for every point. Extend a window too
-  short to resolve the late cycles before classifying the operating point.
+  Its final quarter must contain at least two complete periods between
+  rising zero crossings. Each of the last two must have a differential
+  amplitude (half peak-to-peak) of at least 1 mV. The last may exceed
+  the preceding period by at most one maximum time step and must end
+  within one measured mean period plus one maximum time step of the
+  window's end. Record the final quarter's half peak-to-peak for every
+  point. Extend a window too short to resolve the late cycles before
+  classifying the operating point.
   DR-004 specifies the measurement and DR-011 gives the disposition of
   records taken with the historical counter.
 - **Frequency.** Use the last N complete periods in the final quarter, or
