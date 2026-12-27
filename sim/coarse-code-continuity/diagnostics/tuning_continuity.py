@@ -918,27 +918,55 @@ def corner_table(summary: CornerSummary) -> str:
     return "\n".join(lines)
 
 
+@dataclass(frozen=True)
+class AdjacentPair:
+    """How two numerically consecutive codes meet on their lock ranges, in
+    Hz before any rounding. ``overlaps``: the frequencies both reach, each a
+    ``(lo, hi)`` that is a point contact where its two bounds are equal.
+    ``gaps``: the open intervals between the merged spans of the pair, each
+    the span below's ``hi`` and the span above's ``lo``. ``no_range``: the
+    codes of the pair that reach no frequency; then there are no overlaps
+    and no gaps."""
+
+    overlaps: tuple[tuple[float, float], ...]
+    gaps: tuple[tuple[float, float], ...]
+    no_range: tuple[int, ...]
+
+    @property
+    def no_range_text(self) -> str:
+        """``no range for 30``, ``no range for 30 and 31``."""
+        return "no range for " + " and ".join(map(str, self.no_range))
+
+
+def adjacent_code_pair(first: CodeResult, second: CodeResult) -> AdjacentPair:
+    """Where the lock ranges of two consecutive codes meet, before rounding:
+    the one calculation both tables of a pair read."""
+    intervals = {result.code: result.intervals for result in (first, second)}
+    no_range = tuple(code for code, spans in intervals.items() if not spans)
+    if no_range:
+        return AdjacentPair((), (), no_range)
+    overlaps = []
+    for (lo1, hi1), (lo2, hi2) in product(intervals[first.code], intervals[second.code]):
+        lo, hi = max(lo1, lo2), min(hi1, hi2)
+        if lo <= hi:
+            overlaps.append((lo, hi))
+    combined = frequency_components(
+        (lo, hi, code) for code, spans in intervals.items() for lo, hi in spans
+    )
+    gaps = tuple((lower["hi"], upper["lo"]) for lower, upper in zip(combined, combined[1:]))
+    return AdjacentPair(tuple(overlaps), gaps, ())
+
+
 def adjacent_code_cells(first: CodeResult, second: CodeResult | None) -> tuple[str, str]:
     """Shared frequencies and uncovered intervals within two consecutive codes' combined span."""
     if second is None:
         return "--", "--"
-    intervals = {result.code: result.intervals for result in (first, second)}
-    empty = [str(code) for code, spans in intervals.items() if not spans]
-    if empty:
-        return "no range for " + " and ".join(empty), "--"
-
-    shared = []
-    for (lo1, hi1), (lo2, hi2) in product(intervals[first.code], intervals[second.code]):
-        lo, hi = max(lo1, lo2), min(hi1, hi2)
-        if lo == hi:
-            shared.append(f"{ghz(lo, 6)} (touch)")
-        elif lo < hi:
-            shared.append(f"{ghz(lo, 6)} to {ghz(hi, 6)}")
-    combined = frequency_components(
-        (lo, hi, code) for code, spans in intervals.items() for lo, hi in spans
-    )
-    gaps = [f"{ghz(lower['hi'], 6)} to {ghz(upper['lo'], 6)}"
-            for lower, upper in zip(combined, combined[1:])]
+    pair = adjacent_code_pair(first, second)
+    if pair.no_range:
+        return pair.no_range_text, "--"
+    shared = [f"{ghz(lo, 6)} (touch)" if lo == hi else f"{ghz(lo, 6)} to {ghz(hi, 6)}"
+              for lo, hi in pair.overlaps]
+    gaps = [f"{ghz(lo, 6)} to {ghz(hi, 6)}" for lo, hi in pair.gaps]
     return ", ".join(shared) or "none", ", ".join(gaps) or "none"
 
 

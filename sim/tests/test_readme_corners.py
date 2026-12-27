@@ -221,12 +221,24 @@ class FactsTableTests(unittest.TestCase):
         (cls.work / "records").mkdir()
         cls.addClassCleanup(shutil.rmtree, cls.work, ignore_errors=True)
 
-    def row_of(self, rows):
+    def summary_of(self, rows):
         path = self.work / "records" / "20261207-000000-abcdef0.md"
         path.write_text(record_text(rows))
-        summary = self.tuning.summarise(self.tuning.read_corner(self.tuning.parse_record(path)))
+        return self.tuning.summarise(self.tuning.read_corner(self.tuning.parse_record(path)))
+
+    def facts_row(self, summary):
+        """The facts table's header cells and its one row's cells."""
         lines = self.readme.facts_table([summary]).split("\n")
         return lines[0].split(" | "), lines[2].split(" | ")
+
+    def row_of(self, rows):
+        return self.facts_row(self.summary_of(rows))
+
+    def pair_cells(self, rows):
+        """The facts cell for codes 29 and 30, and those codes' pair columns of the code table."""
+        summary = self.summary_of(rows)
+        row29 = next(line for line in self.tuning.code_table(summary).split("\n") if line.startswith("| 29 |"))
+        return self.facts_row(summary)[1][7], tuple(row29.strip("| ").split(" | ")[-2:])
 
     def test_a_row_places_code_0_names_the_codes_that_start_low_and_how_29_and_30_meet(self):
         low = (("8u", 1.0), ("12.69921u", 0.8), ("16u", 0.9))
@@ -261,8 +273,30 @@ class FactsTableTests(unittest.TestCase):
         sweeps = [(("10u", 1.0), ("20u", 0.9)) for _ in range(29)]
         sweeps.append((("10u", 0.2641198), ("20u", 0.27)))
         sweeps.append((("10u", 0.24), ("20u", 0.2490162)))
-        _header, cells = self.row_of(codes(*sweeps))
-        self.assertEqual(cells[7], "do not share; miss by 15.1036 MHz")
+        summary = self.summary_of(codes(*sweeps))
+        self.assertEqual(self.facts_row(summary)[1][7], "do not share; miss by 15.1036 MHz")
+        # The code table's own gap edges round the same bounds the width is taken from.
+        self.assertEqual(self.tuning.adjacent_code_pair(summary.codes[29], summary.codes[30]).gaps,
+                         ((0.2490162e9, 0.2641198e9),))
+
+    def test_a_point_contact_is_a_share_with_no_miss(self):
+        rows = curve(29, [("10u", 1.2), ("20u", 1.3)]) + curve(30, [("10u", 1.3), ("20u", 1.4)])
+        self.assertEqual(self.pair_cells(rows), ("share", ("1.300000 (touch)", "none")))
+
+    def test_a_pair_can_share_one_band_and_miss_in_another(self):
+        rows = (curve(29, [("10u", 1.0), ("20u", 1.1), ("30u", 1.2), ("40u", 1.5), ("50u", 1.6)])
+                + curve(30, [("10u", 1.05), ("20u", 1.2), ("30u", None), ("40u", 1.55), ("50u", 1.65)]))
+        rows[2] = row(29, "30u", 1.2e9, verdict="FAIL - vdb max=3.63 (got 3.638)")
+        self.assertEqual(self.pair_cells(rows),
+                         ("share; miss by 300.0000 MHz",
+                          ("1.050000 to 1.100000, 1.550000 to 1.600000", "1.200000 to 1.500000")))
+
+    def test_a_pair_with_a_code_without_a_range_names_it_and_states_nothing_else(self):
+        with_range = curve(29, [("10u", 1.2), ("20u", 1.3)])
+        dead = curve(30, [("10u", None), ("20u", None)])
+        self.assertEqual(self.pair_cells(with_range + dead), ("no range for 30", ("no range for 30", "--")))
+        self.assertEqual(self.pair_cells(curve(29, [("10u", None), ("20u", None)]) + dead),
+                         ("no range for 29 and 30", ("no range for 29 and 30", "--")))
 
     def test_the_last_two_cells_are_how_far_the_points_outside_the_ratings_went(self):
         outside = "FAIL - x1_xm6_vdb max=3.63 (got 3.6383); x1_xm5_vdb_fwd max=0 (got 0.000396)"
