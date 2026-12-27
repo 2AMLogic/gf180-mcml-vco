@@ -247,6 +247,18 @@ class CodeResult:
     def oscillating(self) -> list[Sample]:
         return [sample for sample in self.samples if sample.sustained]
 
+    def extremum(self, kind: str) -> Sample | None:
+        """The point a reported ``"minimum"`` or ``"maximum"`` is at: the
+        ``before`` sample of the matching sign change at the lowest frequency
+        (a minimum) or the highest (a maximum), ranked before any display
+        rounding and the first of two that tie; ``None`` where the code has
+        no change of that kind."""
+        matching = [change for change in self.changes if change.kind == kind]
+        if not matching:
+            return None
+        pick = max if kind == "maximum" else min
+        return pick(matching, key=lambda change: change.before.freq).before
+
 
 @dataclass
 class CornerReading:
@@ -1006,18 +1018,9 @@ def code_table(summary: CornerSummary, *, historical: bool = False, adjacent: bo
     for code, result in sorted(summary.codes.items()):
         oscillating = result.oscillating
         onset = ua(oscillating[0].current) if oscillating else "none"
-        minima = [change for change in result.changes if change.kind == "minimum"]
-        maxima = [change for change in result.changes if change.kind == "maximum"]
-        if minima:
-            dip = min(minima, key=lambda change: change.before.freq)
-            minimum = f"{ua(dip.before.current)} | {ghz(dip.before.freq)}"
-        else:
-            minimum = "-- | --"
-        if maxima:
-            peak = max(maxima, key=lambda change: change.before.freq)
-            maximum = f"{ua(peak.before.current)} | {ghz(peak.before.freq)}"
-        else:
-            maximum = "-- | --"
+        dip, peak = result.extremum("minimum"), result.extremum("maximum")
+        minimum = "-- | --" if dip is None else f"{ua(dip.current)} | {ghz(dip.freq)}"
+        maximum = "-- | --" if peak is None else f"{ua(peak.current)} | {ghz(peak.freq)}"
         span = ", ".join(f"{ghz(lo)} to {ghz(hi)}" for lo, hi in result.intervals) or "--"
         lines.append(f"| {code} | {onset} | {minimum} | {maximum} | {span} | "
                      f"{len(result.outside_ratings)} |")

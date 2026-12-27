@@ -145,6 +145,16 @@ class SectionTests(unittest.TestCase):
         self.assertIn("the maxima lie at 20 µA (code 0)", text)
         self.assertNotIn("40 µA", text)
 
+    def test_the_prose_the_code_table_and_the_facts_table_place_a_minimum_at_the_selector_s_sample(self):
+        summary = self.summary(curve(0, [("10u", 2.0), ("20u", 1.80002), ("30u", 2.0), ("40u", 1.80001), ("50u", 2.0)]))
+        minima = [change for change in summary.codes[0].changes if change.kind == "minimum"]
+        self.assertEqual([self.tuning.ghz(c.before.freq) for c in minima], ["1.8000", "1.8000"])
+        self.assertIs(summary.codes[0].extremum("minimum"), minima[1].before)
+        self.assertIn("The minima lie at 40 µA (code 0), the maxima lie at 30 µA (code 0).",
+                      self.readme.facts(summary))
+        self.assertIn("| 0 | 10 | 40 | 1.8000 | 30 | 2.0000 |", self.tuning.code_table(summary))
+        self.assertEqual(self.readme.facts_table([summary]).split("\n")[2].split(" | ")[4:6], ["10 µA", "40 µA"])
+
     def test_a_gap_is_stated_with_how_many_spans_break_and_the_lowest_frequency_reached_without_one(self):
         text = self.readme.facts(self.summary(GAPPED))
         self.assertIn("The spans break once, so the lowest frequency reached without a gap from the "
