@@ -128,7 +128,7 @@ result. Where the agents hit friction with the open-source tooling — most ofte
 filed as a public issue against the tool itself, so the fix benefits everyone
 using gf180mcu, not just this repo.
 
-## Target specification (DRAFT — engineering to ratify, see issue #2)
+## Target specification (ratified)
 
 | Parameter | Target | Stretch |
 |---|---|---|
@@ -142,18 +142,22 @@ using gf180mcu, not just this repo.
 | Device stress | every node inside its device's rated Vds/Vgs/Vdb, transients included | — |
 | Area | reported as measured; no ceiling set (upstream core is 26.87 × 121.15 µm) | — |
 
-Issue #2 takes this target spec through review. A separate EE reviewer and a
-separate market reviewer, neither the author of the PR or of the design, read centrally pinned
-instructions and record their reviews against the PR's current head; the
-operator then ratifies, and the `2am/ratification` status turns green. The
-review instructions are not stored in this repo, and a new push to the PR
-starts the reviews over.
-
 The table is a summary. [`spec/target-spec.md`](spec/target-spec.md) repeats
 its Target and Stretch columns word for word and adds, for each row, the
 condition it is checked under, the evidence behind it and the decision record
-that justifies it. Every row there is proposed, and none is binding; its
-Evidence column says, row by row, what stands behind it.
+that justifies it. Rows 0 to 8 are ratified as written (issue #2): every
+bound is as drafted, and the Evidence column is read from the records above,
+each at its stated netlist level. No bound moved on the evidence. The rows
+the records read as missed — 3, 4, 5 and 7 — keep their bounds with the
+shortfall in their Evidence cells; row 1's lower end is unset by its rule
+(DR-002); rows 4 and 5 rest on schematic-level records only, because the
+fingered design has no layout yet.
+
+Ratification followed the route in [`CLAUDE.md`](CLAUDE.md): a separate EE
+reviewer and a separate market reviewer, neither the author of the PR or of
+the design, read centrally pinned instructions and recorded their reviews
+against the PR's head, and the operator ratified. A change to a row or a
+bound now needs a new decision record ([`spec/README.md`](spec/README.md)).
 
 ## Repo layout
 

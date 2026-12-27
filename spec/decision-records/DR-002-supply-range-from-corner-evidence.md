@@ -1,6 +1,6 @@
 # DR-002: Supply range, set from corner evidence
 
-- **Status: proposed**
+- **Status: ratified**
 - **Date**: 2026-12-05
 - **Decided by**: Builder agent, issue #2
 - **Supersedes**: none
