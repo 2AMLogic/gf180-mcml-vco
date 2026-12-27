@@ -75,16 +75,19 @@ are not a bound on phase error.
 - **Sustained oscillation for rows 3–5.** Let the measurement window start
   after settling and end at the stated stop time. Count at least N + 1
   rising zero crossings of the differential output within that window.
-  Its final quarter must contain at least two rising zero crossings and
-  have a differential amplitude (half peak-to-peak) of at least 1 mV.
-  Record that late amplitude for every point. A window too short to resolve
-  a late cycle requires a longer run before classifying the operating point.
+  Its final quarter must contain a complete period between rising zero
+  crossings. The last complete period must have a differential amplitude
+  (half peak-to-peak) of at least 1 mV and end within one measured mean
+  period plus one maximum time step of the window's end. Record the
+  final quarter's half peak-to-peak for every point. Extend a window too
+  short to resolve the late cycles before classifying the operating point.
   DR-004 specifies the measurement and DR-011 gives the disposition of
   records taken with the historical counter.
-- **Frequency.** If Δt seconds elapse between the first and (N + 1)-th
-  rising crossings after settling, the mean period is Δt/N seconds and
-  the frequency is N/Δt hertz. Every record states the window, N and the
-  maximum time step.
+- **Frequency.** Use the last N complete periods in the final quarter, or
+  all the periods there if fewer than N fit. With M periods between the
+  first and last rising crossings used and Δt seconds between those
+  crossings, the mean period is Δt/M seconds and the frequency is M/Δt
+  hertz. Every record states the window, N and the maximum time step.
 - **Top frequency of a corner**: the highest frequency of a sustained
   oscillation at that corner, over every coarse code and tail current, at
   operating points that pass row 7.

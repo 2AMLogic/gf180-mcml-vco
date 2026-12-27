@@ -177,11 +177,14 @@ stderr and exits 1. A recorded run still writes its error record first.
     carry a `window` map of further measurements taken over that window.
     Frequency, tuning, quadrature and start-up benches set
     `sustained.require_late_cycle` to
-    `true`. They require N + 1 rising crossings in the window, with at
-    least two in its final quarter. The reported `<output>_vdiff_amp`
-    is the half peak-to-peak in that quarter and must reach the declared
-    `min_amplitude`. Frozen manifests without this setting reproduce the
-    original whole-window amplitude and crossing rule.
+    `true`. They require N + 1 rising crossings in the window and at
+    least one complete period in its final quarter. The last complete
+    period must reach `min_amplitude` in differential half peak-to-peak
+    and end within one measured mean period plus one maximum time step of
+    the window's end. Frequency uses up to the last N complete periods in
+    that quarter. The reported `<output>_vdiff_amp` is the quarter's
+    half peak-to-peak. Frozen manifests without this setting reproduce
+    the original whole-window amplitude and crossing rule.
   - `stress` (this block's key, accepted by `cli.load`): `{"devices": ...}`,
     the monitored devices as a JSON array inline or as the repository-relative
     path of one JSON file holding that array. One table per DUT netlist sits

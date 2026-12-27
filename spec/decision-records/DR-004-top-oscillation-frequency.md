@@ -36,10 +36,13 @@ oscillator itself (main `a3aa7a0`, 2026-12-05).
    layout implements, and `vco_core_pfet_fingers` has no layout yet.
 4. **Measurement.** A frequency measurement must pass all three checks.
 
-   - Count N periods (N + 1 rising crossings) after settling within the stated
-     window. Its final quarter must contain at least two rising zero crossings
-     and a differential half peak-to-peak amplitude of at least 1 mV. Record
-     that amplitude. A slow point needs a window long enough to fit a late cycle.
+   - Count at least N + 1 rising zero crossings after settling within the
+     stated window. Average up to the last N complete periods within its
+     final quarter. Require at least one such period. The last complete
+     period must have differential half peak-to-peak of at least 1 mV and
+     end within one measured mean period plus one maximum time step of the
+     window's end. Record the quarter's half peak-to-peak. Extend the
+     window if too few late cycles fit to qualify the measurement.
    - Repeat the point at half the maximum time step. The measured frequency
      must change by less than 129 kHz.
    - Check the bench against a source of known frequency. Its bias must be

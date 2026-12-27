@@ -48,8 +48,10 @@ main `a3aa7a0` (2026-12-05). Nothing is measured.
 ## Consequences
 
 - The quadrature relationship is a property of a symmetric two-stage ring.
-  Mismatch between the stages moves the edges apart. No bench here measures
-  by how much, so no error can be claimed in either direction.
+  In the [100-seed schematic run](../../sim/quadrature-mismatch-supply-load/records/20261225-231346-fe4b393.md)
+  at the typical corner with NMOS local mismatch enabled, the quadrature
+  error had a sample mean of +0.11° and a sample standard deviation of
+  1.92°. These statistics apply to the sampled schematic and bias condition.
 - A consumer of this block cannot read its swing from the specification. It
   reads the amplitude of an evidence record, or waits for a row that binds
   it.

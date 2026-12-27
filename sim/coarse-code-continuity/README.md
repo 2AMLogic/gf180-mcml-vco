@@ -6,9 +6,11 @@ Whether the coarse load codes give continuous tuning, and whether the tuning slo
 
 The records and their input descriptions below refer to the sweep through
 `8ce8718c`. Its frozen manifests use the historical counter. New runs
-test the final quarter of 20–90 ns (72.5–90 ns) for two rising zero
-crossings and at least 1 mV differential half peak-to-peak. They report
-that late amplitude in `clk_vdiff_amp`. The historical lock ranges and
+measure frequency over up to the last five complete periods within
+72.5–90 ns. The last period must have at least 1 mV differential half
+peak-to-peak and end within one measured mean period plus one maximum
+time step of 90 ns. The reported `clk_vdiff_amp` covers 72.5–90 ns.
+The historical lock ranges and
 slope signs remain provisional. [DR-011](../../spec/decision-records/DR-011-evidence-read-into-the-rows.md#disposition-of-the-earlier-counter)
 records the checks required for qualification.
 

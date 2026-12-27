@@ -53,7 +53,8 @@ A device current is only a waveform when the deck asks for it
 
 Definitions.
 
-- **Frequency** is the reciprocal of the mean of the first ``N`` periods after start-up:
+- **Frequency** is the reciprocal of the mean period. The historical
+  counter averages the first ``N`` periods after start-up:
   ``N`` divided by the time from the first rising zero-crossing of
   ``v(p) - v(n)`` after ``t_start`` to the ``(N + 1)``-th. The zero of the
   differential voltage is the switching threshold, independent of the
@@ -143,11 +144,13 @@ differential signal that is *padded* beyond the window, and the time of the
     let h_<o>_sustained = (h_<o>_last <= <t_stop>)*(h_<o>_amp >= <floor>)
 
 For qualification, set ``"require_late_cycle": true`` inside ``sustained``.
-The last quarter of the measurement window must also contain two rising
-zero crossings and a differential half peak-to-peak at least as large as
-the floor. In this mode ``<o>_vdiff_amp`` reports the half peak-to-peak in that
-quarter even if the verdict is zero. Omitting this switch reproduces the
-decks from historical manifests.
+The final quarter must contain at least one complete period. The last
+complete period must reach the amplitude floor and end within one measured
+mean period plus one maximum time step of the window's end. Frequency and
+its crossing times use up to the last ``N`` complete periods in that quarter.
+The reported ``<o>_vdiff_amp`` is the half peak-to-peak over the quarter,
+including for rejected points. Omitting the switch reproduces the historical
+counter.
 
 The padding starts at ``<t_stop>`` with a half-period of negative half-wave
 (``+ PI``), so its first rising crossing of zero falls at
@@ -367,7 +370,7 @@ class Output:
 
     def sustained_analyses(
         self, t_start: float, t_stop: float, cycles: int, floor: float, pad_period: float,
-        require_late_cycle: bool,
+        require_late_cycle: bool, tmax: float,
     ) -> list[str]:
         """The same measurement with a missing oscillation recorded rather
         than failed (the ``sustained`` block; module docstring): the real
@@ -383,6 +386,8 @@ class Output:
                 f"*(time >= {_number(t_stop)})*sin(2*PI*(time - {_number(t_stop)})/"
                 f"{format_time(pad_period)} + PI)"
             ),
+            # The phase block still normalizes its separately measured
+            # early edges with this early span.
             (
                 f"meas tran h_{self.name}_span trig {d} val=0 rise=1 td={start} "
                 f"targ {d} val=0 rise={cycles + 1} td={start}"
@@ -395,23 +400,74 @@ class Output:
         ]
         last_in_window = f"(h_{self.name}_last <= {_number(t_stop)})"
         if require_late_cycle:
-            late_second = f"h_{self.name}_late_second"
-            lines.append(f"meas tran {late_second} when {d}=0 rise=2 td={amplitude_start}")
-            last_in_window += f"*({late_second} <= {_number(t_stop)})"
-        lines.append(f"let {self.sustained} = {last_in_window}*({self.amp} >= {_number(floor)})")
+            lines += self.late_cycle_analyses(amplitude_start, t_stop, cycles, floor, tmax)
+        else:
+            lines.append(f"let {self.sustained} = {last_in_window}*({self.amp} >= {_number(floor)})")
         return lines
 
-    def sustained_measurements(self, cycles: int) -> dict[str, str]:
+    def late_cycle_analyses(
+        self, start: str, t_stop: float, cycles: int, floor: float, tmax: float,
+    ) -> list[str]:
+        """Interpolate and rank real rising crossings in the final quarter."""
+        late = f"h_{self.name}_late"
+        stop = _number(t_stop)
+        return [
+            f"let {late}_end_index = length(time) - 1",
+            f"let {late}_t0 = time[0,{late}_end_index-1]",
+            f"let {late}_t1 = time[1,{late}_end_index]",
+            f"let {late}_v0 = {self.sig}[0,{late}_end_index-1]",
+            f"let {late}_v1 = {self.sig}[1,{late}_end_index]",
+            f"let {late}_rising = ({late}_v0 <= 0)*({late}_v1 > 0)",
+            # The voltage difference is positive at a rising edge. Other
+            # sample pairs get a harmless denominator and are masked out.
+            f"let {late}_dv = ({late}_v1 - {late}_v0)*{late}_rising + (1 - {late}_rising)",
+            f"let {late}_edge = {late}_t0 - {late}_v0*({late}_t1 - {late}_t0)/{late}_dv",
+            f"let {late}_mask = {late}_rising*({late}_edge >= {start})*({late}_edge <= {stop})",
+            # ngspice's avg is a running mean. Round its prefix sum to
+            # count crossings and to index the last N complete periods.
+            f"let {late}_index = vector(length({late}_mask))",
+            f"let {late}_rank = floor(avg({late}_mask)*({late}_index + 1) + 0.5)",
+            f"let {late}_count = {late}_rank[{late}_end_index-1]",
+            f"let {late}_first = 0",
+            f"let {late}_last = 0",
+            f"let {late}_period = 1",
+            f"let {self.sustained} = 0",
+            f"if {late}_count >= 2",
+            f"  let {late}_first_rank = {late}_count - {cycles}",
+            f"  if {late}_first_rank < 1",
+            f"    let {late}_first_rank = 1",
+            "  end",
+            f"  let {late}_times = {late}_edge*{late}_mask",
+            f"  let {late}_first = vecmax({late}_times*({late}_rank = {late}_first_rank))",
+            f"  let {late}_last = vecmax({late}_times)",
+            f"  let {late}_prev = vecmax({late}_times*({late}_rank = {late}_count-1))",
+            f"  let {late}_period = ({late}_last - {late}_first)/({late}_count - {late}_first_rank)",
+            # Only the terminal period can supply the qualifying amplitude.
+            # Samples outside it are masked to zero, the crossing level.
+            f"  let {late}_cycle = {self.sig}*(time >= {late}_prev)*(time <= {late}_last)",
+            f"  let {late}_amp = (vecmax({late}_cycle) - vecmin({late}_cycle))/2",
+            f"  let {self.sustained} = (h_{self.name}_last <= {stop})"
+            f"*({late}_amp >= {_number(floor)})"
+            f"*({stop} - {late}_last <= {late}_period + {_number(tmax)})",
+            "end",
+        ]
+
+    def sustained_measurements(self, cycles: int, require_late_cycle: bool = False) -> dict[str, str]:
         """The named measurements in sustained mode: the verdict, the
         frequency and the crossing times gated on it (``-1`` without a
         sustained oscillation), and the amplitude ungated."""
         s = self.sustained
+        crossings = f"h_{self.name}"
+        frequency = f"{cycles}/{crossings}_span"
+        if require_late_cycle:
+            crossings += "_late"
+            frequency = f"1/{crossings}_period"
         return {
             f"{self.name}_sustained": s,
-            f"{self.name}_freq": f"{s}*({cycles}/h_{self.name}_span + 1) - 1",
+            f"{self.name}_freq": f"{s}*({frequency} + 1) - 1",
             f"{self.name}_vdiff_amp": f"(h_{self.name}_vhi - h_{self.name}_vlo)/2",
-            f"{self.name}_t_first": f"{s}*(h_{self.name}_first + 1) - 1",
-            f"{self.name}_t_last": f"{s}*(h_{self.name}_last + 1) - 1",
+            f"{self.name}_t_first": f"{s}*({crossings}_first + 1) - 1",
+            f"{self.name}_t_last": f"{s}*({crossings}_last + 1) - 1",
         }
 
 
@@ -468,7 +524,7 @@ class Oscillator:
     #: sustained. ``None`` is the default failure semantics: a point without
     #: ``cycles + 1`` rising crossings in the window fails.
     sustained_floor: float | None = None
-    #: Require a full cycle and measure the amplitude in the final quarter.
+    #: Qualify persistence and measure frequency in the final quarter.
     require_late_cycle: bool = False
 
     @property
@@ -488,7 +544,7 @@ class Oscillator:
                 assert self.sustained_floor is not None
                 lines += output.sustained_analyses(
                     self.t_start, self.t_stop, self.cycles, self.sustained_floor, self.pad_period,
-                    self.require_late_cycle,
+                    self.require_late_cycle, self.tran.tmax,
                 )
             else:
                 lines += output.analyses(self.t_start, self.t_stop, self.cycles)
@@ -499,7 +555,7 @@ class Oscillator:
         found: dict[str, str] = {}
         for output in self.outputs:
             if self.sustained:
-                found.update(output.sustained_measurements(self.cycles))
+                found.update(output.sustained_measurements(self.cycles, self.require_late_cycle))
             else:
                 found.update(output.measurements(self.cycles))
         for entry in self.window:
@@ -521,15 +577,17 @@ class Oscillator:
         }
         if self.sustained_floor is not None:
             floor = human_volts(self.sustained_floor)
-            amplitude_rule = f"a differential amplitude there of at least {floor}"
+            remaining_rule = f"a differential amplitude there of at least {floor}"
             if self.require_late_cycle:
-                amplitude_rule = (
-                    "at least two rising zero crossings in its final quarter with differential "
-                    f"half peak-to-peak of at least {floor} there"
+                remaining_rule = (
+                    "at least one complete period in its final quarter. The last complete period "
+                    f"must have differential half peak-to-peak of at least {floor} and end within "
+                    "one mean period plus one maximum time step of the window's end. "
+                    f"Frequency uses up to the last {self.cycles} complete periods in that quarter"
                 )
             fields["sustained_criterion"] = (
                 f"sustained oscillation = at least {self.cycles + 1} rising zero crossings of the "
-                f"differential output inside the measurement window and {amplitude_rule}; "
+                f"differential output inside the measurement window and {remaining_rule}; "
                 "where it does not hold, "
                 "<output>_sustained reads 0 and <output>_freq, <output>_t_first and "
                 "<output>_t_last read -1"

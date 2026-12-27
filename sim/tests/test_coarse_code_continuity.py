@@ -189,18 +189,16 @@ class JudgementTests(unittest.TestCase):
         return oscillator.parse_oscillator(
             {"analyses": self.tb.analyses[:1], "oscillator": manifest["oscillator"]}, Path("tb.json"))
 
-    def test_a_point_is_sustained_by_6_crossings_of_at_least_a_millivolt_between_20_and_90_ns(self):
+    def test_the_window_counts_six_crossings_and_qualifies_late_persistence(self):
         osc = self.osc()
         self.assertEqual(osc.cycles, 5)
         self.assertAlmostEqual(osc.t_start, 20e-9)
         self.assertAlmostEqual(osc.t_stop, 90e-9)
         self.assertEqual(osc.sustained_floor, 1e-3)
-        self.assertIn("meas tran h_clk_span trig h_clk_diff val=0 rise=1 td=20n "
-                      "targ h_clk_diff val=0 rise=6 td=20n", self.tb.analyses)
-        self.assertIn("meas tran h_clk_late_second when h_clk_diff=0 rise=2 td=72.5n", self.tb.analyses)
-        self.assertIn("let h_clk_sustained = (h_clk_last <= 9e-08)*(h_clk_late_second <= 9e-08)"
-                      "*(h_clk_amp >= 0.001)", self.tb.analyses)
-        self.assertEqual(self.tb.measure["clk_freq"], "h_clk_sustained*(5/h_clk_span + 1) - 1")
+        self.assertTrue(osc.require_late_cycle)
+        self.assertIn("meas tran h_clk_last when h_clk_diff=0 rise=6 td=20n", self.tb.analyses)
+        self.assertIn("meas tran h_clk_vhi max h_clk_sig from=72.5n to=90n", self.tb.analyses)
+        self.assertEqual(self.tb.measure["clk_freq"], "h_clk_sustained*(1/h_clk_late_period + 1) - 1")
         self.assertEqual([(o.name, o.diff_p, o.diff_n) for o in osc.outputs], [("clk", "clk_0", "clk_2")])
         self.assertEqual(self.tb.measure["loop_tail_1_current"], "h_win_loop_tail_1_current")
 

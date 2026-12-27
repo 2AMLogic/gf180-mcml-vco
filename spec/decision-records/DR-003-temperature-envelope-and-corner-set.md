@@ -57,8 +57,9 @@ test points. Item 6 requires separate evidence.
   Xyce to ngspice has nothing to compare against.
 - **27 °C as the middle point**, the harness default. Not chosen, for the
   same reason.
-- **A Monte Carlo row.** Not chosen. The draft has none, the corner matrix
-  is deterministic, and no bench here runs a statistical sample.
+- **A Monte Carlo row.** The draft specifies a deterministic temperature
+  matrix. The NMOS mismatch sample cited in DR-007 characterizes
+  quadrature at one temperature.
 - **A narrower range**, to make the rows easier to meet. Not chosen. No
   requirement in this repo derives a different envelope, and narrowing one
   to make results pass is what the repository's rules forbid.

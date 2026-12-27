@@ -273,7 +273,8 @@ class SustainedIdealSourceTests(unittest.TestCase):
     FREQ = 1e9
 
     def measure(self, amplitude: float, *, signal: str | None = None,
-                require_late_cycle: bool = False) -> dict[str, float]:
+                require_late_cycle: bool = False, step_ps: float = 10,
+                cycles: int = 20) -> dict[str, float]:
         """Run a differential sine or a supplied behavioral voltage expression."""
         import json
         from unittest import mock
@@ -293,9 +294,9 @@ class SustainedIdealSourceTests(unittest.TestCase):
             )
             (tb_dir / "tb.json").write_text(json.dumps({
                 "netlist": "x.spice",
-                "analyses": ["tran 10p 36n 0 10p"],
+                "analyses": [f"tran {step_ps}p 36n 0 {step_ps}p"],
                 "oscillator": {
-                    "t_start": "5n", "t_stop": "30n", "cycles": 20,
+                    "t_start": "5n", "t_stop": "30n", "cycles": cycles,
                     "outputs": {"osc": ["p", "n"]},
                     "sustained": {"min_amplitude": "1m", "require_late_cycle": require_late_cycle},
                 },
@@ -346,6 +347,52 @@ class SustainedIdealSourceTests(unittest.TestCase):
         self.assertEqual(steady["osc_sustained"], 1)
         self.assertAlmostEqual(steady["osc_freq"], self.FREQ, delta=1e4)
         self.assertAlmostEqual(steady["osc_vdiff_amp"], 0.5, delta=2e-3)
+
+    def test_a_burst_in_the_final_quarter_must_sustain_to_the_end(self):
+        carrier = f"sin({math.tau}*2e9*time)"
+        for step_ps in (10, 5):
+            for tail_amplitude in ("0", "50u"):
+                with self.subTest(step_ps=step_ps, tail_amplitude=tail_amplitude):
+                    burst = f"(time < 25n ? 0.5 : {tail_amplitude})*{carrier}"
+                    m = self.measure(0.5, signal=burst, require_late_cycle=True, step_ps=step_ps)
+                    self.assertGreater(m["osc_vdiff_amp"], 0.49)
+                    self.assertEqual(m["osc_sustained"], 0)
+                    for name in ("osc_freq", "osc_t_first", "osc_t_last", "osc_t90"):
+                        self.assertEqual(m[name], -1)
+
+    def test_frequency_uses_the_late_cycles_after_the_oscillator_changes_rate(self):
+        signal = f"0.5*sin({math.tau}*(time < 20n ? 3e9*time : 60 + 1e9*(time-20n)))"
+        for step_ps in (10, 5):
+            with self.subTest(step_ps=step_ps):
+                m = self.measure(0.5, signal=signal, require_late_cycle=True, step_ps=step_ps)
+                self.assertEqual(m["osc_sustained"], 1)
+                self.assertAlmostEqual(m["osc_freq"], 1e9, delta=129e3)
+                self.assertGreaterEqual(m["osc_t_first"], 23.75e-9)
+                self.assertGreaterEqual(m["osc_t_last"], 29e-9 - 1e-12)
+                self.assertLessEqual(m["osc_t_last"], 30e-9 + 1e-15)
+
+    def test_a_steady_point_can_qualify_with_one_complete_period_in_the_final_quarter(self):
+        signal = f"0.5*sin({math.tau}*250e6*time)"
+        m = self.measure(0.5, signal=signal, require_late_cycle=True, cycles=5)
+        self.assertEqual(m["osc_sustained"], 1)
+        self.assertAlmostEqual(m["osc_freq"], 250e6, delta=129e3)
+        self.assertAlmostEqual(m["osc_t_first"], 24e-9, delta=1e-12)
+        self.assertAlmostEqual(m["osc_t_last"], 28e-9, delta=1e-12)
+
+    def test_the_late_frequency_averages_up_to_the_configured_count_near_the_bound(self):
+        frequency = 2.5794140625e9
+        signal = f"0.5*sin({math.tau}*{frequency}*time)"
+        readings = []
+        for step_ps in (2.4, 1.2):
+            with self.subTest(step_ps=step_ps):
+                m = self.measure(0.5, signal=signal, require_late_cycle=True,
+                                 cycles=10, step_ps=step_ps)
+                readings.append(m["osc_freq"])
+                self.assertEqual(m["osc_sustained"], 1)
+                self.assertAlmostEqual(m["osc_freq"], frequency, delta=129e3)
+                self.assertAlmostEqual(m["osc_t_last"] - m["osc_t_first"],
+                                       10 / frequency, delta=1e-13)
+        self.assertAlmostEqual(*readings, delta=129e3)
 
     def test_an_oscillation_below_the_amplitude_floor_is_not_sustained(self):
         m = self.measure(100e-6)

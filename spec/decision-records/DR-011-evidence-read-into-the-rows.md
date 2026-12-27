@@ -91,12 +91,14 @@ as provisional observations. To use a deciding point for rows 3–5,
 repeat it on the matching extraction under DR-004's late-cycle rule at
 both time steps and qualify its stress under DR-008.
 
-The final quarter tests the end of each bench's stated window. Two
-rising crossings there establish a full late period. The 1 mV floor
-uses the existing counting floor on that quarter's half peak-to-peak.
-It sets the measurement sensitivity. It adds no minimum output swing to
-row 6. When the window cannot contain the required cycles, extend it and
-record the new window before deciding whether that point oscillates.
+DR-004 requires the final complete period to reach the existing 1 mV
+counting floor and to end within one measured mean period plus one maximum
+time step of the window's end. Frequency uses only complete periods from the
+final quarter. This rejects bursts that stop within the quarter and measures
+the late rate when a waveform changes frequency earlier in the window. The
+floor sets the measurement sensitivity. Row 6 remains an interface
+specification. If the window is too short to resolve the late oscillation,
+extend it and record the new window before classifying the point.
 
 ## Alternatives considered
 

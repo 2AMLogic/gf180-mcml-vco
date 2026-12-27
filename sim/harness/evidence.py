@@ -170,9 +170,10 @@ class OscillatorExtensions(BaseExtensions):
     a manifest with any of them must carry all four, well-formed. The five
     stress fields follow the same all-or-nothing rule.
 
-    ``averaged_cycles`` is the number of rising zero-crossing periods
-    averaged; ``measurement_window`` the start and stop time of the amplitude
-    measurement (the frequency's first crossing is taken after its start);
+    ``averaged_cycles`` is the configured number of rising zero-crossing
+    periods to average (an upper limit in late-cycle mode);
+    ``measurement_window`` is the stated window containing the periods
+    and amplitude measurements;
     ``max_timestep`` the deck's explicit ``.tran`` maximum time step; and
     ``differential_outputs`` the ``name: v(p) - v(n)`` pairs measured.
     """
@@ -263,7 +264,7 @@ class OscillatorExtensions(BaseExtensions):
             lines += [
                 f"- **Measurement window**: {self.measurement_window}",
                 f"- **Averaged cycles**: {self.averaged_cycles} rising zero-crossing periods "
-                "per differential output, taken after the window start",
+                "per differential output (configured count)",
                 f"- **Maximum time step**: {self.max_timestep}",
                 f"- **Differential outputs**: {self.differential_outputs}",
             ]
