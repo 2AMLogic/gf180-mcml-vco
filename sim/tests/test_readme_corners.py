@@ -267,7 +267,7 @@ class FactsTableTests(unittest.TestCase):
             "Codes 29 and 30", "Codes 8, 16 and 24 over 7, 15 and 23"])
         self.assertEqual(cells[:7], ["| tt", "typical", "25", "3.30", "14.3 µA", "20 µA", "codes 1 to 30"])
         self.assertEqual(cells[7:9], ["do not share; miss by 100.0000 MHz", "yes, no, no"])
-        self.assertEqual(cells[9:], ["--", "-- |"])
+        self.assertEqual(cells[9:11], ["--", "--"])
 
     def test_a_code_that_does_not_oscillate_leaves_its_cells_empty(self):
         header, cells = self.row_of(codes(THREE_POINTS, THREE_POINTS, THREE_POINTS))
@@ -315,7 +315,14 @@ class FactsTableTests(unittest.TestCase):
         outside = "FAIL - x1_xm6_vdb max=3.63 (got 3.6383); x1_xm5_vdb_fwd max=0 (got 0.000396)"
         _header, cells = self.row_of([row(0, "10u", 2.0e9, verdict=outside), row(0, "20u", 2.1e9),
                                       row(0, "30u", 2.2e9)])
-        self.assertEqual(cells[9:], ["3.6383 V", "0.396 mV |"])
+        self.assertEqual(cells[9:11], ["3.6383 V", "0.396 mV"])
+
+    def test_a_falling_stretch_that_tops_the_rising_one_is_named_with_its_excess(self):
+        rows = (curve(0, [("10u", 2.0), ("20u", 1.5), ("30u", 1.9)])
+                + curve(1, [("10u", 1.8), ("20u", 1.5), ("30u", 1.9)]))
+        header, cells = self.row_of(rows)
+        self.assertEqual(header[-1], "Falling stretch reaching above the rest |")
+        self.assertEqual(cells[-1], "code 0, up to 100.0000 MHz |")
 
 
 CURRENTS = [
@@ -625,6 +632,20 @@ class CommittedCoverageTests(unittest.TestCase):
         tuning, readme = load_tuning(), load_readme()
         text = readme.coverage(tuning.load_records([]))
         self.assertIn(text, (SIM_DIR / BENCH / "README.md").read_text())
+
+    def test_the_readme_s_first_pass_grid_and_cross_corner_bounds_match_the_records(self):
+        tuning, readme = load_tuning(), load_readme()
+        complete, _ = readme.complete_records(tuning.load_records([]))
+        held, _ = readme.completed_corners(complete)
+        summaries = [tuning.summarise(tuning.read_corner(record)) for record in held.values()]
+        text = (SIM_DIR / BENCH / "README.md").read_text()
+        self.assertIn(readme.first_pass_table(summaries), text)
+        falling = [excess for summary in summaries for excess in readme.falling_above(summary.codes).values()]
+        self.assertIn(f"at {len(falling)} code and corner pairs", text)
+        self.assertIn(f"by up to {max(falling) / 1e6:.1f} MHz", text)
+        junction = max(value for summary in summaries for check, value in summary.worst.items()
+                       if check.endswith("xm5_vdb_fwd"))
+        self.assertIn(f"0.07 to {junction * 1e3:.2f} mV", text)
 
     def test_the_coverage_and_table_modes_validate_each_kept_record_once(self):
         readme = load_readme()

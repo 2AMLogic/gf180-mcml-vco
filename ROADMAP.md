@@ -63,7 +63,7 @@ Not done: coarse-code tuning at 56 of the 135 corners (#7), ratification
   level ([`sim/coarse-code-continuity/`](sim/coarse-code-continuity/README.md));
   at 54 of them the two slowest codes do not meet, 17 of those because the
   slowest code has no rated lock range at 3.63 V (no point inside the ratings at
-  six, a single isolated one at 8 µA at nine). The time-step check at
+  eight, a single isolated one at 8 µA at nine). The time-step check at
   one corner is recorded. Remaining, from the issue's own Progress list: the
   other 56 corners in staged PRs under the compact evidence form, then the
   three acceptance boxes. Rows 4 and 5 of the specification have no other evidence.
