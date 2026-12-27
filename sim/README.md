@@ -191,8 +191,8 @@ DR-008 asks of a later maximum-frequency bench; any later one must do the same
 or cite a passing stress record at the same operating point via
 `evidence.stress_record`. `max-frequency-joined` (issue #43) does the same on
 the joined layout, over the same 68 devices on the nets its vias give them.
-The `coarse-code-continuity` bench (issue #7) sweeps every load code at six of the
-135 corners so far, one record per corner; [its README](coarse-code-continuity/README.md)
+The `coarse-code-continuity` bench (issue #7) sweeps every load code at all
+135 corners, one record per corner; [its README](coarse-code-continuity/README.md)
 states which corners, and what the records say about each code's lock range and the gaps
 between the codes.
 

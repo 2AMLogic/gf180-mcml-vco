@@ -37,6 +37,12 @@ Done and recorded on `main`:
 - **Schematic-level top frequency at all 135 corners** (#6). Slowest corner:
   2.5670 GHz with supply-tied loads (−0.5 % against the target) and 1.3183 GHz
   with the PMOS fingers (−48.9 %) ([`README.md`](README.md)).
+- **Coarse-code tuning at all 135 corners** (#7). At the typical corner the
+  codes' lock ranges form one unbroken interval from 2.3152 GHz down to
+  0.1559 GHz; at 98 corners the two slowest codes do not meet on their rated
+  ranges, 29 of those because the slowest code has no rated range at 3.63 V.
+  Schematic level, so not a spec result
+  ([`sim/coarse-code-continuity/`](sim/coarse-code-continuity/README.md)).
 - **Device stress and start-up without the kick source** checked at schematic
   level (#9, #10).
 - **The upstream GDS does not work as drawn** (#8): DRC clean on the 61 checked
@@ -53,20 +59,18 @@ Done and recorded on `main`:
   (design sources, layout, DRC), checked offline in CI
   ([`signoff/README.md`](signoff/README.md)).
 
-Not done: coarse-code tuning at 56 of the 135 corners (#7), ratification
-(#2), a layout of this repository's own design, and T1 items 4 to 11.
+Not done: ratification (#2), a layout of this repository's own design, and
+T1 items 4 to 11.
 
 ## Now
 
 - **#7 Coarse-code overlap and tuning-slope sign across corners**
-  (`loom:important`, in progress). 79 of 135 corners are recorded at schematic
-  level ([`sim/coarse-code-continuity/`](sim/coarse-code-continuity/README.md));
-  at 54 of them the two slowest codes do not meet, 17 of those because the
+  (`loom:important`, closing). All 135 corners are recorded at schematic level
+  ([`sim/coarse-code-continuity/`](sim/coarse-code-continuity/README.md));
+  at 98 of them the two slowest codes do not meet, 29 of those because the
   slowest code has no rated lock range at 3.63 V (no point inside the ratings at
-  eight, a single isolated one at 8 µA at nine). The time-step check at
-  one corner is recorded. Remaining, from the issue's own Progress list: the
-  other 56 corners in staged PRs under the compact evidence form, then the
-  three acceptance boxes. Rows 4 and 5 of the specification have no other evidence.
+  eighteen, a single isolated one at 8 µA at eleven). The time-step check at
+  one corner is recorded. Rows 4 and 5 of the specification have no other evidence.
 - **PR #41**, the README and retry tooling for that staged landing, merged on
   2026-12-25.
 
@@ -104,22 +108,18 @@ issue yet.
 
 ## Blocked and waiting
 
-- **#2** is `loom:blocked` on #7: the ratifying PR waits for the tuning corner
-  results.
-- **#7's remaining corners** wait on deck run time and fleet capacity.
-  On 2026-12-25 all 44 recovered decks of a four-worker fleet job hit their
-  300 s timeout. On the dispatch worker one deck took 77.5 s and another
-  more than 600 s. The six 2026-12-07 records imply 3.4 to 10.0 s per deck
-  if two or four decks were busy across both jobs for each corner. Actual
-  concurrency on that date is unknown. A small run under `--num-threads 1`
-  will test for ngspice thread oversubscription and, if decks finish,
-  provide timings for `--units-per-job`
+- **#2** is `loom:blocked` on #7 until the closing PR merges: the ratifying
+  PR takes the tuning corner results from it.
+- **#7's fleet record** is history. On 2026-12-25 all 44 recovered decks of a
+  four-worker fleet job hit their 300 s timeout, and launch reservations
+  exceeded the fleet's shared vCPU budget, leaving jobs `pending`
+  ([klayout-tools#11029](https://github.com/2AMLogic/klayout-tools/issues/11029),
+  [#11055](https://github.com/2AMLogic/klayout-tools/issues/11055)); under
+  `--num-threads 1 --batch-workers 8` the other 129 corners were then
+  recorded at 6.3 to 7.7 s a deck, one job of about 21 min each, capacity
+  refusals costing waits and resubmissions but never a corner
   ([coarse-code bench](sim/coarse-code-continuity/README.md),
   [klayout-tools#5332](https://github.com/2AMLogic/klayout-tools/issues/5332)).
-  Launch reservations also exceeded the fleet's shared vCPU budget on
-  2026-12-25, leaving jobs `pending`
-  ([klayout-tools#11029](https://github.com/2AMLogic/klayout-tools/issues/11029),
-  [#11055](https://github.com/2AMLogic/klayout-tools/issues/11055)).
 - **Silicon characterization** waits on a tape-out; none is planned in this
   repository ([`measurements/README.md`](measurements/README.md)).
 
