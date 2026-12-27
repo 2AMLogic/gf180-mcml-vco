@@ -367,20 +367,32 @@ def link(record: dict) -> str:
     return f"[`{record['id']}`](records/{record['id']}.md)"
 
 
-def completed_corners(base: list[dict]) -> tuple[dict[tuple, dict], list[dict]]:
-    """Select the earliest complete record per corner from split_records' ordered full steps."""
+def completed_corners(complete: list[dict]) -> tuple[dict[tuple, dict], list[dict]]:
+    """Select the earliest record per corner from the complete full-step
+    records in record-id order; a later record of a corner held is a
+    duplicate. The records arrive validated, each once."""
     diag = tuning()
     held = {}
     duplicates = []
-    for record in base:
-        if not diag.complete(record):
-            continue
+    for record in complete:
         corner = diag.corner_of(record["points"][0])
         if corner in held:
             duplicates.append(record)
         else:
             held[corner] = record
     return held, duplicates
+
+
+def complete_records(records: list[dict]) -> tuple[list[dict], dict[str, dict]]:
+    """The complete full-step records among ``records``, in record-id order
+    and each validated once, and the half-step checks matched over that list.
+    A complete record is offered to the matcher before any corner selects
+    it, since a later record of a corner already held may carry the matching
+    frozen setup."""
+    diag = tuning()
+    base, halves = diag.partition_steps(records)
+    complete = [record for record in base if diag.complete(record)]
+    return complete, diag.match_steps(complete, halves)
 
 
 def coverage(records: list[dict], checks: dict[str, dict] | None = None) -> str:
@@ -390,18 +402,19 @@ def coverage(records: list[dict], checks: dict[str, dict] | None = None) -> str:
     One line per transistor x resistor bundle and one column per temperature
     and supply of the matrix, every cell of the 135: a link to the earliest
     completed record of that PVT combination at the manifest's own maximum
-    time step, or ``--``. A record is completed by ``tuning_continuity.complete``;
-    a later completed record of a corner already held is a duplicate and adds
-    nothing, and is named under the table. A complete, comparable half-step
-    record and its full-step baseline are named below the table."""
+    time step, or ``--``. A record is completed by ``tuning_continuity.complete``,
+    once per record; a later completed record of a corner already held is a
+    duplicate and adds nothing, and is named under the table. A complete,
+    comparable half-step record and its full-step baseline are named below
+    the table."""
     reader = _load("top_frequency", _TOP_FREQUENCY)
     diag = tuning()
     # Callers may supply the full-step and alternate-step records separately.
     # Apply the same eligibility rules even when an index was supplied.
     if checks:
         records = [*records, *checks.values()]
-    base, checks = diag.split_records(records)
-    held, duplicates = completed_corners(base)
+    complete, checks = complete_records(records)
+    held, duplicates = completed_corners(complete)
     columns = [(temp, supply) for temp in reader.TEMPS for supply in reader.SUPPLIES]
     lines = [
         "| Transistor | Resistor | " + " | ".join(
@@ -463,7 +476,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.coverage:
             print(coverage(records))
             return 0
-        base, _ = diag.split_records(records)
+        if (args.table or args.facts) and not args.record:
+            base, _ = complete_records(records)
+        else:
+            base, _ = diag.split_records(records)
     except (diag.RecordError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

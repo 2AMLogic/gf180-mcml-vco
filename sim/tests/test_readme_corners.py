@@ -495,6 +495,50 @@ class CoverageTests(unittest.TestCase):
         base, checks = self.tuning.split_records([full, half])
         self.assertEqual(text, self.readme.coverage(base, checks))
 
+    def test_a_full_step_record_is_validated_once_for_its_cell_and_its_comparison(self):
+        full = self.tuning.parse_record(Path(BENCH) / "records/20261207-010915-d87033f.md")
+        half_path = self.work / "records/half.md"
+        half_path.write_text(half_step_text(full["path"].read_text()))
+        half = self.tuning.parse_record(half_path)
+        retain_compact_points(half, Path(BENCH) / "corners" / FAST_RECORD)
+        diag = self.readme.tuning()
+        calls = []
+        complete = diag.complete
+
+        def counted(record):
+            calls.append(record["id"])
+            return complete(record)
+
+        diag.complete = counted
+        text = self.readme.coverage([full, half])
+        self.assertIn(f"[`{full['id']}`](records/{full['id']}.md)",
+                      self.cells(text)[("ff", "min", "−40 °C, 3.63 V")])
+        self.assertIn(f"Time-step check, not counted: [`half`](records/half.md)", text)
+        self.assertCountEqual(calls, [full["id"], half["id"]])
+
+    def test_a_later_record_of_a_corner_already_held_is_still_offered_to_the_matcher(self):
+        full_text, half_text = replay_fast_corner(self.work)
+        latest = "20261226-000002-bbbbbbb"
+        paths = {
+            "20261226-000001-aaaaaaa": full_text.replace("open_pdks deadbeef", "open_pdks feedface"),
+            latest: full_text,
+            "20261226-000003-ccccccc": half_text,
+        }
+        for record_id, text in paths.items():
+            path = self.work / "records" / f"{record_id}.md"
+            path.write_text(text)
+            retain_compact_points(self.tuning.parse_record(path), Path(BENCH) / "corners" / FAST_RECORD)
+        records = [self.tuning.parse_record(self.work / "records" / f"{record_id}.md") for record_id in paths]
+        text = self.readme.coverage(records)
+        self.assertEqual(sum(cell != "--" for cell in self.cells(text).values()), 1)
+        self.assertIn("[`20261226-000001-aaaaaaa`](records/20261226-000001-aaaaaaa.md)",
+                      self.cells(text)[("ff", "min", "−40 °C, 3.63 V")])
+        self.assertIn("duplicates and are not counted: "
+                      f"[`{latest}`](records/{latest}.md).", text)
+        self.assertIn("Time-step check, not counted: [`20261226-000003-ccccccc`](records/20261226-000003-ccccccc.md)",
+                      text)
+        self.assertIn(f"[Comparison with `{latest}`](tuning/{latest}__vs__20261226-000003-ccccccc.md)", text)
+
 
 class CommittedCoverageTests(unittest.TestCase):
     def test_the_default_result_table_has_one_row_per_corner_in_the_readme(self):
@@ -510,6 +554,25 @@ class CommittedCoverageTests(unittest.TestCase):
         tuning, readme = load_tuning(), load_readme()
         text = readme.coverage(tuning.load_records([]))
         self.assertIn(text, (SIM_DIR / BENCH / "README.md").read_text())
+
+    def test_the_coverage_and_table_modes_validate_each_kept_record_once(self):
+        readme = load_readme()
+        diag = readme.tuning()
+        base, halves = diag.partition_steps(diag.load_records([]))
+        kept = sorted(record["id"] for record in base + halves)
+        calls = []
+        complete = diag.complete
+
+        def counted(record):
+            calls.append(record["id"])
+            return complete(record)
+
+        diag.complete = counted
+        for mode in (["--coverage"], ["--table"], ["--facts"]):
+            with self.subTest(mode=mode), redirect_stdout(io.StringIO()):
+                self.assertEqual(readme.main(mode), 0)
+            self.assertEqual(sorted(calls), kept)
+            calls.clear()
 
 
 if __name__ == "__main__":
