@@ -91,20 +91,32 @@ as provisional observations. To use a deciding point for rows 3–5,
 repeat it on the matching extraction under DR-004's late-cycle rule at
 both time steps and qualify its stress under DR-008.
 
-DR-004 requires two complete periods in the final quarter. Each of the last
-two must reach the 1 mV differential half peak-to-peak floor. The last may
-exceed the preceding period by at most one maximum time step and must end
-within one measured mean period plus one maximum time step of the window's
-end. Frequency uses up to the last N complete periods in that quarter.
+DR-004 measures a contiguous run of up to N complete periods ending at
+the final rising crossing in the last quarter. Every counted period must
+reach 1 mV differential half peak-to-peak, and the run must contain at least
+two periods. The last may exceed the preceding period by at most one maximum
+time step and must end within one measured mean period plus one maximum time
+step of the window's end. Frequency and both crossing timestamps use the
+same run.
 
 A burst can supply the peak and trough between the last two rising edges
 even if the last edge is a slow return through zero. That gap also increases
 the mean period. Comparing the last interval with its predecessor limits
 the gap independently of the mean. The [ideal-source tests](../../sim/tests/test_startup.py)
-exercise both recovery traces at two time steps and a steady 250 MHz source
-with a longer window. These checks describe the sampled window. If too few
-cycles fit, extend the window and record it before classifying the point.
-Row 6 remains an interface specification.
+exercise the recovery traces, a 50 µV 4 GHz signal followed by a 0.5 V
+1.25 GHz signal, and steady 250 MHz and 500 MHz sources. The mixed signal's
+quiet periods do not enter the average. Extending its window leaves the
+amplitude transition outside the counted run and the half-step results
+converge within 129 kHz.
+
+The active [top-frequency benches](../../sim/max-frequency-pfet-fingers/testbench/tb.json)
+use 20–48 ns with a 7 ns final quarter, which fits two complete periods at
+500 MHz at any phase. The [active tuning bench](../../sim/coarse-code-continuity/testbench/tb.json)
+uses 20–188 ns with a 42 ns final quarter. This resolves the historical
+84.48 MHz schematic point at ss, maximum resistors, 125 °C, 2.97 V, code 30
+and 11.31371 µA set in the [two-step regression](../../sim/tests/test_coarse_code_continuity.py).
+If too few cycles fit at another point, extend the window and record it before
+classifying that point. Row 6 remains an interface specification.
 
 ## Alternatives considered
 

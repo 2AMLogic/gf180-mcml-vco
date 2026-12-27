@@ -37,13 +37,18 @@ oscillator itself (main `a3aa7a0`, 2026-12-05).
 4. **Measurement.** A frequency measurement must pass all three checks.
 
    - Count at least N + 1 rising zero crossings after settling within the
-     stated window. Average up to the last N complete periods within its
-     final quarter. Require at least two complete periods there. Each of the
-     last two must have differential half peak-to-peak of at least 1 mV.
+     stated window. Starting at its last rising crossing, take up to N
+     contiguous complete periods in the final quarter, each with differential
+     half peak-to-peak of at least 1 mV. Stop at the first period below the
+     floor and require at least two periods in the run. Use only this run
+     for the mean period, frequency and crossing timestamps.
      The last period may exceed the preceding period by at most one maximum
      time step. Its final crossing must be within one measured mean period
      plus one maximum time step of the window's end. Record the quarter's
-     half peak-to-peak. Extend the window if too few late cycles fit.
+     half peak-to-peak. Extend the window if too few late cycles fit. For
+     a steady signal at the lowest frequency of interest, allow at least
+     N + 1 periods across the whole window and three periods in its final
+     quarter, so both crossing counts can be met at any phase.
    - Repeat the point at half the maximum time step. The measured frequency
      must change by less than 129 kHz.
    - Check the bench against a source of known frequency. Its bias must be

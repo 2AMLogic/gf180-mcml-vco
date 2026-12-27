@@ -21,6 +21,11 @@ it reads **1.9283 GHz, a margin of −651.1 MHz, −25.24 %, against the 2.5794 
 target: the corner does not meet the target** on the extracted netlist, where
 the schematic read 2.5670 GHz, −0.5 %.
 
+The active [testbench](testbench/tb.json) uses a 20–48 ns window and the
+late-cycle counter. Its 41–48 ns final quarter can fit two complete periods
+of a steady 500 MHz signal at any phase. The results below use the windows
+and counter in their frozen records.
+
 ## The records
 
 One record per transistor × resistor bundle, each one `klt sim` batch job of

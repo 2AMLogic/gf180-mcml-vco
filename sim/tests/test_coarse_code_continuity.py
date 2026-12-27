@@ -193,19 +193,20 @@ class JudgementTests(unittest.TestCase):
         osc = self.osc()
         self.assertEqual(osc.cycles, 5)
         self.assertAlmostEqual(osc.t_start, 20e-9)
-        self.assertAlmostEqual(osc.t_stop, 90e-9)
+        self.assertAlmostEqual(osc.t_stop, 188e-9)
         self.assertEqual(osc.sustained_floor, 1e-3)
         self.assertTrue(osc.require_late_cycle)
         self.assertIn("meas tran h_clk_last when h_clk_diff=0 rise=6 td=20n", self.tb.analyses)
-        self.assertIn("meas tran h_clk_vhi max h_clk_sig from=72.5n to=90n", self.tb.analyses)
+        self.assertIn("meas tran h_clk_vhi max h_clk_sig from=146n to=188n", self.tb.analyses)
         self.assertEqual(self.tb.measure["clk_freq"], "h_clk_sustained*(1/h_clk_late_period + 1) - 1")
         self.assertEqual([(o.name, o.diff_p, o.diff_n) for o in osc.outputs], [("clk", "clk_0", "clk_2")])
         self.assertEqual(self.tb.measure["loop_tail_1_current"], "h_win_loop_tail_1_current")
 
-    def test_the_window_counts_an_oscillation_down_to_71_mhz(self):
+    def test_the_final_quarter_fits_two_complete_periods_at_75_mhz_at_any_phase(self):
         osc = self.osc()
-        self.assertAlmostEqual(osc.cycles / (71.4e6), osc.t_stop - osc.t_start, delta=0.5e-9)
-        self.assertAlmostEqual(osc.cycles / (osc.t_stop - osc.t_start), 5 / 70e-9)
+        window = osc.t_stop - osc.t_start
+        self.assertGreater(window, (osc.cycles + 1) / 75e6)
+        self.assertGreater(window / 4, 3 / 75e6)
 
     def test_the_time_step_and_the_padding_are_the_max_frequency_bench_s(self):
         tran = oscillator.parse_tran(self.tb.analyses[0], Path("t"))
@@ -213,7 +214,7 @@ class JudgementTests(unittest.TestCase):
         self.assertAlmostEqual(tran.tmax, 1 / (80 * 4e9))
         self.assertEqual(tran.tstart, 0.0)
         osc = self.osc()
-        self.assertAlmostEqual(tran.tstop, 91e-9)
+        self.assertAlmostEqual(tran.tstop, 189e-9)
         self.assertAlmostEqual(tran.tstop - osc.t_stop, 1e-9)
         self.assertAlmostEqual(osc.pad_period, 75e-12)
         self.assertGreaterEqual(tran.tstop - osc.t_stop, (osc.cycles + 1) * osc.pad_period)
@@ -789,10 +790,10 @@ class StepPairTests(unittest.TestCase):
         self.assertEqual(self.tuning.split_records([full, half]), ([full], {"full": half}))
         self.assertIn("final quarter", self.tuning.counting_rule_note(full))
         self.assertNotIn("can occur early", self.tuning.counting_rule_note(full))
-        self.assertIn("h_clk_late_edge >= 72.5n", half_text)
+        self.assertIn("h_clk_late_edge >= 146n", half_text)
         for altered in (
-            half_text.replace("h_clk_late_edge >= 72.5n", "h_clk_late_edge >= 20n"),
-            half_text.replace("from=20n to=90n", "from=25n to=90n"),
+            half_text.replace("h_clk_late_edge >= 146n", "h_clk_late_edge >= 20n"),
+            half_text.replace("from=20n to=188n", "from=25n to=188n"),
             re.sub(r"(- \*\*DUT netlist\*\*:.*sha256 `)[a-f0-9]{64}", r"\g<1>" + "0" * 64,
                    half_text, count=1),
         ):
@@ -1008,6 +1009,27 @@ class CommittedEvidenceTests(unittest.TestCase):
                         self.assertGreater(m["clk_freq"], 0.0)
                     else:
                         self.assertEqual(m["clk_freq"], -1.0)
+
+    @REQUIRES_TOOLS
+    def test_current_bench_resolves_the_slowest_counted_tuning_point_at_both_steps(self):
+        corner, = corners.resolve_corners(["ss_res_max"])
+        pvt = corners.PvtPoint(corner, 125, 2.97)
+        point_id = f"{pvt.corner_id}_load_code-30_tail_current-11.31371u"
+        pdk = find_pdk(SIM_DIR)
+        readings = []
+        for scale in (None, 0.5):
+            with self.subTest(tmax_scale=scale), tempfile.TemporaryDirectory() as scratch:
+                tb = cli.load(BENCH, tmax_scale=scale)
+                point = next(p for p in cli._grid(tb, [corner], pvt=[pvt]) if p.corner_id == point_id)
+                result = runner.run_point(tb, pdk, point, Path(scratch), num_threads=1)
+                self.assertEqual(result.status, "ok", result.message)
+                m = result.measurements
+                self.assertEqual(m["clk_sustained"], 1)
+                self.assertGreater(m["clk_vdiff_amp"], 0.08)
+                self.assertAlmostEqual(m["clk_freq"], 84.47639e6, delta=129e3)
+                readings.append(m["clk_freq"])
+        if len(readings) == 2:
+            self.assertLess(abs(readings[0] - readings[1]), 129e3)
 
     def test_december_7_timing_estimate_spans_the_six_corner_records(self):
         bench = Path(BENCH)

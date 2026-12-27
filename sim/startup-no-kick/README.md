@@ -61,11 +61,12 @@ and time-to-90 % readings below use the historical rule.
 
 **Active bench.** The [manifest](testbench/tb.json) enables the
 [DR-004 check](../../spec/decision-records/DR-004-top-oscillation-frequency.md).
-The final quarter (90–100 ns) must contain at least two complete periods.
-Each of the last two must reach 1 mV differential half peak-to-peak. The
-last may exceed the preceding period by at most one maximum time step and
-must end within one measured mean period plus one maximum time step of
-100 ns. Frequency uses up to the last 20 complete periods in that quarter.
+The final quarter (90–100 ns) must contain at least two contiguous complete
+periods ending at the last rising crossing. Each counted period must reach
+1 mV differential half peak-to-peak. The last may exceed the preceding
+period by at most one maximum time step and must end within one measured
+mean period plus one maximum time step of 100 ns. Frequency uses up to 20
+periods from this run.
 Extend the window if too few cycles fit to decide.
 
 When the check fails, `clk_sustained` reads 0 and `clk_freq`, `clk_t_first`
@@ -190,7 +191,7 @@ What the sweep shows:
   hold neither the envelope's shape nor its period, so this is not carried
   to the other points. A steady signal below 500 MHz gives the same verdict:
   at `tt`, 25 °C, 3.30 V, 128 µA the
-  [coarse-code sweep](../coarse-code-continuity/records/20261227-151219-9742cd5.md),
+  [coarse-code sweep](../coarse-code-continuity/records/20261207-010914-d87033f.md#L1499),
   which kicks the ring and counts with a lower floor, records 291.9365 MHz at
   0.685 V. That reading does not establish persistence. At the 399 points the loop-tail
   devices deliver 26.5 µA to 88.2 µA (up to 87.2 µA on stage 1 and 88.2 µA on

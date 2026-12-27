@@ -34,11 +34,11 @@
     }
   ],
   "analyses": [
-    "tran 2.403846153p 41n 0 2.403846153p"
+    "tran 2.403846153p 49n 0 2.403846153p"
   ],
   "oscillator": {
     "t_start": "20n",
-    "t_stop": "40n",
+    "t_stop": "48n",
     "cycles": 10,
     "outputs": {
       "clk": [

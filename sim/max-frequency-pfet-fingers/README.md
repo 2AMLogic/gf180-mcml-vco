@@ -6,6 +6,11 @@ The maximum oscillation frequency of the MCML VCO core at every corner of the ma
 
 The companion bench [`max-frequency-supply-load`](../max-frequency-supply-load/README.md) runs the same measurement on the other committed netlist, the loop loads tied straight to the supply, with a sweep carried on to 8192 µA and a finer step because that netlist is faster. This README states the method and the comparison; that one carries its own tables.
 
+The active [testbench](testbench/tb.json) uses a 20–48 ns window and the
+late-cycle counter. Its 41–48 ns final quarter can fit two complete periods
+of a steady 500 MHz signal at any phase. The results below use the windows
+and counter in their frozen records.
+
 ## The records
 
 | Record | Points | What it is |

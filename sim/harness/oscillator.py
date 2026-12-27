@@ -143,11 +143,13 @@ differential signal that is *padded* beyond the window, and the time of the
     let h_<o>_sustained = (h_<o>_last <= <t_stop>)*(h_<o>_amp >= <floor>)
 
 For qualification, set ``"require_late_cycle": true`` inside ``sustained``.
-The final quarter must contain at least two complete periods. Each of the
-last two must reach the amplitude floor. The last may exceed the preceding
-period by at most one maximum time step and must end within one measured mean
-period plus one maximum time step of the window's end. Frequency and its
-crossing times use up to the last ``N`` complete periods in that quarter.
+Set ``cycles`` to at least two in this mode.
+Start at the last rising crossing in the final quarter and work backward
+through complete periods. Stop at the first period below the amplitude
+floor or after ``N`` periods. Frequency and its crossing times use this
+contiguous run, which must contain at least two periods. The last may exceed
+the preceding period by at most one maximum time step and must end within
+one measured mean period plus one maximum time step of the window's end.
 The reported ``<o>_vdiff_amp`` is the half peak-to-peak over the quarter,
 including for rejected points. Omitting the switch reproduces the historical
 counter.
@@ -408,7 +410,7 @@ class Output:
     def late_cycle_analyses(
         self, start: str, t_stop: float, cycles: int, floor: float, tmax: float,
     ) -> list[str]:
-        """Interpolate and rank real rising crossings in the final quarter."""
+        """Measure the contiguous above-floor periods ending at the last crossing."""
         late = f"h_{self.name}_late"
         stop = _number(t_stop)
         return [
@@ -424,7 +426,7 @@ class Output:
             f"let {late}_edge = {late}_t0 - {late}_v0*({late}_t1 - {late}_t0)/{late}_dv",
             f"let {late}_mask = {late}_rising*({late}_edge >= {start})*({late}_edge <= {stop})",
             # ngspice's avg is a running mean. Round its prefix sum to
-            # count crossings and to index the last N complete periods.
+            # number the crossings and keep their sample indices.
             f"let {late}_index = vector(length({late}_mask))",
             f"let {late}_rank = floor(avg({late}_mask)*({late}_index + 1) + 0.5)",
             f"let {late}_count = {late}_rank[{late}_end_index-1]",
@@ -432,29 +434,38 @@ class Output:
             f"let {late}_last = 0",
             f"let {late}_period = 1",
             f"let {self.sustained} = 0",
-            f"if {late}_count >= 3",
-            f"  let {late}_first_rank = {late}_count - {cycles}",
-            f"  if {late}_first_rank < 1",
-            f"    let {late}_first_rank = 1",
+            f"if ({late}_count >= 3)*(h_{self.name}_last <= {stop})",
+            f"  let {late}_crossings = {late}_index*{late}_mask",
+            f"  let {late}_right_rank = {late}_count",
+            f"  let {late}_right_index = vecmax({late}_crossings)",
+            f"  let {late}_last = {late}_edge[{late}_right_index]",
+            f"  let {late}_first = {late}_last",
+            f"  let {late}_used = 0",
+            f"  while ({late}_right_rank > 1)*({late}_used < {cycles})",
+            f"    let {late}_left_index = vecmax({late}_crossings*({late}_rank = {late}_right_rank-1))",
+            f"    let {late}_left = {late}_edge[{late}_left_index]",
+            # Each crossing is indexed by its nonpositive bracketing
+            # sample. Slice the stored samples inside the two crossings.
+            f"    let {late}_cycle = {self.sig}[{late}_left_index+1,{late}_right_index]",
+            f"    let {late}_amp = (vecmax({late}_cycle) - vecmin({late}_cycle))/2",
+            f"    if {late}_amp < {_number(floor)}",
+            "      break",
+            "    end",
+            # A burst followed by DC recovery can supply a full swing in
+            # the final interval. Bound its duration by the preceding one.
+            f"    if ({late}_used = 1)*"
+            f"({late}_last - {late}_first > {late}_first - {late}_left + {_number(tmax)})",
+            "      break",
+            "    end",
+            f"    let {late}_first = {late}_left",
+            f"    let {late}_right_index = {late}_left_index",
+            f"    let {late}_right_rank = {late}_right_rank - 1",
+            f"    let {late}_used = {late}_used + 1",
             "  end",
-            f"  let {late}_times = {late}_edge*{late}_mask",
-            f"  let {late}_first = vecmax({late}_times*({late}_rank = {late}_first_rank))",
-            f"  let {late}_last = vecmax({late}_times)",
-            f"  let {late}_prev = vecmax({late}_times*({late}_rank = {late}_count-1))",
-            f"  let {late}_prior = vecmax({late}_times*({late}_rank = {late}_count-2))",
-            f"  let {late}_period = ({late}_last - {late}_first)/({late}_count - {late}_first_rank)",
-            # Mask each period separately to the crossing level outside it.
-            # A burst followed by a DC recovery can supply a full swing
-            # between the last two edges. Bound that interval independently
-            # of the mean, which already includes the recovery gap.
-            f"  let {late}_previous = {self.sig}*(time >= {late}_prior)*(time <= {late}_prev)",
-            f"  let {late}_final = {self.sig}*(time >= {late}_prev)*(time <= {late}_last)",
-            f"  let {late}_previous_amp = (vecmax({late}_previous) - vecmin({late}_previous))/2",
-            f"  let {late}_final_amp = (vecmax({late}_final) - vecmin({late}_final))/2",
-            f"  let {self.sustained} = (h_{self.name}_last <= {stop})"
-            f"*({late}_previous_amp >= {_number(floor)})*({late}_final_amp >= {_number(floor)})"
-            f"*({late}_last - {late}_prev <= {late}_prev - {late}_prior + {_number(tmax)})"
-            f"*({stop} - {late}_last <= {late}_period + {_number(tmax)})",
+            f"  if {late}_used >= 2",
+            f"    let {late}_period = ({late}_last - {late}_first)/{late}_used",
+            f"    let {self.sustained} = ({stop} - {late}_last <= {late}_period + {_number(tmax)})",
+            "  end",
             "end",
         ]
 
@@ -586,12 +597,13 @@ class Oscillator:
             remaining_rule = f"a differential amplitude there of at least {floor}"
             if self.require_late_cycle:
                 remaining_rule = (
-                    "at least two complete periods in its final quarter. Each of the last two "
-                    f"must have differential half peak-to-peak of at least {floor}. The last "
+                    "at least two contiguous complete periods ending at the last rising "
+                    f"crossing in its final quarter. Each counted period must have differential "
+                    f"half peak-to-peak of at least {floor}. The last "
                     "may exceed the preceding period by at most one maximum time step "
                     "and must end within "
                     "one mean period plus one maximum time step of the window's end. "
-                    f"Frequency uses up to the last {self.cycles} complete periods in that quarter"
+                    f"Frequency and its timestamps use up to {self.cycles} periods from that run"
                 )
             fields["sustained_criterion"] = (
                 f"sustained oscillation = at least {self.cycles + 1} rising zero crossings of the "
@@ -730,6 +742,10 @@ def parse_oscillator(manifest: dict, path: Path) -> Oscillator:
             f"{format_time(tran.tstop)}; extend the 'tran' line or move the window"
         )
     floor, require_late_cycle = _parse_sustained(raw.get("sustained"), path)
+    if require_late_cycle and cycles < 2:
+        raise OscillatorManifestError(
+            f"{path}: '{MANIFEST_KEY}.cycles' must be at least 2 when 'require_late_cycle' is true"
+        )
     if floor is not None:
         pad_period = _pad_period(tran.tmax)
         needed = (cycles + 1) * pad_period

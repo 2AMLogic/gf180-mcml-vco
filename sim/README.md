@@ -294,10 +294,11 @@ bench whose question is whether the circuit oscillates declares
 `"sustained": {"min_amplitude": "1m"}` in its `oscillator` block, and the
 point becomes a recorded outcome. The historical counter requires at least
 `cycles + 1` rising crossings and the amplitude floor over the whole window.
-With `require_late_cycle: true` in `sustained`, the bench also checks the
-last two complete periods in the final quarter under
-[DR-004](../spec/decision-records/DR-004-top-oscillation-frequency.md).
-It measures amplitude over that quarter and averages up to its last N periods.
+With `require_late_cycle: true` in `sustained`, the bench measures a
+contiguous run of two to N complete periods ending at the last rising
+crossing in the final quarter. Every counted period must meet the amplitude
+floor. The bench checks the last period's duration and recency and reports
+amplitude over the whole quarter. [DR-004](../spec/decision-records/DR-004-top-oscillation-frequency.md)
 When `<o>_sustained` reads 0, `<o>_freq`, `<o>_t_first` and `<o>_t_last`
 read −1 while `<o>_vdiff_amp` still states the amplitude. The crossings are
 counted on a copy of the signal padded beyond the window, and the `(cycles +

@@ -223,7 +223,7 @@ class ManifestTests(unittest.TestCase):
             fingers = [f"loop_tail_{stage}_finger_{k}" for k in range(1, 5)]
             for k, name in enumerate(fingers):
                 self.assertEqual(window[name], f"avg @m.xdut.xm{first + k}.m0[id]")
-                self.assertIn(f"meas tran h_win_{name} avg @m.xdut.xm{first + k}.m0[id] from=20n to=40n",
+                self.assertIn(f"meas tran h_win_{name} avg @m.xdut.xm{first + k}.m0[id] from=20n to=48n",
                               self.joined.analyses)
             self.assertEqual(self.joined.measure[f"loop_tail_{stage}_current"],
                              " + ".join(f"h_win_{name}" for name in fingers))
@@ -344,7 +344,7 @@ class DeckTests(unittest.TestCase):
         for line in (
             f'.include "{DUT.resolve()}"',
             "let h_clk_sig = v(clk_0_p) - v(clk_0_n)",
-            "meas tran h_win_loop_tail_1_finger_1 avg @m.xdut.xm7.m0[id] from=20n to=40n",
+            "meas tran h_win_loop_tail_1_finger_1 avg @m.xdut.xm7.m0[id] from=20n to=48n",
             "let m_loop_tail_1_current = h_win_loop_tail_1_finger_1 + h_win_loop_tail_1_finger_2"
             " + h_win_loop_tail_1_finger_3 + h_win_loop_tail_1_finger_4",
             # The cross-coupled device of stage 1: its gate on the out_n node, its

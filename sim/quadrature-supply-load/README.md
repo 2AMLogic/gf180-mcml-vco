@@ -6,7 +6,7 @@ The spacing of the four output edges (issue #63): the quadrature error between t
 
 ## How it is measured
 
-- **Circuit, window and step**: those of the two maximum-frequency benches. 10 periods from the first crossing after 20 ns, window 20 ns to 40 ns, maximum time step 2.403846153 ps.
+- **Circuit, window and step** match the two maximum-frequency benches. The historical records used 20–40 ns. New runs use 20–48 ns with the same 2.403846153 ps maximum time step. Phase still uses the first ten periods after 20 ns.
 - **Current**: 2580.318 µA of tail current set at both points. It is the current of the worst corner's top frequency; the typical point takes the same value so the two differ in PVT only.
 - **Edges**: mean of the 11 rising crossings that bound the 10 periods. Differential edges cross 0 V. Single-ended edges cross their pair's common level, the window average of (v(p) + v(n))/2.
 - **Signs**: B − A is pair B's differential rising edge minus pair A's. Positive means B follows A, so here B reads nearer **+90°**. Quadrature error is that angle minus +90°. In-pair error is (n edge − p edge) minus 180°. Picoseconds are degrees / 360 × the period.

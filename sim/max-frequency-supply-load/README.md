@@ -6,6 +6,11 @@ The maximum oscillation frequency of the MCML VCO core at every corner of the ma
 
 The method -- circuit apart from the ring instance, measurement, window, the rule for the time step, how a point is judged -- is [`max-frequency-pfet-fingers`](../max-frequency-pfet-fingers/README.md)'s and is stated there, with the comparison between the two netlists. Here only what differs: the sweep runs on to 8192 µA and the step is 2.403846153 ps, because without the fingers this ring is faster and keeps pace with the programmed current far beyond the upstream's last point.
 
+The active [testbench](testbench/tb.json) uses a 20–48 ns window and the
+late-cycle counter. Its 41–48 ns final quarter can fit two complete periods
+of a steady 500 MHz signal at any phase. The results below use the windows
+and counter in their frozen records.
+
 ## The records
 
 | Record | Points | What it is |

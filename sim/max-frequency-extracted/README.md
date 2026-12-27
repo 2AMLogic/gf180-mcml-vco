@@ -18,6 +18,11 @@ has no path to the supply and no tail current can flow. **The frequency change
 from schematic to extracted has no number at any corner, and no worst-corner
 margin can be stated on the extracted netlist.**
 
+The active [testbench](testbench/tb.json) uses a 20–48 ns window and the
+late-cycle counter. Its 41–48 ns final quarter can fit two complete periods
+of a steady 500 MHz signal at any phase. The results below use the windows
+and counter in their frozen records.
+
 ## The records
 
 | Record | Points | What it is |

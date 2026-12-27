@@ -43,7 +43,7 @@ the counts.
   At `tt`, 25 °C, 3.30 V, code 30 and 128 µA the no-kick bench counts none of
   five starts, while the coarse-code sweep records 291.9365 MHz at 0.685 V
   there under its own historical counter, with a kick
-  (`sim/coarse-code-continuity/records/20261227-151219-9742cd5.md`). That
+  ([typical-corner record](../../sim/coarse-code-continuity/records/20261207-010914-d87033f.md#L1499)). That
   reading does not establish persistence, and a steady signal at that rate
   would fail the 21-crossing criterion.
 - Code 0 at 64 µA comes to rest at the hot corner of the matrix.

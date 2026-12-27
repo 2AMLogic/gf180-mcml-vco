@@ -157,6 +157,8 @@ class SustainedDeriveTests(ExperimentFixture):
             ("unknown key.*floor", {**block, "sustained": {"floor": "1m"}}),
             ("require_late_cycle must be a boolean",
              {**block, "sustained": {"min_amplitude": "1m", "require_late_cycle": "false"}}),
+            ("cycles.*must be at least 2",
+             {**block, "cycles": 1, "sustained": {"min_amplitude": "1m", "require_late_cycle": True}}),
             ("must state 'min_amplitude'", {**block, "sustained": {}}),
             ("must be an ngspice voltage", {**block, "sustained": {"min_amplitude": "big"}}),
             ("must be greater than 0", {**block, "sustained": {"min_amplitude": "0"}}),
@@ -379,6 +381,37 @@ class SustainedIdealSourceTests(unittest.TestCase):
                 self.assertGreaterEqual(m["osc_t_last"], 29e-9 - 1e-12)
                 self.assertLessEqual(m["osc_t_last"], 30e-9 + 1e-15)
 
+    def test_sub_floor_cycles_do_not_enter_the_frequency_or_its_timestamps(self):
+        signal = (
+            f"time < 38.25n ? 50u*sin({math.tau}*4e9*(time-38.25n)) : "
+            f"0.5*sin({math.tau}*1.25e9*(time-38.25n))"
+        )
+        for step_ps in (3.125, 1.5625):
+            with self.subTest(step_ps=step_ps):
+                m = self.measure(0.5, signal=signal, require_late_cycle=True,
+                                 start_ns=20, stop_ns=40, cycles=10, step_ps=step_ps)
+                self.assertEqual(m["osc_sustained"], 1)
+                # The first crossing straddles the abrupt amplitude change.
+                # Its interpolation is bounded by the sample interval.
+                self.assertAlmostEqual(m["osc_freq"], 1.25e9, delta=2.5e6)
+                self.assertAlmostEqual(m["osc_t_first"], 38.25e-9, delta=step_ps * 1e-12)
+                self.assertAlmostEqual(m["osc_t_last"], 39.85e-9, delta=1e-12)
+                self.assertAlmostEqual(m["osc_freq"] * (m["osc_t_last"] - m["osc_t_first"]),
+                                       2, delta=1e-5)
+
+                extended = self.measure(0.5, signal=signal, require_late_cycle=True,
+                                        start_ns=20, stop_ns=48, cycles=10, step_ps=step_ps)
+                self.assertEqual(extended["osc_sustained"], 1)
+                self.assertAlmostEqual(extended["osc_freq"], 1.25e9, delta=64e3)
+
+    def test_cycles_before_a_sub_floor_gap_are_not_part_of_the_final_run(self):
+        signal = f"(time < 25.5n || time >= 27.5n ? 0.5 : 50u)*sin({math.tau}*1e9*(time-0.5n))"
+        m = self.measure(0.5, signal=signal, require_late_cycle=True, step_ps=3.125)
+        self.assertEqual(m["osc_sustained"], 1)
+        self.assertAlmostEqual(m["osc_freq"], 1e9, delta=2e6)
+        self.assertAlmostEqual(m["osc_t_first"], 27.5e-9, delta=3.125e-12)
+        self.assertAlmostEqual(m["osc_t_last"], 29.5e-9, delta=1e-12)
+
     def test_a_dc_recovery_after_a_burst_cannot_supply_the_last_crossing(self):
         # The EE and Judge traces both leave a full swing between the last
         # two crossings. The second crossing is a slow return through zero.
@@ -432,6 +465,17 @@ class SustainedIdealSourceTests(unittest.TestCase):
                 self.assertAlmostEqual(m["osc_t_last"] - m["osc_t_first"],
                                        10 / frequency, delta=1e-13)
         self.assertAlmostEqual(*readings, delta=129e3)
+
+    def test_the_top_frequency_window_measures_half_a_ghz_with_an_incomplete_first_cycle(self):
+        signal = f"0.5*sin({math.tau}*(0.5e9*time + 0.6))"
+        for step_ps in (3.125, 1.5625):
+            with self.subTest(step_ps=step_ps):
+                m = self.measure(0.5, signal=signal, require_late_cycle=True,
+                                 start_ns=20, stop_ns=48, cycles=10, step_ps=step_ps)
+                self.assertEqual(m["osc_sustained"], 1)
+                self.assertAlmostEqual(m["osc_freq"], 0.5e9, delta=64e3)
+                self.assertAlmostEqual(m["osc_t_first"], 42.8e-9, delta=1e-12)
+                self.assertAlmostEqual(m["osc_t_last"], 46.8e-9, delta=1e-12)
 
     def test_an_oscillation_below_the_amplitude_floor_is_not_sustained(self):
         m = self.measure(100e-6)
