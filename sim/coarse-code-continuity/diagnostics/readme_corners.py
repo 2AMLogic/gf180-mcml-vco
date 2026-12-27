@@ -26,11 +26,11 @@ printed. The top-frequency bench's reading of the corner
 ``--no-bench`` leaves it out.
 
 The paragraph's minima and maxima clauses place each code's sign change as
-the section's own code table does: its deepest minimum and its highest
-maximum, including a maximum one grid point above the code's onset. The
-maxima sentences written by hand for the first six corners leave such a
-maximum out, so at a corner that has one the printed range can start lower
-than the committed one.
+the section's own code table does, both through ``CodeResult.extremum``: its
+deepest minimum and its highest maximum, including a maximum one grid point
+above the code's onset. The maxima sentences written by hand for the first
+six corners leave such a maximum out, so at a corner that has one the
+printed range can start lower than the committed one.
 
 It writes nothing: the README states which records it reads, and
 ``tuning_continuity.py --write`` puts each corner's full reading under
@@ -123,10 +123,9 @@ def _extrema(codes: dict, kind: str) -> list[tuple[float, int]]:
     maximum, as ``tuning_continuity.code_table`` places it."""
     found = []
     for code, result in sorted(codes.items()):
-        changes = [change for change in result.changes if change.kind == kind]
-        if changes:
-            pick = max if kind == "maximum" else min
-            found.append((pick(changes, key=lambda c: c.before.freq).before.current, code))
+        sample = result.extremum(kind)
+        if sample is not None:
+            found.append((sample.current, code))
     return found
 
 
@@ -351,12 +350,13 @@ def facts_table(summaries: list) -> str:
         codes = summary.codes
         code0 = codes.get(0)
         onset = ua(code0.oscillating[0].current) if code0 is not None and code0.oscillating else "--"
-        minima = _extrema({0: code0}, "minimum") if code0 is not None else []
+        dip = code0.extremum("minimum") if code0 is not None else None
+        minimum = ua(dip.current) if dip is not None else "--"
         early = sorted(code for code, result in codes.items()
                        if result.oscillating and result.oscillating[0].current < below)
         lines.append("| " + " | ".join([
             mos, res, diag.minus(f"{temp:g}"), f"{supply:.2f}", onset,
-            ua(minima[0][0]) if minima else "--", codes_text(early) if early else "none", _pair(codes, 29),
+            minimum, codes_text(early) if early else "none", _pair(codes, 29),
             ", ".join(_reaches_above(codes, high, low) for high, low in ((8, 7), (16, 15), (24, 23))),
             _worst(summary, r"_xm[67]_vdb$", diag.volts), _worst(summary, r"_xm5_vdb_fwd$", diag.volts),
         ]) + " |")

@@ -362,6 +362,23 @@ class ReaderTests(unittest.TestCase):
         self.assertEqual(result.notes, ["still sustained at the grid's lowest current, 10u",
                                         "still sustained at the grid's highest current, 100u"])
 
+    def test_the_extremum_is_ranked_before_rounding_keeps_the_first_of_two_that_tie_and_can_be_none(self):
+        dips = self.code([("10u", 2.0), ("20u", 1.80002), ("30u", 2.0), ("40u", 1.80001), ("50u", 2.0)])
+        self.assertEqual([c.kind for c in dips.changes], ["minimum", "maximum", "minimum"])
+        self.assertEqual([self.tuning.ghz(c.before.freq) for c in dips.changes if c.kind == "minimum"],
+                         ["1.8000", "1.8000"])
+        dip, peak = dips.extremum("minimum"), dips.extremum("maximum")
+        self.assertEqual((dip.label, peak.label), ("40u", "30u"))
+        self.assertLess(dip.freq, dips.changes[0].before.freq)
+        tied = self.code([("10u", 1.0), ("20u", 2.0), ("30u", 1.2), ("40u", 2.0), ("50u", 1.0)])
+        self.assertEqual(tied.extremum("maximum").label, "20u")
+        self.assertEqual(tied.extremum("minimum").label, "30u")
+        rising = self.code([("10u", 2.0), ("20u", 2.1), ("30u", 2.2)])
+        self.assertEqual((rising.extremum("minimum"), rising.extremum("maximum")), (None, None))
+        falling_then_rising = self.code([("10u", 2.0), ("20u", 1.9), ("30u", 2.1), ("40u", 2.2)])
+        self.assertEqual(falling_then_rising.extremum("minimum").label, "20u")
+        self.assertIsNone(falling_then_rising.extremum("maximum"))
+
     def test_a_flat_stretch_within_the_uncertainty_belongs_to_no_range_and_brackets_the_extremum(self):
         result = self.code([("10u", 2.0), ("20u", 1.9), ("30u", 1.8000), ("40u", 1.8001),
                             ("50u", 1.9000), ("60u", 2.0)])  # +100 kHz at 30->40 is under 129 kHz
@@ -520,6 +537,16 @@ class ReaderTests(unittest.TestCase):
         self.assertIn("| 1 | 20 | -- | -- | -- | -- | 1.4000 to 1.5000 | 0 |", table)
         self.assertIn("| 2 | none | -- | -- | -- | -- | -- | 0 |", table)
         self.assertIn("| 3 | 10 | -- | -- | -- | -- | -- | 1 |", table)
+
+    def test_the_code_table_places_each_extremum_at_the_selector_s_sample(self):
+        rows = (curve(0, [("10u", 2.0), ("20u", 1.80002), ("30u", 2.0), ("40u", 1.80001), ("50u", 2.0)])
+                + curve(1, [("10u", 2.0), ("20u", 2.1), ("30u", 2.2)]))
+        summary = self.tuning.summarise(self.read(rows, "selector"))
+        table = self.tuning.code_table(summary)
+        self.assertIn("| 0 | 10 | 40 | 1.8000 | 30 | 2.0000 | 1.8000 to 2.0000 | 0 |", table)
+        self.assertIn("| 1 | 10 | -- | -- | -- | -- | 2.0000 to 2.2000 | 0 |", table)
+        dip = summary.codes[0].extremum("minimum")
+        self.assertIn(f"| 0 | 10 | {self.tuning.ua(dip.current)} | {self.tuning.ghz(dip.freq)} | 30 |", table)
 
     def test_adjacent_code_pair_returns_unrounded_overlaps_gaps_and_codes_without_a_range(self):
         rows = (curve(0, [("10u", 0.2641198), ("20u", 0.27)]) + curve(1, [("10u", 0.24), ("20u", 0.2490162)])
