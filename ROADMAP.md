@@ -59,13 +59,13 @@ Not done: coarse-code tuning at 86 of the 135 corners (#7), ratification
 ## Now
 
 - **#7 Coarse-code overlap and tuning-slope sign across corners**
-  (`loom:important`, in progress). 49 of 135 corners are recorded at schematic
+  (`loom:important`, in progress). 61 of 135 corners are recorded at schematic
   level ([`sim/coarse-code-continuity/`](sim/coarse-code-continuity/README.md));
-  at 33 of them the two slowest codes do not meet, 12 of those because the
+  at 38 of them the two slowest codes do not meet, 12 of those because the
   slowest code has no rated lock range at 3.63 V (no point inside the ratings at
   three, a single isolated one at 8 µA at nine). The time-step check at
   one corner is recorded. Remaining, from the issue's own Progress list: the
-  other 86 corners in staged PRs under the compact evidence form, then the
+  other 74 corners in staged PRs under the compact evidence form, then the
   three acceptance boxes. Rows 4 and 5 of the specification have no other evidence.
 - **PR #41**, the README and retry tooling for that staged landing, merged on
   2026-12-25.
@@ -156,7 +156,7 @@ From the README's "Deliberately not being built yet" and the specification:
 4. Is the T1 signoff tier this repository's finish line, or does the canary
    stop earlier, once the first question (does the core reach its frequency at
    the worst extracted corner) has a recorded answer?
-5. The remaining 86 corners of #7 (the 135-corner matrix is about 310 MB of
+5. The remaining 74 corners of #7 (the 135-corner matrix is about 310 MB of
    compact evidence) depend on batch capacity that did not hold on
    2026-12-08. Is the full matrix still wanted for the schematic the layout does not yet implement, or
    should the sweep be re-run on the re-centred design instead?
