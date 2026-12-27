@@ -1,6 +1,6 @@
 # DR-008: Device stress
 
-- **Status: ratified**
+- **Status: proposed**
 - **Date**: 2026-12-05
 - **Decided by**: Builder agent, issue #2
 - **Supersedes**: none
@@ -57,7 +57,8 @@ The ratings are the PDK's to state. None is recorded in this repo (main
 - Every record that supports a maximum-frequency claim cites a stress record
    at the same operating point. The bench that finds the top frequency and
    the bench that checks stress are run together or not at all.
-- Whether the 3.3 V devices are rated for 3.63 V at the operating points
-  rows 3 to 5 need is not known here. It is better found by #9 than assumed
-  either way. If they are not, row 1's upper end and this row collide, and
-  the design changes.
+- Row 7 stays proposed. The fingered schematic has measured excursions
+  at every 3.63 V corner. Qualifying it requires resolving those excursions
+  and demonstrating the documented terminal-pair and current limits
+  throughout start-up and steady operation at each qualifying point.
+  The joined supply-load results have the omissions in item 5.

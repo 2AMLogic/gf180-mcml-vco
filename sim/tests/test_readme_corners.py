@@ -611,6 +611,21 @@ class CommittedCoverageTests(unittest.TestCase):
         self.assertEqual(large_gaps, int(large), "corners with a large gap")
         self.assertEqual(missing_ranges, int(no_range), "corners with no rated range for code 30")
 
+    def test_readme_and_decision_records_match_each_rows_status(self):
+        repo = SIM_DIR.parent
+        spec = (repo / "spec/target-spec.md").read_text()
+        readme = (repo / "README.md").read_text().split("## Target specification\n", 1)[1]
+        summary = [line.strip("| ").split(" | ") for line in readme.strip().split("\n\n", 1)[0].splitlines()[2:]]
+        rows = [line.strip("| ").split(" | ") for line in spec.splitlines() if re.match(r"^\| \d+ \|", line)]
+        self.assertEqual(len(rows), 9)
+        self.assertEqual(summary, [[*row[1:4], row[-1]] for row in rows])
+        for row in rows:
+            record, status = row[-2:]
+            with self.subTest(row=row[0]):
+                self.assertIn(status, {"RATIFIED", "proposed"})
+                path, = (repo / "spec/decision-records").glob(f"{record}-*.md")
+                self.assertIn(f"- **Status: {status}**", path.read_text().splitlines())
+
     def test_spec_keeps_adjacent_code_overlap_and_sample_coverage_distinct(self):
         readme = load_readme()
         tuning = readme.tuning()

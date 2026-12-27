@@ -175,6 +175,13 @@ stderr and exits 1. A recorded run still writes its error record first.
     four-operand `tran` line (`tran <tstep> <tstop> <tstart> <tmax>`) and
     the window must lie inside it. See `oscillator.py`. The block may also
     carry a `window` map of further measurements taken over that window.
+    Frequency, tuning, quadrature and start-up benches set
+    `sustained.require_late_cycle` to
+    `true`. They require N + 1 rising crossings in the window, with at
+    least two in its final quarter. The reported `<output>_vdiff_amp`
+    is the half peak-to-peak in that quarter and must reach the declared
+    `min_amplitude`. Frozen manifests without this setting reproduce the
+    original whole-window amplitude and crossing rule.
   - `stress` (this block's key, accepted by `cli.load`): `{"devices": ...}`,
     the monitored devices as a JSON array inline or as the repository-relative
     path of one JSON file holding that array. One table per DUT netlist sits

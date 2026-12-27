@@ -1,6 +1,6 @@
 # DR-004: Top oscillation frequency
 
-- **Status: ratified**
+- **Status: proposed**
 - **Date**: 2026-12-05
 - **Decided by**: Builder agent, issue #2
 - **Supersedes**: none
@@ -34,17 +34,21 @@ oscillator itself (main `a3aa7a0`, 2026-12-05).
    orientation and is reported as such. Of the two committed netlists
    (`design/README.md`), `vco_core_supply_load` is the one the upstream
    layout implements, and `vco_core_pfet_fingers` has no layout yet.
-4. **Measurement.** A frequency measurement supports this row only if:
-   - repeating the point at half the maximum time step moves it by less than
-     129 kHz, and
-   - the bench's self-test on a source of known frequency shows a bias below
-     the same figure.
+4. **Measurement.** A frequency measurement must pass all three checks.
+
+   - Count N periods (N + 1 rising crossings) after settling within the stated
+     window. Its final quarter must contain at least two rising zero crossings
+     and a differential half peak-to-peak amplitude of at least 1 mV. Record
+     that amplitude. A slow point needs a window long enough to fit a late cycle.
+   - Repeat the point at half the maximum time step. The measured frequency
+     must change by less than 129 kHz.
+   - Check the bench against a source of known frequency. Its bias must be
+     below 129 kHz.
 
    129 kHz is one tenth of the 500 ppm allowance, which is 1.289 MHz. A
    result closer to the bound than that is reported as at the bound, not
-   above it. The second condition is the simulation harness's own self-test
-   tolerance: a known 2.578125 GHz source read within 50 ppm, which is the
-   same 129 kHz (`sim/reference-oscillator/testbench/tb.json`).
+   above it. The reference-source check uses the simulation harness's own
+   tolerance of 50 ppm at 2.578125 GHz, which is the same 129 kHz (`sim/reference-oscillator/testbench/tb.json`).
 5. **Valid operating points.** A point counts toward the top frequency only
    if it passes row 7. A frequency reached by exceeding a rating is a
    failing result.
@@ -71,10 +75,10 @@ The measurement's self-test is landed and passing:
 `a3aa7a0`, 2026-12-05) passed at all 135 points of the corner matrix on an
 ideal source, and `sim/harness/oscillator.py` records that the method read
 17 ideal sources between 2.50 and 2.66 GHz to within 0.26 ppm at 80 time
-steps per cycle and 3.1 ppm at 20. Both are far inside 129 kHz, so the
-second condition of item 4 holds. The first condition, the half-step repeat,
-is a property of each oscillator point and is owed by #5. No result on the
-oscillator itself exists.
+steps per cycle and 3.1 ppm at 20. Both meet the 129 kHz reference-source
+tolerance in item 4. Each deciding DUT point also needs a late-cycle check
+and a half-step repeat. [DR-011](DR-011-evidence-read-into-the-rows.md#frequency-evidence)
+records the later DUT sweeps and the limits of their historical counting rule.
 
 ## Alternatives considered
 
@@ -98,12 +102,11 @@ oscillator itself exists.
 
 - #6 and #8 carry the time-step check and the amplitude in every point. #9
   covers every operating point behind a top-frequency result.
-- Open: the landed bench reports one amplitude per window and so cannot
-  tell a sustained oscillation from one that is still decaying inside the
-  window. Comparing the amplitude of the window's first and last parts would
-  close that. Until a bench does, a point counts as sustained when it
-  crosses N + 1 times after the settle time, and this is written down so
-  that no reader takes it for more.
+- One sustained, stress-qualified point at or above the bound, with the
+  measurement checks in item 4, establishes attainment at that corner.
+  A shortfall requires a bound on the maximum over eligible codes and
+  currents. A below-bound value at the last sampled current leaves the
+  maximum open. DR-011 records how to treat older sweeps.
 - #6 runs on both committed netlists, so the difference between them is
   the fingers' cost at the schematic level before any layout exists.
 - The row can fail only when the extracted netlist of the fingered design

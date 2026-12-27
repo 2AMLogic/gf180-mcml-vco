@@ -175,7 +175,9 @@ class JudgementTests(unittest.TestCase):
         self.assertEqual(osc.sustained_floor, 1e-3)
         self.assertIn("meas tran h_clk_span trig h_clk_diff val=0 rise=1 td=60n "
                       "targ h_clk_diff val=0 rise=21 td=60n", self.tb.analyses)
-        self.assertIn("let h_clk_sustained = (h_clk_last <= 1e-07)*(h_clk_amp >= 0.001)", self.tb.analyses)
+        self.assertIn("meas tran h_clk_late_second when h_clk_diff=0 rise=2 td=90n", self.tb.analyses)
+        self.assertIn("let h_clk_sustained = (h_clk_last <= 1e-07)*(h_clk_late_second <= 1e-07)"
+                      "*(h_clk_amp >= 0.001)", self.tb.analyses)
         self.assertEqual(self.tb.checks["clk_sustained"], {"min": 1, "description": self.tb.checks[
             "clk_sustained"]["description"]})
 
@@ -204,10 +206,12 @@ class JudgementTests(unittest.TestCase):
         self.assertEqual(sum(1 for name in self.tb.measure if name.endswith("_vds")), 38)
         self.assertEqual(self.tb.evidence.sustained_criterion, (
             "sustained oscillation = at least 21 rising zero crossings of the differential output "
-            "inside the measurement window and a differential amplitude there of at least 1 mV; "
+            "inside the measurement window and at least two rising zero crossings in its final quarter "
+            "with differential half peak-to-peak of at least 1 mV there; "
             "where it does not hold, <output>_sustained reads 0 and <output>_freq, <output>_t_first "
             "and <output>_t_last read -1"
         ))
+        self.assertIn("final quarter of the measurement window", self.tb.evidence.t90_definition)
         self.assertTrue(self.tb.evidence.is_characterization)
 
 

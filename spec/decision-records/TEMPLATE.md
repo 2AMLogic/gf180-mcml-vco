@@ -14,7 +14,7 @@ change to ../target-spec.md (see ../README.md).
 
 Lifecycle of the Status field. The record that replaces a decision updates the field of the record it replaces:
   - `proposed`              drafted; not yet binding on design work.
-  - `ratified`              binding; design and simulation work may rely on it.
+  - `RATIFIED`              binding; design and simulation work may rely on it.
   - `superseded by DR-NNN`  no longer binding; DR-NNN replaces it.
 
 Never rewrite a record that has become binding, not even to correct it.

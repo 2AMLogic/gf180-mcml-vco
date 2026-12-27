@@ -156,6 +156,8 @@ class SustainedDeriveTests(ExperimentFixture):
         cases = [
             ("must be a JSON object", {**block, "sustained": "1m"}),
             ("unknown key.*floor", {**block, "sustained": {"floor": "1m"}}),
+            ("require_late_cycle must be a boolean",
+             {**block, "sustained": {"min_amplitude": "1m", "require_late_cycle": "false"}}),
             ("must state 'min_amplitude'", {**block, "sustained": {}}),
             ("must be an ngspice voltage", {**block, "sustained": {"min_amplitude": "big"}}),
             ("must be greater than 0", {**block, "sustained": {"min_amplitude": "0"}}),
@@ -270,9 +272,9 @@ class SustainedIdealSourceTests(unittest.TestCase):
 
     FREQ = 1e9
 
-    def measure(self, amplitude: float) -> dict[str, float]:
-        """``v(p) - v(n)`` is a sine of ``amplitude`` around 0; ``0`` makes it
-        a constant."""
+    def measure(self, amplitude: float, *, signal: str | None = None,
+                require_late_cycle: bool = False) -> dict[str, float]:
+        """Run a differential sine or a supplied behavioral voltage expression."""
         import json
         from unittest import mock
 
@@ -283,17 +285,19 @@ class SustainedIdealSourceTests(unittest.TestCase):
             root = Path(tmp).resolve()
             tb_dir = root / "sim" / "ideal" / "testbench"
             tb_dir.mkdir(parents=True)
+            if signal is None:
+                signal = f"{amplitude}*sin({math.tau}*{self.FREQ}*time)"
             (tb_dir / "x.spice").write_text(
                 "vdd vdd 0 dc 'vdd_val'\n"
-                "Bp p 0 V = {1.5 + " + repr(amplitude) + "*sin(6.283185307179586*" + repr(self.FREQ)
-                + "*time)}\nBn n 0 V = {1.5}\nRp p 0 1G\nRn n 0 1G\n"
+                f"Bp p 0 V = {{1.5 + ({signal})}}\nBn n 0 V = {{1.5}}\nRp p 0 1G\nRn n 0 1G\n"
             )
             (tb_dir / "tb.json").write_text(json.dumps({
                 "netlist": "x.spice",
                 "analyses": ["tran 10p 36n 0 10p"],
                 "oscillator": {
                     "t_start": "5n", "t_stop": "30n", "cycles": 20,
-                    "outputs": {"osc": ["p", "n"]}, "sustained": {"min_amplitude": "1m"},
+                    "outputs": {"osc": ["p", "n"]},
+                    "sustained": {"min_amplitude": "1m", "require_late_cycle": require_late_cycle},
                 },
                 "startup": {"t90_fraction": 0.9},
                 "checks": {"osc_sustained": {"min": 1}},
@@ -322,6 +326,26 @@ class SustainedIdealSourceTests(unittest.TestCase):
         self.assertLess(abs(m["osc_dc"]), 1e-5)
         self.assertAlmostEqual(m["osc_t_first"], 6e-9, delta=2e-12)  # 1 GHz: crossings on the ns
         self.assertAlmostEqual(m["osc_t_last"], 26e-9, delta=2e-12)
+
+    def test_late_amplitude_and_crossings_are_both_required(self):
+        # Both bursts complete 20 periods before 20 ns. The first keeps
+        # crossing at 50 µV. The second has ample late swing but crosses once.
+        carrier = f"sin({math.tau}*2e9*time)"
+        for late_signal, above_floor in ((f"50u*{carrier}", False), ("(time-27n)/10n", True)):
+            with self.subTest(late_signal=late_signal):
+                burst = f"time < 20n ? 0.5*{carrier} : {late_signal}"
+                legacy = self.measure(0.5, signal=burst)
+                qualified = self.measure(0.5, signal=burst, require_late_cycle=True)
+                self.assertEqual(legacy["osc_sustained"], 1)
+                self.assertEqual(qualified["osc_vdiff_amp"] >= 1e-3, above_floor)
+                self.assertEqual(qualified["osc_sustained"], 0)
+                for name in ("osc_freq", "osc_t_first", "osc_t_last", "osc_t90"):
+                    self.assertEqual(qualified[name], -1)
+
+        steady = self.measure(0.5, require_late_cycle=True)
+        self.assertEqual(steady["osc_sustained"], 1)
+        self.assertAlmostEqual(steady["osc_freq"], self.FREQ, delta=1e4)
+        self.assertAlmostEqual(steady["osc_vdiff_amp"], 0.5, delta=2e-3)
 
     def test_an_oscillation_below_the_amplitude_floor_is_not_sustained(self):
         m = self.measure(100e-6)

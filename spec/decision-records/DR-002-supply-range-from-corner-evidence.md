@@ -1,6 +1,6 @@
 # DR-002: Supply range, set from corner evidence
 
-- **Status: ratified**
+- **Status: proposed**
 - **Date**: 2026-12-05
 - **Decided by**: Builder agent, issue #2
 - **Supersedes**: none
@@ -26,12 +26,13 @@ before the evidence exists so that the bound cannot be chosen to fit it.
    highest supply the benches check. It stands only if row 7 holds there; if
    row 7 fails at 3.63 V, that failure is recorded as row 7's and the range
    is left to a superseding record that can see it.
-3. Lower end of the range: not yet set. When #6 and #8 have reported every
-   corner at 2.97, 3.3 and 3.63 V:
-   - it is 2.97 V if every corner meets rows 3, 4 and 5 at 2.97 V;
-   - otherwise it is 3.3 V if every corner meets them at 3.3 V and 3.63 V;
-   - otherwise the row stays unset and its Evidence cell records, per
-     supply, by how much the worst corner misses.
+3. Subject to item 2, qualify the range on the extracted fingered design.
+   Every process, resistor and temperature corner must meet rows 3, 4 and
+   5 at each included test supply. A lower end of 2.97 V requires passes
+   at 2.97, 3.30 and 3.63 V. If only the upper two rails qualify, the
+   lower end is 3.30 V. A missing result leaves that rail unqualified.
+   If neither range qualifies, leave the range open and report the worst
+   sampled shortfall at each supply (row 1).
 4. This rule never changes row 3's number.
 5. The stretch, operation down to 2.97 V, is met when the rule lands on
    2.97 V.

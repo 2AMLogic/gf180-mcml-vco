@@ -255,13 +255,16 @@ class JudgementTests(unittest.TestCase):
                 self.assertEqual(osc.sustained_floor, 1e-3)
                 self.assertIn("meas tran h_clk_span trig h_clk_diff val=0 rise=1 td=20n "
                               "targ h_clk_diff val=0 rise=11 td=20n", tb.analyses)
-                self.assertIn("let h_clk_sustained = (h_clk_last <= 4e-08)*(h_clk_amp >= 0.001)",
-                              tb.analyses)
+                self.assertIn("meas tran h_clk_vhi max h_clk_sig from=35n to=40n", tb.analyses)
+                self.assertIn("meas tran h_clk_late_second when h_clk_diff=0 rise=2 td=35n", tb.analyses)
+                self.assertIn("let h_clk_sustained = (h_clk_last <= 4e-08)*(h_clk_late_second <= 4e-08)"
+                              "*(h_clk_amp >= 0.001)", tb.analyses)
                 self.assertEqual(tb.measure["clk_freq"], "h_clk_sustained*(10/h_clk_span + 1) - 1")
                 self.assertEqual(tb.evidence.sustained_criterion, (
                     "sustained oscillation = at least 11 rising zero crossings of the "
-                    "differential output inside the measurement window and a differential "
-                    "amplitude there of at least 1 mV; where it does not hold, "
+                    "differential output inside the measurement window and at least two rising zero "
+                    "crossings in its final quarter with differential half peak-to-peak of at least "
+                    "1 mV there; where it does not hold, "
                     "<output>_sustained reads 0 and <output>_freq, <output>_t_first and "
                     "<output>_t_last read -1"
                 ))

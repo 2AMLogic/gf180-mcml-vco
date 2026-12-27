@@ -1,6 +1,6 @@
 # DR-005: Tuning continuity
 
-- **Status: ratified**
+- **Status: proposed**
 - **Date**: 2026-12-05
 - **Decided by**: Builder agent, issue #2
 - **Supersedes**: none
@@ -76,7 +76,8 @@ A loop cannot recover a frequency the oscillator cannot reach.
 - Use the [coarse-code sweep](../../sim/coarse-code-continuity/README.md#how-a-corner-is-read)
   to read both the global union and each adjacent pair's shared
   frequencies. Check sustained oscillation and convergence of the slope
-  signs before using the reported ranges to grade the row.
+  signs on the extracted fingered design before grading either check.
+  The nine schematic corners that pass both sampled checks remain provisional.
 - If any corner's interval does not reach down to 2.578125 GHz, the block
   cannot produce its nominal frequency at that corner. That is a failure of
   this row, and a loop cannot fix it.

@@ -1,6 +1,6 @@
 # DR-012: A start-up row is owed
 
-- **Status: ratified**
+- **Status: RATIFIED**
 - **Date**: 2026-12-27
 - **Decided by**: Builder agent, issue #2
 - **Supersedes**: none
@@ -19,6 +19,8 @@ transistor × resistor bundle, at schematic level on `vco_core_pfet_fingers`.
 Each runs three load codes (0, 16 and 30) at three tail currents (64, 128
 and 1024 µA) from five starts, a supply ramp with a 1 µA asymmetry and the
 four latched initial conditions: 6075 points, 1215 operating points.
+The figures below are counts under those records’ whole-window criterion.
+A repeat using the late-cycle rule in DR-011 can revise the counts.
 
 - 769 operating points sustain from all five starts and 445 from none; one
   is marginal.

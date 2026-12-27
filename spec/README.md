@@ -27,7 +27,7 @@ names the record beside its row.
 ## Status of a row
 
 - `proposed` — written down with its justification; not yet binding.
-- `ratified` — binding on design work; changing it needs a new record.
+- `RATIFIED` — binding on design work; changing it needs a new record.
 - `superseded` — replaced by a later record and kept for history.
 
 A row stops being proposed through the route the repository's `CLAUDE.md`

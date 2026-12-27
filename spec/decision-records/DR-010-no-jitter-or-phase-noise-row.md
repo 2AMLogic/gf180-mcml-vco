@@ -1,6 +1,6 @@
 # DR-010: No period-jitter or phase-noise row
 
-- **Status: ratified**
+- **Status: RATIFIED**
 - **Date**: 2026-12-05
 - **Decided by**: Builder agent, issue #2
 - **Supersedes**: none

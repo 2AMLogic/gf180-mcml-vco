@@ -3,7 +3,8 @@
 #7): what it sweeps, what its fragment contains, how a point is judged, and
 how ``diagnostics/tuning_continuity.py`` reads a corner's record -- lock
 ranges, sign changes, gaps and the lowest gap-free frequency -- from records
-of the shape the harness writes. No PDK and no ngspice is required.
+of the shape the harness writes. The ring-down replay uses ngspice and the
+pinned PDK when available.
 
     python3 -m unittest sim/tests/test_coarse_code_continuity.py -v
 """
@@ -34,7 +35,8 @@ sys.path.insert(0, str(SIM_DIR))
 sys.path.insert(0, str(REPO_ROOT / "design"))
 
 import export_netlist as en  # noqa: E402
-from _fixtures import fake_pdk  # noqa: E402
+from _fixtures import REQUIRES_TOOLS, fake_pdk  # noqa: E402
+from harness.pdk import find_pdk  # noqa: E402
 from harness import cli, corners, oscillator, report, runner, stress  # noqa: E402
 
 BENCH = str(SIM_DIR / "coarse-code-continuity")
@@ -195,7 +197,9 @@ class JudgementTests(unittest.TestCase):
         self.assertEqual(osc.sustained_floor, 1e-3)
         self.assertIn("meas tran h_clk_span trig h_clk_diff val=0 rise=1 td=20n "
                       "targ h_clk_diff val=0 rise=6 td=20n", self.tb.analyses)
-        self.assertIn("let h_clk_sustained = (h_clk_last <= 9e-08)*(h_clk_amp >= 0.001)", self.tb.analyses)
+        self.assertIn("meas tran h_clk_late_second when h_clk_diff=0 rise=2 td=72.5n", self.tb.analyses)
+        self.assertIn("let h_clk_sustained = (h_clk_last <= 9e-08)*(h_clk_late_second <= 9e-08)"
+                      "*(h_clk_amp >= 0.001)", self.tb.analyses)
         self.assertEqual(self.tb.measure["clk_freq"], "h_clk_sustained*(5/h_clk_span + 1) - 1")
         self.assertEqual([(o.name, o.diff_p, o.diff_n) for o in osc.outputs], [("clk", "clk_0", "clk_2")])
         self.assertEqual(self.tb.measure["loop_tail_1_current"], "h_win_loop_tail_1_current")
@@ -696,7 +700,7 @@ FAST_RECORD = "20261207-010915-d87033f"
 
 
 def replay_fast_corner(scratch, record_ids=("full", "half")):
-    """Use the current harness to render both setups from the same saved measurements."""
+    """Build synthetic reports for the two current setups using a saved log as fixture data."""
     pdk = fake_pdk(scratch / "gf180mcuD")
     full, half = (cli.load(BENCH, tmax_scale=scale) for scale in (None, 0.5))
     process = next(c for c in corners.resolve_corners(["mos_x_res"]) if c.name == "ff_res_min")
@@ -777,7 +781,10 @@ class StepPairTests(unittest.TestCase):
         self.assertTrue(self.tuning.complete(full))
         self.assertTrue(self.tuning.complete(half))
         self.assertEqual(self.tuning.split_records([full, half]), ([full], {"full": half}))
+        self.assertIn("final quarter", self.tuning.counting_rule_note(full))
+        self.assertNotIn("can occur early", self.tuning.counting_rule_note(full))
         for altered in (
+            half_text.replace("td=72.5n", "td=20n"),
             half_text.replace("from=20n to=90n", "from=25n to=90n"),
             re.sub(r"(- \*\*DUT netlist\*\*:.*sha256 `)[a-f0-9]{64}", r"\g<1>" + "0" * 64,
                    half_text, count=1),
@@ -973,6 +980,27 @@ class CommittedEvidenceTests(unittest.TestCase):
                     self.assertAlmostEqual(late, early, delta=1e-6)
                 else:
                     self.assertLess(late, 1e-6)
+
+    @REQUIRES_TOOLS
+    def test_current_bench_rejects_the_code_6_burst_and_keeps_the_code_30_control(self):
+        tb = cli.load(BENCH)
+        corner, = corners.resolve_corners(["ff_res_min"])
+        pvt = corners.PvtPoint(corner, -40, 3.63)
+        grid = {p.corner_id: p for p in cli._grid(tb, [corner], pvt=[pvt])}
+        pdk = find_pdk(SIM_DIR)
+        with tempfile.TemporaryDirectory() as scratch:
+            for code, tail, sustained in [(6, "45.25483u", False), (30, "8u", True)]:
+                with self.subTest(code=code, tail=tail):
+                    point = grid[f"{pvt.corner_id}_load_code-{code}_tail_current-{tail}"]
+                    result = runner.run_point(tb, pdk, point, Path(scratch), num_threads=1)
+                    self.assertEqual(result.status, "ok", result.message)
+                    m = result.measurements
+                    self.assertEqual(m["clk_sustained"], int(sustained))
+                    self.assertEqual(m["clk_vdiff_amp"] >= 1e-3, sustained)
+                    if sustained:
+                        self.assertGreater(m["clk_freq"], 0.0)
+                    else:
+                        self.assertEqual(m["clk_freq"], -1.0)
 
     def test_december_7_timing_estimate_spans_the_six_corner_records(self):
         bench = Path(BENCH)

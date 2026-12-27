@@ -133,17 +133,17 @@ using gf180mcu, not just this repo.
 
 ## Target specification
 
-| Parameter | Target | Stretch |
-|---|---|---|
-| Process, devices | gf180mcuD; `nfet_03v3`, `pfet_03v3`, `ppolyf_u_1k` | — |
-| Supply | 3.3 V nominal; the lower bound is set from corner evidence (issue #2) | operation down to 2.97 V |
-| Temperature | −40 °C to 125 °C | — |
-| Top oscillation frequency | ≥ 2.5794 GHz (2.578125 GHz + 500 ppm) at every transistor, resistor and temperature corner, extracted netlist | same with ≥ 10 % margin |
-| Tuning | continuous from the top frequency downward: adjacent coarse codes overlap in their tail-current range at every corner | continuous down to 1.25 GHz |
-| Tuning slope | monotonic in tail current over the range a loop would use, at every corner | — |
-| Outputs | differential quadrature: 0°/180° and 90°/270° | — |
-| Device stress | every node inside its device's rated Vds/Vgs/Vdb, transients included | — |
-| Area | reported as measured; no ceiling set (upstream core is 26.87 × 121.15 µm) | — |
+| Parameter | Target | Stretch | Status on merge |
+|---|---|---|---|
+| Process, devices | gf180mcuD; `nfet_03v3`, `pfet_03v3`, `ppolyf_u_1k` | — | RATIFIED |
+| Supply | 3.3 V nominal; the lower bound is set from corner evidence (issue #2) | operation down to 2.97 V | proposed |
+| Temperature | −40 °C to 125 °C | — | RATIFIED |
+| Top oscillation frequency | ≥ 2.5794 GHz (2.578125 GHz + 500 ppm) at every transistor, resistor and temperature corner, extracted netlist | same with ≥ 10 % margin | proposed |
+| Tuning | continuous from the top frequency downward: adjacent coarse codes overlap in their tail-current range at every corner | continuous down to 1.25 GHz | proposed |
+| Tuning slope | monotonic in tail current over the range a loop would use, at every corner | — | proposed |
+| Outputs | differential quadrature: 0°/180° and 90°/270° | — | RATIFIED |
+| Device stress | every node inside its device's rated Vds/Vgs/Vdb, transients included | — | proposed |
+| Area | reported as measured; no ceiling set (upstream core is 26.87 × 121.15 µm) | — | RATIFIED |
 
 The table is a summary. [`spec/target-spec.md`](spec/target-spec.md) repeats
 its Target and Stretch columns word for word and adds, for each row, the
@@ -153,7 +153,9 @@ extraction records frequency shortfalls for the supply-load layout. The
 fingered design's frequency and tuning qualification needs its own
 extraction, including stress, sustained oscillation and slope checks.
 
-Rows 0 to 8 become binding when the ratifying PR merges. The procedure
+On merge, rows 0, 2, 6 and 8 bind the device set, sampled temperature
+envelope, output interface and area-reporting method. The supply,
+frequency, tuning, slope and stress rows remain proposed. Ratification
 requires independent EE and market reviews at the current PR head,
 operator ratification and a green `2am/ratification` status. A change to
 a binding row or bound requires a new decision record. See

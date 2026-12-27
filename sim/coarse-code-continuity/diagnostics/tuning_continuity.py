@@ -80,7 +80,7 @@ STEP_LIMIT_HZ = 129e3
 #: the frequency its stretch asks it to reach down to.
 NOMINAL_HZ = 2.578125e9
 STRETCH_HZ = 1.25e9
-COUNTING_RULE_NOTE = (
+HISTORICAL_COUNTING_RULE_NOTE = (
     "DR-004 provisionally counts six rising crossings and at least 1 mV differential amplitude "
     "(half peak-to-peak) over 20–90 ns. Both can occur early in a decaying transient. "
     "Onsets, lock ranges and sign changes below are inferred from points passing this rule. "
@@ -1108,6 +1108,15 @@ def unrated_line(summary: CornerSummary) -> str:
     return text
 
 
+def counting_rule_note(record: dict) -> str:
+    """Use the record's criterion and preserve the note in the historical reports."""
+    evidence = record["path"].read_text().partition("## Evidence\n")[2].partition("\n## ")[0]
+    criterion = re.search(r"^- \*\*Sustained-oscillation criterion\*\*: (.+)$", evidence, re.MULTILINE)
+    if criterion and "final quarter" in criterion[1]:
+        return f"Recorded criterion: {criterion[1]}."
+    return HISTORICAL_COUNTING_RULE_NOTE
+
+
 def render(summary: CornerSummary, record: dict | None = None, name: str | None = None) -> str:
     """One corner's document: what it was read from, what it adds up to, and
     every code's lock ranges. ``name`` is the
@@ -1126,7 +1135,7 @@ def render(summary: CornerSummary, record: dict | None = None, name: str | None 
         )
         lines.append("")
         if not historical:  # Preserve the published historical readings.
-            lines += [COUNTING_RULE_NOTE, ""]
+            lines += [counting_rule_note(record), ""]
         if name and record["id"] in REVISED_LOCK_RANGES:
             original = f"{record['id']}__{name}.md"
             lines += [f"This reading merges each rated lock range separately. "
@@ -1148,7 +1157,7 @@ def step_document(full: dict, half: dict) -> str:
     lines = [f"# Time-step check for {corner_id(full['points'][0])}", "",
              f"Full step: [`{full['id']}`](../records/{full['id']}.md) ({ps(stated_step(full))} ps).",
              f"Half step: [`{half['id']}`](../records/{half['id']}.md) ({ps(stated_step(half))} ps).", "",
-             COUNTING_RULE_NOTE, "",
+             counting_rule_note(full), "",
              "Frequency differences use the retained ngspice measurements before rounding.", "",
              *step_lines(compared), "",
              "## Full-step tuning continuity", "", *continuity_lines(summarise(full_reading), digits=6), "",

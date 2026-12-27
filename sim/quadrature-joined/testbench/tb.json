@@ -45,7 +45,8 @@
       ]
     },
     "sustained": {
-      "min_amplitude": "1m"
+      "min_amplitude": "1m",
+      "require_late_cycle": true
     },
     "window": {
       "loop_tail_1_finger_1": "avg @m.xdut.xm7.m0[id]",

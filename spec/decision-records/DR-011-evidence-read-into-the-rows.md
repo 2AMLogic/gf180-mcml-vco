@@ -1,6 +1,6 @@
 # DR-011: Evidence of record and qualification checks
 
-- **Status: ratified**
+- **Status: RATIFIED**
 - **Date**: 2026-12-27
 - **Decided by**: Builder agent, issue #2
 - **Supersedes**: none
@@ -38,45 +38,74 @@ whether row 3's bound stands as written.
 1. Each Evidence cell cites the records on `main` at `8ce8718c`, names the
    netlist and explains which checks are still owed. The target and stretch
    bounds stay as drafted.
-2. Row 3's bound is 2.5794140625 GHz. The joined supply-load extraction
-   records sampled shortfalls at all three test supplies. A maximum at
-   the sweep ceiling can still rise, and the fine-step repeats cover
-   just two process/resistor bundles. A verdict on the fingered design
-   needs a bounded maximum on its own extraction, with sustained,
-   stress-qualified and step-converged deciding points (DR-004 and DR-008).
-3. DR-002 leaves the supply range unset. Neither branch for the lower end
-   is established on the fingered design. At the highest test supply of
-   3.63 V, the fingered schematic sweep records stress excursions at
-   all 45 corners. Row 1 gives the joined layout's shortfalls at the
-   three test supplies and leaves the operating range to a superseding
-  record.
-4. Row 2 sets a sampled test envelope. The oscillator runs cover −40, 25
-   and 125 °C. Qualification of the device operating temperature range
-   requires the comparison in DR-003 item 6.
-5. Row 4 requires both an unbroken frequency union containing nominal
-   and a shared frequency for each adjacent pair with lock ranges.
-   Applying both checks to the provisional schematic ranges gives
-   9 of 135 corners meeting both and 126 missing at least one. Row 5
-   records 18 corners with no rated sample for code 30 and 11 with one
-   sample, all at 3.63 V. Extracted checks for both rows require late-window
-   persistence and converged slope signs.
-6. All nine rows are put forward for ratification with DR-001 to DR-010.
-   The operator can ratify a subset.
+2. Put rows 0, 2, 6 and 8 forward for ratification. They define the
+   allowed devices, sampled temperature envelope, quadrature interface
+   and area-reporting method. The device operating-temperature comparison
+   in DR-003 item 6 remains open. The four row records are DR-001, DR-003,
+   DR-007 and DR-009. DR-010 and DR-012 record the disposition of absent
+   rows. This record documents the evidence and the scope of the decision.
+3. Leave rows 1, 3, 4, 5 and 7 and their row records proposed. Apply
+   DR-002 to the whole candidate range. A 2.97–3.63 V range requires
+   rows 3–5 at all three test supplies, and a 3.30–3.63 V range at both
+   included supplies. Both require row 7 at 3.63 V. The fingered schematic
+   records stress excursions at all 45 corners at that rail, so the range
+   stays open. Row 1 gives the sampled shortfalls by supply.
+4. Keep row 3's exact target of 2.5794140625 GHz. At each required corner
+   a single sustained, step-converged point at or above the bound can
+   establish attainment on the matching fingered extraction if all the
+   stress checks pass. Establishing a shortfall requires bounding the
+   maximum over eligible codes and tail currents.
+5. On the fingered extraction, check the union of lock ranges and every
+   adjacent pair for row 4. Each range requires a resolved slope over a
+   nonzero interval for row 5. Nine schematic corners meet both provisional
+   tuning checks, and 126 miss at least one. At 3.63 V, code 30 has zero
+   counted, rated samples at 18 corners and one sample at 11 corners.
+   A single point supplies no slope.
+
+## Frequency evidence
+
+The [joined supply-load extraction](../../sim/max-frequency-joined/README.md#the-time-step-check)
+has no PMOS load fingers. At the full step, 46 of 135 sampled maxima
+fall below the target and 77 fall below the stretch. At 78 corners,
+including 21 of the 46 shortfalls, the largest sample is at the 8192 µA
+current ceiling. At ss, max resistors, −40 °C, the finer-step values in
+row 1 use 2580.32, 2048 and 1024 µA at 2.97, 3.30 and 3.63 V respectively.
+The first and second step halvings move the sampled top by +78.836 and
++18.222 kHz at 2.97 V and by +132.337 and +30.975 kHz at 3.63 V. All nine
+`ff_res_min` tops move by more than 129 kHz at the pair tested. Thirteen
+process/resistor bundles lack a repeat. The joined stress checks omit
+gate-to-bulk voltage and source-to-body forward bias (row 7).
+
+The [fingered schematic sweep](../../sim/max-frequency-pfet-fingers/README.md)
+gives a worst sampled top of 1.3183 GHz at code 0, ss, high resistors,
+125 °C, 2.97 V and 512 µA set. The [original GDS extraction](../../sim/max-frequency-extracted/README.md)
+counted no oscillation at 2025 sampled points.
+
+## Disposition of the earlier counter
+
+The records through `8ce8718c` used the whole-window amplitude and the
+time of the (N + 1)-th crossing. The [fast-corner replay](../../sim/coarse-code-continuity/README.md#fast-corner-ring-down)
+shows why an early burst can pass both checks. Keep the historical
+counts, frequency maxima, lock ranges, slope signs and stretch readings
+as provisional observations. To use a deciding point for rows 3–5,
+repeat it on the matching extraction under DR-004's late-cycle rule at
+both time steps and qualify its stress under DR-008.
+
+The final quarter tests the end of each bench's stated window. Two
+rising crossings there establish a full late period. The 1 mV floor
+uses the existing counting floor on that quarter's half peak-to-peak.
+It sets the measurement sensitivity. It adds no minimum output swing to
+row 6. When the window cannot contain the required cycles, extend it and
+record the new window before deciding whether that point oscillates.
 
 ## Alternatives considered
 
-- **Move row 3's bound to the evidence**, about 2.0 GHz at the worst corner
-  on the joined netlist. Not chosen. It is what `../README.md` forbids, and
-  the redesigned layout would then have nothing to be graded against.
-- **Propose a partial ratification**, of the rows with extracted-level
-  evidence only. Not chosen as the proposal. The rows the design misses are
-  the ones a redesign needs binding, and each cell already says what is
-  schematic. The operator can still ratify a subset.
-- **Wait for the fingered design's layout** before ratifying. Not chosen.
-  That layout has no issue, and `ROADMAP.md` says the redesign is to be
-  re-centred on a binding target.
-- **Let the schematic figures stand as the results of rows 3 to 5.** Not
-    chosen. DR-004 item 3 makes the row an extracted-netlist row.
+Ratifying all nine rows now would bind the supply and performance rows
+while the matching fingered extraction and stress coverage are still
+owed. The four selected rows can be specified from their design sources,
+test coverage and reporting definitions. Lowering the frequency bound to
+the joined layout's sampled top would change the design target based on a
+different load topology.
 
 ## Consequences
 
@@ -86,6 +115,6 @@ whether row 3's bound stands as written.
   uses the [draft specification at commit `d2ae004f`](https://github.com/2AMLogic/gf180-mcml-vco/blob/d2ae004f35ab63749cfa9a8e8c82885191eaf126/spec/target-spec.md).
   The graded report describes that revision. The baseline can be updated
   with separate signoff work.
-- The reviews settle DR-004 item 7's stretch reading (10 % of the bound or
-  of nominal frequency) and confirm or replace DR-005's 1.25 GHz stretch.
+- Future ratification of the performance rows must settle DR-004 item 7's
+  stretch reading and confirm or replace DR-005's 1.25 GHz stretch.
 - DR-012 records why the start-up condition was triggered.

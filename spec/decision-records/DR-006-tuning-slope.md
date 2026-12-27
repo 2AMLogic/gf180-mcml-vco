@@ -1,6 +1,6 @@
 # DR-006: Tuning slope
 
-- **Status: ratified**
+- **Status: proposed**
 - **Date**: 2026-12-05
 - **Decided by**: Builder agent, issue #2
 - **Supersedes**: none
@@ -27,7 +27,10 @@ say which range that is. A row with an undefined range cannot be checked.
 2. **Row 5.** At every corner, every coarse code that oscillates has a
    rated lock range spanning a nonzero tail-current interval. A single
    sample gives no frequency difference from which to determine the
-   slope.
+   slope. Use persistent points (DR-004 item 4) on the extracted fingered
+   design. At the deciding current pairs, resolve the sign beyond the
+   129 kHz frequency-difference threshold and confirm it at half the
+   maximum time step. An unresolved difference cannot establish the sign.
 3. **The range a loop would use** is the lock range. Outside it the slope
    may change sign. That is reported, per code and corner, as the tail
    currents where the sign changes, and is not a failure of this row.

@@ -53,7 +53,7 @@ A device current is only a waveform when the deck asks for it
 
 Definitions.
 
-- **Frequency** is the mean of the first ``N`` periods after start-up:
+- **Frequency** is the reciprocal of the mean of the first ``N`` periods after start-up:
   ``N`` divided by the time from the first rising zero-crossing of
   ``v(p) - v(n)`` after ``t_start`` to the ``(N + 1)``-th. The zero of the
   differential voltage is the switching threshold, independent of the
@@ -64,11 +64,10 @@ Definitions.
   spread over 2.50-2.66 GHz to within 0.26 ppm at 80 time steps per cycle,
   and to within 3.1 ppm at 20 (``sim/tests/test_oscillator.py``,
   ``BandAccuracyIntegrationTests``, ngspice-47).
-- **Sustained differential amplitude** is half the peak-to-peak of
-  ``v(p) - v(n)`` between ``t_start`` and ``t_stop``, i.e. after start-up.
-  A point is oscillating only with this recorded (CLAUDE.md): a decaying
-  ring-down reports a small amplitude or no frequency at all, never a
-  clean number.
+- **Differential amplitude** is half the peak-to-peak of ``v(p) - v(n)``.
+  In late-cycle mode the extrema come from the final quarter of the
+  measurement window. Earlier benches measured the whole window, so an
+  early burst could produce both a frequency and an appreciable amplitude.
 
 What the deck must look like. ``analyses`` carries exactly one ``tran``
 command in the four-operand form ``tran <tstep> <tstop> <tstart> <tmax>``
@@ -122,9 +121,8 @@ with no sustained oscillation becomes a recorded outcome instead::
 With ``sustained`` declared, each output gains the measurement
 ``<o>_sustained``, which is ``1`` when the differential output has at least
 ``N + 1`` rising zero-crossings inside the measurement window *and* a
-differential amplitude there of at least ``min_amplitude`` (the spec's
-definition of a sustained oscillation, plus a floor that keeps numerical
-noise from reading as one), and ``0`` otherwise. ``<o>_freq``, ``<o>_t_first``
+differential amplitude there of at least ``min_amplitude`` (the historical
+counting rule), and ``0`` otherwise. ``<o>_freq``, ``<o>_t_first``
 and ``<o>_t_last`` then read ``-1`` at such a point -- a frequency the circuit
 did not produce is never a number -- while ``<o>_vdiff_amp`` keeps reporting
 what amplitude, if any, the window holds. The deck never fails a ``meas``
@@ -143,6 +141,13 @@ differential signal that is *padded* beyond the window, and the time of the
     meas tran h_<o>_vlo   min  h_<o>_sig from=<t_start> to=<t_stop>
     let h_<o>_amp = (h_<o>_vhi - h_<o>_vlo)/2
     let h_<o>_sustained = (h_<o>_last <= <t_stop>)*(h_<o>_amp >= <floor>)
+
+For qualification, set ``"require_late_cycle": true`` inside ``sustained``.
+The last quarter of the measurement window must also contain two rising
+zero crossings and a differential half peak-to-peak at least as large as
+the floor. In this mode ``<o>_vdiff_amp`` reports the half peak-to-peak in that
+quarter even if the verdict is zero. Omitting this switch reproduces the
+decks from historical manifests.
 
 The padding starts at ``<t_stop>`` with a half-period of negative half-wave
 (``+ PI``), so its first rising crossing of zero falls at
@@ -361,15 +366,17 @@ class Output:
         ]
 
     def sustained_analyses(
-        self, t_start: float, t_stop: float, cycles: int, floor: float, pad_period: float
+        self, t_start: float, t_stop: float, cycles: int, floor: float, pad_period: float,
+        require_late_cycle: bool,
     ) -> list[str]:
         """The same measurement with a missing oscillation recorded rather
         than failed (the ``sustained`` block; module docstring): the real
         signal under its own name, the crossings counted on the padded copy,
         the amplitude taken of the real signal, and the 0 / 1 verdict."""
         start, stop = format_time(t_start), format_time(t_stop)
+        amplitude_start = format_time(t_stop - (t_stop - t_start) / 4) if require_late_cycle else start
         d = self.diff
-        return [
+        lines = [
             f"let {self.sig} = v({self.diff_p}) - v({self.diff_n})",
             (
                 f"let {d} = {self.sig} + {_number(_REST_OFFSET_V)} + {_PAD_AMPLITUDE:g}"
@@ -382,14 +389,17 @@ class Output:
             ),
             f"meas tran h_{self.name}_first when {d}=0 rise=1 td={start}",
             f"meas tran h_{self.name}_last when {d}=0 rise={cycles + 1} td={start}",
-            f"meas tran h_{self.name}_vhi max {self.sig} from={start} to={stop}",
-            f"meas tran h_{self.name}_vlo min {self.sig} from={start} to={stop}",
+            f"meas tran h_{self.name}_vhi max {self.sig} from={amplitude_start} to={stop}",
+            f"meas tran h_{self.name}_vlo min {self.sig} from={amplitude_start} to={stop}",
             f"let {self.amp} = (h_{self.name}_vhi - h_{self.name}_vlo)/2",
-            (
-                f"let {self.sustained} = (h_{self.name}_last <= {_number(t_stop)})"
-                f"*({self.amp} >= {_number(floor)})"
-            ),
         ]
+        last_in_window = f"(h_{self.name}_last <= {_number(t_stop)})"
+        if require_late_cycle:
+            late_second = f"h_{self.name}_late_second"
+            lines.append(f"meas tran {late_second} when {d}=0 rise=2 td={amplitude_start}")
+            last_in_window += f"*({late_second} <= {_number(t_stop)})"
+        lines.append(f"let {self.sustained} = {last_in_window}*({self.amp} >= {_number(floor)})")
+        return lines
 
     def sustained_measurements(self, cycles: int) -> dict[str, str]:
         """The named measurements in sustained mode: the verdict, the
@@ -458,6 +468,8 @@ class Oscillator:
     #: sustained. ``None`` is the default failure semantics: a point without
     #: ``cycles + 1`` rising crossings in the window fails.
     sustained_floor: float | None = None
+    #: Require a full cycle and measure the amplitude in the final quarter.
+    require_late_cycle: bool = False
 
     @property
     def sustained(self) -> bool:
@@ -475,7 +487,8 @@ class Oscillator:
             if self.sustained:
                 assert self.sustained_floor is not None
                 lines += output.sustained_analyses(
-                    self.t_start, self.t_stop, self.cycles, self.sustained_floor, self.pad_period
+                    self.t_start, self.t_stop, self.cycles, self.sustained_floor, self.pad_period,
+                    self.require_late_cycle,
                 )
             else:
                 lines += output.analyses(self.t_start, self.t_stop, self.cycles)
@@ -507,10 +520,17 @@ class Oscillator:
             ),
         }
         if self.sustained_floor is not None:
+            floor = human_volts(self.sustained_floor)
+            amplitude_rule = f"a differential amplitude there of at least {floor}"
+            if self.require_late_cycle:
+                amplitude_rule = (
+                    "at least two rising zero crossings in its final quarter with differential "
+                    f"half peak-to-peak of at least {floor} there"
+                )
             fields["sustained_criterion"] = (
                 f"sustained oscillation = at least {self.cycles + 1} rising zero crossings of the "
-                f"differential output inside the measurement window and a differential amplitude "
-                f"there of at least {human_volts(self.sustained_floor)}; where it does not hold, "
+                f"differential output inside the measurement window and {amplitude_rule}; "
+                "where it does not hold, "
                 "<output>_sustained reads 0 and <output>_freq, <output>_t_first and "
                 "<output>_t_last read -1"
             )
@@ -643,7 +663,7 @@ def parse_oscillator(manifest: dict, path: Path) -> Oscillator:
             f"lies outside the simulated span {format_time(tran.tstart)} to "
             f"{format_time(tran.tstop)}; extend the 'tran' line or move the window"
         )
-    floor = _parse_sustained(raw.get("sustained"), path)
+    floor, require_late_cycle = _parse_sustained(raw.get("sustained"), path)
     if floor is not None:
         pad_period = _pad_period(tran.tmax)
         needed = (cycles + 1) * pad_period
@@ -672,25 +692,22 @@ def parse_oscillator(manifest: dict, path: Path) -> Oscillator:
             "that an output of the same block already generates; give each measurement "
             "its own name"
         )
-    return Oscillator(tuple(outputs), t_start, t_stop, cycles, tran, window, floor)
+    return Oscillator(tuple(outputs), t_start, t_stop, cycles, tran, window, floor, require_late_cycle)
 
 
-def _parse_sustained(raw, path: Path) -> float | None:
-    """The optional ``sustained`` sub-block of an ``oscillator`` block:
-    ``{"min_amplitude": <ngspice voltage>}``, or absent (the default failure
-    semantics). Refused, naming the manifest and the field: anything but an
-    object with exactly that key, and an amplitude that is not positive."""
+def _parse_sustained(raw, path: Path) -> tuple[float | None, bool]:
+    """Read the amplitude floor and optional final-quarter check."""
     if raw is None:
-        return None
+        return None, False
     where = f"'{MANIFEST_KEY}.sustained'"
     if not isinstance(raw, dict):
         raise OscillatorManifestError(
             f"{path}: {where} must be a JSON object {{\"min_amplitude\": <voltage>}}, got {raw!r}"
         )
-    unknown = sorted(set(raw) - {"min_amplitude"})
+    unknown = sorted(set(raw) - {"min_amplitude", "require_late_cycle"})
     if unknown:
         raise OscillatorManifestError(
-            f"{path}: unknown key(s) in {where}: {', '.join(unknown)}; known: min_amplitude"
+            f"{path}: unknown key(s) in {where}: {', '.join(unknown)}; known: min_amplitude, require_late_cycle"
         )
     if "min_amplitude" not in raw:
         raise OscillatorManifestError(
@@ -705,7 +722,10 @@ def _parse_sustained(raw, path: Path) -> float | None:
         raise OscillatorManifestError(
             f"{path}: {where}.min_amplitude must be greater than 0, got {raw['min_amplitude']!r}"
         )
-    return floor
+    require_late_cycle = raw.get("require_late_cycle", False)
+    if not isinstance(require_late_cycle, bool):
+        raise OscillatorManifestError(f"{path}: {where}.require_late_cycle must be a boolean")
+    return floor, require_late_cycle
 
 
 _WINDOW_KEYWORDS = ("trig", "targ", "when", "from", "to", "td", "rise", "fall", "cross")
