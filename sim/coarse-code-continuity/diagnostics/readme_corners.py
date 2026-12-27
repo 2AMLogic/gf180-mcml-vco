@@ -321,6 +321,44 @@ def _reaches_above(codes: dict, high: int, low: int) -> str:
     return "--" if None in tops else "yes" if tops[0] > tops[1] else "no"
 
 
+def falling_above(codes: dict) -> dict[int, float]:
+    """``{code: Hz}`` for each code whose rated lock ranges below its deepest
+    minimum in tail current reach higher than every rated lock range above
+    it: by how much, the part of the code's span only the falling stretch
+    gives."""
+    found = {}
+    for code, result in sorted(codes.items()):
+        dip = result.extremum("minimum")
+        if dip is None:
+            continue
+        below = [lock.f_hi for lock in result.ranges if lock.i_hi <= dip.current * (1 + 1e-9)]
+        above = [lock.f_hi for lock in result.ranges if lock.i_lo >= dip.current * (1 - 1e-9)]
+        if below and above and max(below) > max(above):
+            found[code] = max(below) - max(above)
+    return found
+
+
+def first_pass_table(summaries: list) -> str:
+    """The tail current (µA) of code 0's first pass of the provisional rule at
+    every covered corner, laid out as the coverage table is."""
+    reader = _load("top_frequency", _TOP_FREQUENCY)
+    diag = tuning()
+    cells = {}
+    for summary in summaries:
+        code0 = summary.codes.get(0)
+        if code0 is not None and code0.oscillating:
+            cells[summary.corner] = ua(code0.oscillating[0].current).removesuffix(" µA")
+    columns = [(temp, supply) for temp in reader.TEMPS for supply in reader.SUPPLIES]
+    lines = ["| Transistor | Resistor | " + " | ".join(
+        f"{diag.minus(f'{temp:g}')} °C, {supply:.2f} V" for temp, supply in columns) + " |",
+        "|" + "---|" * (2 + len(columns))]
+    for mos in reader.CORNER_ORDER:
+        for res in reader.RES_ORDER:
+            lines.append(f"| {mos} | {res} | " + " | ".join(
+                cells.get((mos, res, float(temp), float(supply)), "--") for temp, supply in columns) + " |")
+    return "\n".join(lines)
+
+
 def _worst(summary, pattern: str, form) -> str:
     """The largest value the points outside the ratings reached on the checks
     whose names match ``pattern``, in ``form``; ``--`` where there is none."""
@@ -342,8 +380,9 @@ def facts_table(summaries: list) -> str:
         "| Transistor | Resistor | Temp (C) | Supply (V) | Code 0's first rule pass | Code 0's minimum at | "
         "Codes with a first rule pass below " + diag.ua(below) + " µA | Codes 29 and 30 | "
         "Codes 8, 16 and 24 over 7, 15 and 23 | "
-        "Take-off pair's drains | Tail junction forward-biased by |",
-        "|" + "---|" * 11,
+        "Take-off pair's drains | Tail junction forward-biased by | "
+        "Falling stretch reaching above the rest |",
+        "|" + "---|" * 12,
     ]
     for summary in summaries:
         mos, res, temp, supply = summary.corner
@@ -354,11 +393,13 @@ def facts_table(summaries: list) -> str:
         minimum = ua(dip.current) if dip is not None else "--"
         early = sorted(code for code, result in codes.items()
                        if result.oscillating and result.oscillating[0].current < below)
+        falling = falling_above(codes)
         lines.append("| " + " | ".join([
             mos, res, diag.minus(f"{temp:g}"), f"{supply:.2f}", onset,
             minimum, codes_text(early) if early else "none", _pair(codes, 29),
             ", ".join(_reaches_above(codes, high, low) for high, low in ((8, 7), (16, 15), (24, 23))),
             _worst(summary, r"_xm[67]_vdb$", diag.volts), _worst(summary, r"_xm5_vdb_fwd$", diag.volts),
+            f"{codes_text(list(falling))}, up to {diag.mhz(max(falling.values()))} MHz" if falling else "none",
         ]) + " |")
     return "\n".join(lines)
 
@@ -467,6 +508,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--facts", action="store_true",
                         help="print the cross-corner facts table instead: one row per covered "
                              "corner with what the README's summary sentences state across corners")
+    parser.add_argument("--first-pass", action="store_true",
+                        help="print the grid of code 0's first rule pass over the covered corners instead")
     parser.add_argument("--no-bench", action="store_true",
                         help="do not name the top-frequency bench's reading beside this bench's top")
     args = parser.parse_args(argv)
@@ -476,19 +519,20 @@ def main(argv: list[str] | None = None) -> int:
         if args.coverage:
             print(coverage(records))
             return 0
-        if (args.table or args.facts) and not args.record:
+        if (args.table or args.facts or args.first_pass) and not args.record:
             base, _ = complete_records(records)
         else:
             base, _ = diag.split_records(records)
     except (diag.RecordError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    if args.table or args.facts:
+    if args.table or args.facts or args.first_pass:
         if not args.record:
             held, _ = completed_corners(base)
             base = list(held.values())
         summaries = [diag.summarise(diag.read_corner(record)) for record in base]
-        print(facts_table(summaries) if args.facts else diag.summary_table(summaries))
+        form = facts_table if args.facts else first_pass_table if args.first_pass else diag.summary_table
+        print(form(summaries))
         return 0
     tops = {} if args.no_bench else top_bench()
     for record in base:
