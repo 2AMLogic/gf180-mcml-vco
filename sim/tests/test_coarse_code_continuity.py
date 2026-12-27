@@ -781,8 +781,9 @@ class StepPairTests(unittest.TestCase):
         self.assertEqual(self.tuning.split_records([full, half]), ([full], {"full": half}))
         self.assertIn("final quarter", self.tuning.counting_rule_note(full))
         self.assertNotIn("can occur early", self.tuning.counting_rule_note(full))
+        self.assertIn("h_clk_late_edge >= 72.5n", half_text)
         for altered in (
-            half_text.replace("td=72.5n", "td=20n"),
+            half_text.replace("h_clk_late_edge >= 72.5n", "h_clk_late_edge >= 20n"),
             half_text.replace("from=20n to=90n", "from=25n to=90n"),
             re.sub(r"(- \*\*DUT netlist\*\*:.*sha256 `)[a-f0-9]{64}", r"\g<1>" + "0" * 64,
                    half_text, count=1),
