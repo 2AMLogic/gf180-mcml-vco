@@ -15,11 +15,13 @@ import importlib.util
 import io
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # _fixtures, when run by path
@@ -541,6 +543,52 @@ class CoverageTests(unittest.TestCase):
 
 
 class CommittedCoverageTests(unittest.TestCase):
+    def test_the_project_readme_counts_the_rated_gaps_between_codes_29_and_30(self):
+        project_readme = (SIM_DIR.parent / "README.md").read_text()
+        documented = re.search(
+            r"At (\d+) of the (\d+) corners the two slowest codes do not meet on\s+"
+            r"their rated ranges: at (\d+) of them they leave a gap of ([\d.]+) to ([\d.]+) MHz,\s+"
+            r"at (\d+) by (\d+) MHz and more, and at (\d+) of them,[^\n]*\n"
+            r"slowest code has no rated range",
+            project_readme,
+        )
+        self.assertIsNotNone(documented, "Missing rated tuning gap breakdown in the project README")
+        missed, covered, small, small_min, small_max, large, large_min, no_range = documented.groups()
+        readme = load_readme()
+        diag = readme.tuning()
+        complete, _ = readme.complete_records(diag.load_records([]))
+        held, _ = readme.completed_corners(complete)
+        small_gaps = large_gaps = missing_ranges = 0
+        for record in held.values():
+            codes = diag.summarise(diag.read_corner(record)).codes
+            pair = diag.adjacent_code_pair(codes[29], codes[30])
+            if pair.no_range:
+                self.assertEqual(pair.no_range, (30,), record["id"])
+                missing_ranges += 1
+            elif not pair.overlaps:
+                # Count the corner once even if there are several gaps in the pair.
+                gap_mhz = min(hi - lo for lo, hi in pair.gaps) / 1e6
+                if float(small_min) <= round(gap_mhz, 1) <= float(small_max):
+                    small_gaps += 1
+                else:
+                    self.assertGreaterEqual(round(gap_mhz), int(large_min), record["id"])
+                    large_gaps += 1
+
+        self.assertEqual(len(held), int(covered), "covered corners")
+        self.assertEqual(small_gaps + large_gaps + missing_ranges, int(missed), "corners where codes do not meet")
+        self.assertEqual(small_gaps, int(small), "corners with a small gap")
+        self.assertEqual(large_gaps, int(large), "corners with a large gap")
+        self.assertEqual(missing_ranges, int(no_range), "corners with no rated range for code 30")
+
+    def test_record_notes_with_dates_match_their_record_ids(self):
+        readme = (Path(BENCH) / "README.md").read_text()
+        notes = re.findall(r"^\| \[`(\d{8}-[^`]+)`\].*?taken on (\S+)", readme, re.MULTILINE)
+        self.assertTrue(notes, "Missing dated record notes in the bench README")
+        for record_id, noted_date in notes:
+            with self.subTest(record=record_id):
+                record_date = datetime.strptime(record_id.split("-")[0], "%Y%m%d").date()
+                self.assertEqual(noted_date, record_date.isoformat())
+
     def test_the_default_result_table_has_one_row_per_corner_in_the_readme(self):
         readme = (Path(BENCH) / "README.md").read_text()
         result = readme.split("## Result: one line per corner\n")[1].split("\n##", 1)[0]

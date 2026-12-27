@@ -72,7 +72,7 @@ Every coarse code has been swept the same way at 63 of the 135 corners
 typical corner the codes' lock ranges form one unbroken interval from 2.3152 GHz
 down to 0.1559 GHz. At 39 of the 63 corners the two slowest codes do not meet on
 their rated ranges: at 18 of them they leave a gap of 1.7 to 31.5 MHz,
-at 8 by 193 MHz and more, and at 12 of them, all at 3.63 V, the
+at 9 by 193 MHz and more, and at 12 of them, all at 3.63 V, the
 slowest code has no rated range at all because the take-off outputs rise above
 the supply, which is also the rating.
 
