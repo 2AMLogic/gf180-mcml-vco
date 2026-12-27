@@ -862,7 +862,7 @@ class CommittedEvidenceTests(unittest.TestCase):
         self.assertIn("789 points passing the counting rule inside the ratings", comparison)
         self.assertIn("1.3571 MHz", comparison)
         self.assertIn("219.3 kHz", comparison)  # 219262.6 Hz from the compact measurements
-        _, baseline = tuning.corner_documents(full)[0]
+        _, baseline, _ = tuning.corner_documents(full)[0]
         for text in (baseline, comparison):
             self.assertIn("codes 6, 21 and 28 rang down", text)
             self.assertIn("slope and reversal unconfirmed", text)
@@ -974,7 +974,7 @@ class CommittedEvidenceTests(unittest.TestCase):
             del committed[name]
         expected = {}
         for record in base:
-            for corner, text in tuning.corner_documents(record):
+            for corner, text, _ in tuning.corner_documents(record):
                 expected[tuning.corner_filename(record["id"], corner)] = text
         for full_id, half in checks.items():
             self.assertIn(f"{full_id}__vs__{half['id']}.md", committed)

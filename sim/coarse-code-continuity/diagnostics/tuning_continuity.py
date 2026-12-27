@@ -1058,13 +1058,12 @@ def unrated_line(summary: CornerSummary) -> str:
     return text
 
 
-def render(reading: CornerReading, record: dict | None = None, name: str | None = None) -> str:
+def render(summary: CornerSummary, record: dict | None = None, name: str | None = None) -> str:
     """One corner's document: what it was read from, what it adds up to, and
     every code's lock ranges. ``name`` is the
     corner's artifact id."""
-    summary = summarise(reading)
     historical = record is not None and record["id"] in RAW_LOG_RECORDS
-    mos, res, temp, supply = reading.corner
+    mos, res, temp, supply = summary.corner
     suffix = "" if res == "typical" else f"_{res}"
     lines = [f"# {name or mos + suffix + f'_{temp:g}c_{supply:.2f}v'}", ""]
     if record is not None:
@@ -1112,13 +1111,16 @@ def ps(seconds_value: float) -> str:
     return f"{seconds_value * 1e12:.6g}"
 
 
-def corner_documents(record: dict) -> list[tuple[str, str]]:
-    """``(corner id, markdown)`` for every corner the record holds rows of."""
+def corner_documents(record: dict) -> list[tuple[str, str, CornerSummary]]:
+    """Return each corner's artifact ID, Markdown and summary in record order."""
     by_corner: dict[str, list[dict]] = {}
     for point in record["points"]:
         by_corner.setdefault(corner_id(point), []).append(point)
-    return [(name, render(read_corner(dict(record, points=rows)), record, name))
-            for name, rows in by_corner.items()]
+    documents = []
+    for name, rows in by_corner.items():
+        summary = summarise(read_corner(dict(record, points=rows)))
+        documents.append((name, render(summary, record, name), summary))
+    return documents
 
 
 def corner_filename(record_id: str, corner: str) -> str:
@@ -1178,10 +1180,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"not publishing {record['id']}: the record or its evidence is incomplete",
                   file=sys.stderr)
         documents = []
-        for name, text in corner_documents(record):
+        for name, text, summary in corner_documents(record):
             documents.append((corner_filename(record["id"], name), text))
-            rows = [point for point in record["points"] if corner_id(point) == name]
-            summaries.append(summarise(read_corner(dict(record, points=rows))))
+            summaries.append(summary)
         half = checks.get(record["id"])
         if half is not None:
             documents.append((f"{record['id']}__vs__{half['id']}.md", step_document(record, half)))
