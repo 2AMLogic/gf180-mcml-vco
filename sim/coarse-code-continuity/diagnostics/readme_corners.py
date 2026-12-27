@@ -338,25 +338,35 @@ def falling_above(codes: dict) -> dict[int, float]:
     return found
 
 
+def _grid(cells: dict[tuple, str]) -> list[str]:
+    """The lines of the README's PVT grid: the header, one line per transistor
+    x resistor bundle and one column per temperature and supply of the matrix,
+    each cell the already formatted text ``cells`` holds for that corner's
+    tuple, or ``--``."""
+    reader = _load("top_frequency", _TOP_FREQUENCY)
+    diag = tuning()
+    columns = [(temp, supply) for temp in reader.TEMPS for supply in reader.SUPPLIES]
+    lines = [
+        "| Transistor | Resistor | " + " | ".join(
+            f"{diag.minus(f'{temp:g}')} °C, {supply:.2f} V" for temp, supply in columns) + " |",
+        "|" + "---|" * (2 + len(columns)),
+    ]
+    for mos in reader.CORNER_ORDER:
+        for res in reader.RES_ORDER:
+            lines.append(f"| {mos} | {res} | " + " | ".join(
+                cells.get((mos, res, float(temp), float(supply)), "--") for temp, supply in columns) + " |")
+    return lines
+
+
 def first_pass_table(summaries: list) -> str:
     """The tail current (µA) of code 0's first pass of the provisional rule at
     every covered corner, laid out as the coverage table is."""
-    reader = _load("top_frequency", _TOP_FREQUENCY)
-    diag = tuning()
     cells = {}
     for summary in summaries:
         code0 = summary.codes.get(0)
         if code0 is not None and code0.oscillating:
             cells[summary.corner] = ua(code0.oscillating[0].current).removesuffix(" µA")
-    columns = [(temp, supply) for temp in reader.TEMPS for supply in reader.SUPPLIES]
-    lines = ["| Transistor | Resistor | " + " | ".join(
-        f"{diag.minus(f'{temp:g}')} °C, {supply:.2f} V" for temp, supply in columns) + " |",
-        "|" + "---|" * (2 + len(columns))]
-    for mos in reader.CORNER_ORDER:
-        for res in reader.RES_ORDER:
-            lines.append(f"| {mos} | {res} | " + " | ".join(
-                cells.get((mos, res, float(temp), float(supply)), "--") for temp, supply in columns) + " |")
-    return "\n".join(lines)
+    return "\n".join(_grid(cells))
 
 
 def _worst(summary, pattern: str, form) -> str:
@@ -456,20 +466,8 @@ def coverage(records: list[dict], checks: dict[str, dict] | None = None) -> str:
         records = [*records, *checks.values()]
     complete, checks = complete_records(records)
     held, duplicates = completed_corners(complete)
-    columns = [(temp, supply) for temp in reader.TEMPS for supply in reader.SUPPLIES]
-    lines = [
-        "| Transistor | Resistor | " + " | ".join(
-            f"{diag.minus(f'{temp:g}')} °C, {supply:.2f} V" for temp, supply in columns) + " |",
-        "|" + "---|" * (2 + len(columns)),
-    ]
-    for mos in reader.CORNER_ORDER:
-        for res in reader.RES_ORDER:
-            cells = []
-            for temp, supply in columns:
-                record = held.get((mos, res, float(temp), float(supply)))
-                cells.append("--" if record is None else link(record))
-            lines.append(f"| {mos} | {res} | " + " | ".join(cells) + " |")
-    total = len(reader.CORNER_ORDER) * len(reader.RES_ORDER) * len(columns)
+    lines = _grid({corner: link(record) for corner, record in held.items()})
+    total = len(reader.CORNER_ORDER) * len(reader.RES_ORDER) * len(reader.TEMPS) * len(reader.SUPPLIES)
     lines += ["", f"**{len(held)} of {total} corners recorded**, each by the earliest completed "
               "record of its PVT combination at the manifest's maximum time step."]
     if duplicates:
