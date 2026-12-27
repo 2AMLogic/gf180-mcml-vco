@@ -53,7 +53,7 @@ Done and recorded on `main`:
   (design sources, layout, DRC), checked offline in CI
   ([`signoff/README.md`](signoff/README.md)).
 
-Not done: coarse-code tuning at 86 of the 135 corners (#7), ratification
+Not done: coarse-code tuning at 74 of the 135 corners (#7), ratification
 (#2), a layout of this repository's own design, and T1 items 4 to 11.
 
 ## Now
