@@ -1,8 +1,8 @@
 # coarse-code-continuity
 
-Whether the coarse load codes give continuous tuning, and whether the tuning slope keeps one sign over the range a loop would use, at the corners of the matrix recorded so far (issue #7), at schematic level: the exported netlist with the switched PMOS load fingers ([`design/netlist/vco_core_pfet_fingers.spice`](../../design/netlist/vco_core_pfet_fingers.spice), the upstream schematic as drawn) at every load code from 0 to 31, each over 46 tail currents. 27 of the 135 corners are recorded, one record each: tt, typical resistors, 25 °C, 3.30 V; ss, high resistors, 125 °C, 2.97 V; ff, low resistors, −40 °C, 3.63 V; ss, high resistors, −40 °C, 2.97 V; ff, low resistors, 125 °C, 3.63 V; tt, typical resistors, 125 °C, 2.97 V; tt, typical resistors, −40 °C, 2.97 V; tt, typical resistors, −40 °C, 3.30 V; tt, typical resistors, 25 °C, 3.63 V; tt, typical resistors, −40 °C, 3.63 V; tt, typical resistors, 25 °C, 2.97 V; tt, typical resistors, 125 °C, 3.30 V; tt, typical resistors, 125 °C, 3.63 V, which completes the row of tt transistors and typical resistors; ss, high resistors, 25 °C, 3.30 V; ss, high resistors, 25 °C, 2.97 V; ss, high resistors, 25 °C, 3.63 V; ss, high resistors, −40 °C, 3.30 V; ss, high resistors, 125 °C, 3.30 V; ss, high resistors, −40 °C, 3.63 V; ss, high resistors, 125 °C, 3.63 V, which completes the row of ss transistors and high resistors; ff, low resistors, −40 °C, 2.97 V; ff, low resistors, −40 °C, 3.30 V; ff, low resistors, 25 °C, 2.97 V; ff, low resistors, 25 °C, 3.30 V; ff, low resistors, 25 °C, 3.63 V; ff, low resistors, 125 °C, 2.97 V; ff, low resistors, 125 °C, 3.30 V, which completes the row of ff transistors and low resistors. The fastest of them is recorded a second time at the manifest's step and once at half of it, for the time-step check. The other 108 are not yet run, and nothing on this page says anything about them. Everything here is schematic level, with no layout parasitics, and not a spec result: the [spec](../../spec/target-spec.md) rows 4 and 5 name the extracted netlist, which is issue #8. [`diagnostics/tuning_continuity.py`](diagnostics/tuning_continuity.py) reads each record into every code's lock ranges (DR-006), the tail currents between which the slope changes sign, whether the codes' frequency spans meet, and the lowest frequency reached without a gap from the corner's top (DR-005).
+Whether the coarse load codes give continuous tuning, and whether the tuning slope keeps one sign over the range a loop would use, at the corners of the matrix recorded so far (issue #7), at schematic level: the exported netlist with the switched PMOS load fingers ([`design/netlist/vco_core_pfet_fingers.spice`](../../design/netlist/vco_core_pfet_fingers.spice), the upstream schematic as drawn) at every load code from 0 to 31, each over 46 tail currents. 49 of the 135 corners are recorded, one record each: tt, typical resistors, 25 °C, 3.30 V; ss, high resistors, 125 °C, 2.97 V; ff, low resistors, −40 °C, 3.63 V; ss, high resistors, −40 °C, 2.97 V; ff, low resistors, 125 °C, 3.63 V; tt, typical resistors, 125 °C, 2.97 V; tt, typical resistors, −40 °C, 2.97 V; tt, typical resistors, −40 °C, 3.30 V; tt, typical resistors, 25 °C, 3.63 V; tt, typical resistors, −40 °C, 3.63 V; tt, typical resistors, 25 °C, 2.97 V; tt, typical resistors, 125 °C, 3.30 V; tt, typical resistors, 125 °C, 3.63 V, which completes the row of tt transistors and typical resistors; ss, high resistors, 25 °C, 3.30 V; ss, high resistors, 25 °C, 2.97 V; ss, high resistors, 25 °C, 3.63 V; ss, high resistors, −40 °C, 3.30 V; ss, high resistors, 125 °C, 3.30 V; ss, high resistors, −40 °C, 3.63 V; ss, high resistors, 125 °C, 3.63 V, which completes the row of ss transistors and high resistors; ff, low resistors, −40 °C, 2.97 V; ff, low resistors, −40 °C, 3.30 V; ff, low resistors, 25 °C, 2.97 V; ff, low resistors, 25 °C, 3.30 V; ff, low resistors, 25 °C, 3.63 V; ff, low resistors, 125 °C, 2.97 V; ff, low resistors, 125 °C, 3.30 V, which completes the row of ff transistors and low resistors; tt, low resistors, −40 °C, 2.97 V; tt, low resistors, −40 °C, 3.63 V; tt, low resistors, 25 °C, 2.97 V; tt, low resistors, 25 °C, 3.30 V; tt, low resistors, 125 °C, 2.97 V; tt, low resistors, 125 °C, 3.30 V; tt, low resistors, 125 °C, 3.63 V; tt, low resistors, 25 °C, 3.63 V; tt, high resistors, −40 °C, 3.30 V; tt, high resistors, −40 °C, 3.63 V; tt, low resistors, −40 °C, 3.30 V, which completes the row of tt transistors and low resistors; tt, high resistors, 25 °C, 2.97 V; tt, high resistors, 25 °C, 3.30 V; tt, high resistors, 25 °C, 3.63 V; tt, high resistors, −40 °C, 2.97 V; tt, high resistors, 125 °C, 2.97 V; tt, high resistors, 125 °C, 3.30 V; tt, high resistors, 125 °C, 3.63 V, which completes the row of tt transistors and high resistors; ff, typical resistors, −40 °C, 2.97 V; ff, typical resistors, −40 °C, 3.30 V; ff, typical resistors, −40 °C, 3.63 V; ff, typical resistors, 25 °C, 2.97 V. The fastest of them is recorded a second time at the manifest's step and once at half of it, for the time-step check. The other 86 are not yet run, and nothing on this page says anything about them. Everything here is schematic level, with no layout parasitics, and not a spec result: the [spec](../../spec/target-spec.md) rows 4 and 5 name the extracted netlist, which is issue #8. [`diagnostics/tuning_continuity.py`](diagnostics/tuning_continuity.py) reads each record into every code's lock ranges (DR-006), the tail currents between which the slope changes sign, whether the codes' frequency spans meet, and the lowest frequency reached without a gap from the corner's top (DR-005).
 
-**In two lines.** Under the bench’s provisional counting rule, at twenty-seven corners -- the typical corner, the slowest corner, the fastest corner, the slow process cold, the fast process hot, the typical process hot, the typical process cold at 2.97 V, the typical process cold at 3.30 V, the typical process cold at 3.63 V, the typical process at 25 °C and 3.63 V, the typical process at 25 °C and 2.97 V, the typical process hot at 3.30 V, the typical process hot at 3.63 V, the slow process at 25 °C and 3.30 V, the slow process at 25 °C and 2.97 V, the slow process at 25 °C and 3.63 V, the slow process cold at 3.30 V, the slow process hot at 3.30 V, the fast process cold at 2.97 V, the fast process cold at 3.30 V, the fast process at 25 °C and 2.97 V, the fast process at 25 °C and 3.30 V, the fast process at 25 °C and 3.63 V, the fast process hot at 2.97 V and the fast process hot at 3.30 V -- every code from 0 to 30 has a lock range at twenty-one of them, with a minimum and a maximum in tail current, and code 31 never oscillates; at the typical process at 3.63 V, at 25 °C, cold and hot, code 30 has no rated lock range, 354 points at 25 °C and 311 cold of codes 7, 12 to 15 and 17 to 30 and 388 points hot of codes 12 to 30 are outside the ratings, the take-off outputs reaching 3.6407, 3.6414 and 3.6396 V, 10.7, 11.4 and 9.6 mV above the supply, so the rated span from the top ends at 0.8530, 0.9496 and 0.6889 GHz, in three gaps each, and counting those points the corners are continuous down to 0.1758, 0.2022 and 0.1490 GHz. The slow process at 25 °C and 3.63 V is of the same kind: code 30 has no rated lock range, 474 points of codes 5 to 7 and 10 to 30 are outside the ratings, the take-off outputs reaching 3.6440 V, 14.0 mV above the supply, so the rated span from the top ends at 0.7776 GHz, in four gaps, and counting those points the corner is continuous down to 0.2625 GHz. The slow process cold at 3.63 V is of the same kind: code 30 has no rated lock range, 421 points of codes 5 to 7 and 10 to 30 are outside the ratings, the take-off outputs reaching 3.6449 V, 14.9 mV above the supply, so the rated span from the top ends at 0.7572 GHz, in three gaps, and counting those points the corner is continuous down to 0.1568 GHz. At the slow process hot at 3.63 V: code 30 has no rated lock range, 530 points of codes 5 to 7 and 9 to 30 are outside the ratings, the take-off outputs reaching 3.6427 V, 12.7 mV above the supply, so the rated span from the top ends at 0.6820 GHz, in four gaps, and counting those points the corner is continuous down to 0.1135 GHz. At the typical corner the combined span runs from 2.3152 GHz down to 0.1559 GHz without a gap, although the rated spans of codes 23 and 24 miss each other by 87.6 MHz; at the typical process cold at 3.30 V from 2.5227 GHz down to 0.1803 GHz; at the typical process hot at 3.30 V from 2.0683 GHz down to 0.1309 GHz, with no oscillating point outside the ratings; at the fast process cold at 2.97 V from 3.0387 GHz down to 0.2087 GHz, at the fast process cold at 3.30 V from 3.3707 GHz down to 0.2367 GHz, at the fast process at 25 °C and 2.97 V from 2.7624 GHz down to 0.1790 GHz and at the fast process at 25 °C and 3.30 V from 3.0885 GHz down to 0.2045 GHz, each with 9, 5, 3 and 1 points of code 30 outside the ratings that change nothing when counted; at the fast process hot at 2.97 V from 2.4491 GHz down to 0.1511 GHz, with no oscillating point outside the ratings; at the fast process hot at 3.30 V from 2.7541 GHz down to 0.1726 GHz, with no oscillating point outside the ratings. At each of the other twelve, codes 30 and 29 do not meet: by 5.0 to 28.4 MHz at the nine slow and typical-process corners, where the lowest frequency reached without a gap from the top is 0.1677 to 0.3026 GHz, and by more at the fast process at 3.63 V, where 235, 274 and 297 points of codes 14 to 30 are outside the ratings -- the take-off outputs ring up to 8 mV above the 3.63 V supply -- and the lowest such frequencies are 1.0134 GHz at −40 °C, 0.9959 GHz at 25 °C and 1.0241 GHz at 125 °C; counting those points, those three corners are continuous down to 0.2635, 0.2288 and 0.1946 GHz. The nominal 2.578125 GHz is inside the interval only at the fast process at 3.63 V, cold, at 25 °C and hot, at the typical process cold at 3.63 V and at the fast process cold and at 25 °C at 2.97 V and 3.30 V and hot at 3.30 V.
+**In two lines.** Under the bench’s provisional counting rule, at forty-nine corners -- the typical corner, the slowest corner, the fastest corner, the slow process cold, the fast process hot, the typical process hot, the typical process cold at 2.97 V, the typical process cold at 3.30 V, the typical process cold at 3.63 V, the typical process at 25 °C and 3.63 V, the typical process at 25 °C and 2.97 V, the typical process hot at 3.30 V, the typical process hot at 3.63 V, the slow process at 25 °C and 3.30 V, the slow process at 25 °C and 2.97 V, the slow process at 25 °C and 3.63 V, the slow process cold at 3.30 V, the slow process hot at 3.30 V, the fast process cold at 2.97 V, the fast process cold at 3.30 V, the fast process at 25 °C and 2.97 V, the fast process at 25 °C and 3.30 V, the fast process at 25 °C and 3.63 V, the fast process hot at 2.97 V, and the fast process hot at 3.30 V, the typical process with low resistors, cold, at 2.97 V, cold, at 3.63 V, at 25 °C and 2.97 V, at 25 °C and 3.30 V, hot, at 2.97 V, hot, at 3.30 V, hot, at 3.63 V, at 25 °C and 3.63 V and cold, at 3.30 V, the typical process with high resistors, cold, at 3.30 V, cold, at 3.63 V, at 25 °C and 2.97 V, at 25 °C and 3.30 V, at 25 °C and 3.63 V, cold, at 2.97 V, hot, at 2.97 V, hot, at 3.30 V and hot, at 3.63 V, the fast process with typical resistors, cold, at 2.97 V, cold, at 3.30 V, cold, at 3.63 V and at 25 °C and 2.97 V -- every code from 0 to 30 has a lock range at thirty-seven of them, with a minimum and a maximum in tail current, and code 31 never oscillates; at the typical process at 3.63 V, at 25 °C, cold and hot, code 30 has no rated lock range, 354 points at 25 °C and 311 cold of codes 7, 12 to 15 and 17 to 30 and 388 points hot of codes 12 to 30 are outside the ratings, the take-off outputs reaching 3.6407, 3.6414 and 3.6396 V, 10.7, 11.4 and 9.6 mV above the supply, so the rated span from the top ends at 0.8530, 0.9496 and 0.6889 GHz, in three gaps each, and counting those points the corners are continuous down to 0.1758, 0.2022 and 0.1490 GHz. The slow process at 25 °C and 3.63 V is of the same kind: code 30 has no rated lock range, 474 points of codes 5 to 7 and 10 to 30 are outside the ratings, the take-off outputs reaching 3.6440 V, 14.0 mV above the supply, so the rated span from the top ends at 0.7776 GHz, in four gaps, and counting those points the corner is continuous down to 0.2625 GHz. The slow process cold at 3.63 V is of the same kind: code 30 has no rated lock range, 421 points of codes 5 to 7 and 10 to 30 are outside the ratings, the take-off outputs reaching 3.6449 V, 14.9 mV above the supply, so the rated span from the top ends at 0.7572 GHz, in three gaps, and counting those points the corner is continuous down to 0.1568 GHz. At the slow process hot at 3.63 V: code 30 has no rated lock range, 530 points of codes 5 to 7 and 9 to 30 are outside the ratings, the take-off outputs reaching 3.6427 V, 12.7 mV above the supply, so the rated span from the top ends at 0.6820 GHz, in four gaps, and counting those points the corner is continuous down to 0.1135 GHz. The typical process with low resistors at 3.63 V is of the same kind at all three temperatures: cold, code 30 has no rated lock range, 400 points of codes 6, 7 and 11 to 30 are outside the ratings, the take-off outputs reaching 3.6415 V, 11.5 mV above the supply, so the rated span from the top ends at 1.1322 GHz, in four gaps, and counting those points the corner is continuous down to 0.2050 GHz; at 25 °C, 450 points of codes 6, 7 and 10 to 30 are outside the ratings, the take-off outputs reaching 3.6408 V, 10.8 mV above the supply, so the rated span from the top ends at 1.0327 GHz, in four gaps, and counting those points the corner is continuous down to 0.1767 GHz; hot, 493 points of codes 6, 7 and 10 to 30 are outside the ratings, the take-off outputs reaching 3.6397 V, 9.7 mV above the supply, so the rated span from the top ends at 0.8231 GHz, in four gaps, and counting those points the corner is continuous down to 0.1495 GHz. The typical process with high resistors at 3.63 V is of the same kind at all three temperatures: cold, code 30 has no rated lock range, 235 points of codes 14, 15 and 18 to 30 are outside the ratings, the take-off outputs reaching 3.6414 V, 11.4 mV above the supply, so the rated span from the top ends at 0.8810 GHz, in three gaps, and counting those points the corner is continuous down to 0.1998 GHz; at 25 °C, 281 points of codes 13 to 15 and 18 to 30 are outside the ratings, the take-off outputs reaching 3.6406 V, 10.6 mV above the supply, so the rated span from the top ends at 0.8202 GHz, in three gaps, and counting those points the corner is continuous down to 0.1747 GHz; hot, 309 points of codes 13 to 15 and 18 to 30 are outside the ratings, the take-off outputs reaching 3.6396 V, 9.6 mV above the supply, so the rated span from the top ends at 0.6633 GHz, in four gaps, and counting those points the corner is continuous down to 0.1482 GHz. At the typical corner the combined span runs from 2.3152 GHz down to 0.1559 GHz without a gap, although the rated spans of codes 23 and 24 miss each other by 87.6 MHz; at the typical process cold at 3.30 V from 2.5227 GHz down to 0.1803 GHz; at the typical process hot at 3.30 V from 2.0683 GHz down to 0.1309 GHz, with no oscillating point outside the ratings; at the fast process cold at 2.97 V from 3.0387 GHz down to 0.2087 GHz, at the fast process cold at 3.30 V from 3.3707 GHz down to 0.2367 GHz, at the fast process at 25 °C and 2.97 V from 2.7624 GHz down to 0.1790 GHz and at the fast process at 25 °C and 3.30 V from 3.0885 GHz down to 0.2045 GHz, each with 9, 5, 3 and 1 points of code 30 outside the ratings that change nothing when counted; at the fast process hot at 2.97 V from 2.4491 GHz down to 0.1511 GHz, with no oscillating point outside the ratings; at the fast process hot at 3.30 V from 2.7541 GHz down to 0.1726 GHz, with no oscillating point outside the ratings; at the typical process with low resistors, hot, at 3.30 V from 2.1009 GHz down to 0.1318 GHz, with no oscillating point outside the ratings; at the typical process with high resistors, cold, at 3.30 V from 2.3941 GHz down to 0.1783 GHz, with 12 points of code 30 outside the ratings that change nothing when counted; at the typical process with high resistors, at 25 °C, at 3.30 V from 2.2279 GHz down to 0.1548 GHz, with 8 points of code 30 outside the ratings that change nothing when counted; at the typical process with high resistors, hot, at 3.30 V from 2.0209 GHz down to 0.1301 GHz, with no oscillating point outside the ratings; at the fast process with typical resistors, cold, at 2.97 V from 2.8746 GHz down to 0.2074 GHz, with 9 points of code 30 outside the ratings that change nothing when counted; at the fast process with typical resistors, cold, at 3.30 V from 3.1733 GHz down to 0.2348 GHz, with 5 points of code 30 outside the ratings that change nothing when counted; at the fast process with typical resistors, at 25 °C, at 2.97 V from 2.6616 GHz down to 0.1779 GHz, with 3 points of code 30 outside the ratings that change nothing when counted. At each of the other twenty-one, codes 30 and 29 do not meet: by 1.7 to 28.4 MHz at the seventeen slow and typical-process corners -- at the typical process with low resistors by 24.0 MHz cold at 2.97 V, 6.1 MHz cold at 3.30 V, 18.0 MHz at 25 °C and 2.97 V, 1.7 MHz at 25 °C and 3.30 V and 7.5 MHz hot at 2.97 V, and with high resistors by 14.7 MHz cold at 2.97 V, 10.9 MHz at 25 °C and 2.97 V and 2.6 MHz hot at 2.97 V -- where the lowest frequency reached without a gap from the top is 0.1677 to 0.3554 GHz, and by more at the fast process at 3.63 V with low resistors, at −40 °C, 25 °C and 125 °C, where 235, 274 and 297 points of codes 14 to 30 are outside the ratings -- the take-off outputs ring up to 8 mV above the 3.63 V supply -- and at 3.63 V with typical resistors, cold, where 172 points of codes 15, 20 to 23 and 25 to 30 are, the take-off outputs reaching 3.6382 V; the lowest such frequencies are 1.0134 GHz at −40 °C, 0.9959 GHz at 25 °C, 1.0241 GHz at 125 °C and 0.9441 GHz cold with typical resistors; counting those points, those four corners are continuous down to 0.2635, 0.2288, 0.1946 and 0.2614 GHz. The nominal 2.578125 GHz is inside the interval only at the fast process at 3.63 V, cold, at 25 °C and hot, with low resistors and cold with typical resistors, at the typical process cold at 3.63 V, at the typical process with low resistors, cold, at 3.30 V and 3.63 V and at 25 °C at 3.63 V, at the typical process with high resistors, cold, at 3.63 V, and at the fast process with low resistors, cold and at 25 °C at 2.97 V and 3.30 V and hot at 3.30 V, and with typical resistors, cold, at 2.97 V and 3.30 V and at 25 °C at 2.97 V.
 
 ## The records
 
@@ -37,6 +37,28 @@ Whether the coarse load codes give continuous tuning, and whether the tuning slo
 | [`20261227-020445-904b495`](records/20261227-020445-904b495.md) | ff transistors, low resistors, 25 °C, 3.63 V | 1472 | fail | The fast process at 25 °C, at the high supply; taken on 2026-12-27 with the current inputs. |
 | [`20261227-020654-904b495`](records/20261227-020654-904b495.md) | ff transistors, low resistors, 125 °C, 2.97 V | 1472 | fail | The fast process, hot, at the low supply; taken on 2026-12-27 with the current inputs. |
 | [`20261227-022002-904b495`](records/20261227-022002-904b495.md) | ff transistors, low resistors, 125 °C, 3.30 V | 1472 | fail | The fast process, hot, at the nominal supply, which completes the row of ff transistors and low resistors; taken on 2026-12-27 with the current inputs. |
+| [`20261227-033259-22d3943`](records/20261227-033259-22d3943.md) | tt transistors, low resistors, −40 °C, 2.97 V | 1472 | fail | The typical process, cold, at the low supply, with low resistors; taken on 2026-12-27 with the current inputs. |
+| [`20261227-033339-22d3943`](records/20261227-033339-22d3943.md) | tt transistors, low resistors, −40 °C, 3.63 V | 1472 | fail | The typical process, cold, at the high supply, with low resistors; taken on 2026-12-27 with the current inputs. |
+| [`20261227-033359-22d3943`](records/20261227-033359-22d3943.md) | tt transistors, low resistors, 25 °C, 2.97 V | 1472 | fail | The typical process at 25 °C, at the low supply, with low resistors; taken on 2026-12-27 with the current inputs. |
+| [`20261227-033419-22d3943`](records/20261227-033419-22d3943.md) | tt transistors, low resistors, 25 °C, 3.30 V | 1472 | fail | The typical process at 25 °C, at the nominal supply, with low resistors; taken on 2026-12-27 with the current inputs. |
+| [`20261227-035439-22d3943`](records/20261227-035439-22d3943.md) | tt transistors, low resistors, 125 °C, 2.97 V | 1472 | fail | The typical process, hot, at the low supply, with low resistors; taken on 2026-12-27 with the current inputs. |
+| [`20261227-035549-22d3943`](records/20261227-035549-22d3943.md) | tt transistors, low resistors, 125 °C, 3.30 V | 1472 | fail | The typical process, hot, at the nominal supply, with low resistors; taken on 2026-12-27 with the current inputs. |
+| [`20261227-035649-22d3943`](records/20261227-035649-22d3943.md) | tt transistors, low resistors, 125 °C, 3.63 V | 1472 | fail | The typical process, hot, at the high supply, with low resistors; taken on 2026-12-27 with the current inputs. |
+| [`20261227-035903-22d3943`](records/20261227-035903-22d3943.md) | tt transistors, low resistors, 25 °C, 3.63 V | 1472 | fail | The typical process at 25 °C, at the high supply, with low resistors; taken on 2026-12-27 with the current inputs. |
+| [`20261227-040349-22d3943`](records/20261227-040349-22d3943.md) | tt transistors, high resistors, −40 °C, 3.30 V | 1472 | fail | The typical process, cold, at the nominal supply, with high resistors; taken on 2026-12-27 with the current inputs. |
+| [`20261227-041030-22d3943`](records/20261227-041030-22d3943.md) | tt transistors, high resistors, −40 °C, 3.63 V | 1472 | fail | The typical process, cold, at the high supply, with high resistors; taken on 2026-12-27 with the current inputs. |
+| [`20261227-041124-22d3943`](records/20261227-041124-22d3943.md) | tt transistors, low resistors, −40 °C, 3.30 V | 1472 | fail | The typical process, cold, at the nominal supply, with low resistors, which completes the row of tt transistors and low resistors; taken on 2026-12-27 with the current inputs. |
+| [`20261227-041840-22d3943`](records/20261227-041840-22d3943.md) | tt transistors, high resistors, 25 °C, 2.97 V | 1472 | fail | The typical process at 25 °C, at the low supply, with high resistors; taken on 2026-12-27 with the current inputs. |
+| [`20261227-042000-22d3943`](records/20261227-042000-22d3943.md) | tt transistors, high resistors, 25 °C, 3.30 V | 1472 | fail | The typical process at 25 °C, at the nominal supply, with high resistors; taken on 2026-12-27 with the current inputs. |
+| [`20261227-042140-22d3943`](records/20261227-042140-22d3943.md) | tt transistors, high resistors, 25 °C, 3.63 V | 1472 | fail | The typical process at 25 °C, at the high supply, with high resistors; taken on 2026-12-27 with the current inputs. |
+| [`20261227-042244-22d3943`](records/20261227-042244-22d3943.md) | tt transistors, high resistors, −40 °C, 2.97 V | 1472 | fail | The typical process, cold, at the low supply, with high resistors; taken on 2026-12-27 with the current inputs. |
+| [`20261227-042830-22d3943`](records/20261227-042830-22d3943.md) | tt transistors, high resistors, 125 °C, 2.97 V | 1472 | fail | The typical process, hot, at the low supply, with high resistors; taken on 2026-12-27 with the current inputs. |
+| [`20261227-043330-22d3943`](records/20261227-043330-22d3943.md) | tt transistors, high resistors, 125 °C, 3.30 V | 1472 | fail | The typical process, hot, at the nominal supply, with high resistors; taken on 2026-12-27 with the current inputs. |
+| [`20261227-044410-22d3943`](records/20261227-044410-22d3943.md) | tt transistors, high resistors, 125 °C, 3.63 V | 1472 | fail | The typical process, hot, at the high supply, with high resistors, which completes the row of tt transistors and high resistors; taken on 2026-12-27 with the current inputs. |
+| [`20261227-045031-22d3943`](records/20261227-045031-22d3943.md) | ff transistors, typical resistors, −40 °C, 2.97 V | 1472 | fail | The fast process, cold, at the low supply, with typical resistors; taken on 2026-12-27 with the current inputs. |
+| [`20261227-045131-22d3943`](records/20261227-045131-22d3943.md) | ff transistors, typical resistors, −40 °C, 3.30 V | 1472 | fail | The fast process, cold, at the nominal supply, with typical resistors; taken on 2026-12-27 with the current inputs. |
+| [`20261227-045251-22d3943`](records/20261227-045251-22d3943.md) | ff transistors, typical resistors, −40 °C, 3.63 V | 1472 | fail | The fast process, cold, at the high supply, with typical resistors; taken on 2026-12-27 with the current inputs. |
+| [`20261227-050001-22d3943`](records/20261227-050001-22d3943.md) | ff transistors, typical resistors, 25 °C, 2.97 V | 1472 | fail | The fast process at 25 °C, at the low supply, with typical resistors; taken on 2026-12-27 with the current inputs. |
 
 Every record's status is `fail`, and that is a result, not a broken run: each corner has points where a device is outside its PDK rating (DR-008), and a point outside a rating fails the record. They are of two kinds. Code 31, every finger off, never oscillates at any corner: with no path from the loop loads to the supply its loop nodes float, and the solver leaves stage 2's outputs 3 to 19 mV below ground, which forward-biases two of its junctions by that much against a rating of 0 V (the harness allows 1 µV). Its 46 points fail at every corner; they are not operating points. The others are oscillating points, listed per corner below and left out of every lock range; each corner's reading says what counting them would change.
 
@@ -47,9 +69,9 @@ One cell per PVT combination of the 135 (5 transistor sections × 3 resistor sec
 | Transistor | Resistor | −40 °C, 2.97 V | −40 °C, 3.30 V | −40 °C, 3.63 V | 25 °C, 2.97 V | 25 °C, 3.30 V | 25 °C, 3.63 V | 125 °C, 2.97 V | 125 °C, 3.30 V | 125 °C, 3.63 V |
 |---|---|---|---|---|---|---|---|---|---|---|
 | tt | typical | [`20261226-160625-8f35a9e`](records/20261226-160625-8f35a9e.md) | [`20261226-163043-8f35a9e`](records/20261226-163043-8f35a9e.md) | [`20261226-184751-9cf335f`](records/20261226-184751-9cf335f.md) | [`20261226-192158-9cf335f`](records/20261226-192158-9cf335f.md) | [`20261207-010914-d87033f`](records/20261207-010914-d87033f.md) | [`20261226-171826-8f35a9e`](records/20261226-171826-8f35a9e.md) | [`20261207-012200-4ace1cb`](records/20261207-012200-4ace1cb.md) | [`20261226-195720-7d3b7f4`](records/20261226-195720-7d3b7f4.md) | [`20261226-202522-7d3b7f4`](records/20261226-202522-7d3b7f4.md) |
-| tt | min | -- | -- | -- | -- | -- | -- | -- | -- | -- |
-| tt | max | -- | -- | -- | -- | -- | -- | -- | -- | -- |
-| ff | typical | -- | -- | -- | -- | -- | -- | -- | -- | -- |
+| tt | min | [`20261227-033259-22d3943`](records/20261227-033259-22d3943.md) | [`20261227-041124-22d3943`](records/20261227-041124-22d3943.md) | [`20261227-033339-22d3943`](records/20261227-033339-22d3943.md) | [`20261227-033359-22d3943`](records/20261227-033359-22d3943.md) | [`20261227-033419-22d3943`](records/20261227-033419-22d3943.md) | [`20261227-035903-22d3943`](records/20261227-035903-22d3943.md) | [`20261227-035439-22d3943`](records/20261227-035439-22d3943.md) | [`20261227-035549-22d3943`](records/20261227-035549-22d3943.md) | [`20261227-035649-22d3943`](records/20261227-035649-22d3943.md) |
+| tt | max | [`20261227-042244-22d3943`](records/20261227-042244-22d3943.md) | [`20261227-040349-22d3943`](records/20261227-040349-22d3943.md) | [`20261227-041030-22d3943`](records/20261227-041030-22d3943.md) | [`20261227-041840-22d3943`](records/20261227-041840-22d3943.md) | [`20261227-042000-22d3943`](records/20261227-042000-22d3943.md) | [`20261227-042140-22d3943`](records/20261227-042140-22d3943.md) | [`20261227-042830-22d3943`](records/20261227-042830-22d3943.md) | [`20261227-043330-22d3943`](records/20261227-043330-22d3943.md) | [`20261227-044410-22d3943`](records/20261227-044410-22d3943.md) |
+| ff | typical | [`20261227-045031-22d3943`](records/20261227-045031-22d3943.md) | [`20261227-045131-22d3943`](records/20261227-045131-22d3943.md) | [`20261227-045251-22d3943`](records/20261227-045251-22d3943.md) | [`20261227-050001-22d3943`](records/20261227-050001-22d3943.md) | -- | -- | -- | -- | -- |
 | ff | min | [`20261227-012950-904b495`](records/20261227-012950-904b495.md) | [`20261227-015224-904b495`](records/20261227-015224-904b495.md) | [`20261207-010915-d87033f`](records/20261207-010915-d87033f.md) | [`20261227-015601-904b495`](records/20261227-015601-904b495.md) | [`20261227-015602-904b495`](records/20261227-015602-904b495.md) | [`20261227-020445-904b495`](records/20261227-020445-904b495.md) | [`20261227-020654-904b495`](records/20261227-020654-904b495.md) | [`20261227-022002-904b495`](records/20261227-022002-904b495.md) | [`20261207-012201-4ace1cb`](records/20261207-012201-4ace1cb.md) |
 | ff | max | -- | -- | -- | -- | -- | -- | -- | -- | -- |
 | ss | typical | -- | -- | -- | -- | -- | -- | -- | -- | -- |
@@ -62,7 +84,7 @@ One cell per PVT combination of the 135 (5 transistor sections × 3 resistor sec
 | sf | min | -- | -- | -- | -- | -- | -- | -- | -- | -- |
 | sf | max | -- | -- | -- | -- | -- | -- | -- | -- | -- |
 
-**27 of 135 corners recorded**, each by the earliest completed record of its PVT combination at the manifest's maximum time step.
+**49 of 135 corners recorded**, each by the earliest completed record of its PVT combination at the manifest's maximum time step.
 Later completed records of corners already held are duplicates and are not counted: [`20261226-105531-f244c2a`](records/20261226-105531-f244c2a.md).
 Time-step check, not counted: [`20261226-121218-f244c2a`](records/20261226-121218-f244c2a.md), at a maximum time step of 1.5625 ps: ff transistors, low resistors, −40 °C, 3.63 V. [Comparison with `20261226-105531-f244c2a`](tuning/20261226-105531-f244c2a__vs__20261226-121218-f244c2a.md).
 
@@ -172,7 +194,9 @@ output there as it waits, the job's id first of all
 
 **The slow process's row closed and the fast process's row opened (2026-12-27, 00:59 UTC on).** Each submitted as the README's command has it, with up to five of this bench's jobs on the fleet at once once the budget allowed (below). `klt-sim-582fb9b47608`, the manifest's step at ss, high resistors, 125 °C, 3.30 V, launched at its first attempt and ran its 1472 decks in 1272 s on an `m6i.4xlarge` with `environment.max_workers: 8`; every deck finished, in 6.38 to 7.05 s, and it is record [`20261227-005917-904b495`](records/20261227-005917-904b495.md). `klt-sim-09afbf1c4269`, ss, −40 °C, 3.63 V, was refused once (`batch_no_capacity`: 64 vCPU already running beside 160 vCPU in flight, −32 vCPU left), launched after a 24 s wait and ran 1304 s on an `m6i.4xlarge` with eight workers; every deck finished, in 6.33 to 7.25 s, and it is record [`20261227-010208-904b495`](records/20261227-010208-904b495.md). `klt-sim-3ea8c229d7e2`, ss, 125 °C, 3.63 V, was refused once (80 vCPU already running beside 160 vCPU in flight, −16 vCPU left), launched after a 74 s wait and ran 1244 s on an `m6i.4xlarge` with eight workers; every deck finished, in 6.33 to 7.08 s, and it is record [`20261227-012355-904b495`](records/20261227-012355-904b495.md): the row of ss transistors and high resistors holds all nine of its corners. `klt-sim-7b28b755fb6b`, ff, low resistors, −40 °C, 2.97 V, was refused at three of its launch attempts (`batch_no_capacity`: 80 to 96 vCPU already running beside 128 to 192 vCPU in flight, −48 to 0 vCPU left) and launched after a 499 s wait and ran 1244 s on an `m6i.4xlarge` with eight workers; every deck finished, in 6.30 to 6.95 s, and it is record [`20261227-012950-904b495`](records/20261227-012950-904b495.md). At 00:58 UTC `klt sim --list-jobs` had read 64 vCPU in use under 128 vCPU of launch reservations, the oldest 46 h 51 min old, the holds of 2026-12-25; at 01:55 UTC it read 144 vCPU in use and no launch reservation at all. From then on this bench kept up to five jobs on the fleet at once, and the one-job-at-a-time guidance above no longer applied. `klt-sim-dc34ffa920cf`, ff, −40 °C, 3.30 V, was refused once (96 vCPU already running beside 128 vCPU in flight), launched after a 79 s wait and ran 1254 s on an `m6i.4xlarge` with eight workers; every deck finished, in 6.30 to 6.94 s, and it is record [`20261227-015224-904b495`](records/20261227-015224-904b495.md). `klt-sim-4de882cecc28`, ff, 25 °C, 2.97 V, and `klt-sim-9d38b3da7ca9`, ff, 25 °C, 3.30 V, launched at their first attempts and ran 1243 s and 1252 s on an `m6i.4xlarge` with eight workers; every deck finished, in 6.30 to 6.86 s and in 6.36 to 7.40 s, and they are records [`20261227-015601-904b495`](records/20261227-015601-904b495.md) and [`20261227-015602-904b495`](records/20261227-015602-904b495.md). `klt-sim-9f53ec80f9de`, ff, 25 °C, 3.63 V, launched at its first attempt and ran 1259 s on an `m6i.4xlarge` with eight workers; every deck finished, in 6.32 to 6.85 s, and it is record [`20261227-020445-904b495`](records/20261227-020445-904b495.md). `klt-sim-feae044f1597`, ff, 125 °C, 2.97 V, launched at its first attempt and ran 1243 s on an `m6i.4xlarge` with eight workers; every deck finished, in 6.33 to 6.92 s, and it is record [`20261227-020654-904b495`](records/20261227-020654-904b495.md). `klt-sim-e52f4d05b0fb`, ff, 125 °C, 3.30 V, was refused at its first two launch attempts (208 and 224 vCPU already running, −48 to 0 vCPU left) and launched at the third after a 147 s wait and ran 1243 s on an `m6i.4xlarge` with eight workers; every deck finished, in 6.33 to 6.87 s, and it is record [`20261227-022002-904b495`](records/20261227-022002-904b495.md): the row of ff transistors and low resistors holds all nine of its corners. Ten submissions, ten records; no job was refused outright or reclaimed. Every deck of the day took 6.30 to 7.40 s, and no launch waited more than 499 s. The bounds of this run: the three rows of the matrix now complete (tt with typical resistors, ss with high resistors, ff with low resistors) are the three the top-frequency bench reads its extremes from; the other twelve rows of transistor-by-resistor corners, 108 cells, are untouched.
 
-In a printed section, the paragraph's "minima lie" and "maxima lie" clauses place each code as the section's code table does (its deepest minimum, its highest maximum), so a maximum one grid point above the code's onset counts. The maxima ranges written by hand below, in the corner sections and in [What the codes do](#what-the-codes-do), leave such a maximum out. That affects twelve of the twenty-seven corners: code 28 at ss, −40 °C (12.7 µA), code 28 at ff, −40 °C (20.16 µA), code 29 at ff, 125 °C (14.3 µA), whose section gives no maxima range, code 28 at tt, 25 °C, 3.63 V (18 µA), code 27 at tt, −40 °C, 3.63 V (20.16 µA), code 28 at tt, 125 °C, 3.63 V (18 µA), code 28 at ss, 25 °C, 2.97 V (12.7 µA), codes 23, 26, 27 and 29 at ss, 25 °C, 3.63 V (14.25, 22.63, 17.96 and 10.08 µA), codes 22, 28 and 29 at ss, −40 °C, 3.63 V (17.96, 14.25 and 10.08 µA), codes 15, 20, 23, 25 and 29 at ss, 125 °C, 3.63 V (32, 32, 16, 28.51 and 10.08 µA), code 29 at ff, 25 °C, 3.63 V (14.25 µA) and code 0 at ff, 125 °C, 2.97 V (101.6 µA). Compare a printed maxima range with a hand-written one with that difference in mind.
+**The typical process's two skewed-resistor rows (2026-12-27, 03:30 UTC on).** Each submitted as the README's command has it, with up to seven of this bench's submissions on the fleet at once while the budget allowed (below). `klt-sim-a5c7fc0f1943`, the manifest's step at tt, low resistors, −40 °C, 2.97 V, launched at its first attempt and ran its 1472 decks in 1240 s on an `m6i.4xlarge` with `environment.max_workers: 8`; every deck finished, in 6.26 to 7.41 s, and it is record [`20261227-033259-22d3943`](records/20261227-033259-22d3943.md). `klt-sim-1e1a97aa868c`, the manifest's step at tt, low resistors, −40 °C, 3.30 V, was refused at all four of its launch attempts (`batch_no_capacity`: 192 to 224 vCPU already running beside 32 vCPU in flight, -16 to 0 vCPU left) and cancelled by id after its 600 s capacity wait; the harness wrote no record for it. `klt-sim-1ae5f20017ba`, the manifest's step at tt, low resistors, −40 °C, 3.63 V, launched at its first attempt and ran its 1472 decks in 1243 s on an `m6i.4xlarge` with `environment.max_workers: 8`; every deck finished, in 6.27 to 7.08 s, and it is record [`20261227-033339-22d3943`](records/20261227-033339-22d3943.md). `klt-sim-c15c6db29fa2`, the manifest's step at tt, low resistors, 25 °C, 2.97 V, was refused at three of its launch attempts (`batch_no_capacity`: 208 to 224 vCPU already running beside 32 vCPU in flight, -48 to 0 vCPU left), launched after a 426 s wait and ran its 1472 decks in 1270 s on an `m6i.4xlarge` with `environment.max_workers: 8`; every deck finished, in 6.31 to 6.84 s, and it is record [`20261227-033359-22d3943`](records/20261227-033359-22d3943.md). `klt-sim-65fd47d8b371`, the manifest's step at tt, low resistors, 25 °C, 3.30 V, was refused once (`batch_no_capacity`: 224 vCPU already running, 0 vCPU left), launched after a 157 s wait and ran its 1472 decks in 1276 s on an `m6i.4xlarge` with `environment.max_workers: 8`; every deck finished, in 6.35 to 7.08 s, and it is record [`20261227-033419-22d3943`](records/20261227-033419-22d3943.md). `klt-sim-a4efb4cf3b9e`, the manifest's step at tt, low resistors, 25 °C, 3.63 V, was refused at both of its launch attempts (`batch_no_capacity`: 224 vCPU already running, -32 to 0 vCPU left) and cancelled by id after its 600 s capacity wait; the harness wrote no record for it. `klt-sim-0e2c7e2b1d9d`, the manifest's step at tt, low resistors, −40 °C, 3.30 V, was refused at all three of its launch attempts (`batch_no_capacity`: 192 to 224 vCPU already running beside 32 vCPU in flight, -32 to 0 vCPU left) and cancelled by id after its 600 s capacity wait; the harness wrote no record for it. `klt-sim-ede874bc8f65`, the manifest's step at tt, low resistors, 125 °C, 2.97 V, was refused at three of its launch attempts (`batch_no_capacity`: 192 to 224 vCPU already running beside 32 vCPU in flight, 0 vCPU left), launched after a 287 s wait and ran its 1472 decks in 1247 s on an `m6i.4xlarge` with `environment.max_workers: 8`; every deck finished, in 6.36 to 6.67 s, and it is record [`20261227-035439-22d3943`](records/20261227-035439-22d3943.md). `klt-sim-025cce502b9a`, the manifest's step at tt, low resistors, 125 °C, 3.30 V, launched at its first attempt and ran its 1472 decks in 1240 s on an `m6i.4xlarge` with `environment.max_workers: 8`; every deck finished, in 6.32 to 6.76 s, and it is record [`20261227-035549-22d3943`](records/20261227-035549-22d3943.md). `klt-sim-dd82af621337`, the manifest's step at tt, low resistors, 125 °C, 3.63 V, launched at its first attempt and ran its 1472 decks in 1257 s on an `m6i.4xlarge` with `environment.max_workers: 8`; every deck finished, in 6.39 to 6.83 s, and it is record [`20261227-035649-22d3943`](records/20261227-035649-22d3943.md). `klt-sim-c712e718a46d`, the manifest's step at tt, low resistors, −40 °C, 3.30 V, was refused at all three of its launch attempts (`batch_no_capacity`: 208 to 224 vCPU already running beside 64 vCPU in flight, -48 to 0 vCPU left) and cancelled by id after its 600 s capacity wait; the harness wrote no record for it. `klt-sim-4a68fc54d95b`, the manifest's step at tt, low resistors, 25 °C, 3.63 V, was refused at both of its launch attempts (`batch_no_capacity`: 224 vCPU already running, -32 to 0 vCPU left), launched after a 259 s wait and ran its 1472 decks in 1257 s on an `m6i.4xlarge` with `environment.max_workers: 8`; every deck finished, in 6.30 to 7.25 s, and it is record [`20261227-035903-22d3943`](records/20261227-035903-22d3943.md). `klt-sim-85a2ed5660e5`, the manifest's step at tt, high resistors, −40 °C, 2.97 V, was refused at both of its launch attempts (`batch_no_capacity`: 224 vCPU already running, -32 to 0 vCPU left) and cancelled by id after its 600 s capacity wait; the harness wrote no record for it. `klt-sim-275a26c8ad9e`, the manifest's step at tt, high resistors, −40 °C, 3.30 V, was refused once (`batch_no_capacity`: 224 vCPU already running, −32 vCPU left), launched after a 133 s wait and ran its 1472 decks in 1264 s on an `m6i.4xlarge` with `environment.max_workers: 8`; every deck finished, in 6.27 to 6.65 s, and it is record [`20261227-040349-22d3943`](records/20261227-040349-22d3943.md). `klt-sim-6463b2c18972`, the manifest's step at tt, high resistors, −40 °C, 3.63 V, launched at its first attempt and ran its 1472 decks in 1232 s on an `m6i.4xlarge` with `environment.max_workers: 8`; every deck finished, in 6.27 to 6.70 s, and it is record [`20261227-041030-22d3943`](records/20261227-041030-22d3943.md). `klt-sim-9d6501b7f80d`, the manifest's step at tt, high resistors, −40 °C, 2.97 V, was refused at all four of its launch attempts (`batch_no_capacity`: 192 to 224 vCPU already running beside 32 vCPU in flight, -32 to 0 vCPU left) and cancelled by id after its 600 s capacity wait; the harness wrote no record for it. `klt-sim-fbcc070bd408`, the manifest's step at tt, low resistors, −40 °C, 3.30 V, was refused at three of its launch attempts (`batch_no_capacity`: 224 vCPU already running, -64 to 0 vCPU left), launched after a 292 s wait and ran its 1472 decks in 1245 s on an `m6i.4xlarge` with `environment.max_workers: 8`; every deck finished, in 6.28 to 7.00 s, and it is record [`20261227-041124-22d3943`](records/20261227-041124-22d3943.md). `klt-sim-172521ffc409`, the manifest's step at tt, high resistors, 25 °C, 2.97 V, was refused at four of its launch attempts (`batch_no_capacity`: 208 to 224 vCPU already running beside 32 vCPU in flight, -32 to 0 vCPU left), launched after a 639 s wait and ran its 1472 decks in 1253 s on an `m6i.4xlarge` with `environment.max_workers: 8`; every deck finished, in 6.31 to 6.65 s, and it is record [`20261227-041840-22d3943`](records/20261227-041840-22d3943.md). `klt-sim-2ab66f207c30`, the manifest's step at tt, high resistors, 25 °C, 3.30 V, was refused once (`batch_no_capacity`: 224 vCPU already running, 0 vCPU left), launched after a 81 s wait and ran its 1472 decks in 1240 s on an `m6i.4xlarge` with `environment.max_workers: 8`; every deck finished, in 6.32 to 6.95 s, and it is record [`20261227-042000-22d3943`](records/20261227-042000-22d3943.md). `klt-sim-98f04e52f043`, the manifest's step at tt, high resistors, 25 °C, 3.63 V, was refused at both of its launch attempts (`batch_no_capacity`: 208 to 224 vCPU already running beside 32 vCPU in flight, -16 to 0 vCPU left), launched after a 423 s wait and ran its 1472 decks in 1238 s on an `m6i.4xlarge` with `environment.max_workers: 8`; every deck finished, in 6.31 to 6.81 s, and it is record [`20261227-042140-22d3943`](records/20261227-042140-22d3943.md). `klt-sim-12f24d325f19`, the manifest's step at tt, high resistors, −40 °C, 2.97 V, was refused at both of its launch attempts (`batch_no_capacity`: 208 to 224 vCPU already running beside 32 vCPU in flight, -16 to 0 vCPU left), launched after a 651 s wait and ran its 1472 decks in 1234 s on an `m6i.4xlarge` with `environment.max_workers: 8`; every deck finished, in 6.27 to 6.67 s, and it is record [`20261227-042244-22d3943`](records/20261227-042244-22d3943.md). `klt-sim-1db0576103ee`, the manifest's step at tt, high resistors, 125 °C, 2.97 V, was refused at both of its launch attempts (`batch_no_capacity`: 192 to 208 vCPU already running beside 32 vCPU in flight, -16 to 0 vCPU left), launched after a 119 s wait and ran its 1472 decks in 1246 s on an `m6i.4xlarge` with `environment.max_workers: 8`; every deck finished, in 6.35 to 6.81 s, and it is record [`20261227-042830-22d3943`](records/20261227-042830-22d3943.md). `klt-sim-419486b8ff48`, the manifest's step at tt, high resistors, 125 °C, 3.30 V, was refused once (`batch_no_capacity`: 224 vCPU already running, 0 vCPU left), launched after a 238 s wait and ran its 1472 decks in 1249 s on an `m6i.4xlarge` with `environment.max_workers: 8`; every deck finished, in 6.31 to 6.67 s, and it is record [`20261227-043330-22d3943`](records/20261227-043330-22d3943.md). `klt-sim-8994d11078ef`, the manifest's step at tt, high resistors, 125 °C, 3.63 V, was refused once (`batch_no_capacity`: 224 vCPU already running, 0 vCPU left), launched after a 487 s wait and ran its 1472 decks in 1255 s on an `m6i.4xlarge` with `environment.max_workers: 8`; every deck finished, in 6.32 to 6.66 s, and it is record [`20261227-044410-22d3943`](records/20261227-044410-22d3943.md). `klt-sim-7f6dfebc9a74`, the manifest's step at ff, typical resistors, −40 °C, 2.97 V, launched at its first attempt and ran its 1472 decks in 1264 s on an `m6i.4xlarge` with `environment.max_workers: 8`; every deck finished, in 6.32 to 6.99 s, and it is record [`20261227-045031-22d3943`](records/20261227-045031-22d3943.md). `klt-sim-fa45139d843f`, the manifest's step at ff, typical resistors, −40 °C, 3.30 V, was refused once (`batch_no_capacity`: 192 vCPU already running beside 32 vCPU in flight, 0 vCPU left), launched after a 120 s wait and ran its 1472 decks in 1259 s on an `m6i.4xlarge` with `environment.max_workers: 8`; every deck finished, in 6.33 to 7.00 s, and it is record [`20261227-045131-22d3943`](records/20261227-045131-22d3943.md). `klt-sim-501dc3fe29eb`, the manifest's step at ff, typical resistors, −40 °C, 3.63 V, was refused once (`batch_no_capacity`: 192 vCPU already running beside 32 vCPU in flight, 0 vCPU left), launched after a 83 s wait and ran its 1472 decks in 1244 s on an `m6i.4xlarge` with `environment.max_workers: 8`; every deck finished, in 6.30 to 7.21 s, and it is record [`20261227-045251-22d3943`](records/20261227-045251-22d3943.md). `klt-sim-320716b31ba1`, the manifest's step at ff, typical resistors, 25 °C, 2.97 V, launched at its first attempt and ran its 1472 decks in 1251 s on an `m6i.4xlarge` with `environment.max_workers: 8`; every deck finished, in 6.36 to 6.79 s, and it is record [`20261227-050001-22d3943`](records/20261227-050001-22d3943.md). Twenty-eight submissions, twenty-two records. Six were refused at every launch attempt (18 refusals in all, each reading 192 to 224 vCPU already running beside 32 to 64 vCPU in flight, −64 to 0 vCPU left), stayed `pending` after their client gave up, and were cancelled by id: `klt-sim-1e1a97aa868c` (tt, low resistors, −40 °C, 3.30 V; 4 refusals); `klt-sim-a4efb4cf3b9e` (tt, low resistors, 25 °C, 3.63 V; 2 refusals); `klt-sim-0e2c7e2b1d9d` (tt, low resistors, −40 °C, 3.30 V; 3 refusals); `klt-sim-c712e718a46d` (tt, low resistors, −40 °C, 3.30 V; 3 refusals); `klt-sim-85a2ed5660e5` (tt, high resistors, −40 °C, 2.97 V; 2 refusals); `klt-sim-9d6501b7f80d` (tt, high resistors, −40 °C, 2.97 V; 4 refusals). Every deck of the day took 6.26 to 7.41 s on an `m6i.4xlarge` with eight workers, and no launch waited more than 651 s. The bounds of this run: the rows of tt transistors with low resistors and with high resistors hold all nine of their corners; the fast process with typical resistors holds four of its nine, −40 °C at the three supplies and 25 °C at 2.97 V. The other nine rows, 81 cells, are untouched.
+
+In a printed section, the paragraph's "minima lie" and "maxima lie" clauses place each code as the section's code table does (its deepest minimum, its highest maximum), so a maximum one grid point above the code's onset counts. The maxima ranges written by hand below, in the corner sections and in [What the codes do](#what-the-codes-do), leave such a maximum out. That affects twelve of the twenty-seven corners: code 28 at ss, −40 °C (12.7 µA), code 28 at ff, −40 °C (20.16 µA), code 29 at ff, 125 °C (14.3 µA), whose section gives no maxima range, code 28 at tt, 25 °C, 3.63 V (18 µA), code 27 at tt, −40 °C, 3.63 V (20.16 µA), code 28 at tt, 125 °C, 3.63 V (18 µA), code 28 at ss, 25 °C, 2.97 V (12.7 µA), codes 23, 26, 27 and 29 at ss, 25 °C, 3.63 V (14.25, 22.63, 17.96 and 10.08 µA), codes 22, 28 and 29 at ss, −40 °C, 3.63 V (17.96, 14.25 and 10.08 µA), codes 15, 20, 23, 25 and 29 at ss, 125 °C, 3.63 V (32, 32, 16, 28.51 and 10.08 µA), code 29 at ff, 25 °C, 3.63 V (14.25 µA) and code 0 at ff, 125 °C, 2.97 V (101.6 µA). Compare a printed maxima range with a hand-written one with that difference in mind. At the typical process's two skewed-resistor rows, recorded on 2026-12-27 from 03:30 UTC on, the same holds for codes 27 and 29 at tt, low resistors, −40 °C, 3.63 V (22.63 and 12.7 µA), codes 23 and 29 at tt, low resistors, 25 °C, 3.63 V (20.16 and 12.7 µA), code 23 at tt, low resistors, 125 °C, 3.63 V (22.63 µA), codes 23, 28 and 29 at tt, high resistors, −40 °C, 3.63 V (16, 16 and 11.31 µA), codes 23, 27 and 29 at tt, high resistors, 25 °C, 3.63 V (18, 20.16 and 11.31 µA) and codes 22, 23 and 29 at tt, high resistors, 125 °C, 3.63 V (25.4, 20.16 and 11.31 µA), and at the fast process with typical resistors, cold, at 3.63 V, for code 29 (14.25 µA); each lies under the hand-written maxima range's lower end.
 
 **The evidence form.** The six records here hold every point's raw log: 1472 committed files and 25 MB a record, so the remaining 129 corners would be about 3.2 GB and 190,000 files, the brake noted in PR #28. From now on a record is taken under the compact evidence form (`--evidence-form compact`): one committed file per record, `corners/<record-id>/points.txt`, with a block per point holding that point's ngspice output verbatim -- every measurement, every `.meas` result, every note, warning and error -- without the initial-transient solution table and the `Reference value` notices, and with the stress block's 214 per-device lines replaced by the largest value per device model and metric with the device that printed it (`s_<model>_<metric> = <value> <device>`). Every stress check is a `max` check against a limit the device model's rating sets (for `ires`, scaled by the device's width; the form refuses a group whose devices have different limits), so that is what each point's verdict is decided by; over the committed logs, the summary reproduces every sampled point's recorded verdict, PASS and FAIL both ([`sim/tests/test_evidence_form.py`](../tests/test_evidence_form.py)). A record is then 2.3 MB in one file, a tenth, and the 135-corner matrix about 310 MB in 135 files. The six records already committed are unchanged (append-only); a point's full log is regenerated from the record's `frozen/` inputs by `harness.runner.compose_deck`. What is kept and what is not: [`harness/README.md`](../harness/README.md#evidence-forms---evidence-form).
 
@@ -210,7 +234,7 @@ For each code N, the last two table columns compare its rated lock ranges with t
 
 ## Result: one line per corner
 
-The top frequency is the highest frequency on any code's lock range; at seventeen corners where the two benches' peaks sit at the same tail current it equals the top-frequency bench's exactly, and at the other ten the difference is the grid: this bench's six points per octave find a peak the top-frequency bench's three per octave never sampled. The last three columns are about the oscillating points outside the PDK ratings.
+The top frequency is the highest frequency on any code's lock range; at thirty-two corners where the two benches' peaks sit at the same tail current it equals the top-frequency bench's exactly, and at the other seventeen the difference is the grid: this bench's six points per octave find a peak the top-frequency bench's three per octave never sampled. The last three columns are about the oscillating points outside the PDK ratings.
 
 | Transistor | Resistor | Temp (C) | Supply (V) | Top frequency (GHz) | Code | Lowest without a gap (GHz) | Code | Gaps | Widest gap (MHz) | Contains 2.578125 GHz | Reaches 1.25 GHz | Points outside the ratings | Lowest without a gap, those counted (GHz) | Code |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -241,6 +265,28 @@ The top frequency is the highest frequency on any code's lock range; at seventee
 | ff | min | 25 | 3.63 | 3.3784 | 0 | 0.9959 | 22 | 4 | 240.4517 | yes | yes | 274 | 0.2288 | 30 |
 | ff | min | 125 | 2.97 | 2.4491 | 0 | 0.1511 | 30 | 0 | -- | no | yes | 0 | -- | -- |
 | ff | min | 125 | 3.30 | 2.7541 | 0 | 0.1726 | 30 | 0 | -- | yes | yes | 0 | -- | -- |
+| tt | min | −40 | 2.97 | 2.3405 | 0 | 0.3078 | 29 | 1 | 23.9975 | no | yes | 20 | 0.3078 | 29 |
+| tt | min | −40 | 3.63 | 2.9238 | 0 | 1.1322 | 15 | 4 | 127.0266 | yes | yes | 400 | 0.2050 | 30 |
+| tt | min | 25 | 2.97 | 2.0991 | 0 | 0.2670 | 29 | 1 | 18.0115 | no | yes | 13 | 0.2670 | 29 |
+| tt | min | 25 | 3.30 | 2.3954 | 0 | 0.3075 | 29 | 1 | 1.6924 | no | yes | 8 | 0.3075 | 29 |
+| tt | min | 125 | 2.97 | 1.8241 | 0 | 0.2257 | 29 | 1 | 7.5471 | no | yes | 3 | 0.2257 | 29 |
+| tt | min | 125 | 3.30 | 2.1009 | 0 | 0.1318 | 30 | 0 | -- | no | yes | 0 | -- | -- |
+| tt | min | 125 | 3.63 | 2.3556 | 0 | 0.8231 | 21 | 4 | 120.5909 | no | yes | 493 | 0.1495 | 30 |
+| tt | min | 25 | 3.63 | 2.6615 | 0 | 1.0327 | 25 | 4 | 140.4579 | yes | yes | 450 | 0.1767 | 30 |
+| tt | max | −40 | 3.30 | 2.3941 | 0 | 0.1783 | 30 | 0 | -- | no | yes | 12 | 0.1783 | 30 |
+| tt | max | −40 | 3.63 | 2.6216 | 0 | 0.8810 | 26 | 3 | 101.1623 | yes | yes | 235 | 0.1998 | 30 |
+| tt | min | −40 | 3.30 | 2.6486 | 0 | 0.3554 | 29 | 1 | 6.1389 | yes | yes | 13 | 0.3554 | 29 |
+| tt | max | 25 | 2.97 | 1.9744 | 0 | 0.2600 | 29 | 1 | 10.9336 | no | yes | 12 | 0.2600 | 29 |
+| tt | max | 25 | 3.30 | 2.2279 | 0 | 0.1548 | 30 | 0 | -- | no | yes | 8 | 0.1548 | 30 |
+| tt | max | 25 | 3.63 | 2.4549 | 0 | 0.8202 | 26 | 3 | 119.2656 | no | yes | 281 | 0.1747 | 30 |
+| tt | max | −40 | 2.97 | 2.1373 | 0 | 0.2986 | 29 | 1 | 14.7312 | no | yes | 18 | 0.2986 | 29 |
+| tt | max | 125 | 2.97 | 1.7802 | 0 | 0.2209 | 29 | 1 | 2.6048 | no | yes | 3 | 0.2209 | 29 |
+| tt | max | 125 | 3.30 | 2.0209 | 0 | 0.1301 | 30 | 0 | -- | no | yes | 0 | -- | -- |
+| tt | max | 125 | 3.63 | 2.2403 | 0 | 0.6633 | 22 | 4 | 109.2518 | no | yes | 309 | 0.1482 | 30 |
+| ff | typical | −40 | 2.97 | 2.8746 | 0 | 0.2074 | 30 | 0 | -- | yes | yes | 9 | 0.2074 | 30 |
+| ff | typical | −40 | 3.30 | 3.1733 | 0 | 0.2348 | 30 | 0 | -- | yes | yes | 5 | 0.2348 | 30 |
+| ff | typical | −40 | 3.63 | 3.4373 | 0 | 0.9441 | 27 | 3 | 265.6870 | yes | yes | 172 | 0.2614 | 30 |
+| ff | typical | 25 | 2.97 | 2.6616 | 0 | 0.1779 | 30 | 0 | -- | yes | yes | 3 | 0.1779 | 30 |
 
 ### tt transistors, typical resistors, 25 °C, 3.30 V
 
@@ -1562,13 +1608,1058 @@ Codes 0 to 30 have a lock range; code 31 does not have one. 947 points pass the 
 | 30 | 8 | 16 | 0.1726 | 57.01752 | 0.3794 | 0.1726 to 0.3794 | 0 | no range for 31 | -- |
 | 31 | none | -- | -- | -- | -- | -- | 0 | -- | -- |
 
+### tt transistors, low resistors, −40 °C, 2.97 V
+
+Record [`20261227-033259-22d3943`](records/20261227-033259-22d3943.md), 1472 points, 1366 s on the fleet.
+
+- Top frequency on a lock range: **2.3405 GHz**, at load code 0.
+- Lowest frequency reached without a gap from the top: **0.3078 GHz**, at load code 29.
+- Gaps: 1.
+  - From 0.2838 GHz (code 30) up to 0.3078 GHz (code 29): 23.9975 MHz that no code reaches on a lock range.
+- Contains 2.578125 GHz: no; reaches down to 1.25 GHz: yes.
+
+Codes 0 to 30 have a lock range; code 31 does not have one. 1071 points pass the provisional crossing and amplitude rule. The top is 2.3405 GHz at code 0 and 645 µA (the top-frequency bench: 2.3405 GHz at 645 µA). The minima lie between 20.2 µA (code 30) and 203 µA (codes 0 to 3 and 8), the maxima lie between 57 µA (code 30) and 645 µA (codes 0 and 1). The spans break once, so the lowest frequency reached without a gap from the top is 0.3078 GHz, at code 29 and 40.3 µA; the stretch's 1.25 GHz is inside the interval, and the nominal 2.578125 GHz is not inside the interval, the top being 9.22 % under it. The 20 points outside the ratings are codes 29 and 30, from 228 to 2048 µA, where the tail devices' junctions are forward-biased by up to 1.46 mV; the take-off tail devices' junctions are forward-biased by up to 0.345 mV; counting them changes nothing.
+
+| Code | First rule pass (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings | Shared with code N+1 (GHz) | Gaps within this pair (GHz) |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | 50.79683 | 203.1873 | 1.6436 | 645.0796 | 2.3405 | 1.6436 to 2.3405 | 0 | 1.643613 to 2.267866 | none |
+| 1 | 50.79683 | 203.1873 | 1.5831 | 645.0796 | 2.2679 | 1.5831 to 2.2679 | 0 | 1.583100 to 2.189115 | none |
+| 2 | 50.79683 | 203.1873 | 1.5172 | 574.7006 | 2.1891 | 1.5172 to 2.1891 | 0 | 1.517201 to 2.106429 | none |
+| 3 | 45.25483 | 203.1873 | 1.4464 | 574.7006 | 2.1064 | 1.4464 to 2.1064 | 0 | 1.446373 to 2.041594 | none |
+| 4 | 45.25483 | 181.0193 | 1.3974 | 574.7006 | 2.0416 | 1.3974 to 2.0416 | 0 | 1.397411 to 1.945158 | none |
+| 5 | 45.25483 | 181.0193 | 1.3136 | 512 | 1.9452 | 1.3136 to 1.9452 | 0 | 1.313563 to 1.836452 | none |
+| 6 | 40.31747 | 181.0193 | 1.2266 | 456.1401 | 1.8365 | 1.2266 to 1.8365 | 0 | 1.226592 to 1.720689 | none |
+| 7 | 40.31747 | 161.2699 | 1.1298 | 456.1401 | 1.7207 | 1.1298 to 1.7207 | 0 | 1.452874 to 1.720689 | none |
+| 8 | 45.25483 | 203.1873 | 1.4529 | 574.7006 | 2.0957 | 1.4529 to 2.0957 | 0 | 1.452874 to 2.000195 | none |
+| 9 | 45.25483 | 181.0193 | 1.3756 | 512 | 2.0002 | 1.3756 to 2.0002 | 0 | 1.375634 to 1.895068 | none |
+| 10 | 40.31747 | 181.0193 | 1.2914 | 512 | 1.8951 | 1.2914 to 1.8951 | 0 | 1.291391 to 1.783080 | none |
+| 11 | 40.31747 | 161.2699 | 1.2031 | 456.1401 | 1.7831 | 1.2031 to 1.7831 | 0 | 1.203064 to 1.693889 | none |
+| 12 | 35.91879 | 161.2699 | 1.1384 | 406.3747 | 1.6939 | 1.1384 to 1.6939 | 0 | 1.138367 to 1.565218 | none |
+| 13 | 35.91879 | 143.6751 | 1.0379 | 406.3747 | 1.5652 | 1.0379 to 1.5652 | 0 | 1.037870 to 1.428257 | none |
+| 14 | 32 | 128 | 0.9306 | 362.0387 | 1.4283 | 0.9306 to 1.4283 | 0 | 0.930643 to 1.281685 | none |
+| 15 | 28.50876 | 114.035 | 0.8149 | 322.5398 | 1.2817 | 0.8149 to 1.2817 | 0 | 1.212986 to 1.281685 | none |
+| 16 | 40.31747 | 161.2699 | 1.2130 | 456.1401 | 1.7591 | 1.2130 to 1.7591 | 0 | 1.212986 to 1.633872 | none |
+| 17 | 35.91879 | 161.2699 | 1.1171 | 406.3747 | 1.6339 | 1.1171 to 1.6339 | 0 | 1.117105 to 1.499475 | none |
+| 18 | 32 | 143.6751 | 1.0123 | 362.0387 | 1.4995 | 1.0123 to 1.4995 | 0 | 1.012343 to 1.356833 | none |
+| 19 | 28.50876 | 128 | 0.9018 | 322.5398 | 1.3568 | 0.9018 to 1.3568 | 0 | 0.901832 to 1.250135 | none |
+| 20 | 28.50876 | 114.035 | 0.8260 | 287.3503 | 1.2501 | 0.8260 to 1.2501 | 0 | 0.826039 to 1.092825 | none |
+| 21 | 22.62742 | 101.5937 | 0.7039 | 256 | 1.0928 | 0.7039 to 1.0928 | 0 | 0.703948 to 0.927358 | none |
+| 22 | 20.15874 | 80.63495 | 0.5756 | 203.1873 | 0.9274 | 0.5756 to 0.9274 | 0 | 0.575598 to 0.749707 | none |
+| 23 | 14.25438 | 64 | 0.4421 | 161.2699 | 0.7497 | 0.4421 to 0.7497 | 0 | none | 0.749707 to 0.916328 |
+| 24 | 28.50876 | 128 | 0.9163 | 322.5398 | 1.3218 | 0.9163 to 1.3218 | 0 | 0.916328 to 1.165774 | none |
+| 25 | 25.39842 | 114.035 | 0.7999 | 287.3503 | 1.1658 | 0.7999 to 1.1658 | 0 | 0.799929 to 1.007576 | none |
+| 26 | 22.62742 | 90.50967 | 0.6740 | 228.0701 | 1.0076 | 0.6740 to 1.0076 | 0 | 0.674029 to 0.835232 | none |
+| 27 | 17.95939 | 71.83757 | 0.5426 | 181.0193 | 0.8352 | 0.5426 to 0.8352 | 0 | 0.542564 to 0.702048 | none |
+| 28 | 14.25438 | 64 | 0.4524 | 161.2699 | 0.7020 | 0.4524 to 0.7020 | 0 | 0.452427 to 0.508076 | none |
+| 29 | 10.07937 | 40.31747 | 0.3078 | 101.5937 | 0.5081 | 0.3078 to 0.5081 | 3 | none | 0.283768 to 0.307766 |
+| 30 | 8 | 20.15874 | 0.1578 | 57.01752 | 0.2838 | 0.1578 to 0.2838 | 17 | no range for 31 | -- |
+| 31 | none | -- | -- | -- | -- | -- | 0 | -- | -- |
+
+### tt transistors, low resistors, −40 °C, 3.63 V
+
+Record [`20261227-033339-22d3943`](records/20261227-033339-22d3943.md), 1472 points, 1386 s on the fleet.
+
+- Top frequency on a lock range: **2.9238 GHz**, at load code 0.
+- Lowest frequency reached without a gap from the top: **1.1322 GHz**, at load code 15.
+- Gaps: 4.
+  - From 0.5903 GHz (code 29) up to 0.7173 GHz (code 23): 127.0266 MHz that no code reaches on a lock range.
+  - From 0.8127 GHz (code 28) up to 0.8729 GHz (code 27): 60.1837 MHz that no code reaches on a lock range.
+  - From 0.9786 GHz (code 22) up to 1.0069 GHz (code 26): 28.3140 MHz that no code reaches on a lock range.
+  - From 1.1294 GHz (code 21) up to 1.1322 GHz (code 15): 2.7661 MHz that no code reaches on a lock range.
+- Contains 2.578125 GHz: yes; reaches down to 1.25 GHz: yes.
+
+Codes 0 to 29 have a lock range; codes 30 and 31 do not have one. 1041 points pass the provisional crossing and amplitude rule. The top is 2.9238 GHz at code 0 and 912 µA (the top-frequency bench: 2.9164 GHz at 813 µA). The minima lie between 144 µA (codes 0 and 1) and 203 µA (code 5), the maxima lie between 12.7 µA (code 29) and 912 µA (code 0). Codes 6, 7 and 11 to 29 have no minimum inside the grid. Codes 21 to 23, 26 and 28 have no maximum inside the grid. The spans break 4 times, so the lowest frequency reached without a gap from the top is 1.1322 GHz, at code 15 and 64 µA; the stretch's 1.25 GHz is inside the interval, and the nominal 2.578125 GHz is inside the interval. The 400 points outside the ratings are codes 6, 7 and 11 to 30, from 8.98 to 2048 µA, where the tail devices' junctions are forward-biased by up to 1.14 mV; the take-off tail devices' junctions are forward-biased by up to 0.0967 mV; the take-off pair's drains, the `clk` outputs, reach 3.6415 V, 0.0115 V above the 3.63 V supply, and their |Vds| reaches 3.6360 V; the worst excursions: xr3_vsub 3.6415 V, xr4_vsub 3.6415 V; counting them, the lowest frequency reached without a gap from the top is 0.2050 GHz, at code 30 and 25.4 µA, and the spans meet all the way down with no gap.
+
+| Code | First rule pass (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings | Shared with code N+1 (GHz) | Gaps within this pair (GHz) |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | 57.01752 | 143.6751 | 1.8722 | 912.2803 | 2.9238 | 1.8722 to 2.9238 | 0 | 1.872163 to 2.850585 | none |
+| 1 | 57.01752 | 143.6751 | 1.8218 | 812.7493 | 2.8506 | 1.8218 to 2.8506 | 0 | 1.821836 to 2.774601 | none |
+| 2 | 50.79683 | 161.2699 | 1.7655 | 812.7493 | 2.7746 | 1.7655 to 2.7746 | 0 | 1.765488 to 2.688786 | none |
+| 3 | 50.79683 | 181.0193 | 1.7012 | 812.7493 | 2.6888 | 1.7012 to 2.6888 | 0 | 1.701181 to 2.618284 | none |
+| 4 | 50.79683 | 181.0193 | 1.6511 | 812.7493 | 2.6183 | 1.6511 to 2.6183 | 0 | 1.651094 to 2.519841 | none |
+| 5 | 45.25483 | 203.1873 | 1.5708 | 724.0773 | 2.5198 | 1.5708 to 2.5198 | 0 | 1.570766 to 2.410209 | none |
+| 6 | 45.25483 | -- | -- | 724.0773 | 2.4102 | 1.4869 to 2.4102 | 3 | 1.486931 to 1.556157, 1.559894 to 2.289838 | none |
+| 7 | 40.31747 | -- | -- | 645.0796 | 2.2898 | 1.4057 to 1.5562, 1.5599 to 2.2898 | 6 | 1.707091 to 2.289838 | 1.556157 to 1.559894 |
+| 8 | 50.79683 | 181.0193 | 1.7071 | 812.7493 | 2.6810 | 1.7071 to 2.6810 | 0 | 1.707091 to 2.582843 | none |
+| 9 | 50.79683 | 181.0193 | 1.6344 | 724.0773 | 2.5828 | 1.6344 to 2.5828 | 0 | 1.634438 to 2.480214 | none |
+| 10 | 45.25483 | 181.0193 | 1.5524 | 724.0773 | 2.4802 | 1.5524 to 2.4802 | 0 | 1.552447 to 2.359420 | none |
+| 11 | 45.25483 | -- | -- | 724.0773 | 2.3594 | 1.4731 to 2.3594 | 5 | 1.473086 to 1.571223, 1.574098 to 2.264823 | none |
+| 12 | 40.31747 | -- | -- | 645.0796 | 2.2648 | 1.4135 to 1.5712, 1.5741 to 2.2648 | 6 | 1.413535 to 1.477241, 1.607947 to 2.120668 | 1.571223 to 1.574098 |
+| 13 | 40.31747 | -- | -- | 574.7006 | 2.1207 | 1.3286 to 1.4772, 1.6079 to 2.1207 | 9 | 1.328628 to 1.378440, 1.649967 to 1.958150 | 1.477241 to 1.607947 |
+| 14 | 35.91879 | -- | -- | 512 | 1.9581 | 1.2363 to 1.3784, 1.6500 to 1.9581 | 12 | 1.236264 to 1.259660, 1.649967 to 1.780516 | 1.378440 to 1.593466 |
+| 15 | 32 | -- | -- | 456.1401 | 1.7805 | 1.1322 to 1.2597, 1.5935 to 1.7805 | 14 | 1.593466 to 1.780516 | 1.259660 to 1.483057 |
+| 16 | 45.25483 | -- | -- | 645.0796 | 2.3424 | 1.4831 to 2.3424 | 5 | 1.483057 to 1.561383, 1.666156 to 2.201227 | none |
+| 17 | 40.31747 | -- | -- | 645.0796 | 2.2012 | 1.4028 to 1.5614, 1.6662 to 2.2012 | 8 | 1.402770 to 1.452851, 1.666156 to 2.047496 | 1.561383 to 1.606826 |
+| 18 | 35.91879 | -- | -- | 574.7006 | 2.0475 | 1.3174 to 1.4529, 1.6068 to 2.0475 | 10 | 1.317425 to 1.345723, 1.644477 to 1.874734 | 1.452851 to 1.606826 |
+| 19 | 32 | -- | -- | 512 | 1.8747 | 1.2237 to 1.3457, 1.6445 to 1.8747 | 13 | 1.223654 to 1.270408, 1.644477 to 1.730312 | 1.345723 to 1.596405 |
+| 20 | 32 | -- | -- | 456.1401 | 1.7303 | 1.1447 to 1.2704, 1.5964 to 1.7303 | 14 | none | 1.129409 to 1.144706, 1.270408 to 1.433392, 1.491531 to 1.596405 |
+| 21 | 28.50876 | -- | -- | -- | -- | 1.0241 to 1.1294, 1.4334 to 1.4915 | 19 | none | 0.978594 to 1.024106, 1.129409 to 1.433392 |
+| 22 | 22.62742 | -- | -- | -- | -- | 0.8980 to 0.9786 | 32 | none | 0.791545 to 0.898047 |
+| 23 | 17.95939 | -- | -- | -- | -- | 0.7173 to 0.7915 | 34 | none | 0.791545 to 1.238308, 1.358745 to 1.655876 |
+| 24 | 32 | -- | -- | 512 | 1.8229 | 1.2383 to 1.3587, 1.6559 to 1.8229 | 13 | none | 1.237023 to 1.238308, 1.358745 to 1.532376, 1.630378 to 1.655876 |
+| 25 | 28.50876 | -- | -- | 32 | 1.2370 | 1.1324 to 1.2370, 1.5324 to 1.6304 | 16 | none | 1.110532 to 1.132412, 1.237023 to 1.532376 |
+| 26 | 25.39842 | -- | -- | -- | -- | 1.0069 to 1.1105 | 30 | none | 0.933584 to 1.006908 |
+| 27 | 20.15874 | -- | -- | 22.62742 | 0.9336 | 0.8729 to 0.9336 | 33 | none | 0.812685 to 0.872869 |
+| 28 | 17.95939 | -- | -- | -- | -- | 0.7558 to 0.8127 | 35 | none | 0.590254 to 0.755797 |
+| 29 | 11.31371 | -- | -- | 12.69921 | 0.5903 | 0.5432 to 0.5903 | 38 | no range for 30 | -- |
+| 30 | 8 | -- | -- | -- | -- | -- | 45 | no range for 30 and 31 | -- |
+| 31 | none | -- | -- | -- | -- | -- | 0 | -- | -- |
+
+### tt transistors, low resistors, 25 °C, 2.97 V
+
+Record [`20261227-033359-22d3943`](records/20261227-033359-22d3943.md), 1472 points, 1785 s on the fleet.
+
+- Top frequency on a lock range: **2.0991 GHz**, at load code 0.
+- Lowest frequency reached without a gap from the top: **0.2670 GHz**, at load code 29.
+- Gaps: 1.
+  - From 0.2490 GHz (code 30) up to 0.2670 GHz (code 29): 18.0115 MHz that no code reaches on a lock range.
+- Contains 2.578125 GHz: no; reaches down to 1.25 GHz: yes.
+
+Codes 0 to 30 have a lock range; code 31 does not have one. 1040 points pass the provisional crossing and amplitude rule. The top is 2.0991 GHz at code 0 and 645 µA (the top-frequency bench: 2.0991 GHz at 645 µA). The minima lie between 16 µA (code 30) and 203 µA (codes 0 to 3), the maxima lie between 45.3 µA (code 30) and 645 µA (code 0). The spans break once, so the lowest frequency reached without a gap from the top is 0.2670 GHz, at code 29 and 35.9 µA; the stretch's 1.25 GHz is inside the interval, and the nominal 2.578125 GHz is not inside the interval, the top being 18.58 % under it. The 13 points outside the ratings are code 30, from 362 to 2048 µA, where the tail devices' junctions are forward-biased by up to 0.88 mV; the take-off tail devices' junctions are forward-biased by up to 0.198 mV; counting them changes nothing.
+
+| Code | First rule pass (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings | Shared with code N+1 (GHz) | Gaps within this pair (GHz) |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | 64 | 203.1873 | 1.5785 | 645.0796 | 2.0991 | 1.5785 to 2.0991 | 0 | 1.578521 to 2.028274 | none |
+| 1 | 64 | 203.1873 | 1.5142 | 574.7006 | 2.0283 | 1.5142 to 2.0283 | 0 | 1.514179 to 1.952047 | none |
+| 2 | 64 | 203.1873 | 1.4456 | 574.7006 | 1.9520 | 1.4456 to 1.9520 | 0 | 1.445639 to 1.871122 | none |
+| 3 | 57.01752 | 203.1873 | 1.3741 | 512 | 1.8711 | 1.3741 to 1.8711 | 0 | 1.374096 to 1.808764 | none |
+| 4 | 57.01752 | 181.0193 | 1.3212 | 512 | 1.8088 | 1.3212 to 1.8088 | 0 | 1.321226 to 1.717853 | none |
+| 5 | 50.79683 | 181.0193 | 1.2387 | 456.1401 | 1.7179 | 1.2387 to 1.7179 | 0 | 1.238740 to 1.618391 | none |
+| 6 | 50.79683 | 161.2699 | 1.1528 | 406.3747 | 1.6184 | 1.1528 to 1.6184 | 0 | 1.152827 to 1.515631 | none |
+| 7 | 45.25483 | 161.2699 | 1.0609 | 406.3747 | 1.5156 | 1.0609 to 1.5156 | 0 | 1.370071 to 1.515631 | none |
+| 8 | 57.01752 | 181.0193 | 1.3701 | 512 | 1.8475 | 1.3701 to 1.8475 | 0 | 1.370071 to 1.756687 | none |
+| 9 | 50.79683 | 181.0193 | 1.2903 | 456.1401 | 1.7567 | 1.2903 to 1.7567 | 0 | 1.290295 to 1.658795 | none |
+| 10 | 50.79683 | 181.0193 | 1.2096 | 456.1401 | 1.6588 | 1.2096 to 1.6588 | 0 | 1.209567 to 1.557718 | none |
+| 11 | 45.25483 | 161.2699 | 1.1184 | 406.3747 | 1.5577 | 1.1184 to 1.5577 | 0 | 1.118394 to 1.479425 | none |
+| 12 | 45.25483 | 143.6751 | 1.0592 | 362.0387 | 1.4794 | 1.0592 to 1.4794 | 0 | 1.059216 to 1.365794 | none |
+| 13 | 40.31747 | 143.6751 | 0.9604 | 362.0387 | 1.3658 | 0.9604 to 1.3658 | 0 | 0.960352 to 1.248719 | none |
+| 14 | 35.91879 | 128 | 0.8578 | 322.5398 | 1.2487 | 0.8578 to 1.2487 | 0 | 0.857763 to 1.124965 | none |
+| 15 | 32 | 114.035 | 0.7522 | 287.3503 | 1.1250 | 0.7522 to 1.1250 | 0 | 1.118266 to 1.124965 | none |
+| 16 | 45.25483 | 161.2699 | 1.1183 | 406.3747 | 1.5211 | 1.1183 to 1.5211 | 0 | 1.118266 to 1.411360 | none |
+| 17 | 40.31747 | 143.6751 | 1.0239 | 362.0387 | 1.4114 | 1.0239 to 1.4114 | 0 | 1.023850 to 1.295531 | none |
+| 18 | 35.91879 | 128 | 0.9252 | 322.5398 | 1.2955 | 0.9252 to 1.2955 | 0 | 0.925228 to 1.173665 | none |
+| 19 | 32 | 114.035 | 0.8208 | 287.3503 | 1.1737 | 0.8208 to 1.1737 | 0 | 0.820795 to 1.083177 | none |
+| 20 | 28.50876 | 101.5937 | 0.7498 | 256 | 1.0832 | 0.7498 to 1.0832 | 0 | 0.749755 to 0.949423 | none |
+| 21 | 25.39842 | 90.50967 | 0.6359 | 228.0701 | 0.9494 | 0.6359 to 0.9494 | 0 | 0.635917 to 0.811576 | none |
+| 22 | 20.15874 | 71.83757 | 0.5194 | 181.0193 | 0.8116 | 0.5194 to 0.8116 | 0 | 0.519425 to 0.662438 | none |
+| 23 | 14.25438 | 57.01752 | 0.4001 | 143.6751 | 0.6624 | 0.4001 to 0.6624 | 0 | none | 0.662438 to 0.821248 |
+| 24 | 32 | 114.035 | 0.8212 | 256 | 1.1279 | 0.8212 to 1.1279 | 0 | 0.821248 to 1.000103 | none |
+| 25 | 28.50876 | 101.5937 | 0.7127 | 228.0701 | 1.0001 | 0.7127 to 1.0001 | 0 | 0.712667 to 0.861180 | none |
+| 26 | 22.62742 | 80.63495 | 0.5956 | 203.1873 | 0.8612 | 0.5956 to 0.8612 | 0 | 0.595614 to 0.716491 | none |
+| 27 | 17.95939 | 64 | 0.4756 | 161.2699 | 0.7165 | 0.4756 to 0.7165 | 0 | 0.475614 to 0.606333 | none |
+| 28 | 14.25438 | 50.79683 | 0.3933 | 128 | 0.6063 | 0.3933 to 0.6063 | 0 | 0.393304 to 0.438673 | none |
+| 29 | 8.979696 | 35.91879 | 0.2670 | 90.50967 | 0.4387 | 0.2670 to 0.4387 | 0 | none | 0.248973 to 0.266984 |
+| 30 | 8 | 16 | 0.1356 | 45.25483 | 0.2490 | 0.1356 to 0.2490 | 13 | no range for 31 | -- |
+| 31 | none | -- | -- | -- | -- | -- | 0 | -- | -- |
+
+### tt transistors, low resistors, 25 °C, 3.30 V
+
+Record [`20261227-033419-22d3943`](records/20261227-033419-22d3943.md), 1472 points, 1519 s on the fleet.
+
+- Top frequency on a lock range: **2.3954 GHz**, at load code 0.
+- Lowest frequency reached without a gap from the top: **0.3075 GHz**, at load code 29.
+- Gaps: 1.
+  - From 0.3058 GHz (code 30) up to 0.3075 GHz (code 29): 1.6924 MHz that no code reaches on a lock range.
+- Contains 2.578125 GHz: no; reaches down to 1.25 GHz: yes.
+
+Codes 0 to 30 have a lock range; code 31 does not have one. 1014 points pass the provisional crossing and amplitude rule. The top is 2.3954 GHz at code 0 and 724 µA (the top-frequency bench: 2.3940 GHz at 813 µA). The minima lie between 20.2 µA (code 30) and 203 µA (codes 0 to 4, 8 and 9), the maxima lie between 57 µA (code 30) and 724 µA (codes 0 to 2). The spans break once, so the lowest frequency reached without a gap from the top is 0.3075 GHz, at code 29 and 40.3 µA; the stretch's 1.25 GHz is inside the interval, and the nominal 2.578125 GHz is not inside the interval, the top being 7.09 % under it. The 8 points outside the ratings are code 30, from 645 to 2048 µA, where the tail devices' junctions are forward-biased by up to 0.753 mV; the take-off tail devices' junctions are forward-biased by up to 0.0482 mV; counting them changes nothing.
+
+| Code | First rule pass (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings | Shared with code N+1 (GHz) | Gaps within this pair (GHz) |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | 71.83757 | 203.1873 | 1.7305 | 724.0773 | 2.3954 | 1.7305 to 2.3954 | 0 | 1.730487 to 2.323728 | none |
+| 1 | 71.83757 | 203.1873 | 1.6690 | 724.0773 | 2.3237 | 1.6690 to 2.3237 | 0 | 1.668963 to 2.246274 | none |
+| 2 | 64 | 203.1873 | 1.6020 | 724.0773 | 2.2463 | 1.6020 to 2.2463 | 0 | 1.601962 to 2.165208 | none |
+| 3 | 64 | 203.1873 | 1.5291 | 645.0796 | 2.1652 | 1.5291 to 2.1652 | 0 | 1.529111 to 2.099671 | none |
+| 4 | 57.01752 | 203.1873 | 1.4757 | 645.0796 | 2.0997 | 1.4757 to 2.0997 | 0 | 1.475738 to 2.006156 | none |
+| 5 | 57.01752 | 181.0193 | 1.3937 | 574.7006 | 2.0062 | 1.3937 to 2.0062 | 0 | 1.393739 to 1.901632 | none |
+| 6 | 50.79683 | 181.0193 | 1.3019 | 574.7006 | 1.9016 | 1.3019 to 1.9016 | 0 | 1.301879 to 1.792642 | none |
+| 7 | 50.79683 | 181.0193 | 1.2068 | 512 | 1.7926 | 1.2068 to 1.7926 | 0 | 1.523829 to 1.792642 | none |
+| 8 | 64 | 203.1873 | 1.5238 | 645.0796 | 2.1415 | 1.5238 to 2.1415 | 0 | 1.523829 to 2.048459 | none |
+| 9 | 57.01752 | 203.1873 | 1.4457 | 574.7006 | 2.0485 | 1.4457 to 2.0485 | 0 | 1.445720 to 1.946418 | none |
+| 10 | 57.01752 | 181.0193 | 1.3593 | 574.7006 | 1.9464 | 1.3593 to 1.9464 | 0 | 1.359324 to 1.838503 | none |
+| 11 | 50.79683 | 181.0193 | 1.2668 | 512 | 1.8385 | 1.2668 to 1.8385 | 0 | 1.266842 to 1.749197 | none |
+| 12 | 45.25483 | 161.2699 | 1.2001 | 456.1401 | 1.7492 | 1.2001 to 1.7492 | 0 | 1.200130 to 1.624370 | none |
+| 13 | 45.25483 | 161.2699 | 1.0955 | 456.1401 | 1.6244 | 1.0955 to 1.6244 | 0 | 1.095497 to 1.492231 | none |
+| 14 | 40.31747 | 143.6751 | 0.9829 | 406.3747 | 1.4922 | 0.9829 to 1.4922 | 0 | 0.982917 to 1.350781 | none |
+| 15 | 35.91879 | 128 | 0.8646 | 362.0387 | 1.3508 | 0.8646 to 1.3508 | 0 | 1.265090 to 1.350781 | none |
+| 16 | 50.79683 | 181.0193 | 1.2651 | 512 | 1.7967 | 1.2651 to 1.7967 | 0 | 1.265090 to 1.675100 | none |
+| 17 | 45.25483 | 161.2699 | 1.1637 | 456.1401 | 1.6751 | 1.1637 to 1.6751 | 0 | 1.163673 to 1.544489 | none |
+| 18 | 40.31747 | 143.6751 | 1.0571 | 406.3747 | 1.5445 | 1.0571 to 1.5445 | 0 | 1.057120 to 1.405406 | none |
+| 19 | 35.91879 | 128 | 0.9430 | 362.0387 | 1.4054 | 0.9430 to 1.4054 | 0 | 0.943014 to 1.296522 | none |
+| 20 | 32 | 114.035 | 0.8624 | 322.5398 | 1.2965 | 0.8624 to 1.2965 | 0 | 0.862379 to 1.141778 | none |
+| 21 | 28.50876 | 101.5937 | 0.7334 | 287.3503 | 1.1418 | 0.7334 to 1.1418 | 0 | 0.733416 to 0.980285 | none |
+| 22 | 22.62742 | 80.63495 | 0.6020 | 228.0701 | 0.9803 | 0.6020 to 0.9803 | 0 | 0.602044 to 0.805692 | none |
+| 23 | 16 | 64 | 0.4627 | 181.0193 | 0.8057 | 0.4627 to 0.8057 | 0 | none | 0.805692 to 0.941122 |
+| 24 | 35.91879 | 128 | 0.9411 | 362.0387 | 1.3458 | 0.9411 to 1.3458 | 0 | 0.941122 to 1.198514 | none |
+| 25 | 32 | 114.035 | 0.8189 | 287.3503 | 1.1985 | 0.8189 to 1.1985 | 0 | 0.818892 to 1.037660 | none |
+| 26 | 25.39842 | 90.50967 | 0.6894 | 256 | 1.0377 | 0.6894 to 1.0377 | 0 | 0.689426 to 0.868135 | none |
+| 27 | 20.15874 | 71.83757 | 0.5526 | 203.1873 | 0.8681 | 0.5526 to 0.8681 | 0 | 0.552623 to 0.732366 | none |
+| 28 | 16 | 57.01752 | 0.4567 | 161.2699 | 0.7324 | 0.4567 to 0.7324 | 0 | 0.456738 to 0.533721 | none |
+| 29 | 10.07937 | 40.31747 | 0.3075 | 114.035 | 0.5337 | 0.3075 to 0.5337 | 0 | none | 0.305837 to 0.307530 |
+| 30 | 8 | 20.15874 | 0.1565 | 57.01752 | 0.3058 | 0.1565 to 0.3058 | 8 | no range for 31 | -- |
+| 31 | none | -- | -- | -- | -- | -- | 0 | -- | -- |
+
+### tt transistors, low resistors, 125 °C, 2.97 V
+
+Record [`20261227-035439-22d3943`](records/20261227-035439-22d3943.md), 1472 points, 1613 s on the fleet.
+
+- Top frequency on a lock range: **1.8241 GHz**, at load code 0.
+- Lowest frequency reached without a gap from the top: **0.2257 GHz**, at load code 29.
+- Gaps: 1.
+  - From 0.2181 GHz (code 30) up to 0.2257 GHz (code 29): 7.5471 MHz that no code reaches on a lock range.
+- Contains 2.578125 GHz: no; reaches down to 1.25 GHz: yes.
+
+Codes 0 to 30 have a lock range; code 31 does not have one. 1013 points pass the provisional crossing and amplitude rule. The top is 1.8241 GHz at code 0 and 575 µA (the top-frequency bench: 1.8237 GHz at 645 µA). The minima lie between 12.7 µA (code 30) and 203 µA (code 0), the maxima lie between 35.9 µA (code 30) and 575 µA (code 0). The spans break once, so the lowest frequency reached without a gap from the top is 0.2257 GHz, at code 29 and 28.5 µA; the stretch's 1.25 GHz is inside the interval, and the nominal 2.578125 GHz is not inside the interval, the top being 29.25 % under it. The 3 points outside the ratings are code 30, from 1290 to 2048 µA, where the tail devices' junctions are forward-biased by up to 0.208 mV; counting them changes nothing.
+
+| Code | First rule pass (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings | Shared with code N+1 (GHz) | Gaps within this pair (GHz) |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | 80.63495 | 203.1873 | 1.4447 | 574.7006 | 1.8241 | 1.4447 to 1.8241 | 0 | 1.444723 to 1.759905 | none |
+| 1 | 80.63495 | 181.0193 | 1.3840 | 512 | 1.7598 | 1.3840 to 1.7599 | 0 | 1.384005 to 1.693217 | none |
+| 2 | 71.83757 | 181.0193 | 1.3182 | 512 | 1.6932 | 1.3182 to 1.6932 | 0 | 1.318191 to 1.622571 | none |
+| 3 | 71.83757 | 181.0193 | 1.2508 | 456.1401 | 1.6226 | 1.2508 to 1.6226 | 0 | 1.250845 to 1.568189 | none |
+| 4 | 64 | 161.2699 | 1.2026 | 456.1401 | 1.5682 | 1.2026 to 1.5682 | 0 | 1.202593 to 1.491362 | none |
+| 5 | 64 | 161.2699 | 1.1275 | 406.3747 | 1.4914 | 1.1275 to 1.4914 | 0 | 1.127478 to 1.409225 | none |
+| 6 | 57.01752 | 143.6751 | 1.0508 | 362.0387 | 1.4092 | 1.0508 to 1.4092 | 0 | 1.050781 to 1.325136 | none |
+| 7 | 50.79683 | 143.6751 | 0.9695 | 362.0387 | 1.3251 | 0.9695 to 1.3251 | 0 | 1.235317 to 1.325136 | none |
+| 8 | 71.83757 | 161.2699 | 1.2353 | 456.1401 | 1.5867 | 1.2353 to 1.5867 | 0 | 1.235317 to 1.509611 | none |
+| 9 | 64 | 161.2699 | 1.1618 | 406.3747 | 1.5096 | 1.1618 to 1.5096 | 0 | 1.161774 to 1.426829 | none |
+| 10 | 57.01752 | 143.6751 | 1.0879 | 362.0387 | 1.4268 | 1.0879 to 1.4268 | 0 | 1.087899 to 1.342824 | none |
+| 11 | 50.79683 | 143.6751 | 1.0070 | 362.0387 | 1.3428 | 1.0070 to 1.3428 | 0 | 1.007039 to 1.278171 | none |
+| 12 | 50.79683 | 128 | 0.9513 | 322.5398 | 1.2782 | 0.9513 to 1.2782 | 0 | 0.951341 to 1.185729 | none |
+| 13 | 45.25483 | 128 | 0.8667 | 287.3503 | 1.1857 | 0.8667 to 1.1857 | 0 | 0.866652 to 1.089420 | none |
+| 14 | 40.31747 | 114.035 | 0.7768 | 256 | 1.0894 | 0.7768 to 1.0894 | 0 | 0.776782 to 0.990390 | none |
+| 15 | 32 | 90.50967 | 0.6838 | 228.0701 | 0.9904 | 0.6838 to 0.9904 | 0 | none | 0.990390 to 0.993296 |
+| 16 | 50.79683 | 143.6751 | 0.9933 | 322.5398 | 1.2965 | 0.9933 to 1.2965 | 0 | 0.993296 to 1.203126 | none |
+| 17 | 45.25483 | 128 | 0.9076 | 287.3503 | 1.2031 | 0.9076 to 1.2031 | 0 | 0.907634 to 1.107814 | none |
+| 18 | 40.31747 | 114.035 | 0.8193 | 287.3503 | 1.1078 | 0.8193 to 1.1078 | 0 | 0.819307 to 1.008412 | none |
+| 19 | 35.91879 | 101.5937 | 0.7277 | 256 | 1.0084 | 0.7277 to 1.0084 | 0 | 0.727720 to 0.933076 | none |
+| 20 | 32 | 90.50967 | 0.6624 | 228.0701 | 0.9331 | 0.6624 to 0.9331 | 0 | 0.662356 to 0.824545 | none |
+| 21 | 25.39842 | 71.83757 | 0.5664 | 181.0193 | 0.8245 | 0.5664 to 0.8245 | 0 | 0.566446 to 0.712473 | none |
+| 22 | 20.15874 | 64 | 0.4643 | 161.2699 | 0.7125 | 0.4643 to 0.7125 | 0 | 0.464337 to 0.591344 | none |
+| 23 | 16 | 45.25483 | 0.3601 | 128 | 0.5913 | 0.3601 to 0.5913 | 0 | none | 0.591344 to 0.711182 |
+| 24 | 32 | 90.50967 | 0.7112 | 228.0701 | 0.9523 | 0.7112 to 0.9523 | 0 | 0.711182 to 0.844076 | none |
+| 25 | 28.50876 | 80.63495 | 0.6128 | 203.1873 | 0.8441 | 0.6128 to 0.8441 | 0 | 0.612766 to 0.732379 | none |
+| 26 | 22.62742 | 64 | 0.5124 | 161.2699 | 0.7324 | 0.5124 to 0.7324 | 0 | 0.512357 to 0.612201 | none |
+| 27 | 17.95939 | 50.79683 | 0.4072 | 128 | 0.6122 | 0.4072 to 0.6122 | 0 | 0.407214 to 0.517211 | none |
+| 28 | 14.25438 | 40.31747 | 0.3340 | 114.035 | 0.5172 | 0.3340 to 0.5172 | 0 | 0.333955 to 0.379004 | none |
+| 29 | 8.979696 | 25.39842 | 0.2257 | 71.83757 | 0.3790 | 0.2257 to 0.3790 | 0 | none | 0.218128 to 0.225675 |
+| 30 | 8 | 12.69921 | 0.1131 | 35.91879 | 0.2181 | 0.1131 to 0.2181 | 3 | no range for 31 | -- |
+| 31 | none | -- | -- | -- | -- | -- | 0 | -- | -- |
+
+### tt transistors, low resistors, 125 °C, 3.30 V
+
+Record [`20261227-035549-22d3943`](records/20261227-035549-22d3943.md), 1472 points, 1365 s on the fleet.
+
+- Top frequency on a lock range: **2.1009 GHz**, at load code 0.
+- Lowest frequency reached without a gap from the top: **0.1318 GHz**, at load code 30.
+- Gaps: none. Every frequency from the top down to the lowest above lies on some code's lock range.
+- Contains 2.578125 GHz: no; reaches down to 1.25 GHz: yes.
+
+Codes 0 to 30 have a lock range; code 31 does not have one. 982 points pass the provisional crossing and amplitude rule. The top is 2.1009 GHz at code 0 and 2048 µA, the grid's last current, where the frequency had not stopped rising (the top-frequency bench: 2.1009 GHz at 2048 µA). The minima lie between 14.3 µA (code 30) and 203 µA (codes 0 to 2), the maxima lie between 50.8 µA (code 30) and 1625 µA (code 1). Code 0 has no maximum inside the grid. There is no gap: the codes' spans meet down to 0.1318 GHz, at code 30 and 14.3 µA; the stretch's 1.25 GHz is inside the interval, and the nominal 2.578125 GHz is not inside the interval, the top being 18.51 % under it. No oscillating point is outside the ratings.
+
+| Code | First rule pass (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings | Shared with code N+1 (GHz) | Gaps within this pair (GHz) |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | 90.50967 | 203.1873 | 1.6110 | -- | -- | 1.6110 to 2.1009 | 0 | 1.611010 to 2.031368 | none |
+| 1 | 90.50967 | 203.1873 | 1.5491 | 1625.499 | 2.0314 | 1.5491 to 2.0314 | 0 | 1.549126 to 1.961247 | none |
+| 2 | 80.63495 | 203.1873 | 1.4842 | 645.0796 | 1.9612 | 1.4842 to 1.9612 | 0 | 1.484151 to 1.887945 | none |
+| 3 | 80.63495 | 181.0193 | 1.4153 | 574.7006 | 1.8879 | 1.4153 to 1.8879 | 0 | 1.415299 to 1.830336 | none |
+| 4 | 71.83757 | 181.0193 | 1.3631 | 574.7006 | 1.8303 | 1.3631 to 1.8303 | 0 | 1.363109 to 1.748877 | none |
+| 5 | 71.83757 | 181.0193 | 1.2863 | 512 | 1.7489 | 1.2863 to 1.7489 | 0 | 1.286325 to 1.662267 | none |
+| 6 | 64 | 161.2699 | 1.2049 | 512 | 1.6623 | 1.2049 to 1.6623 | 0 | 1.204871 to 1.571469 | none |
+| 7 | 57.01752 | 161.2699 | 1.1182 | 456.1401 | 1.5715 | 1.1182 to 1.5715 | 0 | 1.393148 to 1.571469 | none |
+| 8 | 71.83757 | 181.0193 | 1.3931 | 574.7006 | 1.8485 | 1.3931 to 1.8485 | 0 | 1.393148 to 1.766645 | none |
+| 9 | 71.83757 | 181.0193 | 1.3185 | 512 | 1.7666 | 1.3185 to 1.7666 | 0 | 1.318483 to 1.679155 | none |
+| 10 | 64 | 161.2699 | 1.2398 | 512 | 1.6792 | 1.2398 to 1.6792 | 0 | 1.239816 to 1.587919 | none |
+| 11 | 57.01752 | 161.2699 | 1.1549 | 456.1401 | 1.5879 | 1.1549 to 1.5879 | 0 | 1.154900 to 1.513058 | none |
+| 12 | 57.01752 | 143.6751 | 1.0937 | 406.3747 | 1.5131 | 1.0937 to 1.5131 | 0 | 1.093738 to 1.410152 | none |
+| 13 | 50.79683 | 143.6751 | 1.0003 | 406.3747 | 1.4102 | 1.0003 to 1.4102 | 0 | 1.000341 to 1.303253 | none |
+| 14 | 45.25483 | 128 | 0.9013 | 362.0387 | 1.3033 | 0.9013 to 1.3033 | 0 | 0.901317 to 1.190014 | none |
+| 15 | 40.31747 | 114.035 | 0.7978 | 322.5398 | 1.1900 | 0.7978 to 1.1900 | 0 | 1.134602 to 1.190014 | none |
+| 16 | 57.01752 | 143.6751 | 1.1346 | 406.3747 | 1.5304 | 1.1346 to 1.5304 | 0 | 1.134602 to 1.426856 | none |
+| 17 | 50.79683 | 143.6751 | 1.0422 | 406.3747 | 1.4269 | 1.0422 to 1.4269 | 0 | 1.042180 to 1.319652 | none |
+| 18 | 45.25483 | 128 | 0.9458 | 362.0387 | 1.3197 | 0.9458 to 1.3197 | 0 | 0.945818 to 1.206330 | none |
+| 19 | 40.31747 | 114.035 | 0.8441 | 322.5398 | 1.2063 | 0.8441 to 1.2063 | 0 | 0.844139 to 1.116273 | none |
+| 20 | 35.91879 | 101.5937 | 0.7701 | 287.3503 | 1.1163 | 0.7701 to 1.1163 | 0 | 0.770076 to 0.990840 | none |
+| 21 | 28.50876 | 90.50967 | 0.6589 | 256 | 0.9908 | 0.6589 to 0.9908 | 0 | 0.658926 to 0.860932 | none |
+| 22 | 25.39842 | 71.83757 | 0.5430 | 203.1873 | 0.8609 | 0.5430 to 0.8609 | 0 | 0.542977 to 0.719944 | none |
+| 23 | 17.95939 | 57.01752 | 0.4234 | 161.2699 | 0.7199 | 0.4234 to 0.7199 | 0 | none | 0.719944 to 0.821242 |
+| 24 | 35.91879 | 114.035 | 0.8212 | 287.3503 | 1.1332 | 0.8212 to 1.1332 | 0 | 0.821242 to 1.008118 | none |
+| 25 | 32 | 90.50967 | 0.7105 | 256 | 1.0081 | 0.7105 to 1.0081 | 0 | 0.710450 to 0.877606 | none |
+| 26 | 25.39842 | 80.63495 | 0.5961 | 203.1873 | 0.8776 | 0.5961 to 0.8776 | 0 | 0.596050 to 0.736418 | none |
+| 27 | 20.15874 | 64 | 0.4765 | 161.2699 | 0.7364 | 0.4765 to 0.7364 | 0 | 0.476524 to 0.622352 | none |
+| 28 | 16 | 50.79683 | 0.3887 | 143.6751 | 0.6224 | 0.3887 to 0.6224 | 0 | 0.388665 to 0.458538 | none |
+| 29 | 10.07937 | 32 | 0.2605 | 90.50967 | 0.4585 | 0.2605 to 0.4585 | 0 | 0.260477 to 0.266504 | none |
+| 30 | 8 | 14.25438 | 0.1318 | 50.79683 | 0.2665 | 0.1318 to 0.2665 | 0 | no range for 31 | -- |
+| 31 | none | -- | -- | -- | -- | -- | 0 | -- | -- |
+
+### tt transistors, low resistors, 125 °C, 3.63 V
+
+Record [`20261227-035649-22d3943`](records/20261227-035649-22d3943.md), 1472 points, 1377 s on the fleet.
+
+- Top frequency on a lock range: **2.3556 GHz**, at load code 0.
+- Lowest frequency reached without a gap from the top: **0.8231 GHz**, at load code 21.
+- Gaps: 4.
+  - From 0.4014 GHz (code 29) up to 0.5220 GHz (code 28): 120.5909 MHz that no code reaches on a lock range.
+  - From 0.6125 GHz (code 23) up to 0.6258 GHz (code 27): 13.3016 MHz that no code reaches on a lock range.
+  - From 0.6844 GHz (code 27) up to 0.6989 GHz (code 22): 14.4786 MHz that no code reaches on a lock range.
+  - From 0.8189 GHz (code 26) up to 0.8231 GHz (code 21): 4.2778 MHz that no code reaches on a lock range.
+- Contains 2.578125 GHz: no; reaches down to 1.25 GHz: yes.
+
+Codes 0 to 29 have a lock range; codes 30 and 31 do not have one. 952 points pass the provisional crossing and amplitude rule. The top is 2.3556 GHz at code 0 and 2048 µA, the grid's last current, where the frequency had not stopped rising (the top-frequency bench: 2.3556 GHz at 2048 µA). The minima lie between 181 µA (codes 5 and 9) and 203 µA (codes 0 to 4 and 8), the maxima lie between 22.6 µA (code 23) and 813 µA (code 2). Codes 6, 7 and 10 to 29 have no minimum inside the grid. Codes 0, 1, 13 to 15, 18 to 20, 22 and 25 to 29 have no maximum inside the grid. The spans break 4 times, so the lowest frequency reached without a gap from the top is 0.8231 GHz, at code 21 and 57 µA; the stretch's 1.25 GHz is inside the interval, and the nominal 2.578125 GHz is not inside the interval, the top being 8.63 % under it. The 493 points outside the ratings are codes 6, 7 and 10 to 30, from 8.98 to 2048 µA, where the take-off pair's drains, the `clk` outputs, reach 3.6397 V, 9.74 mV above the 3.63 V supply, and their |Vds| reaches 3.6315 V; the worst excursions: xr3_vsub 3.6397 V, xr4_vsub 3.6397 V; counting them, the lowest frequency reached without a gap from the top is 0.1495 GHz, at code 30 and 18 µA, and the spans meet all the way down with no gap.
+
+| Code | First rule pass (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings | Shared with code N+1 (GHz) | Gaps within this pair (GHz) |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | 101.5937 | 203.1873 | 1.7589 | -- | -- | 1.7588 to 2.3556 | 0 | 1.758831 to 2.286765 | none |
+| 1 | 101.5937 | 203.1873 | 1.6976 | -- | -- | 1.6976 to 2.2868 | 0 | 1.697579 to 2.213358 | none |
+| 2 | 90.50967 | 203.1873 | 1.6324 | 812.7493 | 2.2103 | 1.6324 to 2.2134 | 0 | 1.632443 to 2.136862 | none |
+| 3 | 90.50967 | 203.1873 | 1.5632 | 724.0773 | 2.1369 | 1.5632 to 2.1369 | 0 | 1.563244 to 2.075945 | none |
+| 4 | 80.63495 | 203.1873 | 1.5106 | 724.0773 | 2.0759 | 1.5106 to 2.0759 | 0 | 1.510579 to 1.993506 | none |
+| 5 | 80.63495 | 181.0193 | 1.4326 | 645.0796 | 1.9935 | 1.4326 to 1.9935 | 0 | 1.432623 to 1.472188, 1.541221 to 1.903889 | none |
+| 6 | 71.83757 | -- | -- | 645.0796 | 1.9039 | 1.3486 to 1.4722, 1.5412 to 1.9039 | 4 | 1.348590 to 1.372554, 1.562173 to 1.809741 | 1.472188 to 1.541221 |
+| 7 | 64 | -- | -- | 574.7006 | 1.8097 | 1.2680 to 1.3726, 1.5622 to 1.8097 | 7 | 1.562173 to 1.809741 | 1.372554 to 1.537803 |
+| 8 | 80.63495 | 203.1873 | 1.5378 | 724.0773 | 2.0931 | 1.5378 to 2.0931 | 0 | 1.537803 to 2.010404 | none |
+| 9 | 80.63495 | 181.0193 | 1.4622 | 645.0796 | 2.0104 | 1.4622 to 2.0104 | 0 | 1.462205 to 1.501800, 1.505043 to 1.919524 | none |
+| 10 | 71.83757 | -- | -- | 645.0796 | 1.9195 | 1.3807 to 1.5018, 1.5050 to 1.9195 | 3 | 1.380703 to 1.407689, 1.586994 to 1.824732 | 1.501800 to 1.505043 |
+| 11 | 64 | -- | -- | 574.7006 | 1.8247 | 1.2953 to 1.4077, 1.5870 to 1.8247 | 6 | 1.295301 to 1.357122, 1.629579 to 1.743724 | 1.407689 to 1.586994 |
+| 12 | 64 | -- | -- | 512 | 1.7437 | 1.2444 to 1.3571, 1.6296 to 1.7437 | 9 | 1.244412 to 1.266435, 1.629579 to 1.632951 | 1.357122 to 1.585802 |
+| 13 | 57.01752 | -- | -- | -- | -- | 1.1529 to 1.2664, 1.5858 to 1.6330 | 11 | 1.152875 to 1.164769 | 1.266435 to 1.463974, 1.481767 to 1.585802 |
+| 14 | 50.79683 | -- | -- | -- | -- | 1.0682 to 1.1648, 1.4640 to 1.4818 | 19 | none | 1.051899 to 1.068218, 1.164769 to 1.463974 |
+| 15 | 45.25483 | -- | -- | -- | -- | 0.9593 to 1.0519 | 25 | none | 1.051899 to 1.272302, 1.396835 to 1.574902 |
+| 16 | 64 | -- | -- | 512 | 1.7599 | 1.2723 to 1.3968, 1.5749 to 1.7599 | 7 | 1.272302 to 1.304649, 1.595650 to 1.647710 | 1.396835 to 1.574902 |
+| 17 | 57.01752 | -- | -- | 456.1401 | 1.6477 | 1.1951 to 1.3046, 1.5956 to 1.6477 | 10 | 1.195086 to 1.204030 | 1.304649 to 1.473349, 1.495416 to 1.595650 |
+| 18 | 50.79683 | -- | -- | -- | -- | 1.0991 to 1.2040, 1.4733 to 1.4954 | 17 | 1.099118 to 1.102584 | 1.204030 to 1.473349 |
+| 19 | 45.25483 | -- | -- | -- | -- | 1.0094 to 1.1026 | 25 | 1.009446 to 1.019611 | none |
+| 20 | 40.31747 | -- | -- | -- | -- | 0.9321 to 1.0196 | 26 | none | 0.892387 to 0.932120 |
+| 21 | 32 | -- | -- | 35.91879 | 0.8924 | 0.8231 to 0.8924 | 28 | none | 0.763750 to 0.823136 |
+| 22 | 28.50876 | -- | -- | -- | -- | 0.6989 to 0.7637 | 30 | none | 0.612518 to 0.698893 |
+| 23 | 20.15874 | -- | -- | 22.62742 | 0.6125 | 0.5707 to 0.6125 | 33 | none | 0.612518 to 0.986696 |
+| 24 | 40.31747 | -- | -- | 45.25483 | 1.0605 | 0.9867 to 1.0605 | 26 | none | 0.956381 to 0.986696 |
+| 25 | 35.91879 | -- | -- | -- | -- | 0.8826 to 0.9564 | 28 | none | 0.818858 to 0.882583 |
+| 26 | 28.50876 | -- | -- | -- | -- | 0.7634 to 0.8189 | 30 | none | 0.684415 to 0.763401 |
+| 27 | 22.62742 | -- | -- | -- | -- | 0.6258 to 0.6844 | 32 | none | 0.574965 to 0.625820 |
+| 28 | 17.95939 | -- | -- | -- | -- | 0.5220 to 0.5750 | 34 | none | 0.401398 to 0.521989 |
+| 29 | 11.31371 | -- | -- | -- | -- | 0.3670 to 0.4014 | 38 | no range for 30 | -- |
+| 30 | 8 | -- | -- | -- | -- | -- | 45 | no range for 30 and 31 | -- |
+| 31 | none | -- | -- | -- | -- | -- | 0 | -- | -- |
+
+### tt transistors, low resistors, 25 °C, 3.63 V
+
+Record [`20261227-035903-22d3943`](records/20261227-035903-22d3943.md), 1472 points, 1621 s on the fleet.
+
+- Top frequency on a lock range: **2.6615 GHz**, at load code 0.
+- Lowest frequency reached without a gap from the top: **1.0327 GHz**, at load code 25.
+- Gaps: 4.
+  - From 0.5000 GHz (code 29) up to 0.6405 GHz (code 28): 140.4579 MHz that no code reaches on a lock range.
+  - From 0.7058 GHz (code 28) up to 0.7541 GHz (code 27): 48.3458 MHz that no code reaches on a lock range.
+  - From 0.8800 GHz (code 22) up to 0.9055 GHz (code 26): 25.4179 MHz that no code reaches on a lock range.
+  - From 1.0251 GHz (code 21) up to 1.0327 GHz (code 25): 7.6021 MHz that no code reaches on a lock range.
+- Contains 2.578125 GHz: yes; reaches down to 1.25 GHz: yes.
+
+Codes 0 to 29 have a lock range; codes 30 and 31 do not have one. 997 points pass the provisional crossing and amplitude rule. The top is 2.6615 GHz at code 0 and 813 µA (the top-frequency bench: 2.6615 GHz at 813 µA). The minima lie between 181 µA (codes 0 and 1) and 203 µA (codes 2 to 5, 8 and 9), the maxima lie between 12.7 µA (code 29) and 813 µA (codes 0 to 3). Codes 6, 7 and 10 to 29 have no minimum inside the grid. Codes 19 to 22 and 25 to 28 have no maximum inside the grid. The spans break 4 times, so the lowest frequency reached without a gap from the top is 1.0327 GHz, at code 25 and 57 µA; the stretch's 1.25 GHz is inside the interval, and the nominal 2.578125 GHz is inside the interval. The 450 points outside the ratings are codes 6, 7 and 10 to 30, from 8.98 to 2048 µA, where the tail devices' junctions are forward-biased by up to 0.571 mV; the take-off pair's drains, the `clk` outputs, reach 3.6408 V, 0.0108 V above the 3.63 V supply, and their |Vds| reaches 3.6340 V; the worst excursions: xr3_vsub 3.6408 V, xr4_vsub 3.6408 V; counting them, the lowest frequency reached without a gap from the top is 0.1767 GHz, at code 30 and 22.6 µA, and the spans meet all the way down with no gap.
+
+| Code | First rule pass (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings | Shared with code N+1 (GHz) | Gaps within this pair (GHz) |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | 71.83757 | 181.0193 | 1.8536 | 812.7493 | 2.6615 | 1.8536 to 2.6615 | 0 | 1.853559 to 2.590331 | none |
+| 1 | 71.83757 | 181.0193 | 1.7956 | 812.7493 | 2.5903 | 1.7956 to 2.5903 | 0 | 1.795635 to 2.512915 | none |
+| 2 | 71.83757 | 203.1873 | 1.7319 | 812.7493 | 2.5129 | 1.7319 to 2.5129 | 0 | 1.731874 to 2.428959 | none |
+| 3 | 64 | 203.1873 | 1.6615 | 812.7493 | 2.4290 | 1.6615 to 2.4290 | 0 | 1.661536 to 2.362869 | none |
+| 4 | 64 | 203.1873 | 1.6075 | 724.0773 | 2.3629 | 1.6075 to 2.3629 | 0 | 1.607549 to 2.267363 | none |
+| 5 | 57.01752 | 203.1873 | 1.5249 | 724.0773 | 2.2674 | 1.5249 to 2.2674 | 0 | 1.524857 to 2.164481 | none |
+| 6 | 57.01752 | -- | -- | 645.0796 | 2.1645 | 1.4414 to 2.1645 | 4 | 1.441367 to 1.485553, 1.573822 to 2.048544 | none |
+| 7 | 50.79683 | -- | -- | 645.0796 | 2.0485 | 1.3617 to 1.4856, 1.5738 to 2.0485 | 7 | 1.655287 to 2.048544 | 1.485553 to 1.573822 |
+| 8 | 64 | 203.1873 | 1.6553 | 724.0773 | 2.4067 | 1.6553 to 2.4067 | 0 | 1.655287 to 2.313595 | none |
+| 9 | 64 | 203.1873 | 1.5775 | 724.0773 | 2.3136 | 1.5775 to 2.3136 | 0 | 1.577501 to 2.210996 | none |
+| 10 | 57.01752 | -- | -- | 645.0796 | 2.2110 | 1.4929 to 2.2110 | 2 | 1.492929 to 1.546960, 1.619432 to 2.098747 | none |
+| 11 | 57.01752 | -- | -- | 645.0796 | 2.0987 | 1.4134 to 1.5470, 1.6194 to 2.0987 | 6 | 1.413361 to 1.497677, 1.665132 to 2.006008 | 1.546960 to 1.619432 |
+| 12 | 50.79683 | -- | -- | 574.7006 | 2.0060 | 1.3526 to 1.4977, 1.6651 to 2.0060 | 8 | 1.352596 to 1.383212, 1.665132 to 1.872586 | 1.497677 to 1.607706 |
+| 13 | 45.25483 | -- | -- | 512 | 1.8726 | 1.2687 to 1.3832, 1.6077 to 1.8726 | 10 | 1.268720 to 1.277118, 1.652710 to 1.727144 | 1.383212 to 1.607706 |
+| 14 | 40.31747 | -- | -- | 456.1401 | 1.7271 | 1.1777 to 1.2771, 1.6527 to 1.7271 | 13 | none | 1.155984 to 1.177679, 1.277118 to 1.497857, 1.557213 to 1.652710 |
+| 15 | 35.91879 | -- | -- | 40.31747 | 1.1560 | 1.0580 to 1.1560, 1.4979 to 1.5572 | 16 | 1.497857 to 1.541997 | 1.155984 to 1.407680, 1.557213 to 1.625683 |
+| 16 | 50.79683 | -- | -- | 574.7006 | 2.0570 | 1.4077 to 1.5420, 1.6257 to 2.0570 | 6 | 1.407680 to 1.454590, 1.653235 to 1.925315 | 1.541997 to 1.625683 |
+| 17 | 50.79683 | -- | -- | 574.7006 | 1.9253 | 1.3270 to 1.4546, 1.6532 to 1.9253 | 9 | 1.326977 to 1.358886, 1.686450 to 1.784993 | 1.454590 to 1.653235 |
+| 18 | 45.25483 | -- | -- | 512 | 1.7850 | 1.2412 to 1.3589, 1.6864 to 1.7850 | 12 | 1.241229 to 1.248281 | 1.358886 to 1.552709, 1.632343 to 1.686450 |
+| 19 | 40.31747 | -- | -- | -- | -- | 1.1468 to 1.2483, 1.5527 to 1.6323 | 15 | 1.146811 to 1.167574 | 1.248281 to 1.424313, 1.435659 to 1.552709 |
+| 20 | 35.91879 | -- | -- | -- | -- | 1.0662 to 1.1676, 1.4243 to 1.4357 | 24 | none | 1.025052 to 1.066207, 1.167574 to 1.424313 |
+| 21 | 32 | -- | -- | -- | -- | 0.9467 to 1.0251 | 29 | none | 0.880034 to 0.946725 |
+| 22 | 25.39842 | -- | -- | -- | -- | 0.8060 to 0.8800 | 31 | none | 0.703668 to 0.806000 |
+| 23 | 17.95939 | -- | -- | 20.15874 | 0.7037 | 0.6551 to 0.7037 | 34 | none | 0.703668 to 1.141477, 1.240910 to 1.480776 |
+| 24 | 35.91879 | -- | -- | 40.31747 | 1.2409 | 1.1415 to 1.2409, 1.4808 to 1.5313 | 17 | none | 1.114514 to 1.141477, 1.240910 to 1.480776 |
+| 25 | 32 | -- | -- | -- | -- | 1.0327 to 1.1145 | 28 | none | 0.982934 to 1.032654 |
+| 26 | 28.50876 | -- | -- | -- | -- | 0.9055 to 0.9829 | 30 | none | 0.825746 to 0.905452 |
+| 27 | 22.62742 | -- | -- | -- | -- | 0.7541 to 0.8257 | 32 | none | 0.705757 to 0.754102 |
+| 28 | 17.95939 | -- | -- | -- | -- | 0.6405 to 0.7058 | 34 | none | 0.500027 to 0.640484 |
+| 29 | 11.31371 | -- | -- | 12.69921 | 0.5000 | 0.4603 to 0.5000 | 38 | no range for 30 | -- |
+| 30 | 8 | -- | -- | -- | -- | -- | 45 | no range for 30 and 31 | -- |
+| 31 | none | -- | -- | -- | -- | -- | 0 | -- | -- |
+
+### tt transistors, high resistors, −40 °C, 3.30 V
+
+Record [`20261227-040349-22d3943`](records/20261227-040349-22d3943.md), 1472 points, 1469 s on the fleet.
+
+- Top frequency on a lock range: **2.3941 GHz**, at load code 0.
+- Lowest frequency reached without a gap from the top: **0.1783 GHz**, at load code 30.
+- Gaps: none. Every frequency from the top down to the lowest above lies on some code's lock range.
+- Contains 2.578125 GHz: no; reaches down to 1.25 GHz: yes.
+
+Codes 0 to 30 have a lock range; code 31 does not have one. 1127 points pass the provisional crossing and amplitude rule. The top is 2.3941 GHz at code 0 and 645 µA (the top-frequency bench: 2.3941 GHz at 645 µA). The minima lie between 22.6 µA (code 30) and 144 µA (codes 0 to 6 and 8 to 10), the maxima lie between 71.8 µA (code 30) and 645 µA (codes 0 to 2). There is no gap: the codes' spans meet down to 0.1783 GHz, at code 30 and 22.6 µA; the stretch's 1.25 GHz is inside the interval, and the nominal 2.578125 GHz is not inside the interval, the top being 7.14 % under it. The 12 points outside the ratings are code 30, from 406 to 2048 µA, where the tail devices' junctions are forward-biased by up to 1.23 mV; the take-off tail devices' junctions are forward-biased by up to 0.309 mV; counting them changes nothing.
+
+| Code | First rule pass (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings | Shared with code N+1 (GHz) | Gaps within this pair (GHz) |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | 35.91879 | 143.6751 | 1.3837 | 645.0796 | 2.3941 | 1.3837 to 2.3941 | 0 | 1.383736 to 2.344668 | none |
+| 1 | 35.91879 | 143.6751 | 1.3495 | 645.0796 | 2.3447 | 1.3495 to 2.3447 | 0 | 1.349471 to 2.289002 | none |
+| 2 | 35.91879 | 143.6751 | 1.3113 | 645.0796 | 2.2890 | 1.3113 to 2.2890 | 0 | 1.311284 to 2.227619 | none |
+| 3 | 35.91879 | 143.6751 | 1.2686 | 574.7006 | 2.2276 | 1.2686 to 2.2276 | 0 | 1.268580 to 2.180881 | none |
+| 4 | 32 | 143.6751 | 1.2371 | 574.7006 | 2.1809 | 1.2371 to 2.1809 | 0 | 1.237098 to 2.105965 | none |
+| 5 | 32 | 143.6751 | 1.1855 | 574.7006 | 2.1060 | 1.1855 to 2.1060 | 0 | 1.185475 to 2.021220 | none |
+| 6 | 32 | 143.6751 | 1.1282 | 512 | 2.0212 | 1.1282 to 2.0212 | 0 | 1.128187 to 1.929700 | none |
+| 7 | 28.50876 | 128 | 1.0628 | 512 | 1.9297 | 1.0628 to 1.9297 | 0 | 1.273351 to 1.929700 | none |
+| 8 | 35.91879 | 143.6751 | 1.2734 | 574.7006 | 2.2253 | 1.2734 to 2.2253 | 0 | 1.273351 to 2.155830 | none |
+| 9 | 32 | 143.6751 | 1.2260 | 574.7006 | 2.1558 | 1.2260 to 2.1558 | 0 | 1.225966 to 2.075788 | none |
+| 10 | 32 | 143.6751 | 1.1731 | 574.7006 | 2.0758 | 1.1731 to 2.0758 | 0 | 1.173075 to 1.988024 | none |
+| 11 | 32 | 128 | 1.1146 | 512 | 1.9880 | 1.1146 to 1.9880 | 0 | 1.114605 to 1.917023 | none |
+| 12 | 28.50876 | 128 | 1.0693 | 512 | 1.9170 | 1.0693 to 1.9170 | 0 | 1.069283 to 1.806980 | none |
+| 13 | 28.50876 | 128 | 0.9958 | 456.1401 | 1.8070 | 0.9958 to 1.8070 | 0 | 0.995778 to 1.678996 | none |
+| 14 | 25.39842 | 114.035 | 0.9134 | 406.3747 | 1.6790 | 0.9134 to 1.6790 | 0 | 0.913432 to 1.532905 | none |
+| 15 | 22.62742 | 101.5937 | 0.8217 | 362.0387 | 1.5329 | 0.8217 to 1.5329 | 0 | 1.121893 to 1.532905 | none |
+| 16 | 28.50876 | 128 | 1.1219 | 512 | 1.9797 | 1.1219 to 1.9797 | 0 | 1.121893 to 1.872232 | none |
+| 17 | 28.50876 | 128 | 1.0540 | 512 | 1.8722 | 1.0540 to 1.8722 | 0 | 1.053966 to 1.752786 | none |
+| 18 | 25.39842 | 128 | 0.9800 | 456.1401 | 1.7528 | 0.9800 to 1.7528 | 0 | 0.979992 to 1.613115 | none |
+| 19 | 25.39842 | 114.035 | 0.8932 | 406.3747 | 1.6131 | 0.8932 to 1.6131 | 0 | 0.893160 to 1.497339 | none |
+| 20 | 22.62742 | 101.5937 | 0.8312 | 362.0387 | 1.4973 | 0.8312 to 1.4973 | 0 | 0.831164 to 1.320145 | none |
+| 21 | 20.15874 | 90.50967 | 0.7264 | 322.5398 | 1.3201 | 0.7264 to 1.3201 | 0 | 0.726426 to 1.128156 | none |
+| 22 | 17.95939 | 80.63495 | 0.6077 | 256 | 1.1282 | 0.6077 to 1.1282 | 0 | 0.607657 to 0.916620 | none |
+| 23 | 14.25438 | 64 | 0.4772 | 203.1873 | 0.9166 | 0.4772 to 0.9166 | 0 | 0.904443 to 0.916620 | none |
+| 24 | 25.39842 | 114.035 | 0.9044 | 406.3747 | 1.5785 | 0.9044 to 1.5785 | 0 | 0.904443 to 1.410086 | none |
+| 25 | 22.62742 | 101.5937 | 0.8085 | 322.5398 | 1.4101 | 0.8085 to 1.4101 | 0 | 0.808528 to 1.223863 | none |
+| 26 | 20.15874 | 90.50967 | 0.7002 | 287.3503 | 1.2239 | 0.7002 to 1.2239 | 0 | 0.700172 to 1.020282 | none |
+| 27 | 16 | 71.83757 | 0.5792 | 228.0701 | 1.0203 | 0.5792 to 1.0203 | 0 | 0.579238 to 0.854266 | none |
+| 28 | 14.25438 | 64 | 0.4873 | 181.0193 | 0.8543 | 0.4873 to 0.8543 | 0 | 0.487255 to 0.620497 | none |
+| 29 | 8.979696 | 45.25483 | 0.3406 | 128 | 0.6205 | 0.3406 to 0.6205 | 0 | 0.340626 to 0.349363 | none |
+| 30 | 8 | 22.62742 | 0.1783 | 71.83757 | 0.3494 | 0.1783 to 0.3494 | 12 | no range for 31 | -- |
+| 31 | none | -- | -- | -- | -- | -- | 0 | -- | -- |
+
+### tt transistors, high resistors, −40 °C, 3.63 V
+
+Record [`20261227-041030-22d3943`](records/20261227-041030-22d3943.md), 1472 points, 1369 s on the fleet.
+
+- Top frequency on a lock range: **2.6216 GHz**, at load code 0.
+- Lowest frequency reached without a gap from the top: **0.8810 GHz**, at load code 26.
+- Gaps: 3.
+  - From 0.5608 GHz (code 29) up to 0.6619 GHz (code 23): 101.1623 MHz that no code reaches on a lock range.
+  - From 0.7452 GHz (code 28) up to 0.7664 GHz (code 27): 21.1994 MHz that no code reaches on a lock range.
+  - From 0.8773 GHz (code 22) up to 0.8810 GHz (code 26): 3.6861 MHz that no code reaches on a lock range.
+- Contains 2.578125 GHz: yes; reaches down to 1.25 GHz: yes.
+
+Codes 0 to 29 have a lock range; codes 30 and 31 do not have one. 1118 points pass the provisional crossing and amplitude rule. The top is 2.6216 GHz at code 0 and 724 µA (the top-frequency bench: 2.6166 GHz at 813 µA). The minima lie between 128 µA (codes 0, 13 and 17) and 144 µA (codes 1 to 12 and 16), the maxima lie between 11.3 µA (code 29) and 724 µA (codes 0 to 3 and 8). Codes 14, 15 and 18 to 29 have no minimum inside the grid. The spans break 3 times, so the lowest frequency reached without a gap from the top is 0.8810 GHz, at code 26 and 40.3 µA; the stretch's 1.25 GHz is inside the interval, and the nominal 2.578125 GHz is inside the interval. The 235 points outside the ratings are codes 14, 15 and 18 to 30, from 8.98 to 2048 µA, where the tail devices' junctions are forward-biased by up to 1.07 mV; the take-off tail devices' junctions are forward-biased by up to 0.17 mV; the take-off pair's drains, the `clk` outputs, reach 3.6414 V, 0.0114 V above the 3.63 V supply, and their |Vds| reaches 3.6369 V; the worst excursions: xr3_vsub 3.6413 V, xr4_vsub 3.6414 V; counting them, the lowest frequency reached without a gap from the top is 0.1998 GHz, at code 30 and 25.4 µA, and the spans meet all the way down with no gap.
+
+| Code | First rule pass (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings | Shared with code N+1 (GHz) | Gaps within this pair (GHz) |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | 35.91879 | 128 | 1.4500 | 724.0773 | 2.6216 | 1.4500 to 2.6216 | 0 | 1.449952 to 2.574547 | none |
+| 1 | 35.91879 | 143.6751 | 1.4181 | 724.0773 | 2.5745 | 1.4181 to 2.5745 | 0 | 1.418144 to 2.521094 | none |
+| 2 | 35.91879 | 143.6751 | 1.3820 | 724.0773 | 2.5211 | 1.3820 to 2.5211 | 0 | 1.381992 to 2.460282 | none |
+| 3 | 35.91879 | 143.6751 | 1.3413 | 724.0773 | 2.4603 | 1.3413 to 2.4603 | 0 | 1.341347 to 2.413525 | none |
+| 4 | 35.91879 | 143.6751 | 1.3102 | 645.0796 | 2.4135 | 1.3102 to 2.4135 | 0 | 1.310157 to 2.340724 | none |
+| 5 | 32 | 143.6751 | 1.2600 | 645.0796 | 2.3407 | 1.2600 to 2.3407 | 0 | 1.260044 to 2.255778 | none |
+| 6 | 32 | 143.6751 | 1.2032 | 645.0796 | 2.2558 | 1.2032 to 2.2558 | 0 | 1.203226 to 2.162016 | none |
+| 7 | 32 | 143.6751 | 1.1393 | 574.7006 | 2.1620 | 1.1393 to 2.1620 | 0 | 1.346255 to 2.162016 | none |
+| 8 | 35.91879 | 143.6751 | 1.3463 | 724.0773 | 2.4575 | 1.3463 to 2.4575 | 0 | 1.346255 to 2.391332 | none |
+| 9 | 32 | 143.6751 | 1.3008 | 645.0796 | 2.3913 | 1.3008 to 2.3913 | 0 | 1.300799 to 2.313330 | none |
+| 10 | 32 | 143.6751 | 1.2493 | 645.0796 | 2.3133 | 1.2493 to 2.3133 | 0 | 1.249301 to 2.222349 | none |
+| 11 | 32 | 143.6751 | 1.1910 | 645.0796 | 2.2223 | 1.1910 to 2.2223 | 0 | 1.191021 to 2.151196 | none |
+| 12 | 28.50876 | 143.6751 | 1.1465 | 574.7006 | 2.1512 | 1.1465 to 2.1512 | 0 | 1.146504 to 2.037520 | none |
+| 13 | 28.50876 | 128 | 1.0723 | 574.7006 | 2.0375 | 1.0723 to 2.0375 | 0 | 1.072320 to 1.910703 | none |
+| 14 | 25.39842 | -- | -- | 512 | 1.9107 | 1.0254 to 1.9107 | 6 | 1.025352 to 1.096719, 1.138358 to 1.761182 | none |
+| 15 | 25.39842 | -- | -- | 456.1401 | 1.7612 | 0.9536 to 1.0967, 1.1384 to 1.7612 | 9 | 1.198922 to 1.761182 | 1.096719 to 1.138358 |
+| 16 | 32 | 143.6751 | 1.1989 | 574.7006 | 2.2159 | 1.1989 to 2.2159 | 0 | 1.198922 to 2.112225 | none |
+| 17 | 28.50876 | 128 | 1.1334 | 574.7006 | 2.1122 | 1.1334 to 2.1122 | 0 | 1.133382 to 1.990348 | none |
+| 18 | 28.50876 | -- | -- | 512 | 1.9903 | 1.0713 to 1.9903 | 3 | 1.071324 to 1.845739 | none |
+| 19 | 25.39842 | -- | -- | 456.1401 | 1.8457 | 1.0182 to 1.8457 | 7 | 1.018209 to 1.103292, 1.152592 to 1.721650 | none |
+| 20 | 25.39842 | -- | -- | 456.1401 | 1.7216 | 0.9627 to 1.1033, 1.1526 to 1.7216 | 9 | 0.962653 to 1.004196, 1.101770 to 1.103292, 1.152592 to 1.530564 | none |
+| 21 | 22.62742 | -- | -- | 362.0387 | 1.5306 | 0.8929 to 1.0042, 1.1018 to 1.5306 | 12 | 1.127297 to 1.318435 | 0.877281 to 0.892919, 1.004196 to 1.101770 |
+| 22 | 17.95939 | -- | -- | 322.5398 | 1.3184 | 0.7859 to 0.8773, 1.1273 to 1.3184 | 15 | none | 0.730471 to 0.785850, 0.877281 to 1.010343, 1.066421 to 1.127297 |
+| 23 | 14.25438 | -- | -- | 16 | 0.7305 | 0.6619 to 0.7305, 1.0103 to 1.0664 | 20 | 1.016056 to 1.066421 | 0.730471 to 1.010343 |
+| 24 | 25.39842 | -- | -- | 456.1401 | 1.8190 | 1.0161 to 1.8190 | 6 | 1.016056 to 1.079913, 1.154225 to 1.638661 | none |
+| 25 | 22.62742 | -- | -- | 406.3747 | 1.6387 | 0.9548 to 1.0799, 1.1542 to 1.6387 | 10 | 0.954789 to 0.978948, 1.180927 to 1.428605 | 1.079913 to 1.154225 |
+| 26 | 20.15874 | -- | -- | 362.0387 | 1.4286 | 0.8810 to 0.9789, 1.1809 to 1.4286 | 14 | 1.180927 to 1.200302 | 0.856788 to 0.880967, 0.978948 to 1.111645 |
+| 27 | 17.95939 | -- | -- | 287.3503 | 1.2003 | 0.7664 to 0.8568, 1.1116 to 1.2003 | 16 | none | 0.745238 to 0.766437, 0.856788 to 0.939538, 0.959621 to 1.111645 |
+| 28 | 14.25438 | -- | -- | 16 | 0.7452 | 0.6761 to 0.7452, 0.9395 to 0.9596 | 24 | none | 0.560773 to 0.676090, 0.745238 to 0.939538 |
+| 29 | 10.07937 | -- | -- | 11.31371 | 0.5608 | 0.5169 to 0.5608 | 39 | no range for 30 | -- |
+| 30 | 8 | -- | -- | -- | -- | -- | 45 | no range for 30 and 31 | -- |
+| 31 | none | -- | -- | -- | -- | -- | 0 | -- | -- |
+
+### tt transistors, low resistors, −40 °C, 3.30 V
+
+Record [`20261227-041124-22d3943`](records/20261227-041124-22d3943.md), 1472 points, 1627 s on the fleet.
+
+- Top frequency on a lock range: **2.6486 GHz**, at load code 0.
+- Lowest frequency reached without a gap from the top: **0.3554 GHz**, at load code 29.
+- Gaps: 1.
+  - From 0.3492 GHz (code 30) up to 0.3554 GHz (code 29): 6.1389 MHz that no code reaches on a lock range.
+- Contains 2.578125 GHz: yes; reaches down to 1.25 GHz: yes.
+
+Codes 0 to 30 have a lock range; code 31 does not have one. 1056 points pass the provisional crossing and amplitude rule. The top is 2.6486 GHz at code 0 and 813 µA (the top-frequency bench: 2.6486 GHz at 813 µA). The minima lie between 22.6 µA (code 30) and 203 µA (codes 2 to 5, 8 and 9), the maxima lie between 71.8 µA (code 30) and 813 µA (code 0). The spans break once, so the lowest frequency reached without a gap from the top is 0.3554 GHz, at code 29 and 45.3 µA; the stretch's 1.25 GHz is inside the interval, and the nominal 2.578125 GHz is inside the interval. The 13 points outside the ratings are code 30, from 362 to 2048 µA, where the tail devices' junctions are forward-biased by up to 1.3 mV; the take-off tail devices' junctions are forward-biased by up to 0.251 mV; counting them changes nothing.
+
+| Code | First rule pass (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings | Shared with code N+1 (GHz) | Gaps within this pair (GHz) |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | 57.01752 | 181.0193 | 1.7751 | 812.7493 | 2.6486 | 1.7751 to 2.6486 | 0 | 1.775086 to 2.577483 | none |
+| 1 | 50.79683 | 181.0193 | 1.7196 | 724.0773 | 2.5775 | 1.7195 to 2.5775 | 0 | 1.719472 to 2.499000 | none |
+| 2 | 50.79683 | 203.1873 | 1.6566 | 724.0773 | 2.4990 | 1.6566 to 2.4990 | 0 | 1.656603 to 2.412687 | none |
+| 3 | 50.79683 | 203.1873 | 1.5871 | 724.0773 | 2.4127 | 1.5871 to 2.4127 | 0 | 1.587054 to 2.347323 | none |
+| 4 | 45.25483 | 203.1873 | 1.5360 | 645.0796 | 2.3473 | 1.5360 to 2.3473 | 0 | 1.536041 to 2.249345 | none |
+| 5 | 45.25483 | 203.1873 | 1.4551 | 645.0796 | 2.2493 | 1.4551 to 2.2493 | 0 | 1.455076 to 2.140475 | none |
+| 6 | 45.25483 | 181.0193 | 1.3639 | 574.7006 | 2.1405 | 1.3639 to 2.1405 | 0 | 1.363945 to 2.019361 | none |
+| 7 | 40.31747 | 181.0193 | 1.2652 | 574.7006 | 2.0194 | 1.2652 to 2.0194 | 0 | 1.592975 to 2.019361 | none |
+| 8 | 50.79683 | 203.1873 | 1.5930 | 724.0773 | 2.4034 | 1.5930 to 2.4034 | 0 | 1.592975 to 2.310309 | none |
+| 9 | 45.25483 | 203.1873 | 1.5172 | 645.0796 | 2.3103 | 1.5172 to 2.3103 | 0 | 1.517226 to 2.202451 | none |
+| 10 | 45.25483 | 181.0193 | 1.4338 | 645.0796 | 2.2025 | 1.4338 to 2.2025 | 0 | 1.433808 to 2.088351 | none |
+| 11 | 40.31747 | 181.0193 | 1.3405 | 574.7006 | 2.0884 | 1.3405 to 2.0884 | 0 | 1.340471 to 1.992304 | none |
+| 12 | 40.31747 | 181.0193 | 1.2744 | 512 | 1.9923 | 1.2744 to 1.9923 | 0 | 1.274372 to 1.852366 | none |
+| 13 | 35.91879 | 161.2699 | 1.1661 | 512 | 1.8524 | 1.1661 to 1.8524 | 0 | 1.166067 to 1.700558 | none |
+| 14 | 32 | 143.6751 | 1.0504 | 456.1401 | 1.7006 | 1.0504 to 1.7006 | 0 | 1.050366 to 1.534479 | none |
+| 15 | 28.50876 | 128 | 0.9246 | 406.3747 | 1.5345 | 0.9246 to 1.5345 | 0 | 1.351065 to 1.534479 | none |
+| 16 | 40.31747 | 181.0193 | 1.3511 | 574.7006 | 2.0642 | 1.3511 to 2.0642 | 0 | 1.351065 to 1.930337 | none |
+| 17 | 40.31747 | 161.2699 | 1.2527 | 512 | 1.9303 | 1.2527 to 1.9303 | 0 | 1.252656 to 1.782238 | none |
+| 18 | 35.91879 | 161.2699 | 1.1425 | 456.1401 | 1.7822 | 1.1425 to 1.7822 | 0 | 1.142482 to 1.621480 | none |
+| 19 | 32 | 143.6751 | 1.0230 | 406.3747 | 1.6215 | 1.0230 to 1.6215 | 0 | 1.022955 to 1.493961 | none |
+| 20 | 28.50876 | 128 | 0.9373 | 362.0387 | 1.4940 | 0.9373 to 1.4940 | 0 | 0.937270 to 1.312513 | none |
+| 21 | 25.39842 | 114.035 | 0.8022 | 322.5398 | 1.3125 | 0.8022 to 1.3125 | 0 | 0.802192 to 1.118371 | none |
+| 22 | 20.15874 | 90.50967 | 0.6584 | 256 | 1.1184 | 0.6584 to 1.1184 | 0 | 0.658433 to 0.910498 | none |
+| 23 | 16 | 71.83757 | 0.5059 | 203.1873 | 0.9105 | 0.5059 to 0.9105 | 0 | none | 0.910498 to 1.038903 |
+| 24 | 32 | 143.6751 | 1.0389 | 406.3747 | 1.5784 | 1.0389 to 1.5784 | 0 | 1.038903 to 1.398618 | none |
+| 25 | 28.50876 | 128 | 0.9113 | 362.0387 | 1.3986 | 0.9113 to 1.3986 | 0 | 0.911334 to 1.214532 | none |
+| 26 | 22.62742 | 101.5937 | 0.7728 | 287.3503 | 1.2145 | 0.7728 to 1.2145 | 0 | 0.772811 to 1.011771 | none |
+| 27 | 20.15874 | 80.63495 | 0.6259 | 228.0701 | 1.0118 | 0.6259 to 1.0118 | 0 | 0.625935 to 0.849290 | none |
+| 28 | 16 | 71.83757 | 0.5181 | 203.1873 | 0.8493 | 0.5181 to 0.8493 | 0 | 0.518078 to 0.618163 | none |
+| 29 | 10.07937 | 45.25483 | 0.3554 | 128 | 0.6182 | 0.3554 to 0.6182 | 0 | none | 0.349219 to 0.355357 |
+| 30 | 8 | 22.62742 | 0.1826 | 71.83757 | 0.3492 | 0.1826 to 0.3492 | 13 | no range for 31 | -- |
+| 31 | none | -- | -- | -- | -- | -- | 0 | -- | -- |
+
+### tt transistors, high resistors, 25 °C, 2.97 V
+
+Record [`20261227-041840-22d3943`](records/20261227-041840-22d3943.md), 1472 points, 1965 s on the fleet.
+
+- Top frequency on a lock range: **1.9744 GHz**, at load code 0.
+- Lowest frequency reached without a gap from the top: **0.2600 GHz**, at load code 29.
+- Gaps: 1.
+  - From 0.2491 GHz (code 30) up to 0.2600 GHz (code 29): 10.9336 MHz that no code reaches on a lock range.
+- Contains 2.578125 GHz: no; reaches down to 1.25 GHz: yes.
+
+Codes 0 to 30 have a lock range; code 31 does not have one. 1102 points pass the provisional crossing and amplitude rule. The top is 1.9744 GHz at code 0 and 1290 µA (the top-frequency bench: 1.9744 GHz at 1290 µA). The minima lie between 16 µA (code 30) and 144 µA (codes 0 to 5, 8 and 9), the maxima lie between 45.3 µA (code 30) and 1290 µA (code 0). The spans break once, so the lowest frequency reached without a gap from the top is 0.2600 GHz, at code 29 and 32 µA; the stretch's 1.25 GHz is inside the interval, and the nominal 2.578125 GHz is not inside the interval, the top being 23.42 % under it. The 12 points outside the ratings are code 30, from 406 to 2048 µA, where the tail devices' junctions are forward-biased by up to 0.834 mV; the take-off tail devices' junctions are forward-biased by up to 0.238 mV; counting them changes nothing.
+
+| Code | First rule pass (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings | Shared with code N+1 (GHz) | Gaps within this pair (GHz) |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | 45.25483 | 143.6751 | 1.3110 | 1290.159 | 1.9744 | 1.3110 to 1.9744 | 0 | 1.310968 to 1.919269 | none |
+| 1 | 45.25483 | 143.6751 | 1.2692 | 574.7006 | 1.9193 | 1.2692 to 1.9193 | 0 | 1.269200 to 1.860048 | none |
+| 2 | 45.25483 | 143.6751 | 1.2234 | 512 | 1.8600 | 1.2234 to 1.8600 | 0 | 1.223414 to 1.796265 | none |
+| 3 | 40.31747 | 143.6751 | 1.1733 | 512 | 1.7963 | 1.1733 to 1.7963 | 0 | 1.173347 to 1.747709 | none |
+| 4 | 40.31747 | 143.6751 | 1.1377 | 512 | 1.7477 | 1.1377 to 1.7477 | 0 | 1.137652 to 1.674366 | none |
+| 5 | 40.31747 | 143.6751 | 1.0811 | 456.1401 | 1.6744 | 1.0811 to 1.6744 | 0 | 1.081119 to 1.593001 | none |
+| 6 | 35.91879 | 128 | 1.0170 | 406.3747 | 1.5930 | 1.0170 to 1.5930 | 0 | 1.017038 to 1.503982 | none |
+| 7 | 35.91879 | 128 | 0.9481 | 406.3747 | 1.5040 | 0.9481 to 1.5040 | 0 | 1.170846 to 1.503982 | none |
+| 8 | 40.31747 | 143.6751 | 1.1708 | 512 | 1.7823 | 1.1708 to 1.7823 | 0 | 1.170846 to 1.710418 | none |
+| 9 | 40.31747 | 143.6751 | 1.1169 | 456.1401 | 1.7104 | 1.1169 to 1.7104 | 0 | 1.116874 to 1.630279 | none |
+| 10 | 35.91879 | 128 | 1.0576 | 456.1401 | 1.6303 | 1.0576 to 1.6303 | 0 | 1.057601 to 1.543501 | none |
+| 11 | 35.91879 | 128 | 0.9912 | 406.3747 | 1.5435 | 0.9912 to 1.5435 | 0 | 0.991187 to 1.475254 | none |
+| 12 | 32 | 128 | 0.9460 | 362.0387 | 1.4753 | 0.9460 to 1.4753 | 0 | 0.946013 to 1.370695 | none |
+| 13 | 32 | 114.035 | 0.8688 | 322.5398 | 1.3707 | 0.8688 to 1.3707 | 0 | 0.868821 to 1.257345 | none |
+| 14 | 28.50876 | 101.5937 | 0.7873 | 322.5398 | 1.2573 | 0.7873 to 1.2573 | 0 | 0.787344 to 1.136609 | none |
+| 15 | 25.39842 | 90.50967 | 0.6988 | 256 | 1.1366 | 0.6988 to 1.1366 | 0 | 0.990226 to 1.136609 | none |
+| 16 | 35.91879 | 128 | 0.9902 | 362.0387 | 1.5156 | 0.9902 to 1.5157 | 0 | 0.990226 to 1.414371 | none |
+| 17 | 32 | 114.035 | 0.9191 | 362.0387 | 1.4144 | 0.9191 to 1.4144 | 0 | 0.919146 to 1.303430 | none |
+| 18 | 28.50876 | 114.035 | 0.8422 | 322.5398 | 1.3034 | 0.8422 to 1.3034 | 0 | 0.842162 to 1.183343 | none |
+| 19 | 25.39842 | 101.5937 | 0.7562 | 287.3503 | 1.1833 | 0.7562 to 1.1833 | 0 | 0.756197 to 1.092799 | none |
+| 20 | 25.39842 | 90.50967 | 0.6953 | 256 | 1.0928 | 0.6953 to 1.0928 | 0 | 0.695335 to 0.957496 | none |
+| 21 | 20.15874 | 80.63495 | 0.5990 | 228.0701 | 0.9575 | 0.5990 to 0.9575 | 0 | 0.599028 to 0.817504 | none |
+| 22 | 17.95939 | 64 | 0.4960 | 181.0193 | 0.8175 | 0.4960 to 0.8175 | 0 | 0.495966 to 0.665997 | none |
+| 23 | 12.69921 | 50.79683 | 0.3856 | 143.6751 | 0.6660 | 0.3856 to 0.6660 | 0 | none | 0.665997 to 0.757386 |
+| 24 | 25.39842 | 101.5937 | 0.7574 | 256 | 1.1406 | 0.7574 to 1.1406 | 0 | 0.757386 to 1.009331 | none |
+| 25 | 22.62742 | 80.63495 | 0.6651 | 228.0701 | 1.0093 | 0.6651 to 1.0093 | 0 | 0.665113 to 0.867673 | none |
+| 26 | 20.15874 | 71.83757 | 0.5626 | 203.1873 | 0.8677 | 0.5626 to 0.8677 | 0 | 0.562568 to 0.720565 | none |
+| 27 | 16 | 57.01752 | 0.4556 | 161.2699 | 0.7206 | 0.4556 to 0.7206 | 0 | 0.455639 to 0.608957 | none |
+| 28 | 12.69921 | 50.79683 | 0.3807 | 128 | 0.6090 | 0.3807 to 0.6090 | 0 | 0.380730 to 0.439513 | none |
+| 29 | 8 | 32 | 0.2600 | 90.50967 | 0.4395 | 0.2600 to 0.4395 | 0 | none | 0.249069 to 0.260003 |
+| 30 | 8 | 16 | 0.1335 | 45.25483 | 0.2491 | 0.1335 to 0.2491 | 12 | no range for 31 | -- |
+| 31 | none | -- | -- | -- | -- | -- | 0 | -- | -- |
+
+### tt transistors, high resistors, 25 °C, 3.30 V
+
+Record [`20261227-042000-22d3943`](records/20261227-042000-22d3943.md), 1472 points, 1440 s on the fleet.
+
+- Top frequency on a lock range: **2.2279 GHz**, at load code 0.
+- Lowest frequency reached without a gap from the top: **0.1548 GHz**, at load code 30.
+- Gaps: none. Every frequency from the top down to the lowest above lies on some code's lock range.
+- Contains 2.578125 GHz: no; reaches down to 1.25 GHz: yes.
+
+Codes 0 to 30 have a lock range; code 31 does not have one. 1084 points pass the provisional crossing and amplitude rule. The top is 2.2279 GHz at code 0 and 645 µA (the top-frequency bench: 2.2279 GHz at 645 µA). The minima lie between 18 µA (code 30) and 144 µA (codes 0 to 6 and 8 to 10), the maxima lie between 57 µA (code 30) and 645 µA (codes 0 to 2). There is no gap: the codes' spans meet down to 0.1548 GHz, at code 30 and 18 µA; the stretch's 1.25 GHz is inside the interval, and the nominal 2.578125 GHz is not inside the interval, the top being 13.58 % under it. The 8 points outside the ratings are code 30, from 645 to 2048 µA, where the tail devices' junctions are forward-biased by up to 0.704 mV; the take-off tail devices' junctions are forward-biased by up to 0.103 mV; counting them changes nothing.
+
+| Code | First rule pass (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings | Shared with code N+1 (GHz) | Gaps within this pair (GHz) |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | 45.25483 | 143.6751 | 1.4083 | 645.0796 | 2.2279 | 1.4083 to 2.2279 | 0 | 1.408292 to 2.173940 | none |
+| 1 | 45.25483 | 143.6751 | 1.3693 | 645.0796 | 2.1739 | 1.3693 to 2.1739 | 0 | 1.369289 to 2.114574 | none |
+| 2 | 45.25483 | 143.6751 | 1.3262 | 645.0796 | 2.1146 | 1.3262 to 2.1146 | 0 | 1.326195 to 2.050607 | none |
+| 3 | 45.25483 | 143.6751 | 1.2784 | 574.7006 | 2.0506 | 1.2784 to 2.0506 | 0 | 1.278425 to 2.000731 | none |
+| 4 | 40.31747 | 143.6751 | 1.2428 | 574.7006 | 2.0007 | 1.2428 to 2.0007 | 0 | 1.242835 to 1.925129 | none |
+| 5 | 40.31747 | 143.6751 | 1.1859 | 574.7006 | 1.9251 | 1.1859 to 1.9251 | 0 | 1.185915 to 1.843700 | none |
+| 6 | 40.31747 | 143.6751 | 1.1234 | 512 | 1.8437 | 1.1234 to 1.8437 | 0 | 1.123391 to 1.752408 | none |
+| 7 | 35.91879 | 128 | 1.0543 | 512 | 1.7524 | 1.0543 to 1.7524 | 0 | 1.275211 to 1.752408 | none |
+| 8 | 45.25483 | 143.6751 | 1.2752 | 574.7006 | 2.0368 | 1.2752 to 2.0368 | 0 | 1.275211 to 1.963555 | none |
+| 9 | 40.31747 | 143.6751 | 1.2219 | 574.7006 | 1.9636 | 1.2219 to 1.9636 | 0 | 1.221859 to 1.883741 | none |
+| 10 | 40.31747 | 143.6751 | 1.1630 | 512 | 1.8837 | 1.1630 to 1.8837 | 0 | 1.162989 to 1.795007 | none |
+| 11 | 35.91879 | 128 | 1.0992 | 512 | 1.7950 | 1.0992 to 1.7950 | 0 | 1.099171 to 1.724007 | none |
+| 12 | 35.91879 | 128 | 1.0493 | 456.1401 | 1.7240 | 1.0493 to 1.7240 | 0 | 1.049334 to 1.615079 | none |
+| 13 | 32 | 128 | 0.9717 | 406.3747 | 1.6151 | 0.9717 to 1.6151 | 0 | 0.971686 to 1.494481 | none |
+| 14 | 32 | 114.035 | 0.8851 | 406.3747 | 1.4945 | 0.8851 to 1.4945 | 0 | 0.885100 to 1.360058 | none |
+| 15 | 28.50876 | 101.5937 | 0.7908 | 362.0387 | 1.3601 | 0.7908 to 1.3601 | 0 | 1.096143 to 1.360058 | none |
+| 16 | 35.91879 | 128 | 1.0961 | 456.1401 | 1.7686 | 1.0961 to 1.7686 | 0 | 1.096143 to 1.663155 | none |
+| 17 | 35.91879 | 128 | 1.0222 | 456.1401 | 1.6632 | 1.0222 to 1.6632 | 0 | 1.022231 to 1.545479 | none |
+| 18 | 32 | 114.035 | 0.9427 | 406.3747 | 1.5455 | 0.9427 to 1.5455 | 0 | 0.942733 to 1.413911 | none |
+| 19 | 28.50876 | 114.035 | 0.8535 | 362.0387 | 1.4139 | 0.8535 to 1.4139 | 0 | 0.853521 to 1.307816 | none |
+| 20 | 25.39842 | 101.5937 | 0.7860 | 322.5398 | 1.3078 | 0.7860 to 1.3078 | 0 | 0.785978 to 1.152589 | none |
+| 21 | 22.62742 | 90.50967 | 0.6813 | 287.3503 | 1.1526 | 0.6813 to 1.1526 | 0 | 0.681290 to 0.989167 | none |
+| 22 | 20.15874 | 71.83757 | 0.5678 | 228.0701 | 0.9892 | 0.5678 to 0.9892 | 0 | 0.567757 to 0.811253 | none |
+| 23 | 14.25438 | 57.01752 | 0.4437 | 181.0193 | 0.8113 | 0.4437 to 0.8113 | 0 | none | 0.811253 to 0.852244 |
+| 24 | 28.50876 | 101.5937 | 0.8522 | 322.5398 | 1.3617 | 0.8522 to 1.3617 | 0 | 0.852244 to 1.211385 | none |
+| 25 | 25.39842 | 90.50967 | 0.7530 | 287.3503 | 1.2114 | 0.7530 to 1.2114 | 0 | 0.753046 to 1.046962 | none |
+| 26 | 20.15874 | 80.63495 | 0.6420 | 256 | 1.0470 | 0.6420 to 1.0470 | 0 | 0.642013 to 0.874334 | none |
+| 27 | 17.95939 | 64 | 0.5240 | 203.1873 | 0.8743 | 0.5240 to 0.8743 | 0 | 0.523976 to 0.736569 | none |
+| 28 | 14.25438 | 57.01752 | 0.4355 | 161.2699 | 0.7366 | 0.4355 to 0.7366 | 0 | 0.435505 to 0.535099 | none |
+| 29 | 8.979696 | 35.91879 | 0.3004 | 114.035 | 0.5351 | 0.3004 to 0.5351 | 0 | 0.300399 to 0.306031 | none |
+| 30 | 8 | 17.95939 | 0.1548 | 57.01752 | 0.3060 | 0.1548 to 0.3060 | 8 | no range for 31 | -- |
+| 31 | none | -- | -- | -- | -- | -- | 0 | -- | -- |
+
+### tt transistors, high resistors, 25 °C, 3.63 V
+
+Record [`20261227-042140-22d3943`](records/20261227-042140-22d3943.md), 1472 points, 1722 s on the fleet.
+
+- Top frequency on a lock range: **2.4549 GHz**, at load code 0.
+- Lowest frequency reached without a gap from the top: **0.8202 GHz**, at load code 26.
+- Gaps: 3.
+  - From 0.4853 GHz (code 29) up to 0.6046 GHz (code 28): 119.2656 MHz that no code reaches on a lock range.
+  - From 0.6656 GHz (code 28) up to 0.6990 GHz (code 27): 33.4400 MHz that no code reaches on a lock range.
+  - From 0.8098 GHz (code 22) up to 0.8202 GHz (code 26): 10.3917 MHz that no code reaches on a lock range.
+- Contains 2.578125 GHz: no; reaches down to 1.25 GHz: yes.
+
+Codes 0 to 29 have a lock range; codes 30 and 31 do not have one. 1069 points pass the provisional crossing and amplitude rule. The top is 2.4549 GHz at code 0 and 724 µA (the top-frequency bench: 2.4529 GHz at 813 µA). The minima lie between 128 µA (code 17) and 144 µA (codes 0 to 12 and 16), the maxima lie between 11.3 µA (code 29) and 724 µA (codes 0 to 2). Codes 13 to 15 and 18 to 29 have no minimum inside the grid. Code 28 has no maximum inside the grid. The spans break 3 times, so the lowest frequency reached without a gap from the top is 0.8202 GHz, at code 26 and 40.3 µA; the stretch's 1.25 GHz is inside the interval, and the nominal 2.578125 GHz is not inside the interval, the top being 4.78 % under it. The 281 points outside the ratings are codes 13 to 15 and 18 to 30, from 8.98 to 2048 µA, where the tail devices' junctions are forward-biased by up to 0.51 mV; the take-off pair's drains, the `clk` outputs, reach 3.6406 V, 0.0106 V above the 3.63 V supply, and their |Vds| reaches 3.6353 V; the worst excursions: xr3_vsub 3.6406 V, xr4_vsub 3.6406 V; counting them, the lowest frequency reached without a gap from the top is 0.1747 GHz, at code 30 and 20.2 µA, and the spans meet all the way down with no gap.
+
+| Code | First rule pass (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings | Shared with code N+1 (GHz) | Gaps within this pair (GHz) |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | 50.79683 | 143.6751 | 1.4882 | 724.0773 | 2.4549 | 1.4882 to 2.4549 | 0 | 1.488179 to 2.402947 | none |
+| 1 | 50.79683 | 143.6751 | 1.4515 | 724.0773 | 2.4029 | 1.4515 to 2.4029 | 0 | 1.451524 to 2.345102 | none |
+| 2 | 45.25483 | 143.6751 | 1.4109 | 724.0773 | 2.3451 | 1.4109 to 2.3451 | 0 | 1.410911 to 2.281312 | none |
+| 3 | 45.25483 | 143.6751 | 1.3657 | 645.0796 | 2.2813 | 1.3657 to 2.2813 | 0 | 1.365686 to 2.230887 | none |
+| 4 | 45.25483 | 143.6751 | 1.3307 | 645.0796 | 2.2309 | 1.3307 to 2.2309 | 0 | 1.330728 to 2.155213 | none |
+| 5 | 40.31747 | 143.6751 | 1.2758 | 645.0796 | 2.1552 | 1.2758 to 2.1552 | 0 | 1.275812 to 2.070941 | none |
+| 6 | 40.31747 | 143.6751 | 1.2141 | 574.7006 | 2.0709 | 1.2141 to 2.0709 | 0 | 1.214104 to 1.980535 | none |
+| 7 | 40.31747 | 143.6751 | 1.1452 | 574.7006 | 1.9805 | 1.1452 to 1.9805 | 0 | 1.362258 to 1.980535 | none |
+| 8 | 45.25483 | 143.6751 | 1.3623 | 645.0796 | 2.2672 | 1.3623 to 2.2672 | 0 | 1.362258 to 2.195037 | none |
+| 9 | 45.25483 | 143.6751 | 1.3112 | 645.0796 | 2.1950 | 1.3112 to 2.1950 | 0 | 1.311151 to 2.113615 | none |
+| 10 | 40.31747 | 143.6751 | 1.2538 | 645.0796 | 2.1136 | 1.2538 to 2.1136 | 0 | 1.253797 to 2.025591 | none |
+| 11 | 40.31747 | 143.6751 | 1.1895 | 574.7006 | 2.0256 | 1.1895 to 2.0256 | 0 | 1.189535 to 1.950645 | none |
+| 12 | 35.91879 | 143.6751 | 1.1402 | 574.7006 | 1.9506 | 1.1402 to 1.9506 | 0 | 1.140186 to 1.842387 | none |
+| 13 | 35.91879 | -- | -- | 512 | 1.8424 | 1.0679 to 1.8424 | 3 | 1.067907 to 1.138433, 1.148399 to 1.718481 | none |
+| 14 | 32 | -- | -- | 456.1401 | 1.7185 | 0.9984 to 1.1384, 1.1484 to 1.7185 | 6 | 0.998435 to 1.038910, 1.172255 to 1.578110 | 1.138433 to 1.148399 |
+| 15 | 28.50876 | -- | -- | 406.3747 | 1.5781 | 0.9367 to 1.0389, 1.1723 to 1.5781 | 10 | 1.186463 to 1.578110 | 1.038910 to 1.172255 |
+| 16 | 40.31747 | 143.6751 | 1.1865 | 574.7006 | 1.9998 | 1.1865 to 1.9998 | 0 | 1.186463 to 1.893389 | none |
+| 17 | 35.91879 | 128 | 1.1142 | 512 | 1.8934 | 1.1142 to 1.8934 | 0 | 1.114250 to 1.770911 | none |
+| 18 | 32 | -- | -- | 512 | 1.7709 | 1.0460 to 1.7709 | 4 | 1.046049 to 1.105261, 1.138866 to 1.633779 | none |
+| 19 | 32 | -- | -- | 456.1401 | 1.6338 | 0.9884 to 1.1053, 1.1389 to 1.6338 | 8 | 0.988443 to 1.047008, 1.176287 to 1.515679 | 1.105261 to 1.138866 |
+| 20 | 28.50876 | -- | -- | 406.3747 | 1.5157 | 0.9281 to 1.0470, 1.1763 to 1.5157 | 10 | 0.928055 to 0.941145, 1.201544 to 1.344052 | 1.047008 to 1.176287 |
+| 21 | 25.39842 | -- | -- | 322.5398 | 1.3441 | 0.8375 to 0.9411, 1.2015 to 1.3441 | 13 | none | 0.809790 to 0.837485, 0.941145 to 1.095592, 1.160987 to 1.201544 |
+| 22 | 20.15874 | -- | -- | 287.3503 | 1.1610 | 0.7431 to 0.8098, 1.0956 to 1.1610 | 16 | none | 0.665029 to 0.743108, 0.809790 to 1.095592 |
+| 23 | 16 | -- | -- | 17.95939 | 0.6650 | 0.6195 to 0.6650 | 35 | none | 0.665029 to 0.983052, 1.097968 to 1.146666 |
+| 24 | 28.50876 | -- | -- | 406.3747 | 1.5788 | 0.9831 to 1.0980, 1.1467 to 1.5788 | 8 | 0.983052 to 1.003479, 1.166457 to 1.411502 | 1.097968 to 1.146666 |
+| 25 | 25.39842 | -- | -- | 362.0387 | 1.4115 | 0.9017 to 1.0035, 1.1665 to 1.4115 | 11 | 1.166457 to 1.225175 | 0.897281 to 0.901725, 1.003479 to 1.159371 |
+| 26 | 22.62742 | -- | -- | 287.3503 | 1.2251 | 0.8202 to 0.8973, 1.1594 to 1.2252 | 15 | none | 0.763962 to 0.820182, 0.897281 to 0.967741, 0.989244 to 1.159371 |
+| 27 | 17.95939 | -- | -- | 20.15874 | 0.7640 | 0.6990 to 0.7640, 0.9677 to 0.9892 | 23 | none | 0.665590 to 0.699030, 0.763962 to 0.967741 |
+| 28 | 16 | -- | -- | -- | -- | 0.6046 to 0.6656 | 35 | none | 0.485316 to 0.604582 |
+| 29 | 10.07937 | -- | -- | 11.31371 | 0.4853 | 0.4474 to 0.4853 | 39 | no range for 30 | -- |
+| 30 | 8 | -- | -- | -- | -- | -- | 45 | no range for 30 and 31 | -- |
+| 31 | none | -- | -- | -- | -- | -- | 0 | -- | -- |
+
+### tt transistors, high resistors, −40 °C, 2.97 V
+
+Record [`20261227-042244-22d3943`](records/20261227-042244-22d3943.md), 1472 points, 1968 s on the fleet.
+
+- Top frequency on a lock range: **2.1373 GHz**, at load code 0.
+- Lowest frequency reached without a gap from the top: **0.2986 GHz**, at load code 29.
+- Gaps: 1.
+  - From 0.2838 GHz (code 30) up to 0.2986 GHz (code 29): 14.7312 MHz that no code reaches on a lock range.
+- Contains 2.578125 GHz: no; reaches down to 1.25 GHz: yes.
+
+Codes 0 to 30 have a lock range; code 31 does not have one. 1140 points pass the provisional crossing and amplitude rule. The top is 2.1373 GHz at code 0 and 575 µA (the top-frequency bench: 2.1346 GHz at 645 µA). The minima lie between 20.2 µA (code 30) and 144 µA (codes 0 to 5, 8 and 9), the maxima lie between 50.8 µA (code 30) and 575 µA (codes 0 and 1). The spans break once, so the lowest frequency reached without a gap from the top is 0.2986 GHz, at code 29 and 40.3 µA; the stretch's 1.25 GHz is inside the interval, and the nominal 2.578125 GHz is not inside the interval, the top being 17.10 % under it. The 18 points outside the ratings are codes 29 and 30, from 256 to 2048 µA, where the tail devices' junctions are forward-biased by up to 1.39 mV; the take-off tail devices' junctions are forward-biased by up to 0.387 mV; counting them changes nothing.
+
+| Code | First rule pass (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings | Shared with code N+1 (GHz) | Gaps within this pair (GHz) |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | 35.91879 | 143.6751 | 1.3017 | 574.7006 | 2.1373 | 1.3017 to 2.1373 | 0 | 1.301711 to 2.085492 | none |
+| 1 | 35.91879 | 143.6751 | 1.2651 | 574.7006 | 2.0855 | 1.2651 to 2.0855 | 0 | 1.265076 to 2.028933 | none |
+| 2 | 35.91879 | 143.6751 | 1.2246 | 512 | 2.0289 | 1.2246 to 2.0289 | 0 | 1.224569 to 1.966878 | none |
+| 3 | 32 | 143.6751 | 1.1798 | 512 | 1.9669 | 1.1798 to 1.9669 | 0 | 1.179839 to 1.919843 | none |
+| 4 | 32 | 143.6751 | 1.1483 | 512 | 1.9198 | 1.1483 to 1.9198 | 0 | 1.148291 to 1.845032 | none |
+| 5 | 32 | 143.6751 | 1.0967 | 456.1401 | 1.8450 | 1.0967 to 1.8450 | 0 | 1.096654 to 1.764001 | none |
+| 6 | 28.50876 | 128 | 1.0370 | 456.1401 | 1.7640 | 1.0370 to 1.7640 | 0 | 1.037039 to 1.671960 | none |
+| 7 | 28.50876 | 128 | 0.9712 | 406.3747 | 1.6720 | 0.9712 to 1.6720 | 0 | 1.184693 to 1.671960 | none |
+| 8 | 32 | 143.6751 | 1.1847 | 512 | 1.9641 | 1.1847 to 1.9641 | 0 | 1.184693 to 1.892313 | none |
+| 9 | 32 | 143.6751 | 1.1362 | 512 | 1.8923 | 1.1362 to 1.8923 | 0 | 1.136209 to 1.814532 | none |
+| 10 | 32 | 128 | 1.0826 | 456.1401 | 1.8145 | 1.0826 to 1.8145 | 0 | 1.082649 to 1.725657 | none |
+| 11 | 28.50876 | 128 | 1.0208 | 456.1401 | 1.7257 | 1.0208 to 1.7257 | 0 | 1.020775 to 1.658431 | none |
+| 12 | 28.50876 | 128 | 0.9780 | 406.3747 | 1.6584 | 0.9780 to 1.6584 | 0 | 0.977953 to 1.548571 | none |
+| 13 | 25.39842 | 114.035 | 0.9060 | 362.0387 | 1.5486 | 0.9060 to 1.5486 | 0 | 0.905995 to 1.424395 | none |
+| 14 | 25.39842 | 114.035 | 0.8271 | 322.5398 | 1.4244 | 0.8271 to 1.4244 | 0 | 0.827085 to 1.287918 | none |
+| 15 | 22.62742 | 101.5937 | 0.7369 | 287.3503 | 1.2879 | 0.7369 to 1.2879 | 0 | 1.028205 to 1.287918 | none |
+| 16 | 28.50876 | 128 | 1.0282 | 406.3747 | 1.7146 | 1.0282 to 1.7146 | 0 | 1.028205 to 1.610390 | none |
+| 17 | 28.50876 | 128 | 0.9634 | 406.3747 | 1.6104 | 0.9634 to 1.6104 | 0 | 0.963441 to 1.492156 | none |
+| 18 | 25.39842 | 114.035 | 0.8870 | 362.0387 | 1.4922 | 0.8870 to 1.4922 | 0 | 0.886977 to 1.358893 | none |
+| 19 | 22.62742 | 101.5937 | 0.8050 | 322.5398 | 1.3589 | 0.8050 to 1.3589 | 0 | 0.805003 to 1.256598 | none |
+| 20 | 22.62742 | 101.5937 | 0.7465 | 287.3503 | 1.2566 | 0.7465 to 1.2566 | 0 | 0.746531 to 1.099579 | none |
+| 21 | 20.15874 | 90.50967 | 0.6495 | 256 | 1.0996 | 0.6495 to 1.0996 | 0 | 0.649525 to 0.933861 | none |
+| 22 | 16 | 71.83757 | 0.5388 | 203.1873 | 0.9339 | 0.5388 to 0.9339 | 0 | 0.538847 to 0.753581 | none |
+| 23 | 12.69921 | 57.01752 | 0.4209 | 161.2699 | 0.7536 | 0.4209 to 0.7536 | 0 | none | 0.753581 to 0.815242 |
+| 24 | 22.62742 | 101.5937 | 0.8152 | 322.5398 | 1.3268 | 0.8152 to 1.3268 | 0 | 0.815242 to 1.176424 | none |
+| 25 | 20.15874 | 90.50967 | 0.7238 | 256 | 1.1764 | 0.7238 to 1.1764 | 0 | 0.723837 to 1.014297 | none |
+| 26 | 17.95939 | 80.63495 | 0.6212 | 228.0701 | 1.0143 | 0.6212 to 1.0143 | 0 | 0.621214 to 0.840325 | none |
+| 27 | 14.25438 | 64 | 0.5103 | 181.0193 | 0.8403 | 0.5103 to 0.8403 | 0 | 0.510253 to 0.706392 | none |
+| 28 | 12.69921 | 57.01752 | 0.4289 | 143.6751 | 0.7064 | 0.4289 to 0.7064 | 0 | 0.428866 to 0.509307 | none |
+| 29 | 8.979696 | 40.31747 | 0.2986 | 101.5937 | 0.5093 | 0.2986 to 0.5093 | 2 | none | 0.283829 to 0.298560 |
+| 30 | 8 | 20.15874 | 0.1553 | 50.79683 | 0.2838 | 0.1553 to 0.2838 | 16 | no range for 31 | -- |
+| 31 | none | -- | -- | -- | -- | -- | 0 | -- | -- |
+
+### tt transistors, high resistors, 125 °C, 2.97 V
+
+Record [`20261227-042830-22d3943`](records/20261227-042830-22d3943.md), 1472 points, 1448 s on the fleet.
+
+- Top frequency on a lock range: **1.7802 GHz**, at load code 0.
+- Lowest frequency reached without a gap from the top: **0.2209 GHz**, at load code 29.
+- Gaps: 1.
+  - From 0.2183 GHz (code 30) up to 0.2209 GHz (code 29): 2.6048 MHz that no code reaches on a lock range.
+- Contains 2.578125 GHz: no; reaches down to 1.25 GHz: yes.
+
+Codes 0 to 30 have a lock range; code 31 does not have one. 1069 points pass the provisional crossing and amplitude rule. The top is 1.7802 GHz at code 0 and 2048 µA, the grid's last current, where the frequency had not stopped rising (the top-frequency bench: 1.7802 GHz at 2048 µA). The minima lie between 12.7 µA (code 30) and 144 µA (codes 0 to 2), the maxima lie between 35.9 µA (code 30) and 1290 µA (code 2). Code 1 has no maximum inside the grid. The spans break once, so the lowest frequency reached without a gap from the top is 0.2209 GHz, at code 29 and 25.4 µA; the stretch's 1.25 GHz is inside the interval, and the nominal 2.578125 GHz is not inside the interval, the top being 30.95 % under it. The 3 points outside the ratings are code 30, from 1290 to 2048 µA, where the tail devices' junctions are forward-biased by up to 0.18 mV; counting them changes nothing.
+
+| Code | First rule pass (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings | Shared with code N+1 (GHz) | Gaps within this pair (GHz) |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | 57.01752 | 143.6751 | 1.2645 | 64 | 1.3578 | 1.2645 to 1.7802 | 0 | 1.264536 to 1.724626 | none |
+| 1 | 57.01752 | 143.6751 | 1.2207 | -- | -- | 1.2207 to 1.7246 | 0 | 1.220693 to 1.665271 | none |
+| 2 | 57.01752 | 143.6751 | 1.1739 | 1290.159 | 1.6652 | 1.1739 to 1.6653 | 0 | 1.173874 to 1.601767 | none |
+| 3 | 50.79683 | 128 | 1.1243 | 1024 | 1.6017 | 1.1243 to 1.6018 | 0 | 1.124274 to 1.552467 | none |
+| 4 | 50.79683 | 128 | 1.0864 | 812.7493 | 1.5524 | 1.0864 to 1.5525 | 0 | 1.086435 to 1.483974 | none |
+| 5 | 45.25483 | 128 | 1.0283 | 456.1401 | 1.4840 | 1.0283 to 1.4840 | 0 | 1.028296 to 1.410867 | none |
+| 6 | 45.25483 | 128 | 0.9678 | 406.3747 | 1.4109 | 0.9678 to 1.4109 | 0 | 0.967751 to 1.332274 | none |
+| 7 | 40.31747 | 114.035 | 0.8999 | 362.0387 | 1.3323 | 0.8999 to 1.3323 | 0 | 1.109399 to 1.332274 | none |
+| 8 | 50.79683 | 128 | 1.1094 | 456.1401 | 1.5705 | 1.1094 to 1.5705 | 0 | 1.109399 to 1.502212 | none |
+| 9 | 45.25483 | 128 | 1.0532 | 406.3747 | 1.5022 | 1.0532 to 1.5022 | 0 | 1.053244 to 1.428972 | none |
+| 10 | 45.25483 | 128 | 0.9944 | 406.3747 | 1.4290 | 0.9944 to 1.4290 | 0 | 0.994401 to 1.350277 | none |
+| 11 | 40.31747 | 114.035 | 0.9295 | 362.0387 | 1.3503 | 0.9295 to 1.3503 | 0 | 0.929494 to 1.288355 | none |
+| 12 | 40.31747 | 114.035 | 0.8828 | 322.5398 | 1.2884 | 0.8828 to 1.2884 | 0 | 0.882821 to 1.198531 | none |
+| 13 | 35.91879 | 101.5937 | 0.8103 | 287.3503 | 1.1985 | 0.8103 to 1.1985 | 0 | 0.810286 to 1.103105 | none |
+| 14 | 32 | 90.50967 | 0.7338 | 256 | 1.1031 | 0.7338 to 1.1031 | 0 | 0.733756 to 1.002889 | none |
+| 15 | 28.50876 | 80.63495 | 0.6515 | 228.0701 | 1.0029 | 0.6515 to 1.0029 | 0 | 0.914221 to 1.002889 | none |
+| 16 | 40.31747 | 114.035 | 0.9142 | 322.5398 | 1.3074 | 0.9142 to 1.3074 | 0 | 0.914221 to 1.216907 | none |
+| 17 | 35.91879 | 101.5937 | 0.8449 | 287.3503 | 1.2169 | 0.8449 to 1.2169 | 0 | 0.844926 to 1.121601 | none |
+| 18 | 32 | 101.5937 | 0.7707 | 287.3503 | 1.1216 | 0.7707 to 1.1216 | 0 | 0.770661 to 1.020779 | none |
+| 19 | 28.50876 | 90.50967 | 0.6898 | 256 | 1.0208 | 0.6898 to 1.0208 | 0 | 0.689824 to 0.943801 | none |
+| 20 | 25.39842 | 80.63495 | 0.6311 | 228.0701 | 0.9438 | 0.6311 to 0.9438 | 0 | 0.631081 to 0.833769 | none |
+| 21 | 22.62742 | 71.83757 | 0.5435 | 181.0193 | 0.8338 | 0.5435 to 0.8338 | 0 | 0.543512 to 0.718216 | none |
+| 22 | 17.95939 | 57.01752 | 0.4487 | 161.2699 | 0.7182 | 0.4487 to 0.7182 | 0 | 0.448687 to 0.594870 | none |
+| 23 | 14.25438 | 45.25483 | 0.3513 | 128 | 0.5949 | 0.3513 to 0.5949 | 0 | none | 0.594870 to 0.672453 |
+| 24 | 28.50876 | 80.63495 | 0.6725 | 228.0701 | 0.9634 | 0.6725 to 0.9634 | 0 | 0.672453 to 0.852700 | none |
+| 25 | 25.39842 | 71.83757 | 0.5849 | 203.1873 | 0.8527 | 0.5849 to 0.8527 | 0 | 0.584871 to 0.738576 | none |
+| 26 | 20.15874 | 64 | 0.4945 | 161.2699 | 0.7386 | 0.4945 to 0.7386 | 0 | 0.494457 to 0.616184 | none |
+| 27 | 16 | 50.79683 | 0.3968 | 128 | 0.6162 | 0.3968 to 0.6162 | 0 | 0.396846 to 0.519406 | none |
+| 28 | 12.69921 | 40.31747 | 0.3261 | 114.035 | 0.5194 | 0.3261 to 0.5194 | 0 | 0.326095 to 0.379887 | none |
+| 29 | 8 | 25.39842 | 0.2209 | 71.83757 | 0.3799 | 0.2209 to 0.3799 | 0 | none | 0.218302 to 0.220907 |
+| 30 | 8 | 12.69921 | 0.1122 | 35.91879 | 0.2183 | 0.1122 to 0.2183 | 3 | no range for 31 | -- |
+| 31 | none | -- | -- | -- | -- | -- | 0 | -- | -- |
+
+### tt transistors, high resistors, 125 °C, 3.30 V
+
+Record [`20261227-043330-22d3943`](records/20261227-043330-22d3943.md), 1472 points, 1586 s on the fleet.
+
+- Top frequency on a lock range: **2.0209 GHz**, at load code 0.
+- Lowest frequency reached without a gap from the top: **0.1301 GHz**, at load code 30.
+- Gaps: none. Every frequency from the top down to the lowest above lies on some code's lock range.
+- Contains 2.578125 GHz: no; reaches down to 1.25 GHz: yes.
+
+Codes 0 to 30 have a lock range; code 31 does not have one. 1041 points pass the provisional crossing and amplitude rule. The top is 2.0209 GHz at code 0 and 2048 µA, the grid's last current, where the frequency had not stopped rising (the top-frequency bench: 2.0209 GHz at 2048 µA). The minima lie between 14.3 µA (code 30) and 144 µA (codes 0 to 5, 8 and 9), the maxima lie between 50.8 µA (code 30) and 1625 µA (code 4). Codes 0, 1 and 3 have no maximum inside the grid. There is no gap: the codes' spans meet down to 0.1301 GHz, at code 30 and 14.3 µA; the stretch's 1.25 GHz is inside the interval, and the nominal 2.578125 GHz is not inside the interval, the top being 21.61 % under it. No oscillating point is outside the ratings.
+
+| Code | First rule pass (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings | Shared with code N+1 (GHz) | Gaps within this pair (GHz) |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | 64 | 143.6751 | 1.3784 | -- | -- | 1.3784 to 2.0209 | 0 | 1.378382 to 1.965819 | none |
+| 1 | 64 | 143.6751 | 1.3364 | -- | -- | 1.3364 to 1.9658 | 0 | 1.336376 to 1.906832 | none |
+| 2 | 57.01752 | 143.6751 | 1.2909 | 64 | 1.3772 | 1.2909 to 1.9068 | 0 | 1.290898 to 1.843401 | none |
+| 3 | 57.01752 | 143.6751 | 1.2416 | -- | -- | 1.2416 to 1.8434 | 0 | 1.241624 to 1.792720 | none |
+| 4 | 57.01752 | 143.6751 | 1.2046 | 1625.499 | 1.7927 | 1.2046 to 1.7927 | 0 | 1.204639 to 1.720307 | none |
+| 5 | 50.79683 | 143.6751 | 1.1486 | 1290.159 | 1.7203 | 1.1486 to 1.7203 | 0 | 1.148570 to 1.644843 | none |
+| 6 | 50.79683 | 128 | 1.0860 | 512 | 1.6448 | 1.0860 to 1.6448 | 0 | 1.085958 to 1.564020 | none |
+| 7 | 45.25483 | 128 | 1.0181 | 456.1401 | 1.5640 | 1.0181 to 1.5640 | 0 | 1.225153 to 1.564020 | none |
+| 8 | 57.01752 | 143.6751 | 1.2252 | 1290.159 | 1.8083 | 1.2252 to 1.8084 | 0 | 1.225153 to 1.736938 | none |
+| 9 | 50.79683 | 143.6751 | 1.1710 | 512 | 1.7369 | 1.1710 to 1.7369 | 0 | 1.171027 to 1.662442 | none |
+| 10 | 50.79683 | 128 | 1.1108 | 512 | 1.6624 | 1.1108 to 1.6624 | 0 | 1.110789 to 1.581458 | none |
+| 11 | 45.25483 | 128 | 1.0453 | 456.1401 | 1.5815 | 1.0453 to 1.5815 | 0 | 1.045269 to 1.514478 | none |
+| 12 | 45.25483 | 128 | 0.9972 | 406.3747 | 1.5145 | 0.9972 to 1.5145 | 0 | 0.997193 to 1.419255 | none |
+| 13 | 40.31747 | 114.035 | 0.9208 | 406.3747 | 1.4193 | 0.9208 to 1.4193 | 0 | 0.920804 to 1.316074 | none |
+| 14 | 35.91879 | 101.5937 | 0.8399 | 362.0387 | 1.3161 | 0.8399 to 1.3161 | 0 | 0.839857 to 1.204130 | none |
+| 15 | 32 | 90.50967 | 0.7520 | 322.5398 | 1.2041 | 0.7520 to 1.2041 | 0 | 1.026638 to 1.204130 | none |
+| 16 | 45.25483 | 128 | 1.0266 | 406.3747 | 1.5332 | 1.0266 to 1.5332 | 0 | 1.026638 to 1.437249 | none |
+| 17 | 40.31747 | 114.035 | 0.9536 | 406.3747 | 1.4372 | 0.9536 to 1.4372 | 0 | 0.953565 to 1.333454 | none |
+| 18 | 35.91879 | 114.035 | 0.8760 | 362.0387 | 1.3335 | 0.8760 to 1.3335 | 0 | 0.876032 to 1.221007 | none |
+| 19 | 32 | 101.5937 | 0.7890 | 322.5398 | 1.2210 | 0.7890 to 1.2210 | 0 | 0.789049 to 1.130186 | none |
+| 20 | 28.50876 | 90.50967 | 0.7242 | 287.3503 | 1.1302 | 0.7242 to 1.1302 | 0 | 0.724182 to 1.002407 | none |
+| 21 | 25.39842 | 80.63495 | 0.6265 | 256 | 1.0024 | 0.6265 to 1.0024 | 0 | 0.626532 to 0.869404 | none |
+| 22 | 20.15874 | 64 | 0.5220 | 203.1873 | 0.8694 | 0.5220 to 0.8694 | 0 | 0.522020 to 0.725384 | none |
+| 23 | 16 | 50.79683 | 0.4105 | 161.2699 | 0.7254 | 0.4105 to 0.7254 | 0 | none | 0.725384 to 0.766004 |
+| 24 | 32 | 90.50967 | 0.7660 | 287.3503 | 1.1479 | 0.7660 to 1.1479 | 0 | 0.766004 to 1.020107 | none |
+| 25 | 25.39842 | 80.63495 | 0.6703 | 256 | 1.0201 | 0.6703 to 1.0201 | 0 | 0.670295 to 0.886838 | none |
+| 26 | 22.62742 | 71.83757 | 0.5679 | 203.1873 | 0.8868 | 0.5679 to 0.8868 | 0 | 0.567894 to 0.742999 | none |
+| 27 | 17.95939 | 57.01752 | 0.4577 | 161.2699 | 0.7430 | 0.4577 to 0.7430 | 0 | 0.457686 to 0.625661 | none |
+| 28 | 14.25438 | 45.25483 | 0.3763 | 143.6751 | 0.6257 | 0.3763 to 0.6257 | 0 | 0.376295 to 0.459997 | none |
+| 29 | 8.979696 | 32 | 0.2568 | 90.50967 | 0.4600 | 0.2568 to 0.4600 | 0 | 0.256809 to 0.266720 | none |
+| 30 | 8 | 14.25438 | 0.1301 | 50.79683 | 0.2667 | 0.1301 to 0.2667 | 0 | no range for 31 | -- |
+| 31 | none | -- | -- | -- | -- | -- | 0 | -- | -- |
+
+### tt transistors, high resistors, 125 °C, 3.63 V
+
+Record [`20261227-044410-22d3943`](records/20261227-044410-22d3943.md), 1472 points, 1864 s on the fleet.
+
+- Top frequency on a lock range: **2.2403 GHz**, at load code 0.
+- Lowest frequency reached without a gap from the top: **0.6633 GHz**, at load code 22.
+- Gaps: 4.
+  - From 0.3969 GHz (code 29) up to 0.5062 GHz (code 28): 109.2518 MHz that no code reaches on a lock range.
+  - From 0.5472 GHz (code 28) up to 0.5517 GHz (code 23): 4.4952 MHz that no code reaches on a lock range.
+  - From 0.5920 GHz (code 23) up to 0.5982 GHz (code 27): 6.1845 MHz that no code reaches on a lock range.
+  - From 0.6522 GHz (code 27) up to 0.6633 GHz (code 22): 11.0481 MHz that no code reaches on a lock range.
+- Contains 2.578125 GHz: no; reaches down to 1.25 GHz: yes.
+
+Codes 0 to 29 have a lock range; codes 30 and 31 do not have one. 1021 points pass the provisional crossing and amplitude rule. The top is 2.2403 GHz at code 0 and 2048 µA, the grid's last current, where the frequency had not stopped rising (the top-frequency bench: 2.2403 GHz at 2048 µA). The minima lie between 128 µA (codes 7, 11, 12, 16 and 17) and 144 µA (codes 0 to 6 and 8 to 10), the maxima lie between 11.3 µA (code 29) and 1625 µA (code 9). Codes 13 to 15 and 18 to 29 have no minimum inside the grid. Codes 1, 2, 4, 21 and 26 to 28 have no maximum inside the grid. The spans break 4 times, so the lowest frequency reached without a gap from the top is 0.6633 GHz, at code 22 and 40.3 µA; the stretch's 1.25 GHz is inside the interval, and the nominal 2.578125 GHz is not inside the interval, the top being 13.10 % under it. The 309 points outside the ratings are codes 13 to 15 and 18 to 30, from 8.98 to 2048 µA, where the take-off pair's drains, the `clk` outputs, reach 3.6396 V, 9.56 mV above the 3.63 V supply, and their |Vds| reaches 3.6322 V; the worst excursions: xr3_vsub 3.6396 V, xr4_vsub 3.6395 V; counting them, the lowest frequency reached without a gap from the top is 0.1482 GHz, at code 30 and 16 µA, and the spans meet all the way down with no gap.
+
+| Code | First rule pass (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings | Shared with code N+1 (GHz) | Gaps within this pair (GHz) |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | 64 | 143.6751 | 1.4763 | 71.83757 | 1.5483 | 1.4763 to 2.2403 | 0 | 1.476269 to 2.186293 | none |
+| 1 | 64 | 143.6751 | 1.4364 | -- | -- | 1.4364 to 2.1863 | 0 | 1.436382 to 2.128127 | none |
+| 2 | 64 | 143.6751 | 1.3930 | -- | -- | 1.3930 to 2.1281 | 0 | 1.393030 to 2.065515 | none |
+| 3 | 57.01752 | 143.6751 | 1.3458 | 64 | 1.4285 | 1.3458 to 2.0655 | 0 | 1.345759 to 2.013764 | none |
+| 4 | 57.01752 | 143.6751 | 1.3089 | -- | -- | 1.3089 to 2.0138 | 0 | 1.308939 to 1.941608 | none |
+| 5 | 57.01752 | 143.6751 | 1.2537 | 645.0796 | 1.9385 | 1.2537 to 1.9416 | 0 | 1.253726 to 1.863520 | none |
+| 6 | 50.79683 | 143.6751 | 1.1933 | 1290.159 | 1.8634 | 1.1933 to 1.8635 | 0 | 1.193337 to 1.782172 | none |
+| 7 | 50.79683 | 128 | 1.1265 | 574.7006 | 1.7822 | 1.1265 to 1.7822 | 0 | 1.327136 to 1.782172 | none |
+| 8 | 57.01752 | 143.6751 | 1.3271 | 645.0796 | 2.0242 | 1.3271 to 2.0283 | 0 | 1.327136 to 1.956228 | none |
+| 9 | 57.01752 | 143.6751 | 1.2738 | 1625.499 | 1.9562 | 1.2738 to 1.9562 | 0 | 1.273843 to 1.880262 | none |
+| 10 | 50.79683 | 143.6751 | 1.2156 | 574.7006 | 1.8803 | 1.2156 to 1.8803 | 0 | 1.215601 to 1.798562 | none |
+| 11 | 50.79683 | 128 | 1.1512 | 574.7006 | 1.7986 | 1.1512 to 1.7986 | 0 | 1.151210 to 1.729553 | none |
+| 12 | 45.25483 | 128 | 1.1001 | 512 | 1.7296 | 1.1001 to 1.7296 | 0 | 1.100137 to 1.631534 | none |
+| 13 | 45.25483 | -- | -- | 456.1401 | 1.6315 | 1.0240 to 1.6315 | 2 | 1.024015 to 1.063297, 1.109588 to 1.523569 | none |
+| 14 | 40.31747 | -- | -- | 456.1401 | 1.5236 | 0.9555 to 1.0633, 1.1096 to 1.5236 | 6 | 0.955546 to 0.974431, 1.124715 to 1.404822 | 1.063297 to 1.109588 |
+| 15 | 35.91879 | -- | -- | 406.3747 | 1.4048 | 0.8809 to 0.9744, 1.1247 to 1.4048 | 9 | 1.127670 to 1.404822 | 0.974431 to 1.124715 |
+| 16 | 45.25483 | 128 | 1.1277 | 512 | 1.7475 | 1.1277 to 1.7475 | 0 | 1.127670 to 1.648588 | none |
+| 17 | 45.25483 | 128 | 1.0542 | 456.1401 | 1.6486 | 1.0542 to 1.6486 | 0 | 1.054248 to 1.092685, 1.135664 to 1.539325 | none |
+| 18 | 40.31747 | -- | -- | 456.1401 | 1.5393 | 0.9796 to 1.0927, 1.1357 to 1.5393 | 5 | 0.979551 to 1.002958, 1.149136 to 1.419373 | 1.092685 to 1.135664 |
+| 19 | 35.91879 | -- | -- | 406.3747 | 1.4194 | 0.9061 to 1.0030, 1.1491 to 1.4194 | 8 | 0.906077 to 0.935166, 1.180992 to 1.316512 | 1.002958 to 1.149136 |
+| 20 | 32 | -- | -- | 362.0387 | 1.3165 | 0.8569 to 0.9352, 1.1810 to 1.3165 | 11 | none | 0.837432 to 0.856925, 0.935166 to 1.124537, 1.175393 to 1.180992 |
+| 21 | 28.50876 | -- | -- | -- | -- | 0.7681 to 0.8374, 1.1245 to 1.1754 | 14 | none | 0.722594 to 0.768082, 0.837432 to 0.973508, 0.988753 to 1.124537 |
+| 22 | 22.62742 | -- | -- | 25.39842 | 0.7226 | 0.6633 to 0.7226, 0.9735 to 0.9888 | 24 | none | 0.592023 to 0.663282, 0.722594 to 0.973508 |
+| 23 | 17.95939 | -- | -- | 20.15874 | 0.5920 | 0.5517 to 0.5920 | 34 | none | 0.592023 to 0.885109, 0.978263 to 1.203518 |
+| 24 | 32 | -- | -- | 362.0387 | 1.3317 | 0.8851 to 0.9783, 1.2035 to 1.3317 | 10 | none | 0.878234 to 0.885109, 0.978263 to 1.134791, 1.188541 to 1.203518 |
+| 25 | 28.50876 | -- | -- | 322.5398 | 1.1885 | 0.8006 to 0.8782, 1.1348 to 1.1885 | 13 | none | 0.778014 to 0.800594, 0.878234 to 0.984339, 1.004773 to 1.134791 |
+| 26 | 25.39842 | -- | -- | -- | -- | 0.7018 to 0.7780, 0.9843 to 1.0048 | 21 | none | 0.652234 to 0.701768, 0.778014 to 0.984339 |
+| 27 | 20.15874 | -- | -- | -- | -- | 0.5982 to 0.6522 | 33 | none | 0.547207 to 0.598207 |
+| 28 | 16 | -- | -- | -- | -- | 0.5062 to 0.5472 | 35 | none | 0.396902 to 0.506153 |
+| 29 | 10.07937 | -- | -- | 11.31371 | 0.3969 | 0.3639 to 0.3969 | 39 | no range for 30 | -- |
+| 30 | 8 | -- | -- | -- | -- | -- | 45 | no range for 30 and 31 | -- |
+| 31 | none | -- | -- | -- | -- | -- | 0 | -- | -- |
+
+### ff transistors, typical resistors, −40 °C, 2.97 V
+
+Record [`20261227-045031-22d3943`](records/20261227-045031-22d3943.md), 1472 points, 1422 s on the fleet.
+
+- Top frequency on a lock range: **2.8746 GHz**, at load code 0.
+- Lowest frequency reached without a gap from the top: **0.2074 GHz**, at load code 30.
+- Gaps: none. Every frequency from the top down to the lowest above lies on some code's lock range.
+- Contains 2.578125 GHz: yes; reaches down to 1.25 GHz: yes.
+
+Codes 0 to 30 have a lock range; code 31 does not have one. 1084 points pass the provisional crossing and amplitude rule. The top is 2.8746 GHz at code 0 and 645 µA (the top-frequency bench: 2.8746 GHz at 645 µA). The minima lie between 22.6 µA (code 30) and 144 µA (codes 1 to 11 and 16), the maxima lie between 64 µA (code 30) and 645 µA (codes 0 to 3 and 8). There is no gap: the codes' spans meet down to 0.2074 GHz, at code 30 and 22.6 µA; the stretch's 1.25 GHz is inside the interval, and the nominal 2.578125 GHz is inside the interval. The 9 points outside the ratings are code 30, from 575 to 2048 µA, where the tail devices' junctions are forward-biased by up to 0.798 mV; counting them changes nothing.
+
+| Code | First rule pass (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings | Shared with code N+1 (GHz) | Gaps within this pair (GHz) |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | 45.25483 | 128 | 1.7182 | 645.0796 | 2.8746 | 1.7181 to 2.8746 | 0 | 1.718094 to 2.815189 | none |
+| 1 | 45.25483 | 143.6751 | 1.6768 | 645.0796 | 2.8152 | 1.6768 to 2.8152 | 0 | 1.676789 to 2.748370 | none |
+| 2 | 40.31747 | 143.6751 | 1.6309 | 645.0796 | 2.7484 | 1.6309 to 2.7484 | 0 | 1.630936 to 2.673394 | none |
+| 3 | 40.31747 | 143.6751 | 1.5798 | 645.0796 | 2.6734 | 1.5798 to 2.6734 | 0 | 1.579804 to 2.618129 | none |
+| 4 | 40.31747 | 143.6751 | 1.5435 | 574.7006 | 2.6181 | 1.5435 to 2.6181 | 0 | 1.543458 to 2.531086 | none |
+| 5 | 40.31747 | 143.6751 | 1.4818 | 574.7006 | 2.5311 | 1.4818 to 2.5311 | 0 | 1.481766 to 2.432181 | none |
+| 6 | 35.91879 | 143.6751 | 1.4127 | 574.7006 | 2.4322 | 1.4127 to 2.4322 | 0 | 1.412655 to 2.324179 | none |
+| 7 | 35.91879 | 143.6751 | 1.3360 | 512 | 2.3242 | 1.3360 to 2.3242 | 0 | 1.572751 to 2.324179 | none |
+| 8 | 40.31747 | 143.6751 | 1.5728 | 645.0796 | 2.6512 | 1.5728 to 2.6512 | 0 | 1.572751 to 2.567166 | none |
+| 9 | 40.31747 | 143.6751 | 1.5146 | 574.7006 | 2.5672 | 1.5146 to 2.5672 | 0 | 1.514598 to 2.471407 | none |
+| 10 | 35.91879 | 143.6751 | 1.4495 | 574.7006 | 2.4714 | 1.4495 to 2.4714 | 0 | 1.449476 to 2.364598 | none |
+| 11 | 35.91879 | 143.6751 | 1.3770 | 512 | 2.3646 | 1.3770 to 2.3646 | 0 | 1.376973 to 2.285116 | none |
+| 12 | 35.91879 | 128 | 1.3258 | 512 | 2.2851 | 1.3258 to 2.2851 | 0 | 1.325759 to 2.154710 | none |
+| 13 | 32 | 128 | 1.2357 | 456.1401 | 2.1547 | 1.2357 to 2.1547 | 0 | 1.235684 to 2.007706 | none |
+| 14 | 32 | 128 | 1.1385 | 456.1401 | 2.0077 | 1.1385 to 2.0077 | 0 | 1.138469 to 1.841177 | none |
+| 15 | 28.50876 | 114.035 | 1.0251 | 406.3747 | 1.8412 | 1.0251 to 1.8412 | 0 | 1.369822 to 1.841177 | none |
+| 16 | 35.91879 | 143.6751 | 1.3698 | 512 | 2.3299 | 1.3698 to 2.3299 | 0 | 1.369822 to 2.199961 | none |
+| 17 | 32 | 128 | 1.2854 | 512 | 2.2000 | 1.2854 to 2.2000 | 0 | 1.285425 to 2.056834 | none |
+| 18 | 32 | 128 | 1.1922 | 456.1401 | 2.0568 | 1.1922 to 2.0568 | 0 | 1.192196 to 1.892145 | none |
+| 19 | 28.50876 | 114.035 | 1.0866 | 406.3747 | 1.8921 | 1.0866 to 1.8921 | 0 | 1.086627 to 1.763601 | none |
+| 20 | 28.50876 | 114.035 | 1.0142 | 362.0387 | 1.7636 | 1.0142 to 1.7636 | 0 | 1.014161 to 1.561045 | none |
+| 21 | 25.39842 | 101.5937 | 0.8882 | 322.5398 | 1.5610 | 0.8882 to 1.5610 | 0 | 0.888159 to 1.342258 | none |
+| 22 | 20.15874 | 80.63495 | 0.7458 | 256 | 1.3423 | 0.7458 to 1.3423 | 0 | 0.745812 to 1.103638 | none |
+| 23 | 16 | 64 | 0.5923 | 203.1873 | 1.1036 | 0.5923 to 1.1036 | 0 | 1.077287 to 1.103638 | none |
+| 24 | 28.50876 | 114.035 | 1.0773 | 362.0387 | 1.8159 | 1.0773 to 1.8159 | 0 | 1.077287 to 1.617097 | none |
+| 25 | 25.39842 | 101.5937 | 0.9575 | 322.5398 | 1.6171 | 0.9575 to 1.6171 | 0 | 0.957517 to 1.395913 | none |
+| 26 | 22.62742 | 90.50967 | 0.8245 | 287.3503 | 1.3959 | 0.8245 to 1.3959 | 0 | 0.824525 to 1.162787 | none |
+| 27 | 17.95939 | 71.83757 | 0.6754 | 228.0701 | 1.1628 | 0.6754 to 1.1628 | 0 | 0.675397 to 0.986568 | none |
+| 28 | 16 | 64 | 0.5717 | 181.0193 | 0.9866 | 0.5717 to 0.9866 | 0 | 0.571712 to 0.714702 | none |
+| 29 | 10.07937 | 40.31747 | 0.3985 | 128 | 0.7147 | 0.3985 to 0.7147 | 0 | 0.398474 to 0.406289 | none |
+| 30 | 8 | 22.62742 | 0.2074 | 64 | 0.4063 | 0.2074 to 0.4063 | 9 | no range for 31 | -- |
+| 31 | none | -- | -- | -- | -- | -- | 0 | -- | -- |
+
+### ff transistors, typical resistors, −40 °C, 3.30 V
+
+Record [`20261227-045131-22d3943`](records/20261227-045131-22d3943.md), 1472 points, 1479 s on the fleet.
+
+- Top frequency on a lock range: **3.1733 GHz**, at load code 0.
+- Lowest frequency reached without a gap from the top: **0.2348 GHz**, at load code 30.
+- Gaps: none. Every frequency from the top down to the lowest above lies on some code's lock range.
+- Contains 2.578125 GHz: yes; reaches down to 1.25 GHz: yes.
+
+Codes 0 to 30 have a lock range; code 31 does not have one. 1075 points pass the provisional crossing and amplitude rule. The top is 3.1733 GHz at code 0 and 813 µA (the top-frequency bench: 3.1733 GHz at 813 µA). The minima lie between 25.4 µA (code 30) and 144 µA (codes 4 to 7, 9 to 12 and 16), the maxima lie between 80.6 µA (code 30) and 813 µA (code 0). There is no gap: the codes' spans meet down to 0.2348 GHz, at code 30 and 25.4 µA; the stretch's 1.25 GHz is inside the interval, and the nominal 2.578125 GHz is inside the interval. The 5 points outside the ratings are code 30, from 912 to 2048 µA, where the tail devices' junctions are forward-biased by up to 0.625 mV; counting them changes nothing.
+
+| Code | First rule pass (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings | Shared with code N+1 (GHz) | Gaps within this pair (GHz) |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | 45.25483 | 114.035 | 1.8063 | 812.7493 | 3.1733 | 1.8062 to 3.1733 | 0 | 1.806233 to 3.117349 | none |
+| 1 | 45.25483 | 128 | 1.7682 | 724.0773 | 3.1173 | 1.7682 to 3.1173 | 0 | 1.768158 to 3.054519 | none |
+| 2 | 45.25483 | 128 | 1.7258 | 724.0773 | 3.0545 | 1.7258 to 3.0545 | 0 | 1.725813 to 2.982731 | none |
+| 3 | 40.31747 | 128 | 1.6784 | 724.0773 | 2.9827 | 1.6784 to 2.9827 | 0 | 1.678423 to 2.926581 | none |
+| 4 | 40.31747 | 143.6751 | 1.6434 | 724.0773 | 2.9266 | 1.6434 to 2.9266 | 0 | 1.643409 to 2.838611 | none |
+| 5 | 40.31747 | 143.6751 | 1.5844 | 645.0796 | 2.8386 | 1.5844 to 2.8386 | 0 | 1.584430 to 2.742186 | none |
+| 6 | 40.31747 | 143.6751 | 1.5175 | 645.0796 | 2.7422 | 1.5175 to 2.7422 | 0 | 1.517485 to 2.630085 | none |
+| 7 | 35.91879 | 143.6751 | 1.4414 | 645.0796 | 2.6301 | 1.4414 to 2.6301 | 0 | 1.672192 to 2.630085 | none |
+| 8 | 40.31747 | 128 | 1.6722 | 724.0773 | 2.9612 | 1.6722 to 2.9612 | 0 | 1.672192 to 2.875174 | none |
+| 9 | 40.31747 | 143.6751 | 1.6175 | 724.0773 | 2.8752 | 1.6175 to 2.8752 | 0 | 1.617511 to 2.783264 | none |
+| 10 | 40.31747 | 143.6751 | 1.5550 | 645.0796 | 2.7833 | 1.5550 to 2.7833 | 0 | 1.554966 to 2.675767 | none |
+| 11 | 35.91879 | 143.6751 | 1.4839 | 645.0796 | 2.6758 | 1.4839 to 2.6758 | 0 | 1.483949 to 2.589467 | none |
+| 12 | 35.91879 | 143.6751 | 1.4315 | 574.7006 | 2.5895 | 1.4315 to 2.5895 | 0 | 1.431485 to 2.460397 | none |
+| 13 | 35.91879 | 128 | 1.3436 | 574.7006 | 2.4604 | 1.3436 to 2.4604 | 0 | 1.343620 to 2.310414 | none |
+| 14 | 32 | 128 | 1.2417 | 512 | 2.3104 | 1.2417 to 2.3104 | 0 | 1.241673 to 2.136727 | none |
+| 15 | 28.50876 | 114.035 | 1.1281 | 456.1401 | 2.1367 | 1.1281 to 2.1367 | 0 | 1.476823 to 2.136727 | none |
+| 16 | 35.91879 | 143.6751 | 1.4768 | 645.0796 | 2.6393 | 1.4768 to 2.6393 | 0 | 1.476823 to 2.513390 | none |
+| 17 | 35.91879 | 128 | 1.3953 | 574.7006 | 2.5134 | 1.3953 to 2.5134 | 0 | 1.395293 to 2.363671 | none |
+| 18 | 32 | 128 | 1.3005 | 512 | 2.3637 | 1.3005 to 2.3637 | 0 | 1.300538 to 2.194027 | none |
+| 19 | 28.50876 | 128 | 1.1945 | 512 | 2.1940 | 1.1945 to 2.1940 | 0 | 1.194538 to 2.054945 | none |
+| 20 | 28.50876 | 114.035 | 1.1141 | 456.1401 | 2.0549 | 1.1141 to 2.0549 | 0 | 1.114076 to 1.833302 | none |
+| 21 | 25.39842 | 101.5937 | 0.9815 | 406.3747 | 1.8333 | 0.9815 to 1.8333 | 0 | 0.981477 to 1.589445 | none |
+| 22 | 22.62742 | 90.50967 | 0.8305 | 322.5398 | 1.5894 | 0.8305 to 1.5894 | 0 | 0.830462 to 1.315241 | none |
+| 23 | 17.95939 | 71.83757 | 0.6623 | 256 | 1.3152 | 0.6623 to 1.3152 | 0 | 1.185749 to 1.315241 | none |
+| 24 | 28.50876 | 114.035 | 1.1857 | 456.1401 | 2.1193 | 1.1857 to 2.1193 | 0 | 1.185749 to 1.901593 | none |
+| 25 | 25.39842 | 114.035 | 1.0616 | 406.3747 | 1.9016 | 1.0616 to 1.9016 | 0 | 1.061643 to 1.651720 | none |
+| 26 | 22.62742 | 101.5937 | 0.9216 | 362.0387 | 1.6517 | 0.9216 to 1.6517 | 0 | 0.921587 to 1.385354 | none |
+| 27 | 20.15874 | 80.63495 | 0.7589 | 287.3503 | 1.3854 | 0.7589 to 1.3854 | 0 | 0.758887 to 1.173204 | none |
+| 28 | 16 | 71.83757 | 0.6432 | 228.0701 | 1.1732 | 0.6432 to 1.1732 | 0 | 0.643157 to 0.854687 | none |
+| 29 | 11.31371 | 45.25483 | 0.4495 | 161.2699 | 0.8547 | 0.4495 to 0.8547 | 0 | 0.449464 to 0.490870 | none |
+| 30 | 8 | 25.39842 | 0.2348 | 80.63495 | 0.4909 | 0.2348 to 0.4909 | 5 | no range for 31 | -- |
+| 31 | none | -- | -- | -- | -- | -- | 0 | -- | -- |
+
+### ff transistors, typical resistors, −40 °C, 3.63 V
+
+Record [`20261227-045251-22d3943`](records/20261227-045251-22d3943.md), 1472 points, 1419 s on the fleet.
+
+- Top frequency on a lock range: **3.4373 GHz**, at load code 0.
+- Lowest frequency reached without a gap from the top: **0.9441 GHz**, at load code 27.
+- Gaps: 3.
+  - From 0.3797 GHz (code 30) up to 0.6454 GHz (code 29): 265.6870 MHz that no code reaches on a lock range.
+  - From 0.6975 GHz (code 29) up to 0.8485 GHz (code 28): 150.9733 MHz that no code reaches on a lock range.
+  - From 0.9416 GHz (code 23) up to 0.9441 GHz (code 27): 2.4276 MHz that no code reaches on a lock range.
+- Contains 2.578125 GHz: yes; reaches down to 1.25 GHz: yes.
+
+Codes 0 to 30 have a lock range; code 31 does not have one. 1068 points pass the provisional crossing and amplitude rule. The top is 3.4373 GHz at code 0 and 912 µA (the top-frequency bench: 3.4346 GHz at 813 µA). The minima lie between 114 µA (codes 0 to 3 and 8) and 144 µA (codes 7 and 12), the maxima lie between 287 µA (code 28) and 912 µA (code 0). Codes 15, 20 to 23 and 25 to 30 have no minimum inside the grid. Codes 29 and 30 have no maximum inside the grid. The spans break 3 times, so the lowest frequency reached without a gap from the top is 0.9441 GHz, at code 27 and 40.3 µA; the stretch's 1.25 GHz is inside the interval, and the nominal 2.578125 GHz is inside the interval. The 172 points outside the ratings are codes 15, 20 to 23 and 25 to 30, from 10.1 to 2048 µA, where the tail devices' junctions are forward-biased by up to 0.353 mV; the take-off pair's drains, the `clk` outputs, reach 3.6382 V, 8.23 mV above the 3.63 V supply, and their |Vds| reaches 3.6338 V; the worst excursions: xr3_vsub 3.6381 V, xr4_vsub 3.6382 V; counting them, the lowest frequency reached without a gap from the top is 0.2614 GHz, at code 30 and 28.5 µA, and the spans meet all the way down with no gap.
+
+| Code | First rule pass (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings | Shared with code N+1 (GHz) | Gaps within this pair (GHz) |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | 45.25483 | 114.035 | 1.8773 | 912.2803 | 3.4373 | 1.8773 to 3.4373 | 0 | 1.877286 to 3.383699 | none |
+| 1 | 45.25483 | 114.035 | 1.8415 | 812.7493 | 3.3837 | 1.8415 to 3.3837 | 0 | 1.841492 to 3.324543 | none |
+| 2 | 45.25483 | 114.035 | 1.8017 | 812.7493 | 3.3245 | 1.8017 to 3.3245 | 0 | 1.801699 to 3.256052 | none |
+| 3 | 40.31747 | 114.035 | 1.7572 | 812.7493 | 3.2561 | 1.7572 to 3.2561 | 0 | 1.757183 to 3.199963 | none |
+| 4 | 40.31747 | 128 | 1.7231 | 812.7493 | 3.2000 | 1.7231 to 3.2000 | 0 | 1.723134 to 3.112120 | none |
+| 5 | 40.31747 | 128 | 1.6675 | 812.7493 | 3.1121 | 1.6675 to 3.1121 | 0 | 1.667458 to 3.018294 | none |
+| 6 | 40.31747 | 128 | 1.6038 | 724.0773 | 3.0183 | 1.6038 to 3.0183 | 0 | 1.603797 to 2.907545 | none |
+| 7 | 35.91879 | 143.6751 | 1.5298 | 724.0773 | 2.9075 | 1.5298 to 2.9075 | 0 | 1.751769 to 2.907545 | none |
+| 8 | 40.31747 | 114.035 | 1.7518 | 812.7493 | 3.2354 | 1.7518 to 3.2354 | 0 | 1.751769 to 3.152070 | none |
+| 9 | 40.31747 | 128 | 1.7004 | 812.7493 | 3.1521 | 1.7004 to 3.1521 | 0 | 1.700410 to 3.060305 | none |
+| 10 | 40.31747 | 128 | 1.6414 | 724.0773 | 3.0603 | 1.6414 to 3.0603 | 0 | 1.641370 to 2.956294 | none |
+| 11 | 35.91879 | 128 | 1.5736 | 724.0773 | 2.9563 | 1.5736 to 2.9563 | 0 | 1.573605 to 2.867050 | none |
+| 12 | 35.91879 | 143.6751 | 1.5207 | 724.0773 | 2.8670 | 1.5207 to 2.8670 | 0 | 1.520692 to 2.735352 | none |
+| 13 | 35.91879 | 128 | 1.4337 | 645.0796 | 2.7354 | 1.4337 to 2.7354 | 0 | 1.433740 to 2.580127 | none |
+| 14 | 32 | 128 | 1.3320 | 645.0796 | 2.5801 | 1.3320 to 2.5801 | 0 | 1.331969 to 2.406689 | none |
+| 15 | 32 | -- | -- | 574.7006 | 2.4067 | 1.2179 to 2.4067 | 2 | 1.567020 to 2.406689 | none |
+| 16 | 35.91879 | 128 | 1.5670 | 724.0773 | 2.9215 | 1.5670 to 2.9215 | 0 | 1.567020 to 2.791931 | none |
+| 17 | 35.91879 | 128 | 1.4872 | 645.0796 | 2.7919 | 1.4872 to 2.7919 | 0 | 1.487222 to 2.644828 | none |
+| 18 | 32 | 128 | 1.3942 | 645.0796 | 2.6448 | 1.3942 to 2.6448 | 0 | 1.394205 to 2.474694 | none |
+| 19 | 32 | 128 | 1.2862 | 574.7006 | 2.4747 | 1.2862 to 2.4747 | 0 | 1.286157 to 2.322209 | none |
+| 20 | 28.50876 | -- | -- | 512 | 2.3222 | 1.2133 to 2.3222 | 3 | 1.213267 to 1.269012, 1.359386 to 2.094437 | none |
+| 21 | 25.39842 | -- | -- | 456.1401 | 2.0944 | 1.1261 to 1.2690, 1.3594 to 2.0944 | 9 | 1.126112 to 1.135649, 1.359386 to 1.823925 | 1.269012 to 1.285210 |
+| 22 | 22.62742 | -- | -- | 406.3747 | 1.8239 | 1.0095 to 1.1356, 1.2852 to 1.8239 | 12 | 1.302590 to 1.519870 | 0.941640 to 1.009525, 1.135649 to 1.285210 |
+| 23 | 17.95939 | -- | -- | 322.5398 | 1.5199 | 0.8586 to 0.9416, 1.3026 to 1.5199 | 16 | 1.302590 to 1.519870 | 0.941640 to 1.278289 |
+| 24 | 32 | 128 | 1.2783 | 574.7006 | 2.3952 | 1.2783 to 2.3952 | 0 | 1.278289 to 2.166849 | none |
+| 25 | 28.50876 | -- | -- | 512 | 2.1668 | 1.1831 to 2.1668 | 6 | 1.183056 to 1.219687, 1.345511 to 1.908853 | none |
+| 26 | 25.39842 | -- | -- | 406.3747 | 1.9089 | 1.0756 to 1.2197, 1.3455 to 1.9089 | 10 | 1.356325 to 1.604557 | 1.062913 to 1.075632, 1.219687 to 1.345511 |
+| 27 | 20.15874 | -- | -- | 322.5398 | 1.6046 | 0.9441 to 1.0629, 1.3563 to 1.6046 | 14 | none | 0.930409 to 0.944068, 1.062913 to 1.264631, 1.353076 to 1.356325 |
+| 28 | 17.95939 | -- | -- | 287.3503 | 1.3531 | 0.8485 to 0.9304, 1.2646 to 1.3531 | 18 | none | 0.697482 to 0.848455, 0.930409 to 1.264631 |
+| 29 | 12.69921 | -- | -- | -- | -- | 0.6454 to 0.6975 | 38 | none | 0.379718 to 0.645405 |
+| 30 | 8 | -- | -- | -- | -- | 0.3679 to 0.3797 | 44 | no range for 31 | -- |
+| 31 | none | -- | -- | -- | -- | -- | 0 | -- | -- |
+
+### ff transistors, typical resistors, 25 °C, 2.97 V
+
+Record [`20261227-050001-22d3943`](records/20261227-050001-22d3943.md), 1472 points, 1401 s on the fleet.
+
+- Top frequency on a lock range: **2.6616 GHz**, at load code 0.
+- Lowest frequency reached without a gap from the top: **0.1779 GHz**, at load code 30.
+- Gaps: none. Every frequency from the top down to the lowest above lies on some code's lock range.
+- Contains 2.578125 GHz: yes; reaches down to 1.25 GHz: yes.
+
+Codes 0 to 30 have a lock range; code 31 does not have one. 1044 points pass the provisional crossing and amplitude rule. The top is 2.6616 GHz at code 0 and 2048 µA, the grid's last current, where the frequency had not stopped rising (the top-frequency bench: 2.6616 GHz at 2048 µA). The minima lie between 18 µA (code 30) and 144 µA (codes 0 to 11), the maxima lie between 57 µA (code 30) and 645 µA (codes 0 to 3). There is no gap: the codes' spans meet down to 0.1779 GHz, at code 30 and 18 µA; the stretch's 1.25 GHz is inside the interval, and the nominal 2.578125 GHz is inside the interval. The 3 points outside the ratings are code 30, from 1290 to 2048 µA, where the tail devices' junctions are forward-biased by up to 0.29 mV; counting them changes nothing.
+
+| Code | First rule pass (uA) | Minimum at (uA) | There (GHz) | Maximum at (uA) | There (GHz) | Span of its lock ranges (GHz) | Points outside the ratings | Shared with code N+1 (GHz) | Gaps within this pair (GHz) |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | 57.01752 | 143.6751 | 1.7276 | 645.0796 | 2.6595 | 1.7276 to 2.6616 | 0 | 1.727645 to 2.594392 | none |
+| 1 | 57.01752 | 143.6751 | 1.6802 | 645.0796 | 2.5944 | 1.6802 to 2.5944 | 0 | 1.680215 to 2.523154 | none |
+| 2 | 57.01752 | 143.6751 | 1.6282 | 645.0796 | 2.5232 | 1.6282 to 2.5232 | 0 | 1.628178 to 2.445529 | none |
+| 3 | 50.79683 | 143.6751 | 1.5709 | 645.0796 | 2.4455 | 1.5709 to 2.4455 | 0 | 1.570883 to 2.388540 | none |
+| 4 | 50.79683 | 143.6751 | 1.5297 | 574.7006 | 2.3885 | 1.5297 to 2.3885 | 0 | 1.529687 to 2.300255 | none |
+| 5 | 50.79683 | 143.6751 | 1.4621 | 574.7006 | 2.3003 | 1.4621 to 2.3003 | 0 | 1.462101 to 2.203936 | none |
+| 6 | 45.25483 | 143.6751 | 1.3877 | 512 | 2.2039 | 1.3877 to 2.2039 | 0 | 1.387682 to 2.100049 | none |
+| 7 | 45.25483 | 143.6751 | 1.3069 | 512 | 2.1000 | 1.3069 to 2.1000 | 0 | 1.552698 to 2.100049 | none |
+| 8 | 50.79683 | 143.6751 | 1.5527 | 574.7006 | 2.4112 | 1.5527 to 2.4112 | 0 | 1.552698 to 2.323718 | none |
+| 9 | 50.79683 | 143.6751 | 1.4878 | 574.7006 | 2.3237 | 1.4878 to 2.3237 | 0 | 1.487820 to 2.227748 | none |
+| 10 | 45.25483 | 143.6751 | 1.4164 | 512 | 2.2277 | 1.4164 to 2.2277 | 0 | 1.416429 to 2.123837 | none |
+| 11 | 45.25483 | 143.6751 | 1.3388 | 512 | 2.1238 | 1.3388 to 2.1238 | 0 | 1.338759 to 2.043007 | none |
+| 12 | 40.31747 | 128 | 1.2821 | 456.1401 | 2.0430 | 1.2821 to 2.0430 | 0 | 1.282138 to 1.918059 | none |
+| 13 | 40.31747 | 128 | 1.1886 | 456.1401 | 1.9181 | 1.1886 to 1.9181 | 0 | 1.188634 to 1.780978 | none |
+| 14 | 35.91879 | 114.035 | 1.0873 | 406.3747 | 1.7810 | 1.0873 to 1.7810 | 0 | 1.087317 to 1.629314 | none |
+| 15 | 32 | 101.5937 | 0.9772 | 362.0387 | 1.6293 | 0.9772 to 1.6293 | 0 | 1.317773 to 1.629314 | none |
+| 16 | 40.31747 | 128 | 1.3178 | 456.1401 | 2.0687 | 1.3178 to 2.0687 | 0 | 1.317773 to 1.943248 | none |
+| 17 | 40.31747 | 128 | 1.2279 | 456.1401 | 1.9432 | 1.2279 to 1.9432 | 0 | 1.227925 to 1.805512 | none |
+| 18 | 35.91879 | 114.035 | 1.1315 | 406.3747 | 1.8055 | 1.1315 to 1.8055 | 0 | 1.131451 to 1.653336 | none |
+| 19 | 32 | 114.035 | 1.0241 | 362.0387 | 1.6533 | 1.0241 to 1.6533 | 0 | 1.024083 to 1.537076 | none |
+| 20 | 32 | 101.5937 | 0.9465 | 322.5398 | 1.5371 | 0.9465 to 1.5371 | 0 | 0.946484 to 1.360795 | none |
+| 21 | 25.39842 | 90.50967 | 0.8223 | 287.3503 | 1.3608 | 0.8223 to 1.3608 | 0 | 0.822277 to 1.175782 | none |
+| 22 | 22.62742 | 71.83757 | 0.6897 | 228.0701 | 1.1758 | 0.6897 to 1.1758 | 0 | 0.689707 to 0.975204 | none |
+| 23 | 17.95939 | 57.01752 | 0.5454 | 181.0193 | 0.9752 | 0.5454 to 0.9752 | 0 | none | 0.975204 to 0.998784 |
+| 24 | 32 | 101.5937 | 0.9988 | 322.5398 | 1.5623 | 0.9988 to 1.5623 | 0 | 0.998784 to 1.386368 | none |
+| 25 | 28.50876 | 90.50967 | 0.8783 | 287.3503 | 1.3864 | 0.8783 to 1.3864 | 0 | 0.878303 to 1.199343 | none |
+| 26 | 22.62742 | 80.63495 | 0.7469 | 228.0701 | 1.1993 | 0.7469 to 1.1993 | 0 | 0.746915 to 0.998435 | none |
+| 27 | 17.95939 | 64 | 0.6048 | 203.1873 | 0.9984 | 0.6048 to 0.9984 | 0 | 0.604823 to 0.848915 | none |
+| 28 | 16 | 50.79683 | 0.5071 | 161.2699 | 0.8489 | 0.5071 to 0.8489 | 0 | 0.507124 to 0.618185 | none |
+| 29 | 10.07937 | 35.91879 | 0.3462 | 114.035 | 0.6182 | 0.3462 to 0.6182 | 0 | 0.346229 to 0.355932 | none |
+| 30 | 8 | 17.95939 | 0.1779 | 57.01752 | 0.3559 | 0.1779 to 0.3559 | 3 | no range for 31 | -- |
+| 31 | none | -- | -- | -- | -- | -- | 0 | -- | -- |
+
 ## What the codes do
 
 - **The codes are not in frequency order.** Codes 8, 16 and 24 are faster than codes 7, 15 and 23 at every corner recorded: at the typical corner code 7's span tops out at 1.7798 GHz and code 8's at 2.0940 GHz, code 15's at 1.3575 and code 16's at 1.7895, code 23's at 0.8085 and code 24's at 1.3555. A code turns the fingers of its set bits off, and turning off the eight fingers of bit 3 or the sixteen of bit 4 costs less resistance than turning off the lighter fingers of the bits below it, because in ngspice the multi-finger PMOS devices conduct about half of what the same fingers conduct as single-finger devices ([`upstream-typical-point`](../upstream-typical-point/README.md)). At the typical corner, the highest rated frequency of code 23 is 0.8085055 GHz at 181.0193 µA. The lowest for code 24 is 0.8960972 GHz at 114.035 µA. This leaves 87.5917 MHz between them. Code 22 covers the entire gap on its lock ranges, so the corner remains continuous. Among codes 0 to 30 at this corner, 23 and 24 are the only consecutive pair without a shared frequency.
-- **Every code has a minimum and a maximum in tail current.** From its onset a code's frequency falls to a minimum, rises to a maximum, and falls slowly above it. The minimum lies between 11.3 µA (code 30, at the slowest corner) and 203 µA (codes 0 and 1, at the fast process hot at 3.63 V); the maximum between 28.5 µA (code 30, at the slowest corner) and 1625 µA (code 0, at the typical process hot), and at the fast process hot at 3.63 V codes 0 to 4 have no maximum inside the grid: their frequency is still rising at 2048 µA, as are codes 0 to 2 at the typical process hot at 3.30 V and codes 0 and 1 at 3.63 V, and code 0 at the slow process hot at 3.63 V (the one maximum the tables give code 0 at 3.30 V, at 80.6 µA, [is not supported](#hot-first-pass-replay)). At the fast process hot at 2.97 V codes 0 to 3 have no maximum inside the grid either, code 0 still rising at 2048 µA, with the one maximum its table gives it a grid point above its onset. At the fast process hot at 3.30 V codes 0 to 4 have no maximum inside the grid either, code 0 still rising at 2048 µA. At the typical process at 3.63 V, where the low-current points are outside the ratings (below), codes 21 to 23, 26, 27 and 29 have no maximum inside the grid at 25 °C, codes 22, 23, 28 and 29 none cold and codes 20 to 23, 25 and 29 none hot (besides codes 0 and 1); codes 7, 12 to 15 and 17 to 29 have no minimum at 25 °C or cold, and codes 12 to 15 and 17 to 29 none hot, where code 7 has one at 143.7 µA; at the slow process at 25 °C and 3.63 V, where the low-current points are also outside the ratings, codes 15, 20 to 22, 25 and 28 have no maximum inside the grid and codes 5 to 7 and 10 to 29 no minimum; at the slow process cold at 3.63 V, codes 21, 23, 26 and 27 have no maximum inside the grid and codes 5 to 7 and 10 to 29 no minimum; at the slow process hot at 3.63 V, codes 14, 18, 19, 21, 22, 24 and 26 to 28 (besides code 0) have no maximum inside the grid and codes 5 to 7 and 9 to 29 no minimum; at the fast process at 25 °C and 3.63 V, codes 22, 23, 26 to 28 and 30 have no maximum inside the grid and codes 14, 15 and 18 to 30 no minimum. The lock range a loop would use is the rising stretch between the two; the falling stretch below the minimum lies under the code's maximum in frequency at every corner recorded, so it adds nothing to the span.
-- **The first rule pass moves with the corner more than the minimum does.** A first pass of the provisional rule is not by itself a sustained oscillation: code 0's at the typical process hot at 3.30 V [rings down](#hot-first-pass-replay). The lowest current at which code 0 passes the rule is 36 µA at the slow process cold, at 2.97 V, 3.30 V and 3.63 V, 45 µA at the typical process cold and the slow process at 25 °C, 57 µA at the typical process at 25 °C, at the slowest and the fastest corners, at the fast process cold at 2.97 V and 3.30 V and the slow process hot at 3.30 V, 64 µA at the slow process hot at 3.63 V, 72 µA at the typical process hot and the fast process at 25 °C, at 2.97 V and 3.30 V, 80.6 µA at the typical process hot at 3.63 V and at the fast process at 25 °C and 3.63 V, 90.5 µA at the fast process hot at 2.97 V, 102 µA at the fast process hot at 3.30 V, and 114 µA at the fast process hot at 3.63 V; its minimum moves only between 128 µA and 203 µA over the same corners. Code 30 passes at 8 µA, the grid's lowest current, at every corner; code 29 first passes below 14.25 µA at every corner, code 28 at the slow process corners at 2.97 V and 3.30 V, the slow process cold at 3.63 V and the typical process hot, and code 23 at eight of the nine slow process corners, though not at the slow process hot at 3.63 V, where codes 23 and 28 first pass at 14.25 µA itself, and no other code passes below 14.25 µA at any corner recorded. The first passing point's differential amplitude, taken over the whole window, is between 1 and 138 mV.
-- **Codes 30 and 29 part at eighteen of the twenty-seven corners.** Their spans overlap at the typical corner, at the typical process cold at 3.30 V, at the typical process hot at 3.30 V and at the fast process cold at 2.97 V and 3.30 V, at the fast process at 25 °C, at 2.97 V and 3.30 V, at the fast process hot at 2.97 V and 3.30 V, and miss each other by 5.0 MHz (typical process hot), 16.3 MHz (slowest corner), 15.1 MHz (typical process at 25 °C and 2.97 V), 18.8 MHz (typical process cold at 2.97 V), 28.4 MHz (slow process cold), 13.5 MHz (slow process at 25 °C and 3.30 V), 24.4 MHz (slow process at 25 °C and 2.97 V), 15.6 MHz (slow process cold at 3.30 V), 7.3 MHz (slow process hot at 3.30 V); at the typical process at 3.63 V, at 25 °C, cold and hot, code 30 has no rated lock range at all: 45 of its 46 sustained points are outside the ratings, and the one inside, at 8 µA, stands alone; at the slow process at 25 °C, cold and hot at 3.63 V all 46 of its sustained points are outside the ratings. At the fast process's three corners at 3.63 V their rising ranges are among the points outside the ratings (next bullet), and what is left of them misses by 200 MHz and more. At those three corners, interruptions within a code also leave gaps. The continuous rated interval from the top ends at 1.0134 GHz at −40 °C, 0.9959 GHz at 25 °C and 1.0241 GHz at 125 °C. Counting every oscillating point extends those intervals to 0.2635, 0.2288 and 0.1946 GHz, respectively.
-- **The take-off outputs exceed the supply on the fast process at 3.63 V, on the typical process at 3.63 V and at the slow process at 25 °C, cold and hot at 3.63 V.** At all three of its corners at 3.63 V the drains of the take-off pair, the `clk` outputs, reach 3.637 to 3.638 V on the codes whose loop swing is largest, 7 to 8 mV above the 3.63 V supply, which is also the rating (DR-008), and at the typical process at 3.63 V they reach 3.6407 V at 25 °C, 3.6414 V cold and 3.6396 V hot, 10.7, 11.4 and 9.6 mV above it, and at the slow process at 25 °C and 3.63 V they reach 3.6440 V, 14.0 mV above it, and at the slow process cold at 3.63 V they reach 3.6449 V, 14.9 mV above it, and at the slow process hot at 3.63 V they reach 3.6427 V, 12.7 mV above it; at the eighteen other corners no take-off output exceeds 3.63 V. At the typical, the slow and the typical-process corners the tail node's junction is forward-biased by 0.07 to 2.1 mV at the highest currents of codes 22 to 30, and at the fast process cold at 2.97 V and 3.30 V and the fast process at 25 °C, at 2.97 V and 3.30 V by up to 0.053 to 0.83 mV at the highest currents of code 30, and over codes 5 to 7 and 10 to 30 at the slow process at 25 °C and cold at 3.63 V, and over codes 5 to 7 and 9 to 30 at the slow process hot at 3.63 V, at the fastest corner by up to 0.4 mV, and at the typical process at 3.63 V by up to 0.54 mV at 25 °C and 1.1 mV cold over the points named above.
+- **Every code has a minimum and a maximum in tail current.** From its onset a code's frequency falls to a minimum, rises to a maximum, and falls slowly above it. The minimum lies between 11.3 µA (code 30, at the slowest corner) and 203 µA (codes 0 and 1, at the fast process hot at 3.63 V, and at nine corners of the typical process with low resistors a code of its own); the maximum between 28.5 µA (code 30, at the slowest corner) and 1625 µA (code 0, at the typical process hot, which five corners of the typical process with skewed resistors and the fast process with typical resistors reach too), and at the fast process hot at 3.63 V codes 0 to 4 have no maximum inside the grid: their frequency is still rising at 2048 µA, as are codes 0 to 2 at the typical process hot at 3.30 V and codes 0 and 1 at 3.63 V, and code 0 at the slow process hot at 3.63 V (the one maximum the tables give code 0 at 3.30 V, at 80.6 µA, [is not supported](#hot-first-pass-replay)); at the typical process with low resistors, hot at 3.30 V, code 0 has no maximum inside the grid either, still rising at 2048 µA, with high resistors, hot at 2.97 V, codes 0 and 1 and, hot at 3.30 V, codes 0 to 3, and at the fast process with typical resistors, cold at 3.63 V, codes 29 and 30. At the fast process hot at 2.97 V codes 0 to 3 have no maximum inside the grid either, code 0 still rising at 2048 µA, with the one maximum its table gives it a grid point above its onset. At the fast process hot at 3.30 V codes 0 to 4 have no maximum inside the grid either, code 0 still rising at 2048 µA. At the typical process at 3.63 V, where the low-current points are outside the ratings (below), codes 21 to 23, 26, 27 and 29 have no maximum inside the grid at 25 °C, codes 22, 23, 28 and 29 none cold and codes 20 to 23, 25 and 29 none hot (besides codes 0 and 1); codes 7, 12 to 15 and 17 to 29 have no minimum at 25 °C or cold, and codes 12 to 15 and 17 to 29 none hot, where code 7 has one at 143.7 µA; at the slow process at 25 °C and 3.63 V, where the low-current points are also outside the ratings, codes 15, 20 to 22, 25 and 28 have no maximum inside the grid and codes 5 to 7 and 10 to 29 no minimum; at the slow process cold at 3.63 V, codes 21, 23, 26 and 27 have no maximum inside the grid and codes 5 to 7 and 10 to 29 no minimum; at the slow process hot at 3.63 V, codes 14, 18, 19, 21, 22, 24 and 26 to 28 (besides code 0) have no maximum inside the grid and codes 5 to 7 and 9 to 29 no minimum; at the fast process at 25 °C and 3.63 V, codes 22, 23, 26 to 28 and 30 have no maximum inside the grid and codes 14, 15 and 18 to 30 no minimum; at the typical process with low resistors at 3.63 V, where the low-current points are also outside the ratings, codes 21 to 23 and 25 to 29 have no maximum inside the grid cold, codes 15 and 19 to 29 none at 25 °C and codes 0, 1, 13 to 15 and 18 to 29 none hot, and codes 6, 7 and 11 to 29 no minimum cold, codes 6, 7 and 10 to 29 none at 25 °C and hot; at the typical process with high resistors at 3.63 V, codes 23, 28 and 29 have no maximum inside the grid cold, codes 23 and 27 to 29 none at 25 °C and codes 0 to 4, 21 to 23 and 26 to 29 none hot, and codes 14, 15 and 18 to 29 no minimum cold, codes 13 to 15 and 18 to 29 none at 25 °C and hot; at the fast process with typical resistors, cold at 3.63 V, codes 29 and 30 have no maximum inside the grid and codes 15, 20 to 23 and 25 to 30 no minimum. The lock range a loop would use is the rising stretch between the two; the falling stretch below the minimum lies under the code's maximum in frequency at every corner recorded, so it adds nothing to the span.
+- **The first rule pass moves with the corner more than the minimum does.** A first pass of the provisional rule is not by itself a sustained oscillation: code 0's at the typical process hot at 3.30 V [rings down](#hot-first-pass-replay). The lowest current at which code 0 passes the rule is 36 µA at the slow process cold, at 2.97 V, 3.30 V and 3.63 V, 45 µA at the typical process cold and the slow process at 25 °C, 57 µA at the typical process at 25 °C, at the slowest and the fastest corners, at the fast process cold at 2.97 V and 3.30 V and the slow process hot at 3.30 V, 64 µA at the slow process hot at 3.63 V, 72 µA at the typical process hot and the fast process at 25 °C, at 2.97 V and 3.30 V, 80.6 µA at the typical process hot at 3.63 V and at the fast process at 25 °C and 3.63 V, 90.5 µA at the fast process hot at 2.97 V, 102 µA at the fast process hot at 3.30 V, and 114 µA at the fast process hot at 3.63 V; its minimum moves only between 128 µA and 203 µA over the same corners, and 114 µA at the fast process with typical resistors, cold. At the typical process with skewed resistors code 0 first passes at 36 µA with high resistors, cold, 45 µA with high resistors at 25 °C and with low resistors cold at 2.97 V, 51 to 57 µA with low resistors cold at 3.30 V and 3.63 V, 64 µA with high resistors, hot, at 3.30 V and 3.63 V, and at the fast process with typical resistors, cold, at 45 µA. Code 30 passes at 8 µA, the grid's lowest current, at every corner; code 29 first passes below 14.25 µA at every corner, code 28 at the slow process corners at 2.97 V and 3.30 V, the slow process cold at 3.63 V and the typical process hot, and code 23 at eight of the nine slow process corners, though not at the slow process hot at 3.63 V, where codes 23 and 28 first pass at 14.25 µA itself, code 28 also at the typical process with low resistors, cold and at 25 °C and hot at 2.97 V, and with high resistors at every corner but hot at 3.30 V, code 23 with high resistors at every corner but hot at 3.30 V, with low resistors cold and at 25 °C at 2.97 V, and code 27 with high resistors, cold at 2.97 V; and no other code passes below 14.25 µA at any corner recorded. The first passing point's differential amplitude, taken over the whole window, is between 1 and 138 mV.
+- **Codes 30 and 29 part at thirty-three of the forty-nine corners.** Their spans overlap at the typical corner, at the typical process cold at 3.30 V, at the typical process hot at 3.30 V and at the fast process cold at 2.97 V and 3.30 V, at the fast process at 25 °C, at 2.97 V and 3.30 V, at the fast process hot at 2.97 V and 3.30 V, at the typical process with low resistors, hot, at 3.30 V, with high resistors, cold, at 25 °C and hot, at 3.30 V, and at the fast process with typical resistors, cold, at 2.97 V and 3.30 V and at 25 °C at 2.97 V, and miss each other by 5.0 MHz (typical process hot), 16.3 MHz (slowest corner), 15.1 MHz (typical process at 25 °C and 2.97 V), 18.8 MHz (typical process cold at 2.97 V), 28.4 MHz (slow process cold), 13.5 MHz (slow process at 25 °C and 3.30 V), 24.4 MHz (slow process at 25 °C and 2.97 V), 15.6 MHz (slow process cold at 3.30 V), 7.3 MHz (slow process hot at 3.30 V), 24.0 MHz (typical process with low resistors, cold at 2.97 V), 6.1 MHz (cold at 3.30 V), 18.0 MHz (at 25 °C at 2.97 V), 1.7 MHz (at 25 °C at 3.30 V), 7.5 MHz (hot at 2.97 V), 14.7 MHz (typical process with high resistors, cold at 2.97 V), 10.9 MHz (at 25 °C at 2.97 V) and 2.6 MHz (hot at 2.97 V); at the typical process at 3.63 V, at 25 °C, cold and hot, code 30 has no rated lock range at all: 45 of its 46 sustained points are outside the ratings, and the one inside, at 8 µA, stands alone; at the slow process at 25 °C, cold and hot at 3.63 V all 46 of its sustained points are outside the ratings, as at the typical process with low resistors and with high resistors at 3.63 V, at all three temperatures each. At the fast process's three corners with low resistors at 3.63 V, and at its corner with typical resistors, cold at 3.63 V, their rising ranges are among the points outside the ratings (next bullet), and what is left of them misses by 200 MHz and more. At those four corners, interruptions within a code also leave gaps. The continuous rated interval from the top ends at 1.0134 GHz at −40 °C, 0.9959 GHz at 25 °C and 1.0241 GHz at 125 °C with low resistors, and at 0.9441 GHz cold with typical resistors. Counting every oscillating point extends those intervals to 0.2635, 0.2288, 0.1946 and 0.2614 GHz, respectively.
+- **The take-off outputs exceed the supply on the fast process at 3.63 V, on the typical process at 3.63 V, on the typical process with low resistors and with high resistors at 3.63 V, at all three temperatures each, and at the slow process at 25 °C, cold and hot at 3.63 V.** At all three of its corners at 3.63 V the drains of the take-off pair, the `clk` outputs, reach 3.637 to 3.638 V on the codes whose loop swing is largest, 7 to 8 mV above the 3.63 V supply, which is also the rating (DR-008), and at the typical process at 3.63 V they reach 3.6407 V at 25 °C, 3.6414 V cold and 3.6396 V hot, 10.7, 11.4 and 9.6 mV above it, and at the slow process at 25 °C and 3.63 V they reach 3.6440 V, 14.0 mV above it, and at the slow process cold at 3.63 V they reach 3.6449 V, 14.9 mV above it, and at the slow process hot at 3.63 V they reach 3.6427 V, 12.7 mV above it; with low resistors the typical process's reach 3.6415 V cold, 3.6408 V at 25 °C and 3.6397 V hot, 11.5, 10.8 and 9.7 mV above it, with high resistors 3.6414, 3.6406 and 3.6396 V, 11.4, 10.6 and 9.6 mV above it, and the fast process with typical resistors, cold at 3.63 V, 3.6382 V, 8.2 mV above it; at the other thirty-three corners no take-off output exceeds 3.63 V. At the typical, the slow and the typical-process corners the tail node's junction is forward-biased by 0.07 to 2.1 mV at the highest currents of codes 22 to 30, and at the fast process cold at 2.97 V and 3.30 V and the fast process at 25 °C, at 2.97 V and 3.30 V by up to 0.053 to 0.83 mV at the highest currents of code 30, at the typical process with low resistors, cold at 2.97 V and 3.30 V, at 25 °C at 2.97 V and 3.30 V and hot at 2.97 V, with high resistors at the same five corners, and at the fast process with typical resistors, cold at 2.97 V and 3.30 V and at 25 °C at 2.97 V, by up to 0.18 to 1.46 mV at the highest currents of codes 29 and 30, and over codes 5 to 7 and 10 to 30 at the slow process at 25 °C and cold at 3.63 V, and over codes 5 to 7 and 9 to 30 at the slow process hot at 3.63 V, at the fastest corner by up to 0.4 mV, and at the typical process at 3.63 V by up to 0.54 mV at 25 °C and 1.1 mV cold over the points named above.
 - **Code 31 never oscillates.** With every finger off the loop loads have no path to the supply; its differential output stays within a nanovolt of itself at all 46 currents of every corner.
 
 ## The typical corner repeats `upstream-typical-point`
