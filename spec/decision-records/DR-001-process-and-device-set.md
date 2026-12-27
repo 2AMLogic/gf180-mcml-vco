@@ -65,7 +65,8 @@ The same survey on this repo's exported netlists, same day:
       8 design/netlist/vco_core_supply_load.spice: nfet_03v3
       4 design/netlist/vco_core_supply_load.spice: ppolyf_u_1k
 
-One stage of each netlist carries the same three models and nothing else.
+Both netlists use a subset of the same three allowed models and nothing else:
+the fingered one uses all three, the supply-load one has no `pfet_03v3`.
 The exported ring leaves out the two mirror inputs along with the rest of
 the testbench, and a bench rebuilds them (`design/README.md`). The only
 other elements are the five ideal sources of the last Consequence.

@@ -79,8 +79,12 @@ The measurement's self-test is landed and passing:
 ideal source, and `sim/harness/oscillator.py` records that the method read
 17 ideal sources between 2.50 and 2.66 GHz to within 0.26 ppm at 80 time
 steps per cycle and 3.1 ppm at 20. Both meet the 129 kHz reference-source
-tolerance in item 4. Each deciding DUT point also needs a late-cycle check
-and a half-step repeat. [DR-011](DR-011-evidence-read-into-the-rows.md#frequency-evidence)
+tolerance in item 4. That record used the historical whole-window counter and
+stands for coverage of the corner matrix. The current late-cycle estimator is
+checked at 2.5794140625 GHz at two time steps (2.4 and 1.2 ps) by
+`test_the_late_frequency_averages_up_to_the_configured_count_near_the_bound`
+in `sim/tests/test_startup.py`, within the same 129 kHz. Each deciding DUT
+point also needs a late-cycle check and a half-step repeat. [DR-011](DR-011-evidence-read-into-the-rows.md#frequency-evidence)
 records the later DUT sweeps and the limits of their historical counting rule.
 
 ## Alternatives considered

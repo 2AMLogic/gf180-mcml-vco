@@ -126,7 +126,8 @@ Deliberately not being built yet:
 
 Every specification, decision record, testbench, and line of documentation in
 this repo is produced by AI agents working from a specification and an
-append-only evidence trail. Each claim traces to a recorded result. Where the agents hit friction with the open-source tooling — most often
+append-only evidence trail. Each claim traces to a recorded result. Where the
+agents hit friction with the open-source tooling — most often
 [klayout-tools](https://github.com/2AMLogic/klayout-tools) — that friction gets
 filed as a public issue against the tool itself, so the fix benefits everyone
 using gf180mcu, not just this repo.

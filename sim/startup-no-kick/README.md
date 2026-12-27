@@ -126,13 +126,14 @@ point — a corner, a temperature, a supply, a load code and a tail current,
   from `ramp` (`clk_vdiff_amp` = 1.19 mV, `clk_t90` = 4.15 ns) and from none
   of the four latched starts (0.60 mV).
 
-No operating point latches. At every point that is not sustained the output
-either rests or bursts, so no stage is held with its outputs apart. At the
-bursting points (code 30) the direct component is at most 3.85 % of the
+At every point that is not sustained the take-off output (`clk_0 - clk_2`)
+either rests or bursts. That is stage 1's separately biased take-off pair; the
+bench reads neither stage's loop nodes, so these records do not establish
+whether a point latches internally. At the bursting points (code 30) the direct component is at most 3.85 % of the
 amplitude. At the 46 at-rest points both quantities are sub-millivolt: the
 amplitude is at most 0.2469 mV and the direct component at most 1.0906 mV,
 so the direct component can exceed the amplitude there, but both are three
-orders of magnitude below the swing a held stage would show. The largest
+orders of magnitude below the take-off pair's oscillating swing. The largest
 direct component in any of the 6,075 rows is 75.75 mV.
 
 ### Start or no start, per corner
@@ -294,7 +295,7 @@ Every point carries the whole-transient check of the 46 devices (DR-008).
   some drain-bulk junction, by up to 124 mV, and every latched point at
   3.63 V goes over the voltage rating, by up to 121 mV (3.7506 V at
   `ss_res_max`). These rows are marked FAIL on their stress checks. That is
-  the price of imposing a latch the circuit does not hold by itself, not a
+  the price of imposing opposite rails at `t = 0`, not a
   property of the oscillator in operation: the ramp start of the same
   operating point is the in-operation evidence, where codes 0 and 16 pass
   every rating check at 737 of 810 points and otherwise see only the
@@ -321,7 +322,8 @@ reaches it from a supply ramp with a 1 µA asymmetry as the only disturbance,
 and from each of the four latched initial conditions of the two stages, at
 every one of the 1215 operating points but the marginal `ss_res_min` one
 (which sustains from the ramp alone).
-No start-up path latches, at any corner.
+These are statements about the take-off output. Whether a point that is not
+sustained there holds its loop nodes apart is not measured.
 
 The points that do not start are outside the oscillation range of the
 schematic: 64 µA is too little current at the hot end of the matrix, and

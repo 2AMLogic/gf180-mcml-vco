@@ -19,13 +19,15 @@ transistor × resistor bundle, at schematic level on `vco_core_pfet_fingers`.
 Each runs three load codes (0, 16 and 30) at three tail currents (64, 128
 and 1024 µA) from five starts, a supply ramp with a 1 µA asymmetry and the
 four latched initial conditions: 6075 points, 1215 operating points.
-The figures below are counts under those records’ whole-window criterion.
+The figures below are counts under those records' whole-window criterion.
 A repeat using the late-cycle rule in DR-011 can revise the counts.
 
 - 769 operating points sustain from all five starts and 445 from none; one
   is marginal.
-- No operating point latches: at every point that is not sustained the
-  output rests or bursts.
+- At every point that is not sustained, the take-off output
+  (`clk_0 - clk_2`) rests or bursts. The bench reads stage 1's separately
+  biased take-off pair over 60 to 100 ns and neither stage's loop nodes, so
+  it does not establish whether a point latches internally.
 - Codes 0 and 16 at 128 µA and 1024 µA start from every start at every
   corner, temperature and supply, 2700 points.
 - Code 30 bursts at 399 of its 405 operating points: with only the lightest
@@ -36,8 +38,9 @@ A repeat using the late-cycle rule in DR-011 can revise the counts.
 ## Decision
 
 1. The condition is triggered. The records hold 445 operating points that do
-   not start without the kick, which is what the table's words name. No
-   operating point latches.
+   not start without the kick, which is what the table's words name. The
+   trigger rests on those points and on no claim about latching, which
+   these records leave open.
 2. The row is not added by this record, and the design fix is not scoped by
    it. The row comes by its own record, which has to say which operating
    points it covers, which starts, and what is measured: the rated lock
