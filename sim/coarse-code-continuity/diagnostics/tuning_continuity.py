@@ -533,9 +533,10 @@ def comparison_setup(record: dict, scale: float | None) -> tuple | None:
     return (corner_of(record["points"][0]), setup, fields, model[1], simulator[1])
 
 
-def split_records(records: list[dict]) -> tuple[list[dict], dict[str, dict]]:
-    """Full-step readings, and the newest eligible half-step for the earliest
-    matching full-step record of each setup, keyed by that full record's id."""
+def partition_steps(records: list[dict]) -> tuple[list[dict], list[dict]]:
+    """The records at the manifest's maximum time step and those at half of
+    it, each in record-id order. A record at another step is left out, and
+    one whose stated step cannot be read is skipped with a note on stderr."""
     base = []
     halves = []
     own = manifest_step()
@@ -551,7 +552,14 @@ def split_records(records: list[dict]) -> tuple[list[dict], dict[str, dict]]:
             base.append(record)
         elif isclose(step, own / 2, rel_tol=1e-6):
             halves.append(record)
+    return base, halves
 
+
+def match_steps(full_steps: Iterable[dict], halves: list[dict]) -> dict[str, dict]:
+    """The newest eligible half-step for the earliest matching full-step
+    record of each setup, keyed by that full record's id. ``full_steps`` holds
+    the complete full-step records in record-id order and is read only until
+    every half-step setup has its match; a record is not validated here."""
     newest = {}
     for half in halves:
         if complete(half):
@@ -559,9 +567,9 @@ def split_records(records: list[dict]) -> tuple[list[dict], dict[str, dict]]:
             if setup is not None:
                 newest[setup] = half
     checks = {}
-    for full in base:
-        if not newest or not complete(full):
-            continue
+    if not newest:
+        return checks
+    for full in full_steps:
         setup = comparison_setup(full, None)
         if setup not in newest:
             continue
@@ -574,7 +582,18 @@ def split_records(records: list[dict]) -> tuple[list[dict], dict[str, dict]]:
                 print(f"skipping comparison for {full['id']}: {exc}", file=sys.stderr)
                 continue
         checks[full["id"]] = newest.pop(setup)
-    return base, checks
+        if not newest:
+            break
+    return checks
+
+
+def split_records(records: list[dict]) -> tuple[list[dict], dict[str, dict]]:
+    """Full-step readings, and the newest eligible half-step for the earliest
+    matching full-step record of each setup, keyed by that full record's id.
+    The complete full-step records reach the matcher as a lazy stream, so a
+    record behind the last match is not validated."""
+    base, halves = partition_steps(records)
+    return base, match_steps((record for record in base if complete(record)), halves)
 
 
 def corner_id(point: dict) -> str:

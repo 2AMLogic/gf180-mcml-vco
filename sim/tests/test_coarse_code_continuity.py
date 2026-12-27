@@ -807,6 +807,39 @@ class StepPairTests(unittest.TestCase):
         _, checks = self.tuning.split_records([new_half, retry, new_full, self.half, self.full])
         self.assertEqual(checks, {self.full["id"]: retry, "new-full": new_half})
 
+    def test_the_step_partition_keeps_each_step_in_record_id_order_and_leaves_the_rest_out(self):
+        quarter = self.record("quarter", self.half_text.replace("1.5625", "0.78125"))
+        failed = self.record("failed", self.full_text.replace("**Status**: fail", "**Status**: error"))
+        base, halves = self.tuning.partition_steps([self.half, quarter, failed, self.full])
+        self.assertEqual([record["id"] for record in base], [self.full["id"]])
+        self.assertEqual([record["id"] for record in halves], [self.half["id"]])
+
+    def test_the_matcher_reads_its_eligible_full_steps_only_until_every_setup_is_matched(self):
+        full_text, half_text = replay_fast_corner(self.bench, ("full", "half"))
+        full, half = self.record("full", full_text), self.record("half", half_text)
+        later = self.record("later", full_text)
+        pulled = []
+
+        def eligible():
+            for record in (full, later):
+                pulled.append(record["id"])
+                yield record
+
+        calls = []
+        complete = self.tuning.complete
+
+        def counted(record):
+            calls.append(record["id"])
+            return complete(record)
+
+        self.tuning.complete = counted
+        self.assertEqual(self.tuning.match_steps(eligible(), [half]), {"full": half})
+        self.assertEqual(pulled, ["full"])
+        self.assertEqual(calls, [half["id"]])
+        calls.clear()
+        self.assertEqual(self.tuning.split_records([full, later, half]), ([full, later], {"full": half}))
+        self.assertCountEqual(calls, [full["id"], half["id"]])
+
     def test_write_publishes_both_ids_and_preserves_the_historical_report_bytes(self):
         folder = self.bench / "tuning"
         folder.mkdir()
