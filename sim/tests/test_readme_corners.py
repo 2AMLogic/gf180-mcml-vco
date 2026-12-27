@@ -23,6 +23,7 @@ import unittest
 from contextlib import redirect_stdout
 from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # _fixtures, when run by path
 SIM_DIR = Path(__file__).resolve().parents[1]
@@ -542,7 +543,20 @@ class CoverageTests(unittest.TestCase):
         self.assertIn(f"[Comparison with `{latest}`](tuning/{latest}__vs__20261226-000003-ccccccc.md)", text)
 
 
+def separation(first, second):
+    """The distance between the nearest frequencies of two codes that share
+    none. A hole with the same code on both sides of it is not one."""
+    return min(max(lo1, lo2) - min(hi1, hi2)
+               for lo1, hi1 in first.intervals for lo2, hi2 in second.intervals)
+
+
 class CommittedCoverageTests(unittest.TestCase):
+    def test_the_separation_of_two_codes_skips_a_hole_within_one_of_them(self):
+        first = SimpleNamespace(intervals=[(600e6, 650e6), (660e6, 700e6)])
+        second = SimpleNamespace(intervals=[(300e6, 350e6)])
+        self.assertEqual(separation(first, second), 250e6)
+        self.assertEqual(separation(second, first), 250e6)
+
     def test_the_project_readme_counts_the_rated_gaps_between_codes_29_and_30(self):
         project_readme = (SIM_DIR.parent / "README.md").read_text()
         documented = re.search(
@@ -566,8 +580,7 @@ class CommittedCoverageTests(unittest.TestCase):
                 self.assertEqual(pair.no_range, (30,), record["id"])
                 missing_ranges += 1
             elif not pair.overlaps:
-                # Count the corner once even if there are several gaps in the pair.
-                gap_mhz = min(hi - lo for lo, hi in pair.gaps) / 1e6
+                gap_mhz = separation(codes[29], codes[30]) / 1e6
                 if float(small_min) <= round(gap_mhz, 1) <= float(small_max):
                     small_gaps += 1
                 else:
