@@ -93,9 +93,13 @@ uvx --with klayout==0.30.13 --from "klayout-tools==0.10.0" klt signoff \
 
 ## Baseline T1 grading summary
 
-Recorded in [`tier-report.json`](tier-report.json): **`tier: null`** (`3/11`
-T1 items met; exit status `3`). Failed or missing checks earn no credit, and
-tier awards remain separate.
+[`tier-report.json`](tier-report.json) records **`tier: null`** with `3/11`
+T1 items met and exit status `3`. The report grades the
+[draft specification at commit `d2ae004f`](https://github.com/2AMLogic/gf180-mcml-vco/blob/d2ae004f35ab63749cfa9a8e8c82885191eaf126/spec/target-spec.md).
+That file has SHA-256
+`8877f049be7659d4a32f1194a7dd21c3950409c6fc9e7b98793e4e28537668a0`,
+as pinned in [`block-manifest.json`](block-manifest.json). See the
+[current specification](../spec/target-spec.md) for later evidence.
 
 | Tier / Item | Title | Status | Reason | Basis / Gap |
 |---|---|---|---|---|
@@ -103,21 +107,18 @@ tier awards remain separate.
 | T1 #2 | Layout | `met` | — | `envelopes/item2.attest.json`: joined-loop GDS (`tt_um_mcml_vco_joined.gds`), bound to `upstream/gds/tt_um_mcml_vco.gds`, `layout/join_loop_nodes.py`, and `vias.json`; verified by `layout/join_loop_nodes.py --check --offline` |
 | T1 #3 | DRC clean | `met` | — | `layout/joined-loop-nodes/20261208T212439Z-046ba74.tt_um_mcml_vco.drc.json` (`status: clean`, 0 violations over 61 checked rules; `require_coverage_disclosure: true` verified all 4 rule-free layers `0/0`, `34/10`, `36/10`, `46/10`, 65 skipped rules, and 19 deck chapters; 210 unmodeled rules remain outside the curated deck) |
 | T1 #4 | LVS clean | `unmet` | `check_failed` | `layout/joined-loop-nodes/20261208T212439Z-046ba74.tt_um_mcml_vco.lvs.json` (`status: mismatch`, 14 findings, 8 errors: doubled on-chip bias mirrors and tied-off devices); zero credit |
-| T1 #5 | Full corner verification vs a ratified spec | `unmet` | `partial_coverage` | `spec/target-spec.md` is still `Status: proposed` (#2); all 9 rows carry `ratified: false`; coarse-code tuning rows 4–5 remain open in #7; no `klt sim` JSON envelopes |
+| T1 #5 | Full corner verification vs a ratified spec | `unmet` | `partial_coverage` | The graded draft carries `ratified: false` for all 9 rows, with partial coverage of tuning rows 4–5 and no `klt sim` JSON envelopes |
 | T1 #6 | Statistical claims carry Monte Carlo evidence | `unmet` | `no_evidence` | No `klt yield` Monte Carlo campaign exists yet |
-| T1 #7 | Post-layout verification | `unmet` | `evidence_not_klt_native` | Disclosed `sim/max-frequency-joined/README.md` (zero credit); no `klt pex` verification envelope exists and extracted joined-loop measurement misses draft target |
-| T1 #8 | Characterization report | `unmet` | `no_evidence` | No T1 characterization report envelope yet (#2, #7 open) |
+| T1 #7 | Post-layout verification | `unmet` | `evidence_not_klt_native` | Disclosed `sim/max-frequency-joined/README.md` (zero credit); the joined-loop sweep measured a frequency shortfall for the supply-load layout and supplies no `klt pex` verification envelope |
+| T1 #8 | Characterization report | `unmet` | `no_evidence` | No T1 characterization report envelope in the baseline |
 | T1 #9 | Testbenches shipped | `unmet` | `evidence_not_klt_native` | Disclosed `sim/README.md` (zero credit); no item-9 attestation envelope yet |
 | T1 #10 | Repo hygiene | `unmet` | `no_evidence` | No item-10 repo-hygiene attestation envelope yet |
 | T1 #11 | Power delivery (structural) | `unmet` | `no_evidence` | No `klt erc` / structural power-delivery signoff envelope yet |
 | T2–T4 | Commercial / silicon / production | `unmet` | `tier_not_supported` | Outside open-source T1 scope |
 
-## Draft-spec measurements vs validated claims
+## Measurements in the draft baseline
 
-`spec/target-spec.md` carries **`Status: proposed`** (ratification tracked in
-open issue #2). No simulation measurement currently in this repository is a
-validated T1 spec-compliance claim; every measurement below is a **provisional
-draft-spec measurement**:
+The baseline uses provisional measurements against the proposed draft.
 
 - **Joined-loop extracted worst-corner frequency (draft row 3 shortfall)**: on
   the extracted joined-loop supply-load netlist
@@ -127,14 +128,15 @@ draft-spec measurement**:
   current `2580.32 µA`, the ring sustains oscillation at **`1.9283 GHz`** with
   `1.034 V` differential take-off amplitude, measured from 10 averaged rising
   zero-crossing periods after `20 ns` (amplitude over `20–40 ns`) with a
-  `2.403846153 ps` maximum time step to `41 ns`, all 68 extracted devices
-  within rated `Vds`/`Vgs`/`Vdb`/`Vsub` (`sim/max-frequency-joined/records/20261208-221428-2376173.md`).
-  Against the draft `2.5794 GHz` target, that is a `−651.1 MHz` (`−25.24 %`)
-  shortfall.
-- **Coarse-code tuning continuity and slope (open in #7)**: 6 of 135 corners
-  are recorded at schematic level only (`design/netlist/vco_core_pfet_fingers.spice`,
-  no layout parasitics) in `sim/coarse-code-continuity/README.md`; tuning work
-  stays in #7 and earns no T1 credit here.
+  `2.403846153 ps` maximum time step to `41 ns`. The sampled top passes
+  the stress checks performed on 68 extracted devices
+  (`sim/max-frequency-joined/records/20261208-221428-2376173.md`).
+  Gate-to-bulk voltage and source-to-body forward bias remain to be checked.
+  The sampled top is `651.1 MHz` (`25.24 %`) below the draft target.
+- **Coarse-code tuning continuity and slope** had six schematic corners
+  recorded at the graded revision. The later
+  [schematic sweep](../sim/coarse-code-continuity/README.md) covers all
+  135 corners under its provisional counting rule.
 
 ## Remaining failures and reproducers
 
@@ -148,7 +150,7 @@ draft-spec measurement**:
        --gds layout/joined-loop-nodes/tt_um_mcml_vco_joined.gds \
        --out-dir layout/joined-loop-nodes
      ```
-2. **T1 #5 & #7 draft-spec worst-corner extracted frequency shortfall and unratified spec (#2, #7)**:
+2. **T1 #5 and #7 lack graded verification envelopes in this baseline**
    - Reproducers:
      ```bash
      python3 sim/max-frequency-joined/diagnostics/schematic_against_joined.py

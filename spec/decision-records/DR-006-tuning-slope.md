@@ -25,7 +25,9 @@ say which range that is. A row with an undefined range cannot be checked.
    tuning slope keeps one sign within the measurement uncertainty of
    DR-004.
 2. **Row 5.** At every corner, every coarse code that oscillates has a
-   non-empty lock range.
+   rated lock range spanning a nonzero tail-current interval. A single
+   sample gives no frequency difference from which to determine the
+   slope.
 3. **The range a loop would use** is the lock range. Outside it the slope
    may change sign. That is reported, per code and corner, as the tail
    currents where the sign changes, and is not a failure of this row.
@@ -53,6 +55,8 @@ say which range that is. A row with an undefined range cannot be checked.
 - The tail-current grid must be fine enough to find a narrow lock range.
   Three points per octave, the upstream author's sweep, is too coarse where
   a code's range is narrow.
-- A code whose lock range is empty at some corner fails this row there, even
-  if it oscillates. Whether that matters depends on whether other codes
-  cover its frequencies (row 4).
+- A code that oscillates and has no rated lock range fails this row at
+  that corner. The schematic sweep's inferred ranges require a
+  late-window persistence check and converged slope signs to qualify.
+  DR-005 uses the qualified ranges to check both the frequency union and
+  adjacent pairs.

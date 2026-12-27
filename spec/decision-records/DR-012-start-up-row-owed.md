@@ -61,7 +61,6 @@ four latched initial conditions: 6075 points, 1215 operating points.
 
 - A ratified table that owes a row. The operator decides at ratification
   whether the row is opened before or after the spec is ratified.
-- The design finding travels with the tuning rows: code 30 is also the code
-  that leaves the gaps of row 4 and has no rated lock range at 29 corners
-  (row 5).
+- The tuning sweep also provisionally infers no rated lock range for code
+  30 at 29 corners (row 5).
 - A later record that adds the row supersedes this one's item 2.

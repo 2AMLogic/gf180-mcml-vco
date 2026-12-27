@@ -23,16 +23,23 @@ The ratings are the PDK's to state. None is recorded in this repo (main
    and Vdb, transients included.
 2. Meaning: over the whole transient, start-up and the kick included, every
    terminal-pair voltage the PDK documentation rates for a device stays
-   within that rating, in both polarities. For the MOSFETs that is Vds, Vgs
-   and Vdb; for the resistor, the voltage across it. The gate voltages of
-   the switched fingers count.
+   within that rating, in both polarities. MOSFET coverage includes
+   drain-to-source, gate-to-source, gate-to-drain and gate-to-bulk
+   voltages, and the source-to-body and drain-to-body junction biases.
+   The switched fingers count. Check the resistor drop, terminal-to-
+   substrate voltages and current against their documented limits.
 3. The ratings, and the PDK document each comes from, are recorded with the
    check itself (#9). This record does not quote them. A rating copied from
    memory into a specification is not evidence.
-4. Where it is checked: at the highest supply in row 1's range, at the fast
-   and the slow corners, and at every operating point behind a row 3 result.
+4. Check at the highest test supply, at the fast and slow corners, and
+   at every operating point behind a row 3 result. DR-002 uses the
+   stress result to determine whether that supply qualifies as the
+   operating range's upper end.
 5. A row 3 result at an operating point with no passing row 7 record at
-   that same operating point is not a result.
+   that same operating point is not a result. The joined sweep's checks
+   omit gate-to-bulk voltage and source-to-body forward bias. Establish
+   both quantities by measurement or circuit bounds before using those
+   data for row 3.
 
 ## Alternatives considered
 

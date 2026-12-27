@@ -39,9 +39,9 @@ Design stage: schematic-sim
      — describing what this repo has produced and recorded evidence for, never
      what it is aiming at. One token; not a range, not a hedge, not prose. -->
 
-**Specified and characterized at schematic level, and once on an extracted
-netlist: the upstream layout with its eight open loop nodes joined, which
-oscillates at every corner and falls a quarter short of the target.** The
+**Characterized at schematic level and on the joined-loop extraction.
+The joined layout's worst sampled top is 25.24 % below the frequency
+target. The design with coarse-tuning fingers awaits extraction.** The
 upstream layout does not work as drawn. Nothing has been taped out here, and
 nothing has been measured in silicon.
 
@@ -69,12 +69,15 @@ for the extracted netlist.
 
 Every coarse code has been swept the same way at all 135 corners
 ([`sim/coarse-code-continuity/`](sim/coarse-code-continuity/README.md)). At the
-typical corner the codes' lock ranges form one unbroken interval from 2.3152 GHz
-down to 0.1559 GHz. At 98 of the 135 corners the two slowest codes do not meet on
+typical corner the inferred lock ranges form one unbroken interval
+from 2.3152 GHz down to 0.1559 GHz under the provisional counting rule.
+At 98 of the 135 corners the two slowest codes do not meet on
 their rated ranges: at 53 of them they leave a gap of 0.9 to 35.3 MHz,
 at 16 by 173 MHz and more, and at 29 of them, all at 3.63 V, the
-slowest code has no rated range at all because the take-off outputs rise above
-the supply, which is also the rating.
+slowest code has no rated range in the provisional sweep. At those 29
+corners, code 30 has zero or one sample that passes both the counting
+and stress checks. Row 4 also checks each adjacent pair, even where
+the overall span is continuous.
 
 The GDS itself has now been read through `klt`
 ([`layout/upstream-extraction/`](layout/upstream-extraction/README.md),
@@ -97,9 +100,11 @@ corners ([`sim/max-frequency-joined/`](sim/max-frequency-joined/README.md)) and
 is slower than the schematic at every one: the top frequency drops by 23.1 %
 to 26.4 %, median 24.5 %. At the worst corner, ss transistors with the highest
 resistors at −40 °C and 2.97 V, it reads 1.9283 GHz, a margin of −651.1 MHz,
-−25.24 % against 2.5794 GHz. The top-frequency row is now read on an extracted
-netlist, and it is not met. Most of the drop is the layout's wiring
-capacitance; the rest is its single-finger devices' junction areas.
+−25.24 % against 2.5794 GHz in the original sweep. The finer-step reading
+is 1.928441 GHz. These are sampled tops for the joined supply-load layout.
+Row 3 requires the fingered design's extraction. The wiring capacitance
+accounts for most of the measured drop, followed by the single-finger
+devices' junction areas.
 
 Deliberately not being built yet:
 
@@ -120,15 +125,13 @@ Deliberately not being built yet:
 ## Built agent-native
 
 Every specification, decision record, testbench, and line of documentation in
-this repo is produced by AI agents working from a ratified spec and an
-append-only evidence trail — not human-authored work that agents merely
-assisted with. Verification is the product: every claim traces to a recorded
-result. Where the agents hit friction with the open-source tooling — most often
+this repo is produced by AI agents working from a specification and an
+append-only evidence trail. Each claim traces to a recorded result. Where the agents hit friction with the open-source tooling — most often
 [klayout-tools](https://github.com/2AMLogic/klayout-tools) — that friction gets
 filed as a public issue against the tool itself, so the fix benefits everyone
 using gf180mcu, not just this repo.
 
-## Target specification (ratified)
+## Target specification
 
 | Parameter | Target | Stretch |
 |---|---|---|
@@ -145,19 +148,16 @@ using gf180mcu, not just this repo.
 The table is a summary. [`spec/target-spec.md`](spec/target-spec.md) repeats
 its Target and Stretch columns word for word and adds, for each row, the
 condition it is checked under, the evidence behind it and the decision record
-that justifies it. Rows 0 to 8 are ratified as written (issue #2): every
-bound is as drafted, and the Evidence column is read from the records above,
-each at its stated netlist level. No bound moved on the evidence. The rows
-the records read as missed — 3, 4, 5 and 7 — keep their bounds with the
-shortfall in their Evidence cells; row 1's lower end is unset by its rule
-(DR-002); rows 4 and 5 rest on schematic-level records only, because the
-fingered design has no layout yet.
+that justifies it. The operating supply range is unresolved. The joined
+extraction records frequency shortfalls for the supply-load layout. The
+fingered design's frequency and tuning qualification needs its own
+extraction, including stress, sustained oscillation and slope checks.
 
-Ratification followed the route in [`CLAUDE.md`](CLAUDE.md): a separate EE
-reviewer and a separate market reviewer, neither the author of the PR or of
-the design, read centrally pinned instructions and recorded their reviews
-against the PR's head, and the operator ratified. A change to a row or a
-bound now needs a new decision record ([`spec/README.md`](spec/README.md)).
+Rows 0 to 8 become binding when the ratifying PR merges. The procedure
+requires independent EE and market reviews at the current PR head,
+operator ratification and a green `2am/ratification` status. A change to
+a binding row or bound requires a new decision record. See
+[`CLAUDE.md`](CLAUDE.md) and [`spec/README.md`](spec/README.md).
 
 ## Repo layout
 

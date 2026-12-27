@@ -33,11 +33,13 @@ oscillator itself (main `a3aa7a0`, 2026-12-05).
    gap.
 3. Target: at every corner that interval's top is the corner's top frequency
    (row 3), and the interval contains 2.578125 GHz.
-4. Stretch: at every corner the interval reaches down to 1.25 GHz.
-5. The draft's phrase, adjacent codes overlapping in their tail-current
-   range, is read as the mechanism: two codes adjacent in code order
-   contribute one unbroken interval when the frequency spans of their lock
-   ranges meet or overlap.
+4. Stretch requires the interval in item 3 to also contain 1.25 GHz at
+   every corner.
+5. Every numerically adjacent pair of codes with lock ranges must share
+   at least one frequency on those ranges. The two codes may reach the
+   frequency at different tail currents. Check pairwise overlap as well
+   as the union in item 2. The union can be continuous because a third
+   code bridges a gap between two adjacent codes.
 6. The row applies to `vco_core_pfet_fingers`, the only committed netlist
    with coarse codes. `vco_core_supply_load`, the circuit the upstream
    layout implements, tunes by tail current alone and is not covered. The
@@ -71,8 +73,10 @@ A loop cannot recover a frequency the oscillator cannot reach.
 
 ## Consequences
 
-- #7 finds the lock range of every code at every corner, and reports the
-  lowest gap-free frequency and every gap with its edges.
+- Use the [coarse-code sweep](../../sim/coarse-code-continuity/README.md#how-a-corner-is-read)
+  to read both the global union and each adjacent pair's shared
+  frequencies. Check sustained oscillation and convergence of the slope
+  signs before using the reported ranges to grade the row.
 - If any corner's interval does not reach down to 2.578125 GHz, the block
   cannot produce its nominal frequency at that corner. That is a failure of
   this row, and a loop cannot fix it.

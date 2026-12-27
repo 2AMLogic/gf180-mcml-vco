@@ -17,7 +17,8 @@ over.
 
 ## Decision
 
-1. Row 2 stands as drafted: −40 °C to 125 °C.
+1. Row 2 sets −40 °C to 125 °C as the test envelope. Item 6 governs
+   qualification against the documented operating ranges of the devices.
 2. Evidence temperatures: −40, 25 and 125 °C. A row holds over the envelope
    only if it holds at −40 °C and at 125 °C.
 3. Nothing is claimed for temperatures between those three points. A
@@ -32,10 +33,11 @@ over.
    (`sim/README.md`). The resistor corners are the PDK library's `res_ff`
    (800 Ω/sq) and `res_ss` (1200 Ω/sq) sections. These are the PDK's corner
    sections, not a statistical sample. No Monte Carlo row is set.
-6. The devices' documented operating range is to be read when #9 records
-   the PDK documentation's ratings. If it is narrower than this row, the row
-   narrows through a superseding record; it is not left wider than the
-   devices are documented for.
+6. Compare the documented operating temperature ranges of the devices
+   listed in DR-001 with the test envelope before using it as a qualified
+   operating range. The #9 stress records give electrical limits. The
+   device temperature comparison is outstanding. If a documented range
+   is narrower, narrow the row through a superseding record.
 
 ## Evidence recorded
 
@@ -43,9 +45,10 @@ The harness's self-test record
 `sim/reference-oscillator/records/20261205-093221-52dcccf.md` (landed in
 #13; main `a3aa7a0`, 2026-12-05) ran the full 135-point matrix on an ideal
 source of known frequency and passed at every point. That evidences the
-matrix and the measurement. It is not a result on the oscillator, and it
-does not evidence this row: the row is evidenced when the oscillator's own
-records hold at −40 °C and at 125 °C.
+matrix and the measurement. The oscillator sweeps cited in the row's
+Evidence column subsequently covered both endpoints on the schematics and
+the joined extraction. These runs establish coverage of the specified
+test points. Item 6 requires separate evidence.
 
 ## Alternatives considered
 

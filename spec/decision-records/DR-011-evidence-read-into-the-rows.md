@@ -1,11 +1,11 @@
-# DR-011: Evidence of record read into the rows, no bound changed
+# DR-011: Evidence of record and qualification checks
 
 - **Status: ratified**
 - **Date**: 2026-12-27
 - **Decided by**: Builder agent, issue #2
 - **Supersedes**: none
-- **Row**: none. It changes no row and no bound; it records how the evidence
-  of record is applied to rows 0 to 8 of `../target-spec.md`.
+- **Rows** 0 to 8 of [the target specification](../target-spec.md).
+  Records the evidence and clarifies how rows 1 to 5 and 7 are checked.
 
 ## Context
 
@@ -35,24 +35,33 @@ whether row 3's bound stands as written.
 
 ## Decision
 
-1. Each Evidence cell of rows 0 to 8 cites the records on `main` at
-   `8ce8718c` and states its netlist level. A schematic result is reported as
-   schematic and is never read as meeting an extracted-netlist row. A part
-   that is not yet evidenced says so and why; no closed issue is named as
-   pending evidence.
-2. No Target, Stretch or bound changes. A row that the records read as
-   missed keeps its bound with the shortfall in its Evidence cell: rows 3, 4,
-   5 and 7.
-3. Row 3's bound stays 2.5794140625 GHz. It is the need, from the upstream
-   author's goal, not the design; a bound moved to the evidence would grade
-   nothing. DR-004 rejected the same alternative before any result existed.
-4. DR-002's rule is applied as written. Row 3 is not met at any supply, so
-   neither branch holds and the lower end of row 1 stays unset; because row 7
-   does not hold at 3.63 V, DR-002 item 2 leaves the range to a superseding
-   record.
-5. All nine rows are put for ratification as written, with DR-001 to
-   DR-010. A partial ratification is the operator's choice at ratification;
-   the rows with the least behind them are named under Consequences.
+1. Each Evidence cell cites the records on `main` at `8ce8718c`, names the
+   netlist and explains which checks are still owed. The target and stretch
+   bounds stay as drafted.
+2. Row 3's bound is 2.5794140625 GHz. The joined supply-load extraction
+   records sampled shortfalls at all three test supplies. A maximum at
+   the sweep ceiling can still rise, and the fine-step repeats cover
+   just two process/resistor bundles. A verdict on the fingered design
+   needs a bounded maximum on its own extraction, with sustained,
+   stress-qualified and step-converged deciding points (DR-004 and DR-008).
+3. DR-002 leaves the supply range unset. Neither branch for the lower end
+   is established on the fingered design. At the highest test supply of
+   3.63 V, the fingered schematic sweep records stress excursions at
+   all 45 corners. Row 1 gives the joined layout's shortfalls at the
+   three test supplies and leaves the operating range to a superseding
+  record.
+4. Row 2 sets a sampled test envelope. The oscillator runs cover −40, 25
+   and 125 °C. Qualification of the device operating temperature range
+   requires the comparison in DR-003 item 6.
+5. Row 4 requires both an unbroken frequency union containing nominal
+   and a shared frequency for each adjacent pair with lock ranges.
+   Applying both checks to the provisional schematic ranges gives
+   9 of 135 corners meeting both and 126 missing at least one. Row 5
+   records 18 corners with no rated sample for code 30 and 11 with one
+   sample, all at 3.63 V. Extracted checks for both rows require late-window
+   persistence and converged slope signs.
+6. All nine rows are put forward for ratification with DR-001 to DR-010.
+   The operator can ratify a subset.
 
 ## Alternatives considered
 
@@ -71,17 +80,12 @@ whether row 3's bound stands as written.
 
 ## Consequences
 
-- The status line of `../target-spec.md` and of every decision record read
-  `ratified` from the merge of the pull request that carries this record.
-- Rows 4 and 5 rest on schematic-level records only, under a counting rule
-  the bench itself calls provisional; rows 1 and 3 are read on the joined
-  copy of the upstream GDS, not on a layout of this repo's design. Those are
-  the rows a partial ratification would leave proposed.
-- `signoff/block-manifest.json` still records the spec as `ratified: false`
-  and `signoff/check_signoff.py` requires it to; the signoff baseline gets
-  its own update, not this record.
-- Two readings are the reviews' to settle: DR-004 item 7's stretch, 10 % of
-  the bound or of the nominal frequency, and DR-005's 1.25 GHz stretch
-  figure, which the market review confirms or replaces.
-- The start-up condition in the table's absent rows is triggered; DR-012
-  records that.
+- Ratification takes effect when the pull request merges after the required
+  reviews and operator ratification.
+- The [T1 baseline](../../signoff/README.md#baseline-t1-grading-summary)
+  uses the [draft specification at commit `d2ae004f`](https://github.com/2AMLogic/gf180-mcml-vco/blob/d2ae004f35ab63749cfa9a8e8c82885191eaf126/spec/target-spec.md).
+  The graded report describes that revision. The baseline can be updated
+  with separate signoff work.
+- The reviews settle DR-004 item 7's stretch reading (10 % of the bound or
+  of nominal frequency) and confirm or replace DR-005's 1.25 GHz stretch.
+- DR-012 records why the start-up condition was triggered.

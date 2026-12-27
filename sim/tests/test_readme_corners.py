@@ -20,6 +20,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from collections import Counter
 from contextlib import redirect_stdout
 from datetime import datetime
 from pathlib import Path
@@ -609,6 +610,51 @@ class CommittedCoverageTests(unittest.TestCase):
         self.assertEqual(small_gaps, int(small), "corners with a small gap")
         self.assertEqual(large_gaps, int(large), "corners with a large gap")
         self.assertEqual(missing_ranges, int(no_range), "corners with no rated range for code 30")
+
+    def test_spec_keeps_adjacent_code_overlap_and_sample_coverage_distinct(self):
+        readme = load_readme()
+        tuning = readme.tuning()
+        complete, _ = readme.complete_records(tuning.load_records([]))
+        held, _ = readme.completed_corners(complete)
+        union_with_nominal = 0
+        disjoint_pair_in_union = 0
+        no_code_30_range = Counter()
+        for record in held.values():
+            summary = tuning.summarise(tuning.read_corner(record))
+            codes = summary.codes
+            if not codes[30].ranges:
+                self.assertEqual(summary.corner[-1], 3.63, record["id"])
+                rated_currents = tuple(sample.label for sample in codes[30].samples if sample.valid)
+                no_code_30_range[rated_currents] += 1
+            if summary.gaps or not summary.contains_nominal:
+                continue
+            union_with_nominal += 1
+            for code in range(31):
+                pair = tuning.adjacent_code_pair(codes[code], codes[code + 1])
+                if not pair.no_range and not pair.overlaps:
+                    disjoint_pair_in_union += 1
+                    break
+
+        spec = (SIM_DIR.parent / "spec/target-spec.md").read_text()
+        tuning_row = next(line for line in spec.splitlines() if line.startswith("| 4 |"))
+        slope_row = next(line for line in spec.splitlines() if line.startswith("| 5 |"))
+        matches = union_with_nominal - disjoint_pair_in_union
+        self.assertIn(
+            f"Of the {union_with_nominal} corners with an ungapped union containing nominal, "
+            f"{disjoint_pair_in_union} have an adjacent pair with no shared frequency",
+            tuning_row,
+        )
+        self.assertIn(
+            f"Across the {len(held)} corners, {matches} meet both sampled checks and "
+            f"{len(held) - matches} miss at least one",
+            tuning_row,
+        )
+        self.assertEqual(set(no_code_30_range), {(), ("8u",)})
+        self.assertIn(
+            f"Of those {no_code_30_range.total()} corners, {no_code_30_range[()]} have zero samples "
+            f"passing the counting and stress checks and {no_code_30_range[('8u',)]} have one at 8 µA",
+            slope_row,
+        )
 
     def test_record_notes_with_dates_match_their_record_ids(self):
         readme = (Path(BENCH) / "README.md").read_text()
