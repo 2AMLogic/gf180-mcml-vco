@@ -19,28 +19,42 @@ transistor × resistor bundle, at schematic level on `vco_core_pfet_fingers`.
 Each runs three load codes (0, 16 and 30) at three tail currents (64, 128
 and 1024 µA) from five starts, a supply ramp with a 1 µA asymmetry and the
 four latched initial conditions: 6075 points, 1215 operating points.
-The figures below are counts under those records' whole-window criterion.
-A repeat using the late-cycle rule in DR-011 can revise the counts.
+The figures below are counts under those records' whole-window criterion:
+at least 21 rising crossings of `clk_0 - clk_2` between 60 ns and 100 ns,
+and at least 1 mV of amplitude. Twenty periods fit in 40 ns only at 500 MHz
+or above, so the criterion rejects a slower signal however steady it is.
+A repeat using the late-cycle rule in DR-011, or a longer window, can revise
+the counts.
 
-- 769 operating points sustain from all five starts and 445 from none; one
-  is marginal.
-- At every point that is not sustained, the take-off output
-  (`clk_0 - clk_2`) rests or bursts. The bench reads stage 1's separately
+- 769 operating points meet the criterion from all five starts and 445 from
+  none; one is marginal.
+- The 445 are 46 operating points at rest, all at 64 µA, with amplitude
+  below 0.25 mV, and 399 at code 30 where the output swings with 0.26 V to
+  3.03 V of amplitude.
+- The bench reads stage 1's separately
   biased take-off pair over 60 to 100 ns and neither stage's loop nodes, so
   it does not establish whether a point latches internally.
 - Codes 0 and 16 at 128 µA and 1024 µA start from every start at every
   corner, temperature and supply, 2700 points.
-- Code 30 bursts at 399 of its 405 operating points: with only the lightest
-  finger in series with the loop load the outputs sit low and the tail has
-  no headroom.
-- Code 0 at 64 µA does not sustain at the hot corner of the matrix.
+- These records do not classify the 399 code-30 points as starting or not.
+  At `tt`, 25 °C, 3.30 V, code 30 and 128 µA the no-kick bench counts none of
+  five starts, while the coarse-code sweep records 291.9365 MHz at 0.685 V
+  there under its own historical counter, with a kick
+  (`sim/coarse-code-continuity/records/20261227-151219-9742cd5.md`). That
+  reading does not establish persistence, and a steady signal at that rate
+  would fail the 21-crossing criterion.
+- Code 0 at 64 µA comes to rest at the hot corner of the matrix.
 
 ## Decision
 
-1. The condition is triggered. The records hold 445 operating points that do
-   not start without the kick, which is what the table's words name. The
-   trigger rests on those points and on no claim about latching, which
-   these records leave open.
+1. The condition is triggered. It rests on the 46 operating points that come
+   to rest without the kick, which is a non-starting operating point in the
+   table's words. The counting floor does not explain an output below
+   0.25 mV. The 445 is the number rejected by the 21-crossing criterion, not
+   a count of points that do not start. Whether the other 399 start is open
+   until a window long enough for the observed rates, with a check that the
+   last cycles persist, has been run. The trigger rests on no claim about
+   latching, which these records leave open.
 2. The row is not added by this record, and the design fix is not scoped by
    it. The row comes by its own record, which has to say which operating
    points it covers, which starts, and what is measured: the rated lock
@@ -57,10 +71,9 @@ A repeat using the late-cycle rule in DR-011 can revise the counts.
 - **Add the row now, over the rated lock ranges.** Not chosen. The bench
   covers three codes at three currents, not the lock ranges, and the rule is
   no bound without a check.
-- **Read the condition as not triggered**, because the non-starting points
-  lie outside the range a loop would use. Not chosen. At 2.97 V and 3.30 V
-  code 30 has a rated lock range at most corners (`sim/coarse-code-continuity/`),
-  and the no-kick bench has not been read against the lock ranges.
+- **Read the condition as not triggered**, because the at-rest points lie
+  outside the range a loop would use. Not chosen. The no-kick bench has not
+  been read against the lock ranges (`sim/coarse-code-continuity/`).
 
 ## Consequences
 

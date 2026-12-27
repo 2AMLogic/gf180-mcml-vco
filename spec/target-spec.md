@@ -115,7 +115,7 @@ are not a bound on phase error.
 | Absent row | Why it is absent | What would bring it in |
 |---|---|---|
 | Period jitter, phase noise | No stated requirement, no bench, no derivation (DR-010) | The three conditions DR-010 lists |
-| Start-up without a kick | Not in the draft. The upstream testbench starts the ring with a current pulse. | #10's first record: a latched or non-starting operating point brings a row and a design fix. **Triggered** on #10's records (DR-012): 445 of 1215 sustain from none of five starts at the take-off output (`sim/startup-no-kick/README.md`). The bench does not read the loop nodes, so internal latching is not ruled out. The row is not in this table yet; it comes by its own record. |
+| Start-up without a kick | Not in the draft. The upstream testbench starts the ring with a current pulse. | #10's first record: a latched or non-starting operating point brings a row and a design fix. **Triggered** on #10's records (DR-012) by 46 of 1215 operating points that come to rest from all five starts, at the take-off output (`sim/startup-no-kick/README.md`). The bench's 21-crossing criterion rejects 445, but it cannot count below 500 MHz, so the other 399 (code 30) are unclassified. The bench does not read the loop nodes, so internal latching is not ruled out. The row is not in this table yet; it comes by its own record. |
 | Output amplitude, quadrature error, common mode | No stated requirement and no defined load | A consumer requirement that states the load and the swing |
 | Supply current, power | Not in the draft. The tail current is swept to find the top frequency. | A current budget |
 | Supply pushing | Not in the draft. No loop is in scope. | A loop requirement |
