@@ -521,6 +521,28 @@ class ReaderTests(unittest.TestCase):
         self.assertIn("| 2 | none | -- | -- | -- | -- | -- | 0 |", table)
         self.assertIn("| 3 | 10 | -- | -- | -- | -- | -- | 1 |", table)
 
+    def test_adjacent_code_pair_returns_unrounded_overlaps_gaps_and_codes_without_a_range(self):
+        rows = (curve(0, [("10u", 0.2641198), ("20u", 0.27)]) + curve(1, [("10u", 0.24), ("20u", 0.2490162)])
+                + curve(2, [("10u", 1.2), ("20u", 1.3)]) + curve(3, [("10u", 1.3), ("20u", 1.4)])
+                + curve(4, [("10u", None), ("20u", None)]))
+        codes = self.read(rows, "pairs").codes
+        pair = self.tuning.adjacent_code_pair
+        self.assertEqual(pair(codes[0], codes[1]),
+                         self.tuning.AdjacentPair((), ((0.2490162e9, 0.2641198e9),), ()))
+        self.assertEqual(pair(codes[2], codes[3]), self.tuning.AdjacentPair(((1.3e9, 1.3e9),), (), ()))
+        self.assertEqual(pair(codes[3], codes[4]), self.tuning.AdjacentPair((), (), (4,)))
+        self.assertEqual(pair(codes[3], codes[4]).no_range_text, "no range for 4")
+        self.assertEqual([self.tuning.adjacent_code_cells(codes[a], codes[b]) for a, b in ((0, 1), (2, 3), (3, 4))],
+                         [("none", "0.249016 to 0.264120"), ("1.300000 (touch)", "none"), ("no range for 4", "--")])
+
+    def test_adjacent_code_pair_keeps_each_overlap_and_gap_of_split_ranges(self):
+        rows = (curve(0, [("10u", 1.0), ("20u", 1.1), ("30u", 1.2), ("40u", 1.5), ("50u", 1.6)])
+                + curve(1, [("10u", 1.05), ("20u", 1.2), ("30u", None), ("40u", 1.55), ("50u", 1.65)]))
+        rows[2] = row(0, "30u", 1.2e9, verdict="FAIL - vdb max=3.63 (got 3.638)")
+        codes = self.read(rows, "split-pair").codes
+        self.assertEqual(self.tuning.adjacent_code_pair(codes[0], codes[1]),
+                         self.tuning.AdjacentPair(((1.05e9, 1.1e9), (1.55e9, 1.6e9)), ((1.2e9, 1.5e9),), ()))
+
     def test_the_excursions_are_stated_in_millivolts_under_ten(self):
         rows = [row(0, "10u", 2.0e9), row(0, "20u", 2.1e9), row(0, "30u", 2.2e9),
                 row(1, "10u", 1.5e9, verdict="FAIL - x1_xm5_vdb_fwd max=1.000000e-06 (got 0.0005)"),

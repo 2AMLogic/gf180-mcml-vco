@@ -300,21 +300,18 @@ def table(records: list[dict]) -> str:
 
 def _pair(codes: dict, low: int) -> str:
     """How codes ``low`` and ``low + 1`` meet: whether they share a frequency
-    on their lock ranges, and the open intervals between their spans."""
+    on their lock ranges, and the open intervals between their spans, read
+    from the same unrounded bounds as the code table's pair columns."""
     first, second = codes.get(low), codes.get(low + 1)
     if first is None or second is None:
         return "--"
-    shared, gaps = tuning().adjacent_code_cells(first, second)
-    if shared.startswith("no range"):
-        return shared
-    text = "share" if shared != "none" else "do not share"
-    if gaps != "none":
-        # From the numeric intervals: the cells' endpoints are already rounded.
-        components = tuning().frequency_components(
-            (lo, hi, result.code) for result in (first, second) for lo, hi in result.intervals)
-        widths = [f"{(upper['lo'] - lower['hi']) / 1e6:.4f} MHz"
-                  for lower, upper in zip(components, components[1:])]
-        text += "; miss by " + ", ".join(widths)
+    diag = tuning()
+    pair = diag.adjacent_code_pair(first, second)
+    if pair.no_range:
+        return pair.no_range_text
+    text = "share" if pair.overlaps else "do not share"
+    if pair.gaps:
+        text += "; miss by " + ", ".join(diag.mhz(hi - lo) + " MHz" for lo, hi in pair.gaps)
     return text
 
 
