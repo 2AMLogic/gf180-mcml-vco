@@ -53,18 +53,19 @@ Done and recorded on `main`:
   (design sources, layout, DRC), checked offline in CI
   ([`signoff/README.md`](signoff/README.md)).
 
-Not done: coarse-code tuning at 129 of the 135 corners (#7), ratification
+Not done: coarse-code tuning at 108 of the 135 corners (#7), ratification
 (#2), a layout of this repository's own design, and T1 items 4 to 11.
 
 ## Now
 
 - **#7 Coarse-code overlap and tuning-slope sign across corners**
-  (`loom:important`, in progress). Six of 135 corners are recorded at schematic
+  (`loom:important`, in progress). 27 of 135 corners are recorded at schematic
   level ([`sim/coarse-code-continuity/`](sim/coarse-code-continuity/README.md));
-  at five of them the two slowest codes leave a gap of 5 to 28 MHz. Remaining,
-  from the issue's own Progress list: the other 129 corners in staged PRs under
-  the compact evidence form, the time-step check at one corner, then the three
-  acceptance boxes. Rows 4 and 5 of the specification have no other evidence.
+  at 18 of them the two slowest codes do not meet, 6 of those because the
+  slowest code has no point inside the ratings at 3.63 V. The time-step check at
+  one corner is recorded. Remaining, from the issue's own Progress list: the
+  other 108 corners in staged PRs under the compact evidence form, then the
+  three acceptance boxes. Rows 4 and 5 of the specification have no other evidence.
 - **PR #41**, the README and retry tooling for that staged landing, merged on
   2026-12-25.
 
