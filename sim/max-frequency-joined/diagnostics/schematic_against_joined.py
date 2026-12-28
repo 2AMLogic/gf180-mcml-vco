@@ -45,19 +45,17 @@ sys.path.insert(0, str(SIM_DIR / "max-frequency-pfet-fingers" / "diagnostics"))
 sys.path.insert(0, str(SIM_DIR / "max-frequency-extracted" / "diagnostics"))
 
 import top_frequency as tf  # noqa: E402
-from schematic_against_extracted import (  # noqa: E402
-    failures, finished_records, points_by_corner, split_check, stress_tables, summary,
+from schematic_against_extracted import (  # noqa: E402, F401
+    SCHEMATIC_RECORDS, comparison_rows as pair_with_layout, failures, finished_records,
+    points_by_corner, split_check, stress_tables, summary,
 )
 
 JOINED = "max-frequency-joined"
 SCHEMATIC = "max-frequency-supply-load"
-#: The records each bench is read through when none is named. The schematic
-#: bench's four sweep records (its first record and its two time-step checks
-#: repeat their points and would be refused as duplicates); the joined bench's
-#: fifteen, one per transistor x resistor bundle.
-SCHEMATIC_RECORDS = (
-    "20261206-191854-c3731c8", "20261206-191856-c3731c8", "20261206-194013-ccb53ff", "20261206-194825-cc1270e",
-)
+#: The joined bench's records when none is named: its fifteen, one per
+#: transistor x resistor bundle. The schematic bench is read through the four
+#: sweep records ``schematic_against_extracted`` states, so the two reports
+#: compare like with like.
 JOINED_RECORDS: tuple[str, ...] = (
     "20261208-221432-2376173",
     "20261208-221440-2376173",
@@ -80,14 +78,7 @@ JOINED_RECORDS: tuple[str, ...] = (
 def comparison_rows(schematic: dict, joined: dict) -> list[dict]:
     """One row per corner of the schematic record, in matrix order: the
     schematic top, the joined top, and the joined record's points."""
-    tops = {(r["mos"], r["res"], float(r["temp"]), float(r["supply"])): r for r in tf.top_frequency(joined)}
-    points = points_by_corner(joined)
-    rows = []
-    for row in tf.top_frequency(schematic):
-        corner = (row["mos"], row["res"], float(row["temp"]), float(row["supply"]))
-        rows.append({"corner": corner, "schematic": row, "joined": tops.get(corner),
-                     "points": points.get(corner, [])})
-    return rows
+    return pair_with_layout(schematic, joined, "joined")
 
 
 def change(row: dict) -> float | None:
