@@ -145,12 +145,12 @@
       {
         "id": "row4_tuning_continuity",
         "ratified": false,
-        "gap": "Coarse-code tuning continuity across all 135 corners is tracked in #7 (6 of 135 corners recorded at schematic level in sim/coarse-code-continuity/)"
+        "gap": "Coarse-code tuning continuity: 135 of 135 corners are recorded at schematic level only, on the PMOS-finger netlist with no matching layout, in sim/coarse-code-continuity/; the row is not ratified"
       },
       {
         "id": "row5_tuning_slope",
         "ratified": false,
-        "gap": "Tuning-slope monotonicity across all 135 corners is tracked in #7 (6 of 135 corners recorded at schematic level in sim/coarse-code-continuity/)"
+        "gap": "Tuning-slope monotonicity: 135 of 135 corners are recorded at schematic level only, on the PMOS-finger netlist with no matching layout, in sim/coarse-code-continuity/; the row is not ratified"
       },
       {
         "id": "row6_quadrature_outputs",
@@ -281,7 +281,7 @@
     },
     "9": {
       "file": "signoff/envelopes/item9.attest.json",
-      "content_hash": "sha256:1ad63396b4c114270ba87fa9f32c423a059b3c979e4ee7ec9d5454435eb065f4"
+      "content_hash": "sha256:d4e6b40a839742d438b080011569a6370b9c5036057803a29ce4d7a45247c97c"
     },
     "10": {
       "file": "signoff/envelopes/item10.attest.json",
@@ -303,7 +303,7 @@
       "status": "unmet",
       "reason": "partial_coverage",
       "evidence_class": "draft_spec_provisional",
-      "summary": "spec/target-spec.md is still Status: proposed (#2), existing corner records under sim/ use custom harness records rather than klt sim JSON envelopes, and coarse-code tuning continuity/slope across all 135 corners remains open in #7.",
+      "summary": "spec/target-spec.md is still Status: proposed (#2), existing corner records under sim/ use custom harness records rather than klt sim JSON envelopes, and the coarse-code tuning records cover all 135 corners at schematic level only.",
       "reproducer": "uvx --with klayout==0.30.13 --from klayout-tools==0.10.0 klt signoff --manifest signoff/block-manifest.json --format json"
     },
     "6": {
@@ -323,7 +323,7 @@
       "status": "unmet",
       "reason": "no_evidence",
       "evidence_class": "missing_support",
-      "summary": "No T1 characterization report envelope exists yet; spec ratification (#2) and coarse-code tuning (#7) remain open."
+      "summary": "No T1 characterization report envelope exists yet; spec ratification (#2) remains open."
     },
     "11": {
       "status": "unmet",

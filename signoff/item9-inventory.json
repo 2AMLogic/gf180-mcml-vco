@@ -2,7 +2,7 @@
   "schema_version": 1,
   "kind": "t1-attestation-inventory",
   "t1_item": 9,
-  "description": "Every testbench under sim/ (manifest, netlist fragment, bench-local netlist). Cold starts only load and validate each bench; nothing is simulated, and documented_argv (run from sim/, never executed by klt) names the reproducing command. Coarse-code documented_argv reproduces one of its six corner records. DUT netlists and sim/harness/ sources are not bound here. No bench measures spec row 6 (issue #63) and row 8 (area) has no bench or measurement.",
+  "description": "Every testbench under sim/ (manifest, netlist fragment, bench-local netlist). Cold starts only load and validate each bench; nothing is simulated, and documented_argv (run from sim/, never executed by klt) names the reproducing command. Coarse-code documented_argv reproduces one of its 135 corner records; each quadrature documented_argv is the typical-point run only. DUT netlists and sim/harness/ sources are not bound here. The spec row 6 benches (quadrature) are characterizations with no bound, not a pass of that row; row 8 (area) has no bench or measurement.",
   "testbenches": [
     {
       "path": "sim/coarse-code-continuity/testbench/tb.json",
@@ -252,6 +252,115 @@
       }
     },
     {
+      "path": "sim/quadrature-joined/testbench/tb.json",
+      "depends_on": [
+        "sim/quadrature-joined/testbench/tb_quadrature_joined.spice",
+        "signoff/check_bench.py"
+      ],
+      "cold_start": {
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "quadrature-joined"
+        ],
+        "cwd": "sim",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "point",
+          "quadrature-joined",
+          "tt",
+          "25",
+          "3.3"
+        ]
+      }
+    },
+    {
+      "path": "sim/quadrature-mismatch-supply-load/testbench/tb.json",
+      "depends_on": [
+        "sim/quadrature-mismatch-supply-load/testbench/tb_quadrature_mismatch_supply_load.spice",
+        "signoff/check_bench.py"
+      ],
+      "cold_start": {
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "quadrature-mismatch-supply-load"
+        ],
+        "cwd": "sim",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "point",
+          "quadrature-mismatch-supply-load",
+          "tt",
+          "25",
+          "3.3",
+          "--backend",
+          "batch",
+          "--wait-for-capacity",
+          "600",
+          "--batch-workers",
+          "2",
+          "--evidence-form",
+          "compact"
+        ]
+      }
+    },
+    {
+      "path": "sim/quadrature-supply-load/testbench/tb.json",
+      "depends_on": [
+        "sim/quadrature-supply-load/testbench/tb_quadrature_supply_load.spice",
+        "signoff/check_bench.py"
+      ],
+      "cold_start": {
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "quadrature-supply-load"
+        ],
+        "cwd": "sim",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "point",
+          "quadrature-supply-load",
+          "tt",
+          "25",
+          "3.3"
+        ]
+      }
+    },
+    {
+      "path": "sim/reference-four-phase/testbench/tb.json",
+      "depends_on": [
+        "sim/reference-four-phase/testbench/reference_four_phase.spice",
+        "sim/reference-four-phase/testbench/tb_reference_four_phase.spice",
+        "signoff/check_bench.py"
+      ],
+      "cold_start": {
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "reference-four-phase"
+        ],
+        "cwd": "sim",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "point",
+          "reference-four-phase",
+          "tt",
+          "25",
+          "3.3"
+        ]
+      }
+    },
+    {
       "path": "sim/reference-oscillator/testbench/tb.json",
       "depends_on": [
         "sim/reference-oscillator/testbench/reference_oscillator.spice",
@@ -335,12 +444,6 @@
           "the upstream author's typical corner only"
         ]
       }
-    }
-  ],
-  "unbenched_rows": [
-    {
-      "row": "row6_quadrature_outputs",
-      "issue": 63
     }
   ],
   "pins": {

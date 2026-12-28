@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 9,
-  "summary": "T1 item 9 (Testbenches shipped): 60/60 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 9 (Testbenches shipped): 80/80 attestation checks passed (klt signoff --attest)",
   "source": "signoff/item9-inventory.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 60,
-    "passed_count": 60,
+    "check_count": 80,
+    "passed_count": 80,
     "checks": [
       {
         "check": "present",
@@ -67,6 +67,34 @@
         "path": "sim/max-frequency-supply-load/testbench/tb.json",
         "passed": true,
         "content_hash": "sha256:8acca4d2b2fb3e1ee818c27716f139d0bcb964de3c94c199363eed47fe305502"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/quadrature-joined/testbench/tb.json",
+        "passed": true,
+        "content_hash": "sha256:31501688773a07aef5582fe96ad13e12db58e693738a16b4e4bd75c8a1aa98be"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/quadrature-mismatch-supply-load/testbench/tb.json",
+        "passed": true,
+        "content_hash": "sha256:87f0e24e05da97a1cfd76f08ac17c15a49b9fb9f691040575c0975dfdc743b08"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/quadrature-supply-load/testbench/tb.json",
+        "passed": true,
+        "content_hash": "sha256:f61bbe9a52d5a87eb03b9c08aacd8b53d1bf65c655fe73d7ac0f28fc5fa09d68"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/reference-four-phase/testbench/tb.json",
+        "passed": true,
+        "content_hash": "sha256:6a8f0c50d0cfb7249d764d1e013ce6c6cdc8f700c255f86c598bb436a5b8e370"
       },
       {
         "check": "present",
@@ -216,6 +244,78 @@
         "path": "sim/max-frequency-supply-load/testbench/tb_max_frequency_supply_load.spice",
         "passed": true,
         "content_hash": "sha256:faefa2362b266a22073131317728622bac05e0acda605d541fe9400e1ffee62f"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/quadrature-joined/testbench/tb.json",
+        "path": "signoff/check_bench.py",
+        "passed": true,
+        "content_hash": "sha256:04fd412cac7daf0a9893dd91dea01d71e369ba2f7895d85de63985ab6419f4f5"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/quadrature-joined/testbench/tb.json",
+        "path": "sim/quadrature-joined/testbench/tb_quadrature_joined.spice",
+        "passed": true,
+        "content_hash": "sha256:80355452b189f3bff746152a0a31674da6a3a11e77187da5beabe86848d858ea"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/quadrature-mismatch-supply-load/testbench/tb.json",
+        "path": "signoff/check_bench.py",
+        "passed": true,
+        "content_hash": "sha256:04fd412cac7daf0a9893dd91dea01d71e369ba2f7895d85de63985ab6419f4f5"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/quadrature-mismatch-supply-load/testbench/tb.json",
+        "path": "sim/quadrature-mismatch-supply-load/testbench/tb_quadrature_mismatch_supply_load.spice",
+        "passed": true,
+        "content_hash": "sha256:d369a4f0a47f18d58fec1d1f1fb3392882e5356433d920b035c9293afeff17fe"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/quadrature-supply-load/testbench/tb.json",
+        "path": "signoff/check_bench.py",
+        "passed": true,
+        "content_hash": "sha256:04fd412cac7daf0a9893dd91dea01d71e369ba2f7895d85de63985ab6419f4f5"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/quadrature-supply-load/testbench/tb.json",
+        "path": "sim/quadrature-supply-load/testbench/tb_quadrature_supply_load.spice",
+        "passed": true,
+        "content_hash": "sha256:5df1dc260ea04f076786e3a68e5a9038cba8b616fe6895426d3dce3d8dd4a432"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/reference-four-phase/testbench/tb.json",
+        "path": "signoff/check_bench.py",
+        "passed": true,
+        "content_hash": "sha256:04fd412cac7daf0a9893dd91dea01d71e369ba2f7895d85de63985ab6419f4f5"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/reference-four-phase/testbench/tb.json",
+        "path": "sim/reference-four-phase/testbench/reference_four_phase.spice",
+        "passed": true,
+        "content_hash": "sha256:5a902934b7639b397d5f39d320fd8a12d15276851a9234ac52e21e57bfe1c001"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/reference-four-phase/testbench/tb.json",
+        "path": "sim/reference-four-phase/testbench/tb_reference_four_phase.spice",
+        "passed": true,
+        "content_hash": "sha256:6b66519b095122c89b2fc04820345ed56d5a53c167314f88c80dc30e567966aa"
       },
       {
         "check": "present",
@@ -515,6 +615,110 @@
       {
         "check": "command",
         "role": "cold_start",
+        "testbench": "sim/quadrature-joined/testbench/tb.json",
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "quadrature-joined"
+        ],
+        "cwd": "sim",
+        "exit_status": 0,
+        "passed": true,
+        "reproduces": "validates",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "point",
+          "quadrature-joined",
+          "tt",
+          "25",
+          "3.3"
+        ]
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
+        "testbench": "sim/quadrature-mismatch-supply-load/testbench/tb.json",
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "quadrature-mismatch-supply-load"
+        ],
+        "cwd": "sim",
+        "exit_status": 0,
+        "passed": true,
+        "reproduces": "validates",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "point",
+          "quadrature-mismatch-supply-load",
+          "tt",
+          "25",
+          "3.3",
+          "--backend",
+          "batch",
+          "--wait-for-capacity",
+          "600",
+          "--batch-workers",
+          "2",
+          "--evidence-form",
+          "compact"
+        ]
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
+        "testbench": "sim/quadrature-supply-load/testbench/tb.json",
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "quadrature-supply-load"
+        ],
+        "cwd": "sim",
+        "exit_status": 0,
+        "passed": true,
+        "reproduces": "validates",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "point",
+          "quadrature-supply-load",
+          "tt",
+          "25",
+          "3.3"
+        ]
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
+        "testbench": "sim/reference-four-phase/testbench/tb.json",
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "reference-four-phase"
+        ],
+        "cwd": "sim",
+        "exit_status": 0,
+        "passed": true,
+        "reproduces": "validates",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "point",
+          "reference-four-phase",
+          "tt",
+          "25",
+          "3.3"
+        ]
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
         "testbench": "sim/reference-oscillator/testbench/tb.json",
         "argv": [
           "python3",
@@ -594,13 +798,6 @@
         ]
       },
       {
-        "check": "unbenched_row",
-        "role": "row",
-        "row": "row6_quadrature_outputs",
-        "issue": 63,
-        "passed": true
-      },
-      {
         "check": "dependency_binding",
         "role": "testbench",
         "testbench": "sim/coarse-code-continuity/testbench/tb.json",
@@ -654,6 +851,34 @@
         "role": "testbench",
         "testbench": "sim/max-frequency-supply-load/testbench/tb.json",
         "declared": 2,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/quadrature-joined/testbench/tb.json",
+        "declared": 2,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/quadrature-mismatch-supply-load/testbench/tb.json",
+        "declared": 2,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/quadrature-supply-load/testbench/tb.json",
+        "declared": 2,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/reference-four-phase/testbench/tb.json",
+        "declared": 3,
         "passed": true
       },
       {
@@ -720,7 +945,7 @@
         "value": "0.10.0"
       }
     ],
-    "description": "Every testbench under sim/ (manifest, netlist fragment, bench-local netlist). Cold starts only load and validate each bench; nothing is simulated, and documented_argv (run from sim/, never executed by klt) names the reproducing command. Coarse-code documented_argv reproduces one of its six corner records. DUT netlists and sim/harness/ sources are not bound here. No bench measures spec row 6 (issue #63) and row 8 (area) has no bench or measurement."
+    "description": "Every testbench under sim/ (manifest, netlist fragment, bench-local netlist). Cold starts only load and validate each bench; nothing is simulated, and documented_argv (run from sim/, never executed by klt) names the reproducing command. Coarse-code documented_argv reproduces one of its 135 corner records; each quadrature documented_argv is the typical-point run only. DUT netlists and sim/harness/ sources are not bound here. The spec row 6 benches (quadrature) are characterizations with no bound, not a pass of that row; row 8 (area) has no bench or measurement."
   },
   "provenance": {
     "klt_version": "0.10.0",
@@ -734,7 +959,7 @@
         "path": "signoff/item9-inventory.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:1ad63396b4c114270ba87fa9f32c423a059b3c979e4ee7ec9d5454435eb065f4"
+      "content_hash": "sha256:d4e6b40a839742d438b080011569a6370b9c5036057803a29ce4d7a45247c97c"
     }
   }
 }

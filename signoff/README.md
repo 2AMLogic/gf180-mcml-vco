@@ -121,17 +121,21 @@ make this envelope.
 
 - They cover each bench's manifest grid and are not in general the invocations
   behind the committed records, which were taken in slices or corner by corner.
-- For `coarse-code-continuity` the argv reproduces one of its six corner
-  records (`ss_res_max`, -40 C, 2.97 V); the other five differ only in the
-  corner, temperature and supply named in each record.
+- For `coarse-code-continuity` the argv reproduces one of its 135 corner
+  records (`ss_res_max`, -40 C, 2.97 V), one of 135.
+- Each quadrature and `reference-four-phase` argv is the typical-point run
+  (`tt`, 25 C, 3.30 V). The worst-corner, halved-step and remaining
+  mismatch records are not named by it; see
+  [`sim/quadrature-supply-load/README.md`](../sim/quadrature-supply-load/README.md).
 - Bound: each `tb.json`, the netlists in its `testbench/` directory, and
   `check_bench.py`. **Not** bound: `sim/harness/` (so harness edits do not make
   item 9 stale, and a changed measurement method is not detected here) and the
   DUT netlists and device tables outside `sim/*/testbench/`.
 - A new bench, or a new file in a `testbench/` directory, fails
   `check_signoff.py` and `signoff/tests` until it is listed and re-attested.
-- Spec row 6 (quadrature, #63) is declared unbenched. Row 8 (area) has no bench
-  or measurement either.
+- The spec row 6 (quadrature, #63) benches are characterizations: no bound
+  exists on phase error, so none of them is a pass of that row. Row 8 (area) has
+  no bench or measurement.
 
 **Item 10** binds `spec/target-spec.md`, `LICENSE` and
 `.github/workflows/netlist-check.yml` by content, so editing any of them makes
@@ -156,11 +160,11 @@ tier awards remain separate.
 | T1 #2 | Layout | `met` | — | `envelopes/item2.attest.json`: joined-loop GDS (`tt_um_mcml_vco_joined.gds`), bound to `upstream/gds/tt_um_mcml_vco.gds`, `layout/join_loop_nodes.py`, and `vias.json`; verified by `layout/join_loop_nodes.py --check --offline` |
 | T1 #3 | DRC clean | `met` | — | `layout/joined-loop-nodes/20261208T212439Z-046ba74.tt_um_mcml_vco.drc.json` (`status: clean`, 0 violations over 61 checked rules; `require_coverage_disclosure: true` verified all 4 rule-free layers `0/0`, `34/10`, `36/10`, `46/10`, 65 skipped rules, and 19 deck chapters; 210 unmodeled rules remain outside the curated deck) |
 | T1 #4 | LVS clean | `unmet` | `check_failed` | `layout/joined-loop-nodes/20261208T212439Z-046ba74.tt_um_mcml_vco.lvs.json` (`status: mismatch`, 14 findings, 8 errors: doubled on-chip bias mirrors and tied-off devices); zero credit |
-| T1 #5 | Full corner verification vs a ratified spec | `unmet` | `partial_coverage` | `spec/target-spec.md` is still `Status: proposed` (#2); all 9 rows carry `ratified: false`; coarse-code tuning rows 4–5 remain open in #7; no `klt sim` JSON envelopes |
+| T1 #5 | Full corner verification vs a ratified spec | `unmet` | `partial_coverage` | `spec/target-spec.md` is still `Status: proposed` (#2); all 9 rows carry `ratified: false`; rows 4–5 have schematic-level records only; no `klt sim` JSON envelopes |
 | T1 #6 | Statistical claims carry Monte Carlo evidence | `unmet` | `no_evidence` | No `klt yield` Monte Carlo campaign exists yet |
 | T1 #7 | Post-layout verification | `unmet` | `evidence_not_klt_native` | Disclosed `sim/max-frequency-joined/README.md` (zero credit); no `klt pex` verification envelope exists and extracted joined-loop measurement misses draft target |
-| T1 #8 | Characterization report | `unmet` | `no_evidence` | No T1 characterization report envelope yet (#2, #7 open) |
-| T1 #9 | Testbenches shipped | `met` | — | `envelopes/item9.attest.json`: all 11 benches under `sim/`, PDK/tool pins; cold starts load and validate only, no simulation |
+| T1 #8 | Characterization report | `unmet` | `no_evidence` | No T1 characterization report envelope yet (#2 open) |
+| T1 #9 | Testbenches shipped | `met` | — | `envelopes/item9.attest.json`: all 15 benches under `sim/`, PDK/tool pins; cold starts load and validate only, no simulation |
 | T1 #10 | Repo hygiene | `met` | — | `envelopes/item10.attest.json`: README and `sim/README.md` (presence only), spec table, license, offline CI workflow, 5 offline audit commands |
 | T1 #11 | Power delivery (structural) | `unmet` | `no_evidence` | No `klt erc` / structural power-delivery signoff envelope yet |
 | T2–T4 | Commercial / silicon / production | `unmet` | `tier_not_supported` | Outside open-source T1 scope |
@@ -184,10 +188,11 @@ draft-spec measurement**:
   within rated `Vds`/`Vgs`/`Vdb`/`Vsub` (`sim/max-frequency-joined/records/20261208-221428-2376173.md`).
   Against the draft `2.5794 GHz` target, that is a `−651.1 MHz` (`−25.24 %`)
   shortfall.
-- **Coarse-code tuning continuity and slope (open in #7)**: 6 of 135 corners
-  are recorded at schematic level only (`design/netlist/vco_core_pfet_fingers.spice`,
-  no layout parasitics) in `sim/coarse-code-continuity/README.md`; tuning work
-  stays in #7 and earns no T1 credit here.
+- **Coarse-code tuning continuity and slope (draft rows 4 and 5)**: all 135
+  corners are recorded at schematic level only
+  (`design/netlist/vco_core_pfet_fingers.spice`, no layout parasitics) in
+  `sim/coarse-code-continuity/README.md`, which states the results. They earn no
+  T1 credit here.
 
 ## Remaining failures and reproducers
 
