@@ -56,7 +56,11 @@ BIAS_SOURCE = re.compile(r"^I\S*\s+0\s+(tail_bias|takeoff_tail_bias)\s")
 #: drawn and with its loop nodes joined (issue #43), has a diode-connected
 #: device per stage on each bias pin; a second mirror beside them would change
 #: the current each stage is delivered.
-ON_CHIP_BIAS = {"max-frequency-extracted": "tail_current", "max-frequency-joined": "tail_current"}
+ON_CHIP_BIAS = {
+    "max-frequency-extracted": "tail_current",
+    "max-frequency-joined": "tail_current",
+    "quadrature-joined": "tail_current",
+}
 BIAS_NODES = ("tail_bias", "takeoff_tail_bias")
 
 

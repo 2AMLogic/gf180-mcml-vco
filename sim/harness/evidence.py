@@ -152,6 +152,8 @@ STRESS_CITATION_KEY = "stress_record"
 #: optional and independent, but never blank.
 SUSTAINED_CRITERION_KEY = "sustained_criterion"
 T90_DEFINITION_KEY = "t90_definition"
+#: ``phase.derive`` (issue #63): how the edge times and phase figures are defined.
+PHASE_DEFINITION_KEY = "phase_definition"
 
 
 @dataclass
@@ -189,6 +191,7 @@ class OscillatorExtensions(BaseExtensions):
     #: neither a ``sustained`` oscillator block nor a ``startup`` block.
     sustained_criterion: str | None = None
     t90_definition: str | None = None
+    phase_definition: str | None = None
 
     def has_oscillator(self) -> bool:
         """Does the record carry the oscillator measurement fields?"""
@@ -245,7 +248,7 @@ class OscillatorExtensions(BaseExtensions):
             for key in ("stress_window", "stress_max_timestep", "stress_ratings_source"):
                 if not str(getattr(self, STRESS_MANIFEST_KEYS[key])).strip():
                     problems.append(f"'{key}' must not be blank on a device-stress record")
-        for key in (SUSTAINED_CRITERION_KEY, T90_DEFINITION_KEY):
+        for key in (SUSTAINED_CRITERION_KEY, T90_DEFINITION_KEY, PHASE_DEFINITION_KEY):
             value = getattr(self, key)
             if value is not None and not value.strip():
                 problems.append(f"'{key}' must not be blank when given")
@@ -277,6 +280,8 @@ class OscillatorExtensions(BaseExtensions):
             lines.append(f"- **Sustained-oscillation criterion**: {self.sustained_criterion}")
         if self.t90_definition:
             lines.append(f"- **Start-up time**: {self.t90_definition}")
+        if self.phase_definition:
+            lines.append(f"- **Phase definition**: {self.phase_definition}")
         return lines
 
 
@@ -299,6 +304,7 @@ def from_manifest(block: dict) -> OscillatorExtensions:
         STRESS_CITATION_KEY: STRESS_CITATION_KEY,
         SUSTAINED_CRITERION_KEY: SUSTAINED_CRITERION_KEY,
         T90_DEFINITION_KEY: T90_DEFINITION_KEY,
+        PHASE_DEFINITION_KEY: PHASE_DEFINITION_KEY,
     }
     unknown = sorted(set(block) - set(known))
     if unknown:
@@ -321,7 +327,7 @@ def _check_types(kwargs: dict) -> None:
             raise EvidenceFormatError(
                 f"{where}: '{key}' must be a string, got {type(kwargs[key]).__name__}"
             )
-    for key in (SUSTAINED_CRITERION_KEY, T90_DEFINITION_KEY):
+    for key in (SUSTAINED_CRITERION_KEY, T90_DEFINITION_KEY, PHASE_DEFINITION_KEY):
         if key in kwargs and kwargs[key] is not None and not isinstance(kwargs[key], str):
             raise EvidenceFormatError(
                 f"{where}: '{key}' must be a string, got {type(kwargs[key]).__name__}"

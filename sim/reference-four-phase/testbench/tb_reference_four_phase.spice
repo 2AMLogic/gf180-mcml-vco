@@ -1,0 +1,5 @@
+* Bench for the reference four-phase source (sim/reference-four-phase). The
+* supply is the bench's, not the source's: every bench has one. quad_sign is
+* the manifest's swept axis: +1 puts pair B after pair A, -1 before it.
+vdd vdd 0 dc 'vdd_val'
+xosc out_a_p out_a_n out_b_p out_b_n reference_four_phase quad_sign={b_sign}

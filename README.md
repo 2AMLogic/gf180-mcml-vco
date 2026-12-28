@@ -54,7 +54,7 @@ exported netlist at the same corner in ngspice, which reads about a fifth
 slower than the upstream's figures, for a cause traced to how the two
 simulators read a multi-finger PMOS device. The other records under `sim/` are the
 simulation harness's own self-tests, the schematic-level checks of issues #9 and #10, and
-the coarse-code sweep of issue #7 at six of its 135 corners
+the coarse-code sweep of issue #7 at all 135 of its corners
 ([`sim/coarse-code-continuity/`](sim/coarse-code-continuity/README.md)); see
 [`sim/README.md`](sim/README.md).
 
@@ -67,11 +67,14 @@ fingers the schematic adds, it reads 1.3183 GHz, −48.9 %. Those are ngspice's
 numbers for a schematic with no layout parasitics, and not a spec result: the row asks
 for the extracted netlist.
 
-Every coarse code has been swept the same way at six of the 135 corners
+Every coarse code has been swept the same way at all 135 corners
 ([`sim/coarse-code-continuity/`](sim/coarse-code-continuity/README.md)). At the
 typical corner the codes' lock ranges form one unbroken interval from 2.3152 GHz
-down to 0.1559 GHz; at five of the six corners the two slowest codes leave a gap
-of 5 to 28 MHz between them.
+down to 0.1559 GHz. At 98 of the 135 corners the two slowest codes do not meet on
+their rated ranges: at 53 of them they leave a gap of 0.9 to 35.3 MHz,
+at 16 by 173 MHz and more, and at 29 of them, all at 3.63 V, the
+slowest code has no rated range at all because the take-off outputs rise above
+the supply, which is also the rating.
 
 The GDS itself has now been read through `klt`
 ([`layout/upstream-extraction/`](layout/upstream-extraction/README.md),

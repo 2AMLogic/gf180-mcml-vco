@@ -30,7 +30,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Iterator
 
 from .corners import PvtPoint, check_unique_artifact_ids
 from .pdk import Pdk
@@ -72,6 +72,22 @@ def absolute_path(path: Path | str) -> Path:
     so a relative deck path in argv would be re-resolved against that cwd.
     """
     return Path(os.path.abspath(os.fspath(path)))
+
+
+#: The swept parameter that seeds a local-mismatch run (issue #63). ngspice
+#: takes its random seed from ``.option seed=``, which accepts a literal and
+#: not a ``.param``, so the harness writes the option line itself.
+MISMATCH_SEED_PARAM = "mismatch_seed"
+
+
+def _seed_option(sweep_params: tuple[tuple[str, str], ...]) -> list[str]:
+    """``.option seed=N`` for a point that sweeps :data:`MISMATCH_SEED_PARAM`."""
+    for key, value in sweep_params:
+        if key == MISMATCH_SEED_PARAM:
+            if not str(value).isdigit() or int(value) < 1:
+                raise ValueError(f"{MISMATCH_SEED_PARAM} must be a positive integer, got {value!r}")
+            return [f".option seed={int(value)}"]
+    return []
 
 
 class NgspiceMissing(RuntimeError):
@@ -187,6 +203,7 @@ def compose_deck(
         "",
         f".temp {point.temp_c!r}",
     ]
+    lines += _seed_option(sweep_params)
     for option in tb.options:
         lines.append(f".options {option}")
 
@@ -377,21 +394,26 @@ def compact_block(
     return "\n".join(lines) + "\n"
 
 
-def parse_compact(text: str) -> dict[str, dict[str, float]]:
-    """``{artifact id: {measurement: value}}`` for a compact evidence file:
-    each block's ``m_<name> = <value>`` lines as :func:`parse_measurements`
-    reads them from a raw log, and its stress summary lines as
-    ``s_<model>_<metric>``. The file's own header lines come before the first
-    block and are skipped.
+def iter_compact_points(
+    lines: Iterable[str], devices: dict[str, str] | None = None
+) -> Iterator[tuple[str, dict[str, float]]]:
+    """Yield each compact block in file order, including empty or repeated point IDs.
+
+    With ``devices``, it holds, while a block is yielded, the device each of
+    that block's stress summary lines names, as ``{s_<model>_<metric>: device}``.
     """
-    found: dict[str, dict[str, float]] = {}
-    block: dict[str, float] | None = None
-    for line in text.splitlines():
+    point_id = None
+    block: dict[str, float] = {}
+    for line in lines:
         head = _COMPACT_POINT_RE.match(line)
         if head:
-            block = found.setdefault(head.group(1), {})
+            if point_id is not None:
+                yield point_id, block
+            point_id, block = head.group(1), {}
+            if devices is not None:
+                devices.clear()
             continue
-        if block is None:
+        if point_id is None:
             continue
         match = _MEAS_RE.match(line)
         if match:
@@ -406,6 +428,22 @@ def parse_compact(text: str) -> dict[str, dict[str, float]]:
                 block[f"s_{summary.group(1)}"] = float(summary.group(2))
             except ValueError:
                 continue
+            if devices is not None:
+                devices[f"s_{summary.group(1)}"] = summary.group(3)
+    if point_id is not None:
+        yield point_id, block
+
+
+def parse_compact(text: str) -> dict[str, dict[str, float]]:
+    """``{artifact id: {measurement: value}}`` for a compact evidence file:
+    each block's ``m_<name> = <value>`` lines as :func:`parse_measurements`
+    reads them from a raw log, and its stress summary lines as
+    ``s_<model>_<metric>``. The file's own header lines come before the first
+    block and are skipped.
+    """
+    found: dict[str, dict[str, float]] = {}
+    for point_id, block in iter_compact_points(text.splitlines()):
+        found.setdefault(point_id, {}).update(block)
     return found
 
 
@@ -715,6 +753,15 @@ def _collect_batch_report(
 #: With ``units_per_job``, each fleet job is named ``job-<index>`` in the
 #: request files, the member directories and every error that names one.
 BATCH_JOB_PREFIX = "job-"
+BATCH_CLIENT_LOGNAME = "klt_batch_client.log"
+
+
+def client_log_path(workdir: Path) -> Path:
+    """Where :func:`run_grid_batch` keeps the ``klt sim`` client's own output
+    as the client writes it: the job's id first of all, then each refusal of
+    a launch, so a job left pending is known by id while the client still
+    waits for capacity, and after the run that submitted it is gone."""
+    return workdir / BATCH_CLIENT_LOGNAME
 
 
 def run_grid_batch(
@@ -732,19 +779,24 @@ def run_grid_batch(
     units_per_job: int | None = None,
     max_in_flight: int = 4,
     capacity_retries: int = 0,
+    retry_interrupted: int = 0,
 ) -> list[PointResult]:
     """Run every PVT point off-host via ``klt sim`` ``decks`` mode on the Spot
     batch fleet, writing each unit's raw log into ``log_dir`` and parsing the
     same measurements as :func:`run_point`.
 
     The fleet kills a job at its whole-job ceiling (one hour) and runs a deck
-    list two units at a time, so a grid too large for one job is run as a set
+    list with the pool the request asks for (``options.max_workers``, which this
+    function always sets to ``max_workers``), so a grid too large for one job is run as a set
     of jobs: with ``units_per_job`` the points are cut, in grid order, into
     consecutive slices of at most that many points, each its own request, and
     one ``klt sim --batch-set`` invocation submits them all -- at most
     ``max_in_flight`` on the fleet at once, each with its own capacity wait of
     ``capacity_wait_s`` and up to ``capacity_retries`` re-submissions after a
-    capacity refusal -- and collects one report per slice. The results come
+    capacity refusal, and up to ``retry_interrupted`` resumptions of a job
+    whose Spot instance the fleet reclaimed (``klt sim --batch-set
+    --retry-interrupted``: only that job is re-run, from its own directory)
+    -- and collects one report per slice. The results come
     back in grid order whatever order the jobs finished in. Without
     ``units_per_job`` (or when the grid fits it) the grid is one request and
     one job, as before.
@@ -774,7 +826,7 @@ def run_grid_batch(
             tb, pdk, part, workdir, log_dir, timeout_s, num_threads, extra_subckts, refs_by_id
         )
 
-    collected: list[tuple[str, dict, Path]] = []   # (job, report, the dir its unit paths sit in)
+    collected: list[tuple[str, dict, Path, list[PvtPoint]]] = []   # (job, report, its unit dir, its points)
     if len(slices) == 1:
         request = _batch_request(stage(points), pdk, timeout_s, max_workers, capacity_wait_s,
                                  runner_version_check)
@@ -782,48 +834,55 @@ def run_grid_batch(
         req_path.write_text(json.dumps(request, indent=2) + "\n")
         outdir = workdir / "klt_batch_out"
         report_path = workdir / "klt_batch_report.json"
-        proc = subprocess.run(
-            [
-                klt_exe, "sim", str(req_path),
-                "--backend", "batch",
-                "--wait-for-capacity", str(capacity_wait_s),
-                "-o", str(outdir),
-                "--report-out", str(report_path),
-                "--format", "json",
-            ],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        client_log = client_log_path(workdir)
+        with client_log.open("w") as stream:
+            proc = subprocess.run(
+                [
+                    klt_exe, "sim", str(req_path),
+                    "--backend", "batch",
+                    "--wait-for-capacity", str(capacity_wait_s),
+                    "-o", str(outdir),
+                    "--report-out", str(report_path),
+                    "--format", "json",
+                ],
+                stdout=subprocess.PIPE,
+                stderr=stream,
+                text=True,
+                check=False,
+            )
         if not report_path.exists():
-            detail = (proc.stderr or proc.stdout).strip()
+            detail = (client_log.read_text() or proc.stdout).strip()
             raise BatchRunError(
                 f"klt sim batch failed without writing a report (exit {proc.returncode}): {detail}"
             )
-        collected.append(("", json.loads(report_path.read_text()), outdir))
+        collected.append(("", json.loads(report_path.read_text()), outdir, points))
     else:
-        requests: list[tuple[str, Path]] = []
+        requests: list[tuple[str, Path, list[PvtPoint]]] = []
         for index, part in enumerate(slices):
             job = f"{BATCH_JOB_PREFIX}{index:03d}"
             request = _batch_request(stage(part), pdk, timeout_s, max_workers, capacity_wait_s,
                                      runner_version_check)
             req_path = workdir / f"{job}.request.json"
             req_path.write_text(json.dumps(request, indent=2) + "\n")
-            requests.append((job, req_path))
+            requests.append((job, req_path, part))
         outdir = workdir / "klt_batch_out"
         envelope_path = workdir / "klt_batch_set.json"
         command = [
-            klt_exe, "sim", "--batch-set", *(str(path) for _, path in requests),
+            klt_exe, "sim", "--batch-set", *(str(path) for _, path, _ in requests),
             "--backend", "batch",
             "--max-in-flight", str(max_in_flight),
             "--wait-for-capacity", str(capacity_wait_s),
         ]
         if capacity_retries > 0:
             command += ["--capacity-retries", str(capacity_retries)]
+        if retry_interrupted > 0:
+            command += ["--retry-interrupted", str(retry_interrupted)]
         command += ["-o", str(outdir), "--report-out", str(envelope_path), "--format", "json"]
-        proc = subprocess.run(command, capture_output=True, text=True, check=False)
+        client_log = client_log_path(workdir)
+        with client_log.open("w") as stream:
+            proc = subprocess.run(command, stdout=subprocess.PIPE, stderr=stream, text=True, check=False)
         if not envelope_path.exists():
-            detail = (proc.stderr or proc.stdout).strip()
+            detail = (client_log.read_text() or proc.stdout).strip()
             raise BatchRunError(
                 f"klt sim --batch-set failed without writing an envelope (exit {proc.returncode}): {detail}"
             )
@@ -831,7 +890,7 @@ def run_grid_batch(
         members = {Path(entry.get("request", "")).name: entry
                    for entry in envelope.get("requests", [])}
         missing: list[str] = []
-        for job, req_path in requests:
+        for job, req_path, part in requests:
             entry = members.get(req_path.name)
             report_path = Path(entry.get("report") or "") if entry else Path()
             if not report_path.is_absolute():
@@ -840,28 +899,20 @@ def run_grid_batch(
                 code = ((entry or {}).get("error") or {}).get("code") or "no report"
                 missing.append(f"{job} ({code})")
                 continue
-            collected.append((job, json.loads(report_path.read_text()), report_path.parent))
+            collected.append((job, json.loads(report_path.read_text()), report_path.parent, part))
         if missing:
             raise BatchRunError(
                 f"klt sim --batch-set: {len(missing)} of {len(requests)} job(s) returned no "
                 "report: " + ", ".join(missing)
             )
 
-    for job, rep, _ in collected:
+    for job, rep, _, _ in collected:
         _check_worker_pdk(rep, pdk, job)
 
     results: list[PointResult] = []
-    for job, rep, outdir in collected:
-        results += _collect_batch_report(tb, points_of(slices, job), rep, outdir, refs_by_id, timeout_s)
+    for _job, rep, outdir, part in collected:
+        results += _collect_batch_report(tb, part, rep, outdir, refs_by_id, timeout_s)
     return results
-
-
-def points_of(slices: list[list[PvtPoint]], job: str) -> list[PvtPoint]:
-    """The points of the slice a collected report ran: ``""`` is the single
-    request (every point), ``job-<index>`` one slice of a set."""
-    if not job:
-        return [point for part in slices for point in part]
-    return slices[int(job[len(BATCH_JOB_PREFIX):])]
 
 
 def run_grid(
@@ -871,7 +922,6 @@ def run_grid(
     workdir: Path,
     jobs: int = 1,
     timeout_s: int = DEFAULT_TIMEOUT_S,
-    on_result=None,
     log_dir: Path | None = None,
     num_threads: int = 0,
     extra_subckts: ExtraSubckts | None = None,
@@ -892,8 +942,6 @@ def run_grid(
             num_threads=num_threads, extra_subckts=extra_subckts,
         )
         results[index] = result
-        if on_result is not None:
-            on_result(result)
         return result
 
     if jobs <= 1:

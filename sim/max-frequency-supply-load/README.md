@@ -20,7 +20,7 @@ The method -- circuit apart from the ring instance, measurement, window, the rul
 
 All were taken on 2026-12-06 on the Spot batch fleet, ngspice-47 against gf180mcuD at open_pdks `f6eeac7`, and each states its window, time step, delivered tail currents and the worst terminal-pair voltage of every device over the whole transient.
 
-The batch fleet runs a deck-list job two units at a time under a one-hour ceiling, so the matrix was run as 4 jobs; `diagnostics/top_frequency.py` reads the records as one. The first two jobs between them left out the four corners with typical resistors beyond `tt`; two short jobs ran those.
+At the time of these runs the batch fleet ran a deck-list job two units at a time under a one-hour ceiling, so the matrix was run as 4 jobs; `diagnostics/top_frequency.py` reads the records as one. The first two jobs between them left out the four corners with typical resistors beyond `tt`; two short jobs ran those.
 
 To append a record, from `sim/`:
 

@@ -356,15 +356,8 @@ def evaluate_checks(
     results: list[PointResult],
     summary: dict,
     sensitivity: dict | None = None,
-    allow_unswept_axes: bool = False,
 ) -> list[dict]:
-    """Return a list of check failures (empty list == everything passed).
-
-    ``allow_unswept_axes`` downgrades "this axis was never swept, so its
-    sensitivity is unverifiable" from a failure to a silent skip -- only set
-    for runs already declared non-evidence (``--no-write``) or that carry a
-    written subset justification.
-    """
+    """Return a list of check failures (empty list == everything passed)."""
     sensitivity = sensitivity or {}
     failures: list[dict] = []
 
@@ -428,8 +421,6 @@ def evaluate_checks(
             for axis, limit in (spec.get(key) or {}).items():
                 stats = (sensitivity.get(name) or {}).get(axis) or {}
                 if stats.get("levels", 0) < 2:
-                    if allow_unswept_axes:
-                        continue
                     failures.append(
                         {"measurement": name, "kind": kind, "axis": axis, "limit": limit,
                          "value": None, "at": f"axis:{axis}",
@@ -685,7 +676,6 @@ def analyze_results(
     tb: Testbench,
     points,
     results: list[PointResult],
-    allow_unswept_axes: bool = False,
 ) -> dict:
     """The one result analysis behind both a run's terminal diagnostics and
     its saved record: summary, per-axis sensitivity, limit-check failures
@@ -699,9 +689,7 @@ def analyze_results(
     measure_names = list(tb.measure)
     summary = summarize(results, measure_names)
     sensitivity = axis_sensitivity(results, measure_names)
-    failures = evaluate_checks(
-        tb.checks, results, summary, sensitivity, allow_unswept_axes=allow_unswept_axes
-    )
+    failures = evaluate_checks(tb.checks, results, summary, sensitivity)
     # Reconcile before any verdict: limit checks skip absent points, so a
     # short/duplicated/foreign result list would otherwise pass vacuously.
     reconciliation = reconcile_results(points, results)
@@ -738,11 +726,9 @@ def build_record(
     wall_seconds: float,
     claim: str = "",
     supersedes: str = "",
-    statistical_convention: str = "",
     subset_reason: str = "",
     git: dict | None = None,
     extensions: BaseExtensions | None = None,
-    allow_unswept_axes: bool = False,
     toolchain: dict | None = None,
     evidence_dir: Path | None = None,
     evidence_form: str = FULL_FORM,
@@ -756,7 +742,7 @@ def build_record(
     holds one file for every point, so each point's ``log`` names that file
     and no deck is retained.
     """
-    analysis = analyze_results(tb, points, results, allow_unswept_axes=allow_unswept_axes)
+    analysis = analyze_results(tb, points, results)
     failures = analysis["failures"]
     n_ok = analysis["n_ok"]
     extensions = extensions if extensions is not None else tb.evidence
@@ -800,7 +786,6 @@ def build_record(
         "wall_seconds": round(wall_seconds, 2),
         "claim": claim or tb.claim,
         "supersedes": supersedes,
-        "statistical_convention": statistical_convention,
         "subset_reason": subset_reason,
         "matrix": matrix_conformance(tb, points),
         "testbench": tb.provenance(),
@@ -1407,9 +1392,6 @@ def render_markdown(record: dict) -> str:
     if record.get("supersedes"):
         lines.append(f"**Supersedes**: {record['supersedes']}")
     lines += ["", f"**Claim**: {record['claim'] or '(none stated)'}", ""]
-
-    if record["statistical_convention"]:
-        lines.append(f"- **Statistical convention**: {record['statistical_convention']}")
     lines += _corner_matrix_lines(record)
     lines += _input_provenance_lines(record)
 

@@ -7,12 +7,12 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-25T05:30:27Z (snapshot; compare against live labels)_
+_Generated: 2026-12-28T01:08:50Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-_None._
+- **#68**: Attest T1 items 9 and 10 and regenerate the tier report (5/11) *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -24,19 +24,13 @@ _None._
 
 `loom:important`; taken before unlabelled work.
 
-- **#2**: Ratify the target spec *(held)*
-- **#7**: Coarse-code overlap and tuning-slope sign across corners
-- **#61**: Run the DR-004 half-step check on the joined extracted netlist and find a step that passes
+- **#2**: Ratify the target spec
 
 ## Ready
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#61**: Run the DR-004 half-step check on the joined extracted netlist and find a step that passes
-- **#62**: Attribute the joined layout's frequency loss to individual nets' wiring capacitance
-- **#63**: Measure the quadrature phase error of the four outputs on the schematic and joined netlists
-- **#64**: Attest T1 items 9 and 10 with bound inventories and regenerate the tier report
-- **#65**: Reuse finished_records from schematic_against_extracted in schematic_against_joined
+_None._
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -48,7 +42,8 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#7**: Coarse-code overlap and tuning-slope sign across corners
+- **#2**: Ratify the target spec
+- **#64**: Attest T1 items 9 and 10 with bound inventories and regenerate the tier report
 
 ## PRs Awaiting Review
 
@@ -58,23 +53,20 @@ _None._
 
 ## Approved (Awaiting Merge)
 
-PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
+PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides), and PRs marked `*(draft: not queued)*` are drafts the Champion queue skips.
 
-_None._
+- **#68**: Attest T1 items 9 and 10 and regenerate the tier report (5/11) — closes #64 *(held: champion merge-risk hold)*
 
 ## Proposed
 
 Issues carrying `loom:curated`.
 
-- **#7**: Coarse-code overlap and tuning-slope sign across corners *(curated)*
-- **#61**: Run the DR-004 half-step check on the joined extracted netlist and find a step that passes *(curated)*
-- **#62**: Attribute the joined layout's frequency loss to individual nets' wiring capacitance *(curated)*
-- **#63**: Measure the quadrature phase error of the four outputs on the schematic and joined netlists *(curated)*
+- **#2**: Ratify the target spec *(curated)*
 - **#64**: Attest T1 items 9 and 10 with bound inventories and regenerate the tier report *(curated)*
 
 ## Proposed (Architect / Hermit)
 
-- **#65**: Reuse finished_records from schematic_against_extracted in schematic_against_joined *(hermit)*
+- **#83**: Remove the unused extra_subckts deck-injection hook from the sim harness *(hermit)* *(held)*
 
 ## Epics
 
@@ -84,15 +76,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 0 |
+| Operator merge-risk holds | 1 |
 | Very important | 0 |
-| Important | 3 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 5 |
-| In Progress (`loom:building`) | 1 |
+| Important | 1 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
+| In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 1 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 0 |
-| Curated | 5 |
+| Approved PRs awaiting merge | 1 |
+| Curated | 2 |
 | Architect / Hermit proposals | 1 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

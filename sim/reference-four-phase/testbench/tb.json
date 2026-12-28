@@ -1,0 +1,85 @@
+{
+  "name": "reference-four-phase",
+  "description": "Harness self-test of the four-phase measurement (issue #63): an ideal four-phase source at 2.578125 GHz with stated offsets, measured by the code the quadrature benches use. Pair B's legs are centred on +90 + 3.7 deg or -90 + 3.7 deg of pair A's p leg (swept), pair A's n leg is 2.1 deg late of 180 and pair B's 1.6 deg early. Pair A's differential edge is then half its in-pair offset late, so the differential quadrature error is 3.7 - 2.1/2 = 2.65 deg in both senses, the in-pair errors +2.1 and -1.6 deg. Tolerance on each angle: 0.01 deg (11 fs at this frequency), at the quadrature benches' window and time step.",
+  "claim": "The phase measurement returns known offsets, between pairs and within a pair, to 0.01 deg, with pair B after pair A and before it. A failure here is a failure of the measurement, the deck or the simulator, not of a circuit.",
+  "netlist_provenance": "schematic (ideal behavioural four-phase source: a test fixture, not a design netlist)",
+  "dut": [
+    "sim/reference-four-phase/testbench/reference_four_phase.spice"
+  ],
+  "netlist": "tb_reference_four_phase.spice",
+  "nominal_supply_v": 3.3,
+  "supply_tolerance": 0.1,
+  "temperatures_c": [
+    -40,
+    25
+  ],
+  "corners": [
+    "tt",
+    "ss_res_max"
+  ],
+  "sweep": [
+    {
+      "name": "b_sign",
+      "values": [
+        {
+          "label": "lag",
+          "params": {
+            "b_sign": 1
+          }
+        },
+        {
+          "label": "lead",
+          "params": {
+            "b_sign": -1
+          }
+        }
+      ]
+    }
+  ],
+  "analyses": [
+    "tran 2.403846153p 41n 0 2.403846153p"
+  ],
+  "oscillator": {
+    "t_start": "20n",
+    "t_stop": "40n",
+    "cycles": 10,
+    "outputs": {
+      "clk": [
+        "out_a_p",
+        "out_a_n"
+      ],
+      "clkq": [
+        "out_b_p",
+        "out_b_n"
+      ]
+    },
+    "sustained": {
+      "min_amplitude": "1m"
+    }
+  },
+  "phase": {
+    "reference": "clk",
+    "quadrature": "clkq"
+  },
+  "checks": {
+    "phase_valid": {
+      "min": 1,
+      "description": "both pairs sustained"
+    },
+    "quad_err_deg": {
+      "min": 2.64,
+      "max": 2.66,
+      "description": "quadrature error 2.65 deg"
+    },
+    "in_a_err_deg": {
+      "min": 2.09,
+      "max": 2.11,
+      "description": "pair A in-pair error +2.1 deg"
+    },
+    "in_b_err_deg": {
+      "min": -1.61,
+      "max": -1.59,
+      "description": "pair B in-pair error -1.6 deg"
+    }
+  }
+}

@@ -10,6 +10,7 @@ their integration tests.
 from __future__ import annotations
 
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -56,6 +57,10 @@ def toolchain_ready() -> bool:
 REQUIRES_TOOLS = unittest.skipUnless(
     toolchain_ready(), "ngspice and the pinned gf180mcu PDK are required"
 )
+
+
+def cards(text: str, pattern: str) -> list[str]:
+    return re.findall(r"(?m)^(?:" + pattern + r")\s+\S.*$", text)
 
 
 class ExperimentFixture(unittest.TestCase):

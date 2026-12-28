@@ -43,7 +43,8 @@ SCHEMATIC = "max-frequency-supply-load"
 #: The records each bench is read through when none is named. The schematic
 #: bench's four sweep records; its first record and its two time-step checks
 #: repeat their points and would be refused as duplicates. The extracted
-#: bench's six, one per batch job.
+#: bench's six, one per batch job. The schematic records are also the ones
+#: the joined bench is read against (``schematic_against_joined``).
 SCHEMATIC_RECORDS = (
     "20261206-191854-c3731c8", "20261206-191856-c3731c8", "20261206-194013-ccb53ff", "20261206-194825-cc1270e",
 )
@@ -145,15 +146,18 @@ def corner_note(points: list[dict]) -> str:
             f"({', '.join(kinds)}; largest {worst[0]:.4g} V on {worst[1]})")
 
 
-def comparison_rows(schematic: dict, extracted: dict) -> list[dict]:
+def comparison_rows(schematic: dict, layout: dict, key: str = "extracted") -> list[dict]:
     """One row per corner of the schematic record, in matrix order: the
-    schematic top, the extracted top, and the extracted record's points."""
-    tops = {(r["mos"], r["res"], float(r["temp"]), float(r["supply"])): r for r in tf.top_frequency(extracted)}
-    points = points_by_corner(extracted)
+    schematic top, the top of ``layout`` -- the record of a bench read at the
+    layout level -- stored under ``key``, and that record's points at the
+    corner. A corner not in ``layout`` has ``None`` under ``key``; a corner
+    in it with no valid oscillation keeps its top, of ``None`` frequency."""
+    tops = {(r["mos"], r["res"], float(r["temp"]), float(r["supply"])): r for r in tf.top_frequency(layout)}
+    points = points_by_corner(layout)
     rows = []
     for row in tf.top_frequency(schematic):
         corner = (row["mos"], row["res"], float(row["temp"]), float(row["supply"]))
-        rows.append({"corner": corner, "schematic": row, "extracted": tops.get(corner),
+        rows.append({"corner": corner, "schematic": row, key: tops.get(corner),
                      "points": points.get(corner, [])})
     return rows
 

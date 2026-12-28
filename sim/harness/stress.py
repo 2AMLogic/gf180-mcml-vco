@@ -236,11 +236,6 @@ class StressManifestError(ValueError):
     """The ``stress`` block, or the transient analysis it monitors, is malformed."""
 
 
-def _node_expr(node: str) -> str:
-    """ngspice voltage expression for one node (``"0"`` -> ``""``)."""
-    return "" if node == "0" else f"v({node})"
-
-
 def _abs_diff_max(a: str, b: str) -> str:
     """Whole-transient ``max_t |v(a) - v(b)|``, simplifying ground and identical nodes."""
     if a == b:

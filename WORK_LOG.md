@@ -10,6 +10,63 @@ None yet.
 
 ## Entries
 
+### 2026-12-28
+
+- **PR #111**: Share corner pairing and schematic defaults across the extraction reports (Closes #110)
+- **Issue #110** (closed): Share corner pairing and schematic defaults across extraction reports
+
+### 2026-12-27
+
+- **PR #109**: Share the PVT grid layout between the coarse-code README tables
+- **PR #106**: Record the last fifty-six corners, completing the coarse-code matrix (Closes #7)
+- **PR #105**: Record sixteen corners, closing the slow process's typical-resistor row and opening its low-resistor row (Part of #7)
+- **PR #104**: Use one extrema selector for the coarse-code tuning reports
+- **PR #103**: Record two more corners, closing the fast process's high-resistor row (Part of #7)
+- **PR #101**: Record twelve corners, opening the fast process's typical- and high-resistor rows and the slow process's typical-resistor row (Part of #7)
+- **PR #100**: refactor: carry point slices with batch requests instead of parsing job names
+- **PR #99**: Record twenty-two corners, closing the typical process's two skewed-resistor rows (Part of #7)
+- **PR #97**: refactor: validate coarse-code full-step records once per README report
+- **PR #95**: refactor: share unrounded adjacent-code bounds between the tuning tables
+- **PR #94**: Record ten corners, closing the slow process's row and the fast process's (Part of #7)
+- **PR #92**: refactor: reuse each corner summary in the tuning diagnostic
+- **PR #90**: Record four corners of the slow process's row of the coarse-code matrix (Part of #7)
+- **Issue #107** (closed): Share the PVT grid layout between the coarse-code README tables
+- **Issue #7** (closed): Coarse-code overlap and tuning-slope sign across corners
+- **Issue #102** (closed): Use one extrema selector for the coarse-code tuning reports
+- **Issue #98** (closed): Carry point slices with batch requests instead of parsing job names
+- **Issue #96** (closed): Validate coarse-code full-step records once per README report
+- **Issue #93** (closed): Share unrounded adjacent-code overlap and gap bounds between tuning tables
+- **Issue #91** (closed): Reuse each coarse-code corner summary in the tuning diagnostic
+
+### 2026-12-26
+
+- **PR #89**: Share the SPICE cards matcher across the maximum-frequency tests
+- **PR #87**: Record the typical process's row of the coarse-code matrix (Part of #7)
+- **PR #86**: Record three typical-process corners of the coarse-code matrix (Part of #7)
+- **PR #84**: fix: report frequency overlap for adjacent coarse codes
+- **PR #82**: Record the coarse-code time-step check at the fast corner on a current full-step baseline (Part of #7)
+- **PR #80**: feat(sim): coverage table of the coarse-code matrix and the fleet deck-time pilot (Part of #7)
+- **PR #81**: feat(sim): attribute the joined layout's frequency cost to net groups (#62)
+- **PR #79**: refactor(sim): remove three unused harness options
+- **PR #76**: docs(sim): coarse-code fleet guidance from the first job run at a known pool
+- **PR #78**: feat(sim): record the seeded NMOS mismatch run of the quadrature errors (#63)
+- **Issue #88** (closed): Share the SPICE cards matcher across the maximum-frequency tests
+- **Issue #62** (closed): Attribute the joined layout's frequency loss to individual nets' wiring capacitance
+- **Issue #77** (closed): Remove three unused harness options: allow_unswept_axes, statistical_convention, on_result
+- **Issue #63** (closed): Measure the quadrature phase error of the four outputs on the schematic and joined netlists
+
+### 2026-12-25
+
+- **PR #74**: fix(sim): report bad mismatch samples in the phase summary (#63)
+- **PR #75**: refactor(sim, signoff): delete three unreferenced definitions (#71)
+- **PR #41**: feat(sim): README corner sections from records, --retry-interrupted on batch sets, fleet job sizing
+- **Issue #71** (closed): Delete three unreferenced definitions: _node_expr, SHA256_RE, SWEEP_ORDER
+- **PR #70**: test(sim): add the joined netlist's time-step comparison (issue #61)
+- **PR #72**: feat(sim): measure quadrature phase error on the schematic and joined netlists
+- **PR #67**: Reuse finished_records from schematic_against_extracted in schematic_against_joined
+- **Issue #61** (closed): Run the DR-004 half-step check on the joined extracted netlist and find a step that passes
+- **Issue #65** (closed): Reuse finished_records from schematic_against_extracted in schematic_against_joined
+
 ### 2026-12-21
 
 - **PR #59**: docs: write the roadmap

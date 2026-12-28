@@ -1,0 +1,75 @@
+{
+  "name": "quadrature-supply-load",
+  "description": "Edge spacing of the four outputs on the supply-load schematic netlist (issue #63): clk_0/clk_2 (stage 1, pair A) and clk_1/clk_3 (stage 2, pair B), measured over the max-frequency bench's own window, periods and time step, at 2580.318 uA of tail current set, the current of the worst corner's top frequency (sim/max-frequency-supply-load), used at the typical point too so that the two differ in PVT only. The swept skew_cap is the negative control: 0 is the unmodified netlist, 5f adds 5 fF from clk_0 to ground. Characterization only: no bound exists on phase error, and no record of this bench is a pass of spec/target-spec.md row 6.",
+  "claim": "A characterization, not a limit, and not a pass of row 6: on the exported supply-load schematic netlist in ngspice, the quadrature error between the two pairs and the 180 degree error within each, at the stated PVT point, with and without 5 fF added to clk_0.",
+  "netlist_provenance": "schematic",
+  "dut": [
+    "design/netlist/vco_core_supply_load.spice",
+    "design/netlist/vco_bias_mirrors.spice"
+  ],
+  "netlist": "tb_quadrature_supply_load.spice",
+  "nominal_supply_v": 3.3,
+  "supply_tolerance": 0.1,
+  "temperatures_c": [
+    -40,
+    25
+  ],
+  "corners": [
+    "tt",
+    "ss_res_max"
+  ],
+  "options": [
+    "savecurrents"
+  ],
+  "params": {
+    "tail_current": "2580.318u"
+  },
+  "sweep": [
+    {
+      "name": "skew_cap",
+      "values": [
+        "0",
+        "5f"
+      ]
+    }
+  ],
+  "analyses": [
+    "tran 2.403846153p 41n 0 2.403846153p"
+  ],
+  "oscillator": {
+    "t_start": "20n",
+    "t_stop": "40n",
+    "cycles": 10,
+    "outputs": {
+      "clk": [
+        "clk_0",
+        "clk_2"
+      ],
+      "clkq": [
+        "clk_1",
+        "clk_3"
+      ]
+    },
+    "sustained": {
+      "min_amplitude": "1m"
+    },
+    "window": {
+      "loop_tail_1_current": "avg @m.xvco.x1.xm5.m0[id]",
+      "loop_tail_2_current": "avg @m.xvco.x2.xm5.m0[id]"
+    }
+  },
+  "phase": {
+    "reference": "clk",
+    "quadrature": "clkq"
+  },
+  "stress": {
+    "devices": "design/netlist/vco_core_supply_load.devices.json"
+  },
+  "evidence": {
+    "record_kind": "characterization",
+    "data_provenance": "simulated in ngspice: a transient of the exported schematic netlist at schematic level, with no layout parasitics",
+    "notes": [
+      "Tail current set: 2580.318 uA per stage (params.tail_current); what each stage is delivered is measured (loop_tail_*_current). Characterization, not a pass of spec/target-spec.md row 6."
+    ]
+  }
+}
