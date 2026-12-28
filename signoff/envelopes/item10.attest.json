@@ -1,0 +1,146 @@
+{
+  "schema_version": 1,
+  "kind": "generic",
+  "status": "pass",
+  "t1_item": 10,
+  "summary": "T1 item 10 (Repo hygiene): 10/10 attestation checks passed (klt signoff --attest)",
+  "source": "signoff/item10-inventory.json",
+  "attestation": {
+    "producer": "klt signoff --attest",
+    "inventory_schema_version": 1,
+    "hash_algorithm": "sha256-raw-bytes",
+    "check_count": 10,
+    "passed_count": 10,
+    "checks": [
+      {
+        "check": "present",
+        "role": "hygiene",
+        "path": ".github/workflows/netlist-check.yml",
+        "passed": true,
+        "content_hash": "sha256:b72fc4a0f95be851278baf0b26f54d90b195ffcdf0a03c974932e0d0c5a15de8"
+      },
+      {
+        "check": "present",
+        "role": "hygiene",
+        "path": "LICENSE",
+        "passed": true,
+        "content_hash": "sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      {
+        "check": "present",
+        "role": "hygiene",
+        "path": "README.md",
+        "passed": true,
+        "attest": "presence"
+      },
+      {
+        "check": "present",
+        "role": "hygiene",
+        "path": "sim/README.md",
+        "passed": true,
+        "attest": "presence"
+      },
+      {
+        "check": "present",
+        "role": "hygiene",
+        "path": "spec/target-spec.md",
+        "passed": true,
+        "content_hash": "sha256:8877f049be7659d4a32f1194a7dd21c3950409c6fc9e7b98793e4e28537668a0"
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "harness-and-evidence-format-tests",
+        "argv": [
+          "env",
+          "GF180_PDK_PATH=/nonexistent",
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "sim/tests",
+          "-t",
+          "sim/tests"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "netlists-match-their-inputs",
+        "argv": [
+          "python3",
+          "design/export_netlist.py",
+          "--check",
+          "--offline"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "upstream-extraction-reports",
+        "argv": [
+          "python3",
+          "layout/extract_upstream.py",
+          "--check"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "joined-extraction-reports",
+        "argv": [
+          "python3",
+          "layout/extract_upstream.py",
+          "--check",
+          "--gds",
+          "layout/joined-loop-nodes/tt_um_mcml_vco_joined.gds",
+          "--out-dir",
+          "layout/joined-loop-nodes"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "joined-gds-matches-upstream",
+        "argv": [
+          "python3",
+          "layout/join_loop_nodes.py",
+          "--check",
+          "--offline"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      }
+    ],
+    "description": "README, reproduction guide, spec table, license and the repo-owned offline CI workflow. The two READMEs are living status files and are attested presence-only: their content is not bound and was not certified by this attestation. Audit commands are offline; PDK-backed integration tests are skipped."
+  },
+  "provenance": {
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klayout_version": "0.30.13",
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "path": {
+        "path": "signoff/item10-inventory.json",
+        "scope": "repo"
+      },
+      "content_hash": "sha256:70c454c50978d468e010fb47fc38c2a8b7af01ded715681105ef639467733894"
+    }
+  }
+}
