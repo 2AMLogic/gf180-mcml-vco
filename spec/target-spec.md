@@ -77,17 +77,20 @@ are not a bound on phase error.
   rising zero crossings of the differential output within that window.
   Starting from the last rising crossing in the final quarter, count
   backward through complete periods with differential half peak-to-peak
-  of at least 1 mV. Stop at the first period below the floor or when N
-  periods have been counted. This run must contain at least two periods.
-  The last may exceed the preceding period by at most one maximum time
-  step and must end within one measured mean period plus one maximum time
-  step of the window's end. Record the final quarter's half peak-to-peak
+  of at least 1 mV. Stop at the first period below the floor.
+  Every above-floor period in that contiguous
+  run back through the final quarter must be settled: each within one
+  maximum time step of the last period, and their differential half
+  peak-to-peak values spread by no more than 1 % of the largest.
+  A changing rate or envelope leaves the point unresolved. The run must
+  contain at least two periods, and its last crossing must be within the
+  last period plus one maximum time step of the window's end. Record the final quarter's half peak-to-peak
   for every point. Extend a window too short to resolve the late cycles
   before classifying the operating point.
   DR-004 specifies the measurement and DR-011 gives the disposition of
   records taken with the historical counter.
-- **Frequency.** Use the first and last rising crossings of the qualifying
-  run. With M periods between them and Δt seconds between those crossings,
+- **Frequency.** Use the first and last rising crossings of the last N
+  periods (or all, if fewer) of the qualifying run. With M periods between them and Δt seconds between those crossings,
   the mean period is Δt/M seconds and the frequency is M/Δt hertz. Every
   record states the window, N and the maximum time step.
 - **Top frequency of a corner**: the highest frequency of a sustained

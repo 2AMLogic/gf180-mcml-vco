@@ -8,8 +8,8 @@
 
 ## Context
 
-The draft sets −40 °C to 125 °C. No result of this repo exists for the
-oscillator at any temperature. The open question for this row is not the
+The draft sets −40 °C to 125 °C. At the original draft (2026-12-05), no
+result of this repo existed for the oscillator at any temperature. The open question for this row is not the
 number but how it is checked: a range cannot be simulated at every point, so
 the row has to say where evidence is taken and what it claims between those
 points. The same question decides the corner set every other row is checked
@@ -52,8 +52,8 @@ test points. Item 6 requires separate evidence.
 
 ## Alternatives considered
 
-- **Evidence at the two ends only.** Not chosen. The only existing result,
-  the upstream author's, is at 25 °C; without a point there the port from
+- **Evidence at the two ends only.** Not chosen. The only result at the
+  original draft, the upstream author's, was at 25 °C; without a point there the port from
   Xyce to ngspice has nothing to compare against.
 - **27 °C as the middle point**, the harness default. Not chosen, for the
   same reason.

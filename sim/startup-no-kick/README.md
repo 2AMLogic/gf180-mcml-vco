@@ -63,9 +63,10 @@ and time-to-90 % readings below use the historical rule.
 [DR-004 check](../../spec/decision-records/DR-004-top-oscillation-frequency.md).
 The final quarter (90–100 ns) must contain at least two contiguous complete
 periods ending at the last rising crossing. Each counted period must reach
-1 mV differential half peak-to-peak. The last may exceed the preceding
-period by at most one maximum time step and must end within one measured
-mean period plus one maximum time step of 100 ns. Frequency uses up to 20
+1 mV differential half peak-to-peak. Every period of the run in that quarter
+must be within one maximum time step of the last, with amplitudes spread by
+at most 1 % of the largest, and the last crossing must be within the last
+period plus one maximum time step of 100 ns. Frequency uses up to 20
 periods from this run.
 Extend the window if too few cycles fit to decide.
 

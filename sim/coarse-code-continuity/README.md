@@ -9,9 +9,10 @@ The records and their input descriptions below refer to the sweep through
 window is 20–188 ns. New runs measure frequency over up to five contiguous
 complete periods in its final quarter (146–188 ns), ending at the last
 rising crossing. The run must contain at least two periods, each reaching
-1 mV differential half peak-to-peak. The last may exceed the preceding
-period by at most one maximum time step and must end within one measured
-mean period plus one maximum time step of 188 ns. The reported
+1 mV differential half peak-to-peak. Every period of the run in that quarter
+must be within one maximum time step of the last, with amplitudes spread by
+at most 1 % of the largest, and the last crossing must be within the last
+period plus one maximum time step of 188 ns. The reported
 `clk_vdiff_amp` covers 146–188 ns.
 The active quarter fits two periods at 75 MHz at any phase. It resolves
 the historical sampled minimum near 84.48 MHz in the two-step test at

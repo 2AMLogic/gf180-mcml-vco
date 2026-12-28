@@ -1031,6 +1031,23 @@ class CommittedEvidenceTests(unittest.TestCase):
         if len(readings) == 2:
             self.assertLess(abs(readings[0] - readings[1]), 129e3)
 
+    @REQUIRES_TOOLS
+    def test_current_bench_leaves_a_decaying_tuning_endpoint_unresolved_at_both_steps(self):
+        corner, = corners.resolve_corners(["sf_res_max"])
+        pvt = corners.PvtPoint(corner, 125, 2.97)
+        point_id = f"{pvt.corner_id}_load_code-0_tail_current-64u"
+        pdk = find_pdk(SIM_DIR)
+        for scale in (None, 0.5):
+            with self.subTest(tmax_scale=scale), tempfile.TemporaryDirectory() as scratch:
+                tb = cli.load(BENCH, tmax_scale=scale)
+                point = next(p for p in cli._grid(tb, [corner], pvt=[pvt]) if p.corner_id == point_id)
+                result = runner.run_point(tb, pdk, point, Path(scratch), num_threads=1)
+                self.assertEqual(result.status, "ok", result.message)
+                m = result.measurements
+                self.assertGreater(m["clk_vdiff_amp"], 1e-3)
+                self.assertEqual(m["clk_sustained"], 0)
+                self.assertEqual(m["clk_freq"], -1)
+
     def test_december_7_timing_estimate_spans_the_six_corner_records(self):
         bench = Path(BENCH)
         tuning = load_tuning()

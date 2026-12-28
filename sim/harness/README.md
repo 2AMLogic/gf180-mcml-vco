@@ -179,12 +179,12 @@ stderr and exits 1. A recorded run still writes its error record first.
     `sustained.require_late_cycle` to
     `true`. They require N + 1 rising crossings in the window and at
     least two contiguous complete periods ending at the last rising
-    crossing in the final quarter. Every counted period must reach
-    `min_amplitude` in differential half peak-to-peak. The last
-    may exceed the preceding period by at most one maximum time step and
-    must end within one measured mean period plus one maximum time step of
-    the window's end. Frequency and its timestamps use up to N periods from
-    that run. The reported `<output>_vdiff_amp` is the quarter's
+    crossing in the final quarter. Every period of the run must reach
+    `min_amplitude` in differential half peak-to-peak, lie within one maximum
+    time step of the last period, and keep the run's amplitudes within 1 % of
+    the largest. The last crossing must be within the last period plus one
+    maximum time step of the window's end. Frequency and its timestamps use
+    the last N periods (or all, if fewer) of that run. The reported `<output>_vdiff_amp` is the quarter's
     half peak-to-peak. Frozen manifests without this setting reproduce
     the original whole-window amplitude and crossing rule.
   - `stress` (this block's key, accepted by `cli.load`): `{"devices": ...}`,

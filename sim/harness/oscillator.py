@@ -232,6 +232,11 @@ _REST_OFFSET_V = 1e-9
 #: half-waves at the largest step the deck may take.
 _PAD_PERIOD_IN_STEPS = 24
 
+#: Late-cycle qualification: the most the per-cycle differential amplitudes
+#: may spread, as a fraction of the largest, over the final quarter's
+#: above-floor periods for the envelope to count as settled.
+_SETTLED_AMPLITUDE_SPREAD = 0.01
+
 
 def _number(value: float) -> str:
     """``value`` as a plain ngspice number for a control-block expression:
@@ -410,7 +415,8 @@ class Output:
     def late_cycle_analyses(
         self, start: str, t_stop: float, cycles: int, floor: float, tmax: float,
     ) -> list[str]:
-        """Measure the contiguous above-floor periods ending at the last crossing."""
+        """Measure the settled, contiguous above-floor periods ending at the
+        last crossing."""
         late = f"h_{self.name}_late"
         stop = _number(t_stop)
         return [
@@ -441,7 +447,14 @@ class Output:
             f"  let {late}_last = {late}_edge[{late}_right_index]",
             f"  let {late}_first = {late}_last",
             f"  let {late}_used = 0",
-            f"  while ({late}_right_rank > 1)*({late}_used < {cycles})",
+            f"  let {late}_seen = 0",
+            f"  let {late}_settled = 1",
+            f"  let {late}_terminal = 0",
+            f"  let {late}_amp_lo = 0",
+            f"  let {late}_amp_hi = 0",
+            # Walk back through every above-floor period in the quarter: all
+            # must be settled, and the last N of them give the frequency.
+            f"  while {late}_right_rank > 1",
             f"    let {late}_left_index = vecmax({late}_crossings*({late}_rank = {late}_right_rank-1))",
             f"    let {late}_left = {late}_edge[{late}_left_index]",
             # Each crossing is indexed by its nonpositive bracketing
@@ -451,20 +464,37 @@ class Output:
             f"    if {late}_amp < {_number(floor)}",
             "      break",
             "    end",
-            # A burst followed by DC recovery can supply a full swing in
-            # the final interval. Bound its duration by the preceding one.
-            f"    if ({late}_used = 1)*"
-            f"({late}_last - {late}_first > {late}_first - {late}_left + {_number(tmax)})",
+            f"    let {late}_cycle_period = {late}_edge[{late}_right_index] - {late}_left",
+            f"    if {late}_seen = 0",
+            f"      let {late}_terminal = {late}_cycle_period",
+            f"      let {late}_amp_lo = {late}_amp",
+            f"      let {late}_amp_hi = {late}_amp",
+            "    end",
+            f"    if {late}_amp < {late}_amp_lo",
+            f"      let {late}_amp_lo = {late}_amp",
+            "    end",
+            f"    if {late}_amp > {late}_amp_hi",
+            f"      let {late}_amp_hi = {late}_amp",
+            "    end",
+            # A changing rate (including DC recovery after a burst) or a
+            # moving envelope leaves the point unresolved.
+            f"    if (abs({late}_cycle_period - {late}_terminal) > {_number(tmax)})"
+            f" + ({late}_amp_hi - {late}_amp_lo > {_number(_SETTLED_AMPLITUDE_SPREAD)}*{late}_amp_hi)",
+            f"      let {late}_settled = 0",
             "      break",
             "    end",
-            f"    let {late}_first = {late}_left",
+            f"    if {late}_used < {cycles}",
+            f"      let {late}_first = {late}_left",
+            f"      let {late}_used = {late}_used + 1",
+            "    end",
+            f"    let {late}_seen = {late}_seen + 1",
             f"    let {late}_right_index = {late}_left_index",
             f"    let {late}_right_rank = {late}_right_rank - 1",
-            f"    let {late}_used = {late}_used + 1",
             "  end",
             f"  if {late}_used >= 2",
             f"    let {late}_period = ({late}_last - {late}_first)/{late}_used",
-            f"    let {self.sustained} = ({stop} - {late}_last <= {late}_period + {_number(tmax)})",
+            f"    let {self.sustained} = {late}_settled*"
+            f"({stop} - {late}_last <= {late}_terminal + {_number(tmax)})",
             "  end",
             "end",
         ]

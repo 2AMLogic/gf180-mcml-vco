@@ -13,7 +13,8 @@ It sets no amplitude, phase-error, common-mode or load bound. The structure
 below is read from the vendored upstream files (`upstream/README.md`,
 `upstream/info.yaml`, `upstream/xschem/vco_core_tb.sch`) at the commit
 `upstream/README.md` records, `0afdfee0`, and from `design/README.md` as of
-main `a3aa7a0` (2026-12-05). Nothing is measured.
+main `a3aa7a0` (2026-12-05). Nothing had been measured
+at that commit.
 
 ## Decision
 

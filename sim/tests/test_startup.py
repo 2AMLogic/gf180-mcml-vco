@@ -349,6 +349,29 @@ class SustainedIdealSourceTests(unittest.TestCase):
         self.assertAlmostEqual(steady["osc_freq"], self.FREQ, delta=1e4)
         self.assertAlmostEqual(steady["osc_vdiff_amp"], 0.5, delta=2e-3)
 
+    def test_an_unsettled_rate_envelope_or_terminal_edge_is_unresolved(self):
+        def switched(before, after, at_ns):
+            phase = f"{math.tau}*(time - {at_ns}e-9)"
+            return (f"(time < {at_ns}n ? 0.5*sin({phase}*{before}) : "
+                    f"0.5*sin({phase}*{after}))")
+
+        cases = {
+            # The mean of the run (3.33 GHz) is far from the terminal 2 GHz.
+            "rate change": switched("4e9", "2e9", 46.875),
+            # The last edge is on time for the mean period, late for the terminal one.
+            "missed edge": f"(time < 47.6875n ? {switched('2e9', '4e9', 47.375)} : 0.5)",
+            # Every cycle clears the floor while the envelope falls.
+            "decay": f"0.5*exp(-time/55n)*sin({math.tau}*1.37e9*time)",
+        }
+        for step_ps in (2.403846153, 1.2019230765):
+            for name, signal in cases.items():
+                with self.subTest(step_ps=step_ps, case=name):
+                    m = self.measure(0.5, signal=signal, require_late_cycle=True, step_ps=step_ps,
+                                     cycles=10, start_ns=20, stop_ns=48)
+                    self.assertGreater(m["osc_vdiff_amp"], 1e-3)
+                    self.assertEqual(m["osc_sustained"], 0)
+                    self.assertEqual(m["osc_freq"], -1)
+
     def test_a_burst_in_the_final_quarter_must_sustain_to_the_end(self):
         carrier = f"sin({math.tau}*2e9*time)"
         for step_ps in (10, 5):
