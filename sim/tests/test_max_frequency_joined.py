@@ -793,6 +793,44 @@ class TimeStepCheckTests(unittest.TestCase):
         self.assertEqual(flipped, [])
 
 
+class TimeStepCheckFfResMinTests(unittest.TestCase):
+    """``diagnostics/time_step_check.py`` (issue #61) on the committed ff_res_min
+    eighth-step record, which has no quarter-step partner yet."""
+
+    HALF = "20261225-023752-54d872f"
+    EIGHTH = "20261229-135133-d1f8acb"
+    LIMIT = None
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(DIAGNOSTICS))
+        import time_step_check
+
+        cls.mod = time_step_check
+        cls.LIMIT = time_step_check.tf.STEP_LIMIT_HZ
+
+    def test_the_eighth_step_record_states_its_step_and_holds_the_bundle_s_135_points(self):
+        record = self.mod.load(self.EIGHTH)
+        self.assertEqual(record["step"], "300.4807691 fs")
+        self.assertEqual(len(record["points"]), 135)
+
+    def test_the_half_to_eighth_comparison_has_the_reported_movements(self):
+        rows, moved, flipped = self.mod.movement(self.mod.load(self.HALF), self.mod.load(self.EIGHTH))
+        self.assertEqual((len(rows), len(moved), flipped), (9, 125, []))
+        self.assertEqual(sum(1 for r in rows if abs(r["moved"]) >= self.LIMIT), 6)
+        self.assertEqual(sum(1 for hz in moved.values() if abs(hz) >= self.LIMIT), 82)
+        largest = max(moved, key=lambda i: abs(moved[i]))
+        self.assertEqual(largest, "ff_res_min_125c_3.63v_tail_current-8192u")
+        self.assertAlmostEqual(moved[largest] / 1e3, 206.407, places=3)
+
+    def test_the_readme_reports_the_half_to_eighth_table_under_two_halvings(self):
+        readme = (Path(JOINED) / "README.md").read_text(encoding="utf-8")
+        heading = "\n### `ff_res_min`: half step against eighth (two halvings)\n"
+        _, _, section = readme.partition(heading)
+        report = self.mod.report(self.mod.load(self.HALF), self.mod.load(self.EIGHTH))
+        self.assertIn(report, section.partition("\n### ")[0])
+
+
 class PointThroughTheHarnessTests(unittest.TestCase):
     @REQUIRES_TOOLS
     def test_the_schematic_s_slowest_corner_oscillates_as_joined_below_the_target(self):
