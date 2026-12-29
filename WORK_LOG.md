@@ -12,6 +12,8 @@ None yet.
 
 ### 2026-12-28
 
+- **PR #68**: Attest T1 items 9 and 10 and regenerate the tier report (5/11)
+- **Issue #64** (closed): Attest T1 items 9 and 10 with bound inventories and regenerate the tier report
 - **PR #111**: Share corner pairing and schematic defaults across the extraction reports (Closes #110)
 - **Issue #110** (closed): Share corner pairing and schematic defaults across extraction reports
 
