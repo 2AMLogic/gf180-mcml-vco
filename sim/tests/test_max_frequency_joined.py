@@ -814,7 +814,7 @@ class TimeStepCheckFfResMinTests(unittest.TestCase):
         self.assertEqual(record["step"], "300.4807691 fs")
         self.assertEqual(len(record["points"]), 135)
 
-    def test_the_half_step_against_the_eighth_is_two_halvings_and_still_over_the_limit(self):
+    def test_the_half_to_eighth_comparison_has_the_reported_movements(self):
         rows, moved, flipped = self.mod.movement(self.mod.load(self.HALF), self.mod.load(self.EIGHTH))
         self.assertEqual((len(rows), len(moved), flipped), (9, 125, []))
         self.assertEqual(sum(1 for r in rows if abs(r["moved"]) >= self.LIMIT), 6)
@@ -822,6 +822,13 @@ class TimeStepCheckFfResMinTests(unittest.TestCase):
         largest = max(moved, key=lambda i: abs(moved[i]))
         self.assertEqual(largest, "ff_res_min_125c_3.63v_tail_current-8192u")
         self.assertAlmostEqual(moved[largest] / 1e3, 206.407, places=3)
+
+    def test_the_readme_reports_the_half_to_eighth_table_under_two_halvings(self):
+        readme = (Path(JOINED) / "README.md").read_text(encoding="utf-8")
+        heading = "\n### `ff_res_min`: half step against eighth (two halvings)\n"
+        _, _, section = readme.partition(heading)
+        report = self.mod.report(self.mod.load(self.HALF), self.mod.load(self.EIGHTH))
+        self.assertIn(report, section.partition("\n### ")[0])
 
 
 class PointThroughTheHarnessTests(unittest.TestCase):

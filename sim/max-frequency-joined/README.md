@@ -468,9 +468,10 @@ The schematic at the same worst corner reads 2.5670 GHz, −0.5 % against the
 target. The row asked for the extracted netlist, and on the extracted netlist
 the shortfall is a quarter of the target, not half a percent. No row of the
 spec is met or failed by this record alone: a top frequency counts for the row
-only after the time-step check (DR-004, 129 kHz when the step is halved). That
-check is under [The time-step check](#the-time-step-check): the worst corner's
-top meets it, and `ff_res_min` does not.
+only after the time-step check (DR-004, 129 kHz when the step is halved). The
+worst corner's top meets the limit. The `ff_res_min` bundle exceeds it at its
+only measured single halving, from the full step to the half step. See
+[The time-step check](#the-time-step-check).
 
 ### What every point reads outside the ratings
 
@@ -546,23 +547,16 @@ PDK ratings in both records are counted.
 - **`ss_res_max` as a whole does not meet it at the full step**: 10 of 129
   points, one of them a top (−40 °C, 3.63 V, +132.337 kHz), move 129 kHz or
   more. From half to a quarter step none of the 129 does.
-- **`ff_res_min` has no pair that meets the limit yet.** All nine tops and all
-  125 counted points move 129 kHz or more from the full step to half of it, up
-  to +708.729 kHz. The eighth-step record `20261229-135133-d1f8acb` (300.4807691 fs) was
-  taken on 2026-12-29; the quarter-step record it is to be checked against was
-  submitted eight times to the batch fleet and never launched (below). Read
-  against the half step, which is two halvings and not the check, it moves
-  6 of 9 tops and 82 of 125 counted points by 129 kHz or
-  more, up to +206.407 kHz at `ff_res_min_125c_3.63v_tail_current-8192u`. Its frequencies do not support the
-  spec row.
+- **`ff_res_min` exceeds the limit at its only measured single halving.**
+  From the full step to the half step, all nine tops and all 125 counted points
+  move 129 kHz or more, up to +708.729 kHz. The half-to-eighth comparison spans
+  two halvings. Over that interval, 6 of 9 tops and 82 of 125 counted points
+  move 129 kHz or more, up to +206.407 kHz at
+  `ff_res_min_125c_3.63v_tail_current-8192u`.
 - **The step a full row check needs** is not settled. For `ss_res_max` a
   1.201923076 ps step, checked against 600.9615382 fs, passes. For
-  `ff_res_min` the step is finer than that pair's coarser one, and no halving
-  of it has been completed beyond the first. By estimate, not measurement: if
-  its movement shrinks by about four per halving, as it did on `ss_res_max`,
-  the pair 1.20 ps against 0.60 ps would still miss at some points and the
-  pair after it (0.60 ps against 0.30 ps) would pass; the eighth-step half of
-  that pair now exists.
+  `ff_res_min`, the quarter-step run needs the same frozen inputs as the
+  committed half- and eighth-step records to measure both finer halvings.
 
 ### `ss_res_max`: full step against half
 
@@ -618,11 +612,13 @@ Records `20261208-222148-2376173` (2.403846153 ps) against `20261225-023752-54d8
 
 Tops moved by 129 kHz or more: 9 of 9. Largest movement of any point that counts at both steps: +708.729 kHz at `ff_res_min_125c_3.63v_tail_current-8192u`; 125 of 125 such points moved 129 kHz or more. Points that count at one step only: none.
 
-### `ff_res_min`: half step against eighth (two halvings, not the check)
+### `ff_res_min`: half step against eighth (two halvings)
 
-The eighth-step record `20261229-135133-d1f8acb` has no quarter-step record to be checked
-against. Read against the half step it spans two halvings, so it bounds what
-the quarter-against-eighth pair will show without deciding it.
+The table measures the combined difference across two halvings. The signed
+changes can offset each other. Each individual change remains unknown until
+the quarter-step record exists. The eighth-step record's submission-time
+justification describes the planned comparison. The fleet pass retained no
+complete 135-point quarter-step record.
 
 Records `20261225-023752-54d872f` (1.201923076 ps) against `20261229-135133-d1f8acb` (300.4807691 fs):
 
@@ -674,12 +670,10 @@ Tops moved by 129 kHz or more: 9 of 9. Largest movement of any point that counts
 - **Which cards of a group carry its cost.** Each group was removed as a
   whole and once: the 30.9 MHz of `coupling` is not followed to its cards,
   no other grouping was run, and no point but the two above.
-- **A time-step check beyond two bundles, and `ff_res_min`'s second halving.**
-  Only `ss_res_max` and `ff_res_min` were re-run at a finer step. `ff_res_min`
-  did not meet DR-004's 129 kHz at the one halving completed; its eighth-step
-  record is committed but the quarter-step record that pairs with it could not
-  be launched on the batch fleet in this pass. The other thirteen bundles were
-  not re-run, so none of their frequencies supports the spec row (DR-004).
+- **A time-step check across the full matrix.** Only `ss_res_max` and
+  `ff_res_min` were re-run at a finer step. The `ff_res_min` quarter-step run
+  remains open in issue #61. The other thirteen bundles still need a
+  half-step repeat for their frequencies to support the spec row (DR-004).
 - **Anything about silicon.** This is ngspice's reading of an extracted
   netlist at one PDK revision, not a measurement.
 
