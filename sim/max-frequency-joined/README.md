@@ -473,9 +473,11 @@ The schematic at the same worst corner reads 2.5670 GHz, −0.5 % against the
 target. The row asked for the extracted netlist, and on the extracted netlist
 the shortfall is a quarter of the target, not half a percent. No row of the
 spec is met or failed by this record alone: a top frequency counts for the row
-only after the time-step check (DR-004, 129 kHz when the step is halved). That
-check is under [The time-step check](#the-time-step-check): the worst corner's
-top meets it, and `ff_res_min` does not.
+only after the time-step check (DR-004, 129 kHz when the step is halved). The
+worst corner's top meets the limit at the full step. At `ff_res_min`, the
+quarter step (600.9615382 fs) is the coarsest tested step for which every
+eligible point passes when the step is halved. See
+[The time-step check](#the-time-step-check).
 
 ### What every point reads outside the ratings
 
@@ -533,12 +535,28 @@ record, and each was taken with `--tmax-scale`:
 | [`20261225-023909-54d872f`](records/20261225-023909-54d872f.md) | `ss_res_max` | 3.605769229 ps (negative control) | characterized |
 | [`20261208-222148-2376173`](records/20261208-222148-2376173.md) | `ff_res_min` | 2.403846153 ps (full step) | fail (ratings) |
 | [`20261225-023752-54d872f`](records/20261225-023752-54d872f.md) | `ff_res_min` | 1.201923076 ps | fail (ratings) |
+| [`20261229-185709-876e8dc`](records/20261229-185709-876e8dc.md) | `ff_res_min` | 600.9615382 fs | fail (ratings) |
+| [`20261229-135133-d1f8acb`](records/20261229-135133-d1f8acb.md) | `ff_res_min` | 300.4807691 fs | fail (ratings) |
+
+The half-, quarter- and eighth-step `ff_res_min` records use byte-identical
+frozen copies of the manifest, bench fragment and extracted DUT. All three use
+ngspice 47 and gf180mcuD at open_pdks `f6eeac7`. They average the same ten
+rising zero-crossing periods in the 20–40 ns window and check device stress
+through 41 ns. The generated analysis commands differ only in the maximum
+step and the period of the crossing-count padding after the window. To repeat
+the quarter-step run locally, use this command from `sim/`.
+
+```sh
+python3 -m harness.cli corner max-frequency-joined ff_res_min --backend local \
+    --jobs 8 --num-threads 1 --tmax-scale 0.25 --evidence-form compact
+```
 
 The tables below are printed by
 `python3 sim/max-frequency-joined/diagnostics/time_step_check.py <coarser> <finer>`.
 "Same point moved" is the finer record's frequency minus the coarser one's at
 the coarser top's tail current. Only points that are sustained and inside the
-PDK ratings in both records are counted.
+PDK ratings in both records are counted. The diagnostic compares the absolute
+change in frequency from `points.txt` with 129 kHz before rounding for display.
 
 **What it shows.**
 
@@ -550,18 +568,16 @@ PDK ratings in both records are counted.
 - **`ss_res_max` as a whole does not meet it at the full step**: 10 of 129
   points, one of them a top (−40 °C, 3.63 V, +132.337 kHz), move 129 kHz or
   more. From half to a quarter step none of the 129 does.
-- **`ff_res_min` does not meet it at any pair tried.** All nine tops and all
-  125 counted points move 129 kHz or more from the full step to half of it, up
-  to +708.729 kHz. The finest pair tried is 2.403846153 ps against
-  1.201923076 ps. No finer record was finished: one attempt left a bundle with
-  no record, and issue #61 reports later submissions refused for fleet
-  capacity. Its frequencies do not support the spec row.
-- **The step a full row check needs** is not settled. For `ss_res_max` a
-  1.201923076 ps step, checked against 600.9615382 fs, passes. For
-  `ff_res_min` the step is finer than that pair's coarser one. By estimate, not
-  measurement: if its movement shrinks by about four per halving, as it did on
-  `ss_res_max`, the next pair (1.20 ps against 0.60 ps) would still miss at
-  some points and the pair after it (0.60 ps against 0.30 ps) would pass.
+- **`ff_res_min` first meets the limit from quarter to eighth step.** Full to
+  half moves all 125 eligible points by at least 129 kHz. Half to quarter
+  moves 46 by at least that much, including four of the nine tops. Quarter
+  to eighth moves every eligible point by at most 40.410 kHz. All nine
+  quarter-step tops remain eligible at the eighth step.
+- **The coarsest qualifying steps measured** are 1.201923076 ps for
+  `ss_res_max` and 600.9615382 fs for `ff_res_min`, each checked against half
+  that step. All three finer `ff_res_min` records exclude the same ten
+  points from the comparison. Nine have no sustained oscillation and one
+  exceeds a device rating (−40 °C, 3.63 V, tail current 1625.499 µA).
 
 ### `ss_res_max`: full step against half
 
@@ -617,6 +633,63 @@ Records `20261208-222148-2376173` (2.403846153 ps) against `20261225-023752-54d8
 
 Tops moved by 129 kHz or more: 9 of 9. Largest movement of any point that counts at both steps: +708.729 kHz at `ff_res_min_125c_3.63v_tail_current-8192u`; 125 of 125 such points moved 129 kHz or more. Points that count at one step only: none.
 
+### `ff_res_min`: half step against quarter
+
+Records `20261225-023752-54d872f` (1.201923076 ps) against `20261229-185709-876e8dc` (600.9615382 fs):
+
+| Corner | Temp (C) | Supply (V) | Top, coarser step (GHz) | Tail (uA) | Top, finer step (GHz) | Tail (uA) | Same point moved (kHz) | Against 129 kHz |
+|---|---|---|---|---|---|---|---|---|
+| ff, min R | -40 | 2.97 | 3.293438 | 4096 | 3.293522 | 4096 | +84.607 | below |
+| ff, min R | -40 | 3.30 | 3.462372 | 4096 | 3.462470 | 4096 | +97.106 | below |
+| ff, min R | -40 | 3.63 | 3.615341 | 3251 | 3.615457 | 3251 | +116.333 | below |
+| ff, min R | 25 | 2.97 | 3.412962 | 8192 | 3.413064 | 8192 | +101.343 | below |
+| ff, min R | 25 | 3.30 | 3.569450 | 8192 | 3.569565 | 8192 | +114.672 | below |
+| ff, min R | 25 | 3.63 | 3.711736 | 8192 | 3.711866 | 8192 | +129.508 | **not below** |
+| ff, min R | 125 | 2.97 | 3.506740 | 8192 | 3.506876 | 8192 | +135.275 | **not below** |
+| ff, min R | 125 | 3.30 | 3.645859 | 8192 | 3.646010 | 8192 | +151.538 | **not below** |
+| ff, min R | 125 | 3.63 | 3.772822 | 8192 | 3.772988 | 8192 | +166.547 | **not below** |
+
+Tops moved by 129 kHz or more: 4 of 9. Largest movement of any point that counts at both steps: +166.547 kHz at `ff_res_min_125c_3.63v_tail_current-8192u`; 46 of 125 such points moved 129 kHz or more. Points that count at one step only: none.
+
+### `ff_res_min`: quarter step against eighth
+
+Records `20261229-185709-876e8dc` (600.9615382 fs) against `20261229-135133-d1f8acb` (300.4807691 fs):
+
+| Corner | Temp (C) | Supply (V) | Top, coarser step (GHz) | Tail (uA) | Top, finer step (GHz) | Tail (uA) | Same point moved (kHz) | Against 129 kHz |
+|---|---|---|---|---|---|---|---|---|
+| ff, min R | -40 | 2.97 | 3.293522 | 4096 | 3.293543 | 4096 | +20.610 | below |
+| ff, min R | -40 | 3.30 | 3.462470 | 4096 | 3.462494 | 4096 | +23.978 | below |
+| ff, min R | -40 | 3.63 | 3.615457 | 3251 | 3.615486 | 3251 | +28.758 | below |
+| ff, min R | 25 | 2.97 | 3.413064 | 8192 | 3.413088 | 8192 | +24.463 | below |
+| ff, min R | 25 | 3.30 | 3.569565 | 8192 | 3.569593 | 8192 | +28.032 | below |
+| ff, min R | 25 | 3.63 | 3.711866 | 8192 | 3.711896 | 8192 | +30.312 | below |
+| ff, min R | 125 | 2.97 | 3.506876 | 8192 | 3.506908 | 8192 | +31.976 | below |
+| ff, min R | 125 | 3.30 | 3.646010 | 8192 | 3.646046 | 8192 | +35.892 | below |
+| ff, min R | 125 | 3.63 | 3.772988 | 8192 | 3.773028 | 8192 | +39.860 | below |
+
+Tops moved by 129 kHz or more: 0 of 9. Largest movement of any point that counts at both steps: +40.410 kHz at `ff_res_min_25c_3.63v_tail_current-1290.159u`; 0 of 125 such points moved 129 kHz or more. Points that count at one step only: none.
+
+### `ff_res_min`: half step against eighth (two halvings)
+
+This earlier comparison measures the combined signed movement over two
+halvings. The two single-halving tables above test each step separately.
+
+Records `20261225-023752-54d872f` (1.201923076 ps) against `20261229-135133-d1f8acb` (300.4807691 fs):
+
+| Corner | Temp (C) | Supply (V) | Top, coarser step (GHz) | Tail (uA) | Top, finer step (GHz) | Tail (uA) | Same point moved (kHz) | Against 129 kHz |
+|---|---|---|---|---|---|---|---|---|
+| ff, min R | -40 | 2.97 | 3.293438 | 4096 | 3.293543 | 4096 | +105.217 | below |
+| ff, min R | -40 | 3.30 | 3.462372 | 4096 | 3.462494 | 4096 | +121.083 | below |
+| ff, min R | -40 | 3.63 | 3.615341 | 3251 | 3.615486 | 3251 | +145.090 | **not below** |
+| ff, min R | 25 | 2.97 | 3.412962 | 8192 | 3.413088 | 8192 | +125.806 | below |
+| ff, min R | 25 | 3.30 | 3.569450 | 8192 | 3.569593 | 8192 | +142.705 | **not below** |
+| ff, min R | 25 | 3.63 | 3.711736 | 8192 | 3.711896 | 8192 | +159.820 | **not below** |
+| ff, min R | 125 | 2.97 | 3.506740 | 8192 | 3.506908 | 8192 | +167.250 | **not below** |
+| ff, min R | 125 | 3.30 | 3.645859 | 8192 | 3.646046 | 8192 | +187.431 | **not below** |
+| ff, min R | 125 | 3.63 | 3.772822 | 8192 | 3.773028 | 8192 | +206.407 | **not below** |
+
+Tops moved by 129 kHz or more: 6 of 9. Largest movement of any point that counts at both steps: +206.407 kHz at `ff_res_min_125c_3.63v_tail_current-8192u`; 82 of 125 such points moved 129 kHz or more. Points that count at one step only: none.
+
 ### Negative control: a coarser step
 
 A step 1.5 times the manifest's, against the full step. All nine tops move
@@ -651,10 +724,10 @@ Tops moved by 129 kHz or more: 9 of 9. Largest movement of any point that counts
 - **Which cards of a group carry its cost.** Each group was removed as a
   whole and once: the 30.9 MHz of `coupling` is not followed to its cards,
   no other grouping was run, and no point but the two above.
-- **A time-step check beyond two bundles.** Only `ss_res_max` and
-  `ff_res_min` were re-run at a finer step. `ff_res_min` did not meet DR-004's
-  129 kHz at the one halving tried, and the other thirteen bundles were not
-  re-run, so none of their frequencies supports the spec row (DR-004).
+- **A time-step check across the full matrix.** The half-to-quarter check
+  qualifies `ss_res_max` and the quarter-to-eighth check qualifies
+  `ff_res_min` on this extracted bench. The other thirteen bundles still
+  need a half-step repeat for their frequencies to support DR-004.
 - **Anything about silicon.** This is ngspice's reading of an extracted
   netlist at one PDK revision, not a measurement.
 

@@ -18,12 +18,12 @@ at that commit.
 
 ## Decision
 
-1. Row 6 stands as an interface statement. The core provides two
+1. Row 6 specifies the output pairs and their nominal phases. The core provides two
    differential output pairs, 0°/180° and 90°/270°. They are nominally in
    quadrature because the two stages are identical and each lags a quarter
    period.
-2. Not bound: quadrature phase error, differential amplitude, common-mode
-   level, output load.
+2. Interoperability with a consumer requires separate limits for quadrature
+   phase error, differential amplitude, common-mode level and output load.
 3. Amplitude is recorded with every frequency point all the same: a point
    counts as oscillating only with its sustained differential amplitude
    recorded (`target-spec.md`, Definitions).
@@ -53,6 +53,6 @@ at that commit.
   at the typical corner with NMOS local mismatch enabled, the quadrature
   error had a sample mean of +0.11° and a sample standard deviation of
   1.92°. These statistics apply to the sampled schematic and bias condition.
-- A consumer of this block cannot read its swing from the specification. It
-  reads the amplitude of an evidence record, or waits for a row that binds
-  it.
+- The evidence records give the observed swing and phase for the stated
+  bias, corner and netlist. A consumer needs its own load and electrical
+  limits to evaluate compatibility.

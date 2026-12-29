@@ -143,10 +143,9 @@ At every point that is not sustained the take-off output (`clk_0 - clk_2`)
 either rests or swings with too few crossings to be counted. That is stage 1's separately biased take-off pair; the
 bench reads neither stage's loop nodes, so these records do not establish
 whether a point latches internally. At the swinging points (code 30) the direct component is at most 3.85 % of the
-amplitude. At the 46 at-rest points both quantities are sub-millivolt: the
-amplitude is at most 0.2469 mV and the direct component at most 1.0906 mV,
-so the direct component can exceed the amplitude there, but both are three
-orders of magnitude below the take-off pair's oscillating swing. The largest
+amplitude. At the 46 at-rest points the amplitude is at most 0.2469 mV and
+the direct component at most 1.0906 mV. The direct component can exceed the
+amplitude at those points. The largest
 direct component in any of the 6,075 rows is 75.75 mV.
 
 ### Start or no start, per corner

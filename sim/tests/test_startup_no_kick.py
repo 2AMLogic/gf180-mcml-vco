@@ -206,8 +206,8 @@ class JudgementTests(unittest.TestCase):
         criterion = self.tb.evidence.sustained_criterion
         self.assertIn("at least 21 rising zero crossings", criterion)
         self.assertIn("two contiguous complete periods", criterion)
-        self.assertIn("half peak-to-peak of at least 1 mV", criterion)
-        self.assertIn("up to 20 periods from that run", criterion)
+        self.assertIn("first period with differential half peak-to-peak below 1 mV", criterion)
+        self.assertIn("last 20 periods from that run, or all if fewer", criterion)
         self.assertIn("final quarter of the measurement window", self.tb.evidence.t90_definition)
         self.assertTrue(self.tb.evidence.is_characterization)
 

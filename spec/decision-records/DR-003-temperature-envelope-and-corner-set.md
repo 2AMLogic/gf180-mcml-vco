@@ -36,8 +36,9 @@ over.
 6. Compare the documented operating temperature ranges of the devices
    listed in DR-001 with the test envelope before using it as a qualified
    operating range. The #9 stress records give electrical limits. The
-   device temperature comparison is outstanding. If a documented range
-   is narrower, narrow the row through a superseding record.
+   device temperature comparison is outstanding. Any future narrowing of
+   the sampled envelope requires a superseding record with fresh EE and
+   market review under the repository's ratification process.
 
 ## Evidence recorded
 

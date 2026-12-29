@@ -39,7 +39,7 @@ whether row 3's bound stands as written.
    netlist and explains which checks are still owed. The target and stretch
    bounds stay as drafted.
 2. Put rows 0, 2, 6 and 8 forward for ratification. They define the
-   allowed devices, sampled temperature envelope, quadrature interface
+   allowed devices, sampled temperature envelope, nominal quadrature outputs
    and area-reporting method. The device operating-temperature comparison
    in DR-003 item 6 remains open. The four row records are DR-001, DR-003,
    DR-007 and DR-009. DR-010 and DR-012 record the disposition of absent
@@ -51,9 +51,10 @@ whether row 3's bound stands as written.
    records stress excursions at all 45 corners at that rail, so the range
    stays open. Row 1 gives the sampled shortfalls by supply.
 4. Keep row 3's exact target of 2.5794140625 GHz. At each required corner
-   a single sustained, step-converged point at or above the bound can
-   establish attainment on the matching fingered extraction if all the
-   stress checks pass. Establishing a shortfall requires bounding the
+   an unrounded, sustained, step-converged reading at or above the bound
+   can establish attainment on the matching fingered extraction if all
+   the stress checks pass and the measurement uncertainty does not span
+   the bound (DR-004). Establishing a shortfall requires bounding the
    maximum over eligible codes and tail currents.
 5. On the fingered extraction, check the union of lock ranges and every
    adjacent pair for row 4. Each range requires a resolved slope over a
@@ -72,8 +73,10 @@ current ceiling. At ss, max resistors, −40 °C, the finer-step values in
 row 1 use 2580.32, 2048 and 1024 µA at 2.97, 3.30 and 3.63 V respectively.
 The first and second step halvings move the sampled top by +78.836 and
 +18.222 kHz at 2.97 V and by +132.337 and +30.975 kHz at 3.63 V. All nine
-`ff_res_min` tops move by more than 129 kHz at the pair tested. Thirteen
-process/resistor bundles lack a repeat. The joined stress checks omit
+`ff_res_min` tops move by more than 129 kHz from full to half step. The
+later quarter- and eighth-step records converge within 40.410 kHz across
+all 125 eligible points, including those nine tops, under the historical
+counter. Thirteen process/resistor bundles lack a repeat. The joined stress checks omit
 gate-to-bulk voltage and source-to-body forward bias (row 7).
 
 The [fingered schematic sweep](../../sim/max-frequency-pfet-fingers/README.md)
@@ -99,7 +102,10 @@ and the per-period amplitudes may spread by no more than 1 % of the largest.
 The last crossing must be within the last period plus one maximum time step
 of the window's end. Frequency and both crossing timestamps use the last
 N periods of the run. This is a finite-window check: an envelope moving by
-less than 1 % across the run is not detected.
+less than 1 % across the run is not detected. The period tolerance is an
+absolute time step, so the same step allows less relative drift at slower
+frequencies. A slow-to-settle point can remain unresolved and require a
+longer window. Track unresolved points separately from measured shortfalls.
 
 A burst can supply the peak and trough between the last two rising edges
 even if the last edge is a slow return through zero. That gap also increases
@@ -118,7 +124,7 @@ uses 20–188 ns with a 42 ns final quarter. This resolves the historical
 84.48 MHz schematic point at ss, maximum resistors, 125 °C, 2.97 V, code 30
 and 11.31371 µA set in the [two-step regression](../../sim/tests/test_coarse_code_continuity.py).
 If too few cycles fit at another point, extend the window and record it before
-classifying that point. Row 6 remains an interface specification.
+classifying that point. Row 6 specifies the nominal output pairs and phases.
 
 ## Alternatives considered
 
@@ -133,10 +139,9 @@ different load topology.
 
 - Ratification takes effect when the pull request merges after the required
   reviews and operator ratification.
-- The [T1 baseline](../../signoff/README.md#baseline-t1-grading-summary)
+- The [T1 item 5 baseline](../../signoff/README.md#baseline-t1-grading-summary)
   uses the [draft specification at commit `d2ae004f`](https://github.com/2AMLogic/gf180-mcml-vco/blob/d2ae004f35ab63749cfa9a8e8c82885191eaf126/spec/target-spec.md).
-  The graded report describes that revision. The baseline can be updated
-  with separate signoff work.
+  Updating its verification evidence is separate signoff work.
 - Future ratification of the performance rows must settle DR-004 item 7's
   stretch reading and confirm or replace DR-005's 1.25 GHz stretch.
 - DR-012 records why the start-up condition was triggered.

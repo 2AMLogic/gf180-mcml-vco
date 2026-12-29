@@ -56,9 +56,11 @@ oscillator itself (main `a3aa7a0`, 2026-12-05).
    - Check the bench against a source of known frequency. Its bias must be
      below 129 kHz.
 
-   129 kHz is one tenth of the 500 ppm allowance, which is 1.289 MHz. A
-   result closer to the bound than that is reported as at the bound, not
-   above it. The reference-source check uses the simulation harness's own
+   129 kHz is one tenth of the 500 ppm allowance, which is 1.289 MHz. Compare
+   the unrounded finer-step frequency with the exact bound. If the measured
+   uncertainty spans the bound, record the point as unresolved and refine
+   the measurement before using it to establish attainment. The
+   reference-source check uses the simulation harness's own
    tolerance of 50 ppm at 2.578125 GHz, which is the same 129 kHz (`sim/reference-oscillator/testbench/tb.json`).
 5. **Valid operating points.** A point counts toward the top frequency only
    if it passes row 7. A frequency reached by exceeding a rating is a

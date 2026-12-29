@@ -7,12 +7,12 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-26T16:25:32Z (snapshot; compare against live labels)_
+_Generated: 2026-12-29T08:51:04Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#68**: Attest T1 items 9 and 10 and regenerate the tier report (5/11) *(held: champion merge-risk hold)*
+_None._
 
 ## Very Important
 
@@ -24,8 +24,7 @@ _None._
 
 `loom:important`; taken before unlabelled work.
 
-- **#2**: Ratify the target spec *(held)*
-- **#7**: Coarse-code overlap and tuning-slope sign across corners
+- **#2**: Ratify the target spec
 
 ## Ready
 
@@ -43,8 +42,7 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#7**: Coarse-code overlap and tuning-slope sign across corners
-- **#64**: Attest T1 items 9 and 10 with bound inventories and regenerate the tier report
+- **#2**: Ratify the target spec
 
 ## PRs Awaiting Review
 
@@ -54,16 +52,15 @@ _None._
 
 ## Approved (Awaiting Merge)
 
-PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
+PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides), and PRs marked `*(draft: not queued)*` are drafts the Champion queue skips.
 
-- **#68**: Attest T1 items 9 and 10 and regenerate the tier report (5/11) — closes #64 *(held: champion merge-risk hold)*
+_None._
 
 ## Proposed
 
 Issues carrying `loom:curated`.
 
-- **#7**: Coarse-code overlap and tuning-slope sign across corners *(curated)*
-- **#64**: Attest T1 items 9 and 10 with bound inventories and regenerate the tier report *(curated)*
+- **#2**: Ratify the target spec *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -77,15 +74,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 1 |
+| Operator merge-risk holds | 0 |
 | Very important | 0 |
-| Important | 2 |
+| Important | 1 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 2 |
+| In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 1 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 1 |
-| Curated | 2 |
+| Approved PRs awaiting merge | 0 |
+| Curated | 1 |
 | Architect / Hermit proposals | 1 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

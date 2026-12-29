@@ -259,11 +259,13 @@ class JudgementTests(unittest.TestCase):
                 self.assertEqual(tb.measure["clk_freq"], "h_clk_sustained*(1/h_clk_late_period + 1) - 1")
                 criterion = tb.evidence.sustained_criterion
                 self.assertIn("at least 11 rising zero crossings", criterion)
-                self.assertIn("Each counted period", criterion)
-                self.assertIn("half peak-to-peak of at least 1 mV", criterion)
-                self.assertIn("preceding period by at most one maximum time step", criterion)
-                self.assertIn("one mean period plus one maximum time step", criterion)
-                self.assertIn("up to 10 periods from that run", criterion)
+                self.assertIn("last rising crossing in the final quarter", criterion)
+                self.assertIn("first period with differential half peak-to-peak below 1 mV", criterion)
+                self.assertIn("Every period in the run must be within one maximum time step of the last period", criterion)
+                self.assertIn("amplitudes must span no more than 1 % of the largest", criterion)
+                self.assertIn("last period plus one maximum time step of the window's end", criterion)
+                self.assertIn("last 10 periods from that run, or all if fewer", criterion)
+                self.assertIn(f"- **Sustained-oscillation criterion**: {criterion}", tb.evidence.render_lines())
 
     def test_the_measured_output_is_the_upstream_s_and_the_delivered_tail_is_averaged(self):
         for bench, tb in self.tbs.items():

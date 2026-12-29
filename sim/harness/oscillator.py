@@ -145,11 +145,13 @@ differential signal that is *padded* beyond the window, and the time of the
 For qualification, set ``"require_late_cycle": true`` inside ``sustained``.
 Set ``cycles`` to at least two in this mode.
 Start at the last rising crossing in the final quarter and work backward
-through complete periods. Stop at the first period below the amplitude
-floor or after ``N`` periods. Frequency and its crossing times use this
-contiguous run, which must contain at least two periods. The last may exceed
-the preceding period by at most one maximum time step and must end within
-one measured mean period plus one maximum time step of the window's end.
+through complete periods, stopping at the first period below the amplitude
+floor. The contiguous run must contain at least two periods. Every period in
+the run must be within one maximum time step of the last period, and the
+per-period amplitudes must span no more than 1 % of the largest. The last
+crossing must be within the last period plus one maximum time step of the
+window's end. Frequency and its crossing times use the last ``N`` periods
+of the run, or all if fewer.
 The reported ``<o>_vdiff_amp`` is the half peak-to-peak over the quarter,
 including for rejected points. Omitting the switch reproduces the historical
 counter.
@@ -626,14 +628,17 @@ class Oscillator:
             floor = human_volts(self.sustained_floor)
             remaining_rule = f"a differential amplitude there of at least {floor}"
             if self.require_late_cycle:
+                amplitude_spread_percent = 100 * _SETTLED_AMPLITUDE_SPREAD
                 remaining_rule = (
                     "at least two contiguous complete periods ending at the last rising "
-                    f"crossing in its final quarter. Each counted period must have differential "
-                    f"half peak-to-peak of at least {floor}. The last "
-                    "may exceed the preceding period by at most one maximum time step "
-                    "and must end within "
-                    "one mean period plus one maximum time step of the window's end. "
-                    f"Frequency and its timestamps use up to {self.cycles} periods from that run"
+                    "crossing in the final quarter. Working backward from that crossing, stop at "
+                    f"the first period with differential half peak-to-peak below {floor}. "
+                    "Every period in the run must be within one maximum time step of the last period, "
+                    f"and the per-period amplitudes must span no more than {amplitude_spread_percent:g} % "
+                    "of the largest. The last crossing must be within the last period plus one "
+                    "maximum time step of the window's end. "
+                    f"Frequency and its timestamps use the last {self.cycles} periods from that run, "
+                    "or all if fewer"
                 )
             fields["sustained_criterion"] = (
                 f"sustained oscillation = at least {self.cycles + 1} rising zero crossings of the "
