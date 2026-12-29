@@ -794,10 +794,10 @@ class TimeStepCheckTests(unittest.TestCase):
 
 
 class TimeStepCheckFfResMinTests(unittest.TestCase):
-    """``diagnostics/time_step_check.py`` (issue #61) on the committed ff_res_min
-    eighth-step record, which has no quarter-step partner yet."""
+    """DR-004 comparisons on the committed ff_res_min records (issue #61)."""
 
     HALF = "20261225-023752-54d872f"
+    QUARTER = "20261229-185709-876e8dc"
     EIGHTH = "20261229-135133-d1f8acb"
     LIMIT = None
 
@@ -809,10 +809,15 @@ class TimeStepCheckFfResMinTests(unittest.TestCase):
         cls.mod = time_step_check
         cls.LIMIT = time_step_check.tf.STEP_LIMIT_HZ
 
-    def test_the_eighth_step_record_states_its_step_and_holds_the_bundle_s_135_points(self):
-        record = self.mod.load(self.EIGHTH)
-        self.assertEqual(record["step"], "300.4807691 fs")
-        self.assertEqual(len(record["points"]), 135)
+    def test_the_finer_steps_hold_the_same_135_operating_points(self):
+        half = self.mod.load(self.HALF)
+        point_ids = {point["corner-id"] for point in half["points"]}
+        self.assertEqual(len(point_ids), 135)
+        for record_id, step in ((self.QUARTER, "600.9615382 fs"), (self.EIGHTH, "300.4807691 fs")):
+            with self.subTest(record=record_id):
+                record = self.mod.load(record_id)
+                self.assertEqual(record["step"], step)
+                self.assertCountEqual((point["corner-id"] for point in record["points"]), point_ids)
 
     def test_the_half_to_eighth_comparison_has_the_reported_movements(self):
         rows, moved, flipped = self.mod.movement(self.mod.load(self.HALF), self.mod.load(self.EIGHTH))
@@ -823,12 +828,17 @@ class TimeStepCheckFfResMinTests(unittest.TestCase):
         self.assertEqual(largest, "ff_res_min_125c_3.63v_tail_current-8192u")
         self.assertAlmostEqual(moved[largest] / 1e3, 206.407, places=3)
 
-    def test_the_readme_reports_the_half_to_eighth_table_under_two_halvings(self):
+    def test_the_readme_reports_each_step_comparison_under_its_heading(self):
         readme = (Path(JOINED) / "README.md").read_text(encoding="utf-8")
-        heading = "\n### `ff_res_min`: half step against eighth (two halvings)\n"
-        _, _, section = readme.partition(heading)
-        report = self.mod.report(self.mod.load(self.HALF), self.mod.load(self.EIGHTH))
-        self.assertIn(report, section.partition("\n### ")[0])
+        for heading, coarser, finer in (
+            ("half step against quarter", self.HALF, self.QUARTER),
+            ("quarter step against eighth", self.QUARTER, self.EIGHTH),
+            ("half step against eighth (two halvings)", self.HALF, self.EIGHTH),
+        ):
+            with self.subTest(comparison=heading):
+                section = readme.partition(f"\n### `ff_res_min`: {heading}\n")[2].partition("\n### ")[0]
+                report = self.mod.report(self.mod.load(coarser), self.mod.load(finer))
+                self.assertIn(report, section)
 
 
 class PointThroughTheHarnessTests(unittest.TestCase):
