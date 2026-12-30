@@ -10,6 +10,11 @@ None yet.
 
 ## Entries
 
+### 2026-12-29
+
+- **PR #115**: test: record ff_res_min quarter-step frequency convergence
+- **PR #114**: sim(max-frequency-joined): eighth-step ff_res_min record for the DR-004 check
+
 ### 2026-12-28
 
 - **PR #68**: Attest T1 items 9 and 10 and regenerate the tier report (5/11)
