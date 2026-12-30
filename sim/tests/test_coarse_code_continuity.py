@@ -101,7 +101,7 @@ class SweepTests(unittest.TestCase):
                     pdk = fake_pdk(workdir / "pdk")
                     (deck,) = runner._stage_batch_decks(
                         self.tb, pdk, [point], workdir, workdir, runner.DEFAULT_TIMEOUT_S,
-                        args.num_threads, extra_subckts=None, refs_by_id={},
+                        args.num_threads, refs_by_id={},
                     )
                     settings = [line for line in Path(deck["deck"]).read_text().splitlines()
                                 if line.startswith("set num_threads=")]
