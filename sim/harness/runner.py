@@ -7,15 +7,6 @@ line the harness itself owns (models, corner ``.lib`` sections, ``.temp``,
 the ``.control`` measurement block) is generated here; the fragment supplies
 only the circuit. :func:`run_point` / :func:`run_grid` invoke ngspice on the
 composed deck and parse its ``print`` output back into named measurements.
-
-EXTENSION POINT -- ``extra_subckts``: a callable ``(pdk) -> list[str]`` a
-block passes to :func:`compose_deck` to inject block-specific subckt
-wrappers ahead of the testbench include -- gf180-sar-adc's harness uses
-exactly this shape (there named ``mim_wrapper_subckts``) to bind a
-PDK-variant-specific MIM capacitor model to a stable subckt name a CDAC
-testbench can instantiate without hardcoding a metal-stack assumption. A
-block with no such need passes nothing; the generic core never assumes one
-exists.
 """
 
 from __future__ import annotations
@@ -30,7 +21,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Iterable, Iterator
 
 from .corners import PvtPoint, check_unique_artifact_ids
 from .pdk import Pdk
@@ -60,8 +51,6 @@ _ERROR_RE = re.compile(
 # explicit `quit N` in the control block exits N. Only 0 is success; there is
 # no documented benign nonzero exit, so none is whitelisted.
 ACCEPTED_EXIT_CODES = frozenset({0})
-
-ExtraSubckts = Callable[[Pdk], list[str]]
 
 
 def absolute_path(path: Path | str) -> Path:
@@ -116,7 +105,6 @@ def compose_deck(
     pdk: Pdk,
     point: PvtPoint,
     num_threads: int = 0,
-    extra_subckts: ExtraSubckts | None = None,
     *,
     portable_pdk: bool = False,
     staged_inputs: bool = False,
@@ -131,8 +119,6 @@ def compose_deck(
     caller's ``jobs`` (see :func:`run_grid`), not from ngspice's internal
     threads; ``num_threads=1`` is usually the faster setting on a
     contended host.
-
-    ``extra_subckts`` -- see the module docstring's EXTENSION POINT.
 
     ``portable_pdk`` emits ``$PDK_ROOT/<variant>/<rel>`` for the PDK includes
     and ``.lib`` lines so an off-host ``klt sim`` deck runner expands them
@@ -189,15 +175,10 @@ def compose_deck(
     for section in point.corner.sections:
         lines.append(f'.lib "{model_ref}" {section}')
 
-    # The DUT netlists, then any block wrappers, then the fragment that
-    # instantiates and stimulates them -- the order a bench is authored in,
-    # and the one a retained deck reads in.
+    # Include the DUT netlists before the fragment that instantiates them.
     for dut_path in tb.dut_paths:
         dut_ref = dut_path.name if staged_inputs else str(absolute_path(dut_path))
         lines.append(f'.include "{dut_ref}"')
-
-    if extra_subckts is not None:
-        lines += ["", *extra_subckts(pdk)]
 
     lines += [
         "",
@@ -464,7 +445,6 @@ def run_point(
     timeout_s: int = DEFAULT_TIMEOUT_S,
     log_dir: Path | None = None,
     num_threads: int = 0,
-    extra_subckts: ExtraSubckts | None = None,
 ) -> PointResult:
     """Simulate one PVT point. Never raises for simulation failure.
 
@@ -485,9 +465,7 @@ def run_point(
     log_dir.mkdir(parents=True, exist_ok=True)
     deck_path = workdir / f"{point.corner_id}.spice"
     log_path = log_dir / f"{point.corner_id}.log"
-    deck_text = compose_deck(
-        tb, pdk, point, num_threads=num_threads, extra_subckts=extra_subckts
-    )
+    deck_text = compose_deck(tb, pdk, point, num_threads=num_threads)
     deck_path.write_text(deck_text)
     kept_deck = deck_path
     if log_dir != workdir:
@@ -608,7 +586,6 @@ def _stage_batch_decks(
     log_dir: Path,
     timeout_s: int,
     num_threads: int,
-    extra_subckts: ExtraSubckts | None,
     refs_by_id: dict[str, dict],
 ) -> list[dict]:
     """Compose ``points`` as portable, self-staged decks under
@@ -628,7 +605,7 @@ def _stage_batch_decks(
     deck_entries: list[dict] = []
     for point in points:
         deck_text = compose_deck(
-            tb, pdk, point, num_threads=num_threads, extra_subckts=extra_subckts,
+            tb, pdk, point, num_threads=num_threads,
             portable_pdk=True, staged_inputs=True,
         )
         deck_path = decks_dir / f"{point.corner_id}.spice"
@@ -772,7 +749,6 @@ def run_grid_batch(
     timeout_s: int = DEFAULT_TIMEOUT_S,
     log_dir: Path | None = None,
     num_threads: int = 0,
-    extra_subckts: ExtraSubckts | None = None,
     capacity_wait_s: int = 600,
     max_workers: int = 4,
     runner_version_check: str = "warn",
@@ -823,7 +799,7 @@ def run_grid_batch(
 
     def stage(part: list[PvtPoint]) -> list[dict]:
         return _stage_batch_decks(
-            tb, pdk, part, workdir, log_dir, timeout_s, num_threads, extra_subckts, refs_by_id
+            tb, pdk, part, workdir, log_dir, timeout_s, num_threads, refs_by_id
         )
 
     collected: list[tuple[str, dict, Path, list[PvtPoint]]] = []   # (job, report, its unit dir, its points)
@@ -924,7 +900,6 @@ def run_grid(
     timeout_s: int = DEFAULT_TIMEOUT_S,
     log_dir: Path | None = None,
     num_threads: int = 0,
-    extra_subckts: ExtraSubckts | None = None,
 ) -> list[PointResult]:
     """Run every PVT point; results come back in grid order regardless of jobs."""
     # Refuse before any worker starts: points sharing an id would overwrite
@@ -939,7 +914,7 @@ def run_grid(
         index, point = index_point
         result = run_point(
             tb, pdk, point, workdir, timeout_s=timeout_s, log_dir=log_dir,
-            num_threads=num_threads, extra_subckts=extra_subckts,
+            num_threads=num_threads,
         )
         results[index] = result
         return result
