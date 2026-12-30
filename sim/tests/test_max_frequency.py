@@ -254,7 +254,7 @@ class JudgementTests(unittest.TestCase):
                 self.assertAlmostEqual(osc.t_stop, 48e-9)
                 self.assertEqual(osc.sustained_floor, 1e-3)
                 self.assertTrue(osc.require_late_cycle)
-                self.assertIn("meas tran h_clk_last when h_clk_diff=0 rise=11 td=20n", tb.analyses)
+                self.assertIn("if (h_clk_late_window_count >= 11)*(h_clk_late_count >= 3)", tb.analyses)
                 self.assertIn("meas tran h_clk_vhi max h_clk_sig from=41n to=48n", tb.analyses)
                 self.assertEqual(tb.measure["clk_freq"], "h_clk_sustained*(1/h_clk_late_period + 1) - 1")
                 criterion = tb.evidence.sustained_criterion

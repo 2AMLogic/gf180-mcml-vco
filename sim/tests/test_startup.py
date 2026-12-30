@@ -372,6 +372,44 @@ class SustainedIdealSourceTests(unittest.TestCase):
                     self.assertEqual(m["osc_sustained"], 0)
                     self.assertEqual(m["osc_freq"], -1)
 
+    def test_late_qualification_requires_real_polarity_reversals_in_both_counts(self):
+        carrier = f"sin({math.tau}*2.6e9*time)"
+        ripple = f"-1e-9 + 0.5e-9*{carrier}"
+        late_carrier = f"sin({math.tau}*2.6e9*(time-46n))"
+        cases = (
+            ("rectified output", f"time < 40n ? {ripple} : max(0, 0.4*{carrier})", False),
+            ("too few real crossings", f"time < 46n ? {ripple} : 0.4*{late_carrier}", False),
+            ("only early reversals", f"time < 40n ? 0.4*{carrier} : max(0, 0.4*{carrier})", False),
+            ("bipolar control", f"0.4*{carrier}", True),
+            ("bipolar across exact zeros", f"abs({carrier}) < 0.1 ? 0 : 0.4*{carrier}", True),
+        )
+        for step_ps in (2.403846153, 1.2019230765):
+            for name, signal, sustained in cases:
+                with self.subTest(step_ps=step_ps, case=name):
+                    m = self.measure(0.4, signal=signal, require_late_cycle=True, step_ps=step_ps,
+                                     cycles=10, start_ns=20, stop_ns=48)
+                    self.assertGreater(m["osc_vdiff_amp"], 0.19)
+                    self.assertEqual(m["osc_sustained"], int(sustained))
+                    if sustained:
+                        self.assertAlmostEqual(m["osc_freq"], 2.6e9, delta=129e3)
+                    else:
+                        for key in ("osc_freq", "osc_t_first", "osc_t_last", "osc_t90"):
+                            self.assertEqual(m[key], -1)
+
+    def test_the_tuning_window_rejects_40_mhz_and_counts_75_mhz_at_both_steps(self):
+        for step_ps in (3.125, 1.5625):
+            for frequency in (40e6, 75e6):
+                with self.subTest(step_ps=step_ps, frequency=frequency):
+                    signal = f"0.4*sin({math.tau}*({frequency}*time + 0.6))"
+                    m = self.measure(0.4, signal=signal, require_late_cycle=True, step_ps=step_ps,
+                                     cycles=5, start_ns=20, stop_ns=188)
+                    if frequency == 40e6:
+                        self.assertEqual(m["osc_sustained"], 0)
+                        self.assertEqual(m["osc_freq"], -1)
+                    else:
+                        self.assertEqual(m["osc_sustained"], 1)
+                        self.assertAlmostEqual(m["osc_freq"], frequency, delta=129e3)
+
     def test_a_burst_in_the_final_quarter_must_sustain_to_the_end(self):
         carrier = f"sin({math.tau}*2e9*time)"
         for step_ps in (10, 5):

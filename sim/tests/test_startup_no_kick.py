@@ -174,7 +174,7 @@ class JudgementTests(unittest.TestCase):
         self.assertAlmostEqual(osc.t_stop, 100e-9)
         self.assertEqual(osc.sustained_floor, 1e-3)
         self.assertTrue(osc.require_late_cycle)
-        self.assertIn("meas tran h_clk_last when h_clk_diff=0 rise=21 td=60n", self.tb.analyses)
+        self.assertIn("if (h_clk_late_window_count >= 21)*(h_clk_late_count >= 3)", self.tb.analyses)
         self.assertIn("meas tran h_clk_vhi max h_clk_sig from=90n to=100n", self.tb.analyses)
         self.assertEqual(self.tb.measure["clk_freq"], "h_clk_sustained*(1/h_clk_late_period + 1) - 1")
         self.assertEqual(self.tb.checks["clk_sustained"], {"min": 1, "description": self.tb.checks[
@@ -196,6 +196,15 @@ class JudgementTests(unittest.TestCase):
         self.assertIn("let h_clk_t90_level = h_clk_sustained*0.9*h_clk_amp + (1 - h_clk_sustained)*600",
                       self.tb.analyses)
         self.assertIn("meas tran h_clk_dc avg h_clk_sig from=60n to=100n", self.tb.analyses)
+
+    def test_the_claim_and_pass_check_refer_to_the_generated_criterion(self):
+        for text in (self.tb.claim, self.tb.checks["clk_sustained"]["description"]):
+            self.assertIn("Sustained-oscillation criterion", text)
+            self.assertIn("Evidence", text)
+        criterion = self.tb.evidence.sustained_criterion
+        self.assertIn("within one maximum time step of the last period", criterion)
+        self.assertIn("no more than 1 % of the largest", criterion)
+        self.assertIn("within the last period plus one maximum time step", criterion)
 
     def test_every_device_is_checked_for_stress_with_the_bench_s_own_ratings_check(self):
         stress_bench = json.loads(

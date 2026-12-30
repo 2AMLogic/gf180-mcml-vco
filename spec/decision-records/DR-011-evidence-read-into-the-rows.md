@@ -35,9 +35,9 @@ whether row 3's bound stands as written.
 
 ## Decision
 
-1. Each Evidence cell cites the records on `main` at `8ce8718c`, names the
-   netlist and explains which checks are still owed. The target and stretch
-   bounds stay as drafted.
+1. Each Evidence cell cites the December 27 evidence at `8ce8718c` and
+   any later evidence cited below, names the netlist and explains which
+   checks are still owed. The target and stretch bounds stay as drafted.
 2. Put rows 0, 2, 6 and 8 forward for ratification. They define the
    allowed devices, sampled temperature envelope, nominal quadrature outputs
    and area-reporting method. The device operating-temperature comparison
@@ -74,9 +74,11 @@ row 1 use 2580.32, 2048 and 1024 µA at 2.97, 3.30 and 3.63 V respectively.
 The first and second step halvings move the sampled top by +78.836 and
 +18.222 kHz at 2.97 V and by +132.337 and +30.975 kHz at 3.63 V. All nine
 `ff_res_min` tops move by more than 129 kHz from full to half step. The
-later quarter- and eighth-step records converge within 40.410 kHz across
-all 125 eligible points, including those nine tops, under the historical
-counter. Thirteen process/resistor bundles lack a repeat. The joined stress checks omit
+December 29 [quarter-step](../../sim/max-frequency-joined/records/20261229-185709-876e8dc.md)
+and [eighth-step](../../sim/max-frequency-joined/records/20261229-135133-d1f8acb.md)
+records converge within 40.410 kHz across all 125 eligible points, including
+those nine tops, under the historical counter. Thirteen process/resistor
+bundles lack a repeat. The joined stress checks omit
 gate-to-bulk voltage and source-to-body forward bias (row 7).
 
 The [fingered schematic sweep](../../sim/max-frequency-pfet-fingers/README.md)
@@ -86,8 +88,9 @@ counted no oscillation at 2025 sampled points.
 
 ## Disposition of the earlier counter
 
-The records through `8ce8718c` used the whole-window amplitude and the
-time of the (N + 1)-th crossing. The [fast-corner replay](../../sim/coarse-code-continuity/README.md#fast-corner-ring-down)
+The records through `8ce8718c` and the December 29 supplements used the
+whole-window amplitude and the time of the (N + 1)-th crossing. The
+[fast-corner replay](../../sim/coarse-code-continuity/README.md#fast-corner-ring-down)
 shows why an early burst can pass both checks. Keep the historical
 counts, frequency maxima, lock ranges, slope signs and stretch readings
 as provisional observations. To use a deciding point for rows 3–5,

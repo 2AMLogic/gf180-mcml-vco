@@ -307,9 +307,17 @@ def sample_of(point: dict) -> Sample:
     )
 
 
+def late_cycle_criterion(text: str) -> str | None:
+    """Read the generated late-cycle criterion, when recorded."""
+    evidence = text.partition("## Evidence\n")[2].partition("\n## ")[0]
+    criterion = re.search(r"^- \*\*Sustained-oscillation criterion\*\*: (.+)$", evidence, re.MULTILINE)
+    if criterion and "final quarter" in criterion[1]:
+        return criterion[1]
+    return None
+
+
 def measurement_floor(record: dict) -> float:
-    """The slowest oscillation the record's window counts: its averaged
-    cycles over the window's length, in Hz."""
+    """The record's counting floor in Hz, using DR-004's any-phase rule for late cycles."""
     text = record["path"].read_text()
     window = _WINDOW_RE.search(text)
     cycles = _CYCLES_RE.search(text)
@@ -318,7 +326,11 @@ def measurement_floor(record: dict) -> float:
     span = seconds(window.group(2)) - seconds(window.group(1))
     if span <= 0:
         raise RecordError(f"{record['path']}: the measurement window is empty")
-    return int(cycles.group(1)) / span
+    configured = int(cycles.group(1))
+    if late_cycle_criterion(text):
+        return max((configured + 1) / span,
+                   (oscillator.MIN_LATE_PERIODS + 1) / (span * oscillator.LATE_WINDOW_FRACTION))
+    return configured / span
 
 
 def analysis_commands(provenance: str) -> list[str]:
@@ -1110,10 +1122,9 @@ def unrated_line(summary: CornerSummary) -> str:
 
 def counting_rule_note(record: dict) -> str:
     """Use the record's criterion and preserve the note in the historical reports."""
-    evidence = record["path"].read_text().partition("## Evidence\n")[2].partition("\n## ")[0]
-    criterion = re.search(r"^- \*\*Sustained-oscillation criterion\*\*: (.+)$", evidence, re.MULTILINE)
-    if criterion and "final quarter" in criterion[1]:
-        return f"Recorded criterion: {criterion[1]}."
+    criterion = late_cycle_criterion(record["path"].read_text())
+    if criterion:
+        return f"Recorded criterion: {criterion}. The phase-independent floor covers both crossing counts."
     return HISTORICAL_COUNTING_RULE_NOTE
 
 

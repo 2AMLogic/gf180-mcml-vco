@@ -14,7 +14,8 @@ must be within one maximum time step of the last, with amplitudes spread by
 at most 1 % of the largest, and the last crossing must be within the last
 period plus one maximum time step of 188 ns. The reported
 `clk_vdiff_amp` covers 146–188 ns.
-The active quarter fits two periods at 75 MHz at any phase. It resolves
+The phase-independent counting floor is 71.43 MHz, set by allowing three
+periods in the 42 ns quarter. The active bench resolves
 the historical sampled minimum near 84.48 MHz in the two-step test at
 ss, high resistors, 125 °C, 2.97 V, code 30 and 11.31371 µA set.
 The historical lock ranges and

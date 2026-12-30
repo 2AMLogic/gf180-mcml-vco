@@ -177,8 +177,10 @@ stderr and exits 1. A recorded run still writes its error record first.
     carry a `window` map of further measurements taken over that window.
     Frequency, tuning, quadrature and start-up benches set
     `sustained.require_late_cycle` to
-    `true`. They require N + 1 rising crossings in the window and at
-    least two contiguous complete periods ending at the last rising
+    `true`. They count negative-to-positive crossings of the unshifted
+    differential output, including transitions through exact-zero samples.
+    They require N + 1 crossings in the window and at least two contiguous
+    complete periods ending at the last rising
     crossing in the final quarter. Every period of the run must reach
     `min_amplitude` in differential half peak-to-peak, lie within one maximum
     time step of the last period, and keep the run's amplitudes within 1 % of

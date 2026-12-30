@@ -23,6 +23,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from dataclasses import replace
 from functools import cache
 from itertools import product
 from hashlib import sha256
@@ -196,7 +197,7 @@ class JudgementTests(unittest.TestCase):
         self.assertAlmostEqual(osc.t_stop, 188e-9)
         self.assertEqual(osc.sustained_floor, 1e-3)
         self.assertTrue(osc.require_late_cycle)
-        self.assertIn("meas tran h_clk_last when h_clk_diff=0 rise=6 td=20n", self.tb.analyses)
+        self.assertIn("if (h_clk_late_window_count >= 6)*(h_clk_late_count >= 3)", self.tb.analyses)
         self.assertIn("meas tran h_clk_vhi max h_clk_sig from=146n to=188n", self.tb.analyses)
         self.assertEqual(self.tb.measure["clk_freq"], "h_clk_sustained*(1/h_clk_late_period + 1) - 1")
         self.assertEqual([(o.name, o.diff_p, o.diff_n) for o in osc.outputs], [("clk", "clk_0", "clk_2")])
@@ -244,18 +245,22 @@ COLUMNS = (
 )
 
 
-def record_text(rows, status="characterized") -> str:
+def record_text(rows, status="characterized", *, evidence_lines=None) -> str:
+    if evidence_lines is None:
+        evidence_lines = [
+            "- **Evidence form**: `compact` -- one block per point",
+            "- **Averaged cycles**: 5 rising zero-crossing periods per differential output, taken after "
+            "the window start",
+            "- **Measurement window**: 20 ns to 90 ns after t = 0",
+            "- **Maximum time step**: 3.125 ps (tran tmax)",
+            "- **Stress maximum time step**: 3.125 ps (tran tmax)",
+        ]
     lines = [
         "# 20261207-000000-abcdef0", "", f"**Status**: {status}", "",
         "**Started (UTC)**: 2026-12-07T00:00:00+00:00", "**Wall time**: 1.00s", "",
         "## Input provenance", "- **Analysis and measurement commands**:",
         "  - `tran 3.125p 91n 0 3.125p`", "",
-        "## Evidence", "- **Evidence form**: `compact` -- one block per point",
-        "- **Averaged cycles**: 5 rising zero-crossing periods per differential output, taken after "
-        "the window start",
-        "- **Measurement window**: 20 ns to 90 ns after t = 0",
-        "- **Maximum time step**: 3.125 ps (tran tmax)",
-        "- **Stress maximum time step**: 3.125 ps (tran tmax)", "",
+        "## Evidence", *evidence_lines, "",
         "## Result", "", "  | " + " | ".join(COLUMNS) + " |",
         "  |" + "---|" * len(COLUMNS),
     ]
@@ -349,6 +354,23 @@ class ReaderTests(unittest.TestCase):
     def test_the_floor_is_the_window_s_own_slowest_countable_oscillation(self):
         record = self.tuning.parse_record(self.write("floor", [row(0, "64u", 2e9)]))
         self.assertAlmostEqual(self.tuning.measurement_floor(record), 5 / 70e-9)
+
+    def test_a_late_cycle_record_reports_the_stricter_phase_independent_floor(self):
+        window = 168e-9
+        evidence = cli.load(BENCH).evidence
+        manifest = Path(BENCH) / "testbench/tb.json"
+        osc = oscillator.parse_oscillator(json.loads(manifest.read_text()), manifest)
+        path = self.work / "records/late-floor.md"
+        for cycles, floor in ((5, 3 / (window / 4)), (14, 15 / window)):
+            with self.subTest(cycles=cycles):
+                fields = replace(osc, cycles=cycles).evidence_fields()
+                lines = replace(evidence, **fields).render_lines()
+                path.write_text(record_text([row(0, "64u", 2e9)], evidence_lines=lines))
+                record = self.tuning.parse_record(path)
+                self.assertAlmostEqual(self.tuning.measurement_floor(record) / floor, 1)
+                _, document, _ = self.tuning.corner_documents(record)[0]
+                self.assertIn(f"{self.tuning.mhz(floor)} MHz", document)
+                self.assertIn("phase-independent", document)
 
     def test_a_clean_dip_and_peak_give_three_lock_ranges_and_two_sign_changes(self):
         ghz = [2.00, 1.90, 1.80, 1.85, 1.95, 2.05, 2.15, 2.10, 2.00, 1.90]

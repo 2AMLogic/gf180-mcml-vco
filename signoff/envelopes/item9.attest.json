@@ -108,7 +108,7 @@
         "role": "testbench",
         "path": "sim/startup-no-kick/testbench/tb.json",
         "passed": true,
-        "content_hash": "sha256:483b780ed36aeba6f41c245de28b4592b99063c344e7bcc82462ec1ddd6dd1cf"
+        "content_hash": "sha256:e86f2ce1dd475300c26e52af61bd52b70f79a6ac5e4c146665e20589a995aa74"
       },
       {
         "check": "present",

@@ -37,20 +37,23 @@ oscillator itself (main `a3aa7a0`, 2026-12-05).
 4. **Measurement.** A frequency measurement must pass all three checks.
 
    - Count at least N + 1 rising zero crossings after settling within the
-     stated window. Starting at its last rising crossing, take the
-     contiguous complete periods in the final quarter, each with differential
-     half peak-to-peak of at least 1 mV. Stop at the first period below the
-     floor and require at least two periods in the run. Every period in the
-     run must be within one maximum time step of the last one, and their
-     half peak-to-peak values may spread by no more than 1 % of the largest;
-     otherwise the point is unresolved. Use only the last N periods (or all,
-     if fewer) for the mean period, frequency and crossing timestamps. The
-     final crossing must be within the last period plus one maximum time
-     step of the window's end. Record the quarter's
-     half peak-to-peak. Extend the window if too few late cycles fit. For
-     a steady signal at the lowest frequency of interest, allow at least
-     N + 1 periods across the whole window and three periods in its final
-     quarter, so both crossing counts can be met at any phase.
+     stated window. Use the unshifted differential output in the whole
+     window and its final quarter. A rising crossing goes from negative to
+     positive. If samples land on zero between those signs, count one
+     crossing at the last zero sample. Starting at the last rising crossing,
+     take the contiguous complete periods in the final quarter, each with
+     differential half peak-to-peak of at least 1 mV. Stop at the first
+     period below the floor and require at least two periods in the run.
+     Every period in the run must be within one maximum time step of the
+     last one, and their half peak-to-peak values may spread by no more than
+     1 % of the largest. If either check fails, the point is unresolved.
+     Use only the last N periods (or all, if fewer) for the mean period,
+     frequency and crossing timestamps. The final crossing must be within
+     the last period plus one maximum time step of the window's end. Record
+     the quarter's half peak-to-peak. Extend the window if too few late
+     cycles fit. At the lowest steady frequency of interest, allow at
+     least N + 1 periods across the whole window and three periods in its
+     final quarter, so both crossing counts can be met at any phase.
    - Repeat the point at half the maximum time step. The measured frequency
      must change by less than 129 kHz.
    - Check the bench against a source of known frequency. Its bias must be

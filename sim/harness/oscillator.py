@@ -125,9 +125,8 @@ output has at least ``N + 1`` rising zero-crossings inside the measurement
 window and a differential amplitude there of at least ``min_amplitude``.
 In both modes, a verdict of ``0`` sets ``<o>_freq``, ``<o>_t_first`` and
 ``<o>_t_last`` to ``-1``. The reported ``<o>_vdiff_amp`` still gives the
-measured amplitude. The deck never fails a ``meas``
-for want of a crossing: the crossings are counted on a copy of the
-differential signal that is *padded* beyond the window, and the time of the
+measured amplitude. The historical rule counts crossings on a copy of the
+differential signal that is *padded* beyond the window. The time of the
 ``(N + 1)``-th crossing says whether it lies inside the window::
 
     let h_<o>_sig  = v(p) - v(n)
@@ -143,7 +142,10 @@ differential signal that is *padded* beyond the window, and the time of the
     let h_<o>_sustained = (h_<o>_last <= <t_stop>)*(h_<o>_amp >= <floor>)
 
 For qualification, set ``"require_late_cycle": true`` inside ``sustained``.
-Set ``cycles`` to at least two in this mode.
+Set ``cycles`` to at least two in this mode. Both crossing counts use the
+unshifted differential signal. Across a run of exact-zero samples, count
+one rising crossing at the last zero only if the run follows a negative
+sample and precedes a positive one.
 Start at the last rising crossing in the final quarter and work backward
 through complete periods, stopping at the first period below the amplitude
 floor. The contiguous run must contain at least two periods. Every period in
@@ -233,6 +235,9 @@ _REST_OFFSET_V = 1e-9
 #: time step. 24 puts at least twelve stored samples in each of its
 #: half-waves at the largest step the deck may take.
 _PAD_PERIOD_IN_STEPS = 24
+
+LATE_WINDOW_FRACTION = 0.25
+MIN_LATE_PERIODS = 2
 
 #: Late-cycle qualification: the most the per-cycle differential amplitudes
 #: may spread, as a fraction of the largest, over the final quarter's
@@ -381,12 +386,11 @@ class Output:
         self, t_start: float, t_stop: float, cycles: int, floor: float, pad_period: float,
         require_late_cycle: bool, tmax: float,
     ) -> list[str]:
-        """The same measurement with a missing oscillation recorded rather
-        than failed (the ``sustained`` block; module docstring): the real
-        signal under its own name, the crossings counted on the padded copy,
-        the amplitude taken of the real signal, and the 0 / 1 verdict."""
+        """Measure amplitude and record a sustained or unresolved verdict."""
         start, stop = format_time(t_start), format_time(t_stop)
-        amplitude_start = format_time(t_stop - (t_stop - t_start) / 4) if require_late_cycle else start
+        amplitude_start = start
+        if require_late_cycle:
+            amplitude_start = format_time(t_stop - (t_stop - t_start) * LATE_WINDOW_FRACTION)
         d = self.diff
         lines = [
             f"let {self.sig} = v({self.diff_p}) - v({self.diff_n})",
@@ -401,21 +405,26 @@ class Output:
                 f"meas tran h_{self.name}_span trig {d} val=0 rise=1 td={start} "
                 f"targ {d} val=0 rise={cycles + 1} td={start}"
             ),
-            f"meas tran h_{self.name}_first when {d}=0 rise=1 td={start}",
-            f"meas tran h_{self.name}_last when {d}=0 rise={cycles + 1} td={start}",
+        ]
+        if not require_late_cycle:
+            lines += [
+                f"meas tran h_{self.name}_first when {d}=0 rise=1 td={start}",
+                f"meas tran h_{self.name}_last when {d}=0 rise={cycles + 1} td={start}",
+            ]
+        lines += [
             f"meas tran h_{self.name}_vhi max {self.sig} from={amplitude_start} to={stop}",
             f"meas tran h_{self.name}_vlo min {self.sig} from={amplitude_start} to={stop}",
             f"let {self.amp} = (h_{self.name}_vhi - h_{self.name}_vlo)/2",
         ]
         if require_late_cycle:
-            lines += self.late_cycle_analyses(amplitude_start, t_stop, cycles, floor, tmax)
+            lines += self.late_cycle_analyses(start, amplitude_start, t_stop, cycles, floor, tmax)
         else:
             last_in_window = f"(h_{self.name}_last <= {_number(t_stop)})"
             lines.append(f"let {self.sustained} = {last_in_window}*({self.amp} >= {_number(floor)})")
         return lines
 
     def late_cycle_analyses(
-        self, start: str, t_stop: float, cycles: int, floor: float, tmax: float,
+        self, start: str, late_start: str, t_stop: float, cycles: int, floor: float, tmax: float,
     ) -> list[str]:
         """Measure the settled, contiguous above-floor periods ending at the
         last crossing."""
@@ -428,21 +437,38 @@ class Output:
             f"let {late}_v0 = {self.sig}[0,{late}_end_index-1]",
             f"let {late}_v1 = {self.sig}[1,{late}_end_index]",
             f"let {late}_rising = ({late}_v0 <= 0)*({late}_v1 > 0)",
-            # The voltage difference is positive at a rising edge. Other
-            # sample pairs get a harmless denominator and are masked out.
+            # Interpolate candidate crossings. Mask non-edges and give them
+            # a nonzero denominator.
             f"let {late}_dv = ({late}_v1 - {late}_v0)*{late}_rising + (1 - {late}_rising)",
             f"let {late}_edge = {late}_t0 - {late}_v0*({late}_t1 - {late}_t0)/{late}_dv",
             f"let {late}_mask = {late}_rising*({late}_edge >= {start})*({late}_edge <= {stop})",
+            f"let {late}_index = vector(length({late}_mask))",
+            # A departure from zero counts only if the nonzero sample
+            # before the zero run was negative. Use one-based departure
+            # indices so 0 means no candidates left.
+            f"let {late}_departures = ({late}_index + 1)*{late}_mask*({late}_v0 = 0)",
+            f"let {late}_departure = vecmax({late}_departures)",
+            f"if {late}_departure > 0",
+            f"  let {late}_nonzero = {late}_index*(1 - ({late}_v0 = 0))",
+            f"  while {late}_departure > 0",
+            f"    let {late}_at = {late}_departure - 1",
+            f"    let {late}_prior = vecmax({late}_nonzero[0,{late}_at])",
+            f"    let {late}_mask[{late}_at] = ({late}_v0[{late}_prior] < 0)",
+            f"    let {late}_departures[{late}_at] = 0",
+            f"    let {late}_departure = vecmax({late}_departures)",
+            "  end",
+            "end",
+            f"let {late}_window_count = floor(mean({late}_mask)*length({late}_mask) + 0.5)",
+            f"let {late}_mask = {late}_mask*({late}_edge >= {late_start})",
             # ngspice's avg is a running mean. Round its prefix sum to
             # number the crossings and keep their sample indices.
-            f"let {late}_index = vector(length({late}_mask))",
             f"let {late}_rank = floor(avg({late}_mask)*({late}_index + 1) + 0.5)",
             f"let {late}_count = {late}_rank[{late}_end_index-1]",
             f"let {late}_first = 0",
             f"let {late}_last = 0",
             f"let {late}_period = 1",
             f"let {self.sustained} = 0",
-            f"if ({late}_count >= 3)*(h_{self.name}_last <= {stop})",
+            f"if ({late}_window_count >= {cycles + 1})*({late}_count >= {MIN_LATE_PERIODS + 1})",
             f"  let {late}_crossings = {late}_index*{late}_mask",
             f"  let {late}_right_rank = {late}_count",
             f"  let {late}_right_index = vecmax({late}_crossings)",
@@ -493,7 +519,7 @@ class Output:
             f"    let {late}_right_index = {late}_left_index",
             f"    let {late}_right_rank = {late}_right_rank - 1",
             "  end",
-            f"  if {late}_used >= 2",
+            f"  if {late}_used >= {MIN_LATE_PERIODS}",
             f"    let {late}_period = ({late}_last - {late}_first)/{late}_used",
             f"    let {self.sustained} = {late}_settled*"
             f"({stop} - {late}_last <= {late}_terminal + {_number(tmax)})",
@@ -626,8 +652,10 @@ class Oscillator:
         }
         if self.sustained_floor is not None:
             floor = human_volts(self.sustained_floor)
+            signal = "differential output"
             remaining_rule = f"a differential amplitude there of at least {floor}"
             if self.require_late_cycle:
+                signal += " (negative to positive across any exact-zero samples)"
                 amplitude_spread_percent = 100 * _SETTLED_AMPLITUDE_SPREAD
                 remaining_rule = (
                     "at least two contiguous complete periods ending at the last rising "
@@ -642,7 +670,7 @@ class Oscillator:
                 )
             fields["sustained_criterion"] = (
                 f"sustained oscillation = at least {self.cycles + 1} rising zero crossings of the "
-                f"differential output inside the measurement window and {remaining_rule}; "
+                f"{signal} inside the measurement window and {remaining_rule}; "
                 "where it does not hold, "
                 "<output>_sustained reads 0 and <output>_freq, <output>_t_first and "
                 "<output>_t_last read -1"
@@ -777,9 +805,10 @@ def parse_oscillator(manifest: dict, path: Path) -> Oscillator:
             f"{format_time(tran.tstop)}; extend the 'tran' line or move the window"
         )
     floor, require_late_cycle = _parse_sustained(raw.get("sustained"), path)
-    if require_late_cycle and cycles < 2:
+    if require_late_cycle and cycles < MIN_LATE_PERIODS:
         raise OscillatorManifestError(
-            f"{path}: '{MANIFEST_KEY}.cycles' must be at least 2 when 'require_late_cycle' is true"
+            f"{path}: '{MANIFEST_KEY}.cycles' must be at least {MIN_LATE_PERIODS} "
+            "when 'require_late_cycle' is true"
         )
     if floor is not None:
         pad_period = _pad_period(tran.tmax)
