@@ -124,8 +124,9 @@ committed measurements describe their own simulation settings.
 - For `coarse-code-continuity` the argv selects `ss_res_max`, −40 °C and
   2.97 V, one of the 135 corners.
 - Each quadrature and `reference-four-phase` argv is the typical-point run
-  (`tt`, 25 C, 3.30 V). The worst-corner, halved-step and remaining
-  mismatch records are not named by it; see
+  (`tt`, 25 C, 3.30 V). The records at the worst sampled top-frequency
+  corner, the halved-step records and the remaining mismatch records are
+  listed in
   [`sim/quadrature-supply-load/README.md`](../sim/quadrature-supply-load/README.md).
 - Bound: each `tb.json`, the netlists in its `testbench/` directory, and
   `check_bench.py`. **Not** bound: `sim/harness/` (so harness edits do not make

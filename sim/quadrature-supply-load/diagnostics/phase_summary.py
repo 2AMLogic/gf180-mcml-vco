@@ -22,7 +22,7 @@ FULL_STEP = 2.403846153
 FIGURES = ("quad_err", "in_a_err", "in_b_err")
 POINTS = (
     ("typical: tt, typical R, 25 C, 3.30 V", "tt_25c_3.30v"),
-    ("worst corner: ss, max R, -40 C, 2.97 V", "ss_res_max_-40c_2.97v"),
+    ("worst sampled top-frequency corner: ss, max R, -40 C, 2.97 V", "ss_res_max_-40c_2.97v"),
 )
 
 

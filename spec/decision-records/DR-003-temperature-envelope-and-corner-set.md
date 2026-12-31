@@ -36,9 +36,11 @@ over.
 6. Compare the documented operating temperature ranges of the devices
    listed in DR-001 with the test envelope before using it as a qualified
    operating range. The #9 stress records give electrical limits. The
-   device temperature comparison is outstanding. Any future narrowing of
-   the sampled envelope requires a superseding record with fresh EE and
-   market review under the repository's ratification process.
+   device temperature comparison is outstanding. If the devices' common
+   documented operating range is narrower than this row, the row narrows
+   through a superseding record. It is not left wider than the devices are
+   documented for. The superseding record requires fresh EE and market
+   review under the repository's ratification process.
 
 ## Evidence recorded
 
@@ -70,5 +72,5 @@ test points. Item 6 requires separate evidence.
 - Every corner run that supports a row states its resistor corner and supply
   as well as its MOS corner and temperature. A result at 27 °C does not
   support a row.
-- #9 gets one more thing to record: the documented operating range, beside
-  the voltage ratings.
+- The documented operating ranges are owed beside the voltage ratings and
+  are tracked in [#123](https://github.com/2AMLogic/gf180-mcml-vco/issues/123).

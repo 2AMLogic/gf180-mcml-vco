@@ -626,6 +626,30 @@ class CommittedCoverageTests(unittest.TestCase):
                 path, = (repo / "spec/decision-records").glob(f"{record}-*.md")
                 self.assertIn(f"- **Status: {status}**", path.read_text().splitlines())
 
+    def test_row3_condition_applies_at_every_corner(self):
+        spec = (SIM_DIR.parent / "spec/target-spec.md").read_text()
+        row = next(line for line in spec.splitlines() if line.startswith("| 3 |"))
+        condition = row.strip("| ").split(" | ")[4]
+        self.assertTrue(condition.startswith("At every corner "))
+        self.assertIn("2.5794140625 GHz", condition)
+
+    def test_temperature_row_narrows_to_the_documented_device_range(self):
+        repo = SIM_DIR.parent
+        spec = (repo / "spec/target-spec.md").read_text()
+        row = next(line for line in spec.splitlines() if line.startswith("| 2 |"))
+        condition = row.strip("| ").split(" | ")[4]
+        with self.subTest(document="target-spec.md"):
+            self.assertIn("the row narrows through a superseding record", condition)
+
+        path = repo / "spec/decision-records/DR-003-temperature-envelope-and-corner-set.md"
+        decision = path.read_text().split("6. Compare", 1)[1].split("## Evidence", 1)[0]
+        with self.subTest(document="DR-003"):
+            self.assertIn(
+                "documented operating range is narrower than this row, the row narrows "
+                "through a superseding record",
+                " ".join(decision.split()),
+            )
+
     def test_spec_keeps_adjacent_code_overlap_and_sample_coverage_distinct(self):
         readme = load_readme()
         tuning = readme.tuning()

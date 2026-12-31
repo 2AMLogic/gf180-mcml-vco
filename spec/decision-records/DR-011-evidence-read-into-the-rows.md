@@ -50,7 +50,7 @@ whether row 3's bound stands as written.
    included supplies. Both require row 7 at 3.63 V. The fingered schematic
    records stress excursions at all 45 corners at that rail, so the range
    stays open. Row 1 gives the sampled shortfalls by supply.
-4. Keep row 3's exact target of 2.5794140625 GHz. At each required corner
+4. Keep row 3's exact target of 2.5794140625 GHz. At every corner
    an unrounded, sustained, step-converged reading at or above the bound
    can establish attainment on the matching fingered extraction if all
    the stress checks pass and the measurement uncertainty does not span
@@ -62,6 +62,17 @@ whether row 3's bound stands as written.
    tuning checks, and 126 miss at least one. At 3.63 V, code 30 has zero
    counted, rated samples at 18 corners and one sample at 11 corners.
    A single point supplies no slope.
+6. The operator's [2026-12-31 ruling on #108](https://github.com/2AMLogic/gf180-mcml-vco/pull/108#issuecomment-8254709759)
+   keeps the limits and the recorded misses. DR-003 item 6 retains the
+   requirement to narrow the temperature row through a superseding record
+   if the devices' documented ranges require it. Track the repairs and
+   qualifying evidence separately.
+
+   - Row 3, speed and matching fingered layout: [#120](https://github.com/2AMLogic/gf180-mcml-vco/issues/120).
+   - Row 4, continuous tuning: [#121](https://github.com/2AMLogic/gf180-mcml-vco/issues/121).
+   - Row 5, rated lock ranges and resolved slope: [#122](https://github.com/2AMLogic/gf180-mcml-vco/issues/122).
+   - Row 7, device stress and rating coverage: [#123](https://github.com/2AMLogic/gf180-mcml-vco/issues/123).
+   - DR-012, the triggered start-up requirement and design fix: [#124](https://github.com/2AMLogic/gf180-mcml-vco/issues/124).
 
 ## Frequency evidence
 

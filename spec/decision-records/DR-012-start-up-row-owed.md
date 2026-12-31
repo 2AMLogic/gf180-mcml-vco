@@ -104,4 +104,6 @@ changes the outcome and which points belong to the intended operating range.
   accepting this disposition.
 - The tuning sweep also provisionally infers no rated lock range for code
   30 at 29 corners (row 5).
-- A later record that adds the row supersedes this one's item 2.
+- [#124](https://github.com/2AMLogic/gf180-mcml-vco/issues/124) tracks
+  the decision, repeat measurements and design fix. A later record that
+  adds the row supersedes this one's item 2.

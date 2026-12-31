@@ -155,9 +155,13 @@ fingered design's frequency and tuning qualification needs its own
 extraction, including stress, sustained oscillation and slope checks.
 
 On merge, rows 0, 2, 6 and 8 bind the device set, sampled temperature
-envelope, output interface and area-reporting method. The supply,
-frequency, tuning, slope and stress rows remain proposed. Ratification
-requires independent EE and market reviews at the current PR head,
+envelope, output interface and area-reporting method. DR-003 requires the
+temperature row to narrow through a superseding record if the devices'
+documented operating ranges are narrower. The supply, frequency, tuning,
+slope and stress rows remain proposed. The recorded misses and repair issues
+are listed in [DR-011](spec/decision-records/DR-011-evidence-read-into-the-rows.md).
+
+Ratification requires independent EE and market reviews at the current PR head,
 operator ratification and a green `2am/ratification` status. A change to
 a binding row or bound requires a new decision record. See
 [`CLAUDE.md`](CLAUDE.md) and [`spec/README.md`](spec/README.md).
