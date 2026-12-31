@@ -21,8 +21,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import extract_upstream as eu  # noqa: E402
-import draw_fingered_core as dc  # noqa: E402
-from export_netlist import evaluate  # noqa: E402
+import export_netlist as en  # noqa: E402
 from recentre_netlist import NETLIST, SIZES, TOP  # noqa: E402
 
 OUT = HERE / "fingered-core"
@@ -31,115 +30,146 @@ DUT = "vco_core_fingered.extracted.spice"
 REF_TOP = TOP + "_ref"
 
 
-BITS = 5
-MOS_KEYS = {"L", "W", "nf", "ad", "as", "pd", "ps", "nrd", "nrs", "sa", "sb", "sd", "m"}
+# The physical interface promotes the ring's four internal loop nodes and
+# replaces its five digital parameters with pins. The other pins keep the
+# positional interface used by the SPICE testbench.
+LOOP_PINS = ("stage1_out_p", "stage1_out_n", "stage2_out_p", "stage2_out_n")
+BIT_PINS = tuple(f"b{k}" for k in range(len(en.BIT_PARAMS)))
+MOS_KEYS = {"l", "w", "nf", "ad", "as", "pd", "ps", "nrd", "nrs", "sa", "sb", "sd", "m"}
 RES_KEYS = {"r_width", "r_length", "m"}
 
 
-def _assignments(tokens: list[str], card: str) -> dict[str, str]:
-    """``key=value`` tokens as a dict; anything else, or a repeated key, is rejected."""
+def _assignments(tokens: tuple[str, ...], card: str) -> dict[str, str]:
+    """Read unique SPICE name=value pairs, including quoted expressions."""
     keys: dict[str, str] = {}
     for token in tokens:
-        name, sep, value = token.partition("=")
-        if not sep or name in keys:
+        name, sep, value = token.lower().partition("=")
+        if not sep or not name or not value or name in keys:
             raise ValueError(f"cannot represent {token!r} on card: {card}")
         keys[name] = value
     return keys
 
 
-def _bit_nets(tokens: list[str], card: str) -> list[int]:
-    """The top-level bit each segment bit parameter of an instance card is bound to."""
-    keys = _assignments(tokens, card)
-    bound = []
-    for k in range(BITS):
-        value = keys.pop(f"vco_load_pfet_bit_{k}", "")
-        match = re.fullmatch(r"\{vco_load_pfet_bit_([0-4])\}", value)
+def _device_reference(card: en.Card, params: dict[str, float]) -> str:
+    tokens = card.tokens
+    first_param = next((i for i, token in enumerate(tokens) if "=" in token), len(tokens))
+    model = tokens[first_param - 1].lower()
+    terminals = tokens[1:first_param - 1]
+    if not tokens[0].lower().startswith("x") or len(terminals) != eu.DEVICE_MODELS.get(model):
+        raise ValueError(f"cannot represent device card: {card.text}")
+
+    resistor = model == "ppolyf_u_1k"
+    keys = _assignments(tokens[first_param:], card.text)
+    unknown = set(keys) - (RES_KEYS if resistor else MOS_KEYS)
+    if unknown:
+        raise ValueError(f"cannot represent parameters {sorted(unknown)} on card: {card.text}")
+    if en.evaluate(keys.get("m", "1"), params) != 1:
+        raise ValueError(f"cannot represent a multiplicity other than 1 on card: {card.text}")
+
+    def um(key: str) -> str:
+        return f"{en.evaluate(keys[key], params) * 1e6:.12g}U"
+
+    if resistor:
+        sizes = f"r_length={um('r_length')} r_width={um('r_width')}"
+    else:
+        # W is the total channel width in the gf180mcu subcircuit.
+        sizes = f"L={um('l')} W={um('w')} nf=1"
+    return " ".join((tokens[0], *terminals, model, sizes))
+
+
+def _stage_reference(stage: en.Subckt, params: dict[str, float]) -> list[str]:
+    """Expose each E source's output node as a formal pin in bit order."""
+    devices = []
+    outputs: dict[str, str] = {}
+    used = {p.lower() for p in stage.ports} | {"0", "gnd"}
+    for card in stage.cards:
+        if card.kind == "comment":
+            continue
+        if card.tokens[0][0].lower() != "e":
+            devices.append(_device_reference(card, params))
+            continue
+        match = re.fullmatch(r"E\S* (\S+) VSS VDD VSS '(vco_load_pfet_bit_[0-4])'", card.text, re.I)
         if not match:
-            raise ValueError(f"bit {k} is not bound to a top-level bit on card: {card}")
-        bound.append(int(match[1]))
-    if keys:
-        raise ValueError(f"cannot represent parameters {sorted(keys)} on card: {card}")
-    return bound
+            raise ValueError(f"cannot represent source card: {card.text}")
+        node, bit = match[1].lower(), match[2].lower()
+        if node in used or bit in outputs:
+            raise ValueError(f"expected a distinct local bit-source output on card: {card.text}")
+        outputs[bit] = node
+        used.add(node)
+    if set(outputs) != set(en.BIT_PARAMS):
+        raise ValueError(f"{stage.name}: expected a source for each bit")
+    pins = (*stage.ports, *(outputs[bit] for bit in en.BIT_PARAMS))
+    return [f".SUBCKT {stage.name} {' '.join(pins)}", *devices, f".ENDS {stage.name}"]
+
+
+def _stage_instance(card: en.Card, stage: en.Subckt) -> str:
+    at = 1 + len(stage.ports)
+    tokens = card.tokens
+    if tokens[0][0].lower() != "x" or tokens[at:at + 1] != (stage.name,):
+        raise ValueError(f"unexpected stage instance: {card.text}")
+    nets = {port.lower(): net.lower() for port, net in zip(stage.ports, tokens[1:at], strict=True)}
+    if nets.get("vdd") != "vdd" or nets.get("vss") != "vss":
+        raise ValueError(f"bit sources must use the ring supply rails: {card.text}")
+    if set(BIT_PINS).intersection(nets.values()):
+        raise ValueError(f"a ring net collides with a physical bit pin: {card.text}")
+    bindings = _assignments(tokens[at + 1:], card.text)
+    if set(bindings) != set(en.BIT_PARAMS):
+        raise ValueError(f"expected exactly the five bit bindings: {card.text}")
+    physical_bits = dict(zip(("{" + bit + "}" for bit in en.BIT_PARAMS), BIT_PINS, strict=True))
+    try:
+        bits = [physical_bits[bindings[bit]] for bit in en.BIT_PARAMS]
+    except KeyError as exc:
+        raise ValueError(f"expected a direct top-level bit binding: {card.text}") from exc
+    return " ".join((*tokens[:at], *bits, stage.name))
 
 
 def reference(text: str | None = None) -> str:
-    """The flat LVS reference, read from the re-centred netlist's own cards.
+    """Build a hierarchical LVS reference from the two schematic subcircuits.
 
-    Each ring instance of the segment subcircuit is flattened; its E sources are
-    replaced by the block's bit pins (``b<k>``), following the instance's bit
-    bindings.  MOS W/L and resistor r_width/r_length are the cards' expressions
-    evaluated over the netlist's ``.param`` cards.  A card the flat reference
-    cannot represent (a multiplicity other than 1, an unknown parameter or
-    element) raises ``ValueError`` rather than being skipped.
+    Let KLayout flatten the segment instances so SPICE local nodes keep their
+    identity and scope. Only the five bit sources and their instance bindings
+    are translated to extra ports. Device geometry uses global parameters.
     """
     text = NETLIST.read_text() if text is None else text
+    outside, blocks = en.split_blocks(en.split_cards(text))
     params: dict[str, float] = {}
-    subckts: dict[str, tuple[list[str], list[str]]] = {}
-    current = None
-    for card in re.sub(r"\n\+", " ", text).splitlines():
-        tokens = card.split()
-        if not tokens or tokens[0].startswith("*"):
+    for card in outside:
+        if card.kind == "comment":
             continue
-        head = tokens[0].lower()
-        if head == ".param" and current is None:
-            name, expr = card.split(None, 1)[1].split("=", 1)
-            params[name.strip()] = evaluate(expr, params)
-        elif head == ".subckt":
-            end = next((i for i, t in enumerate(tokens) if t.lower() == "params:"), len(tokens))
-            current = tokens[1]
-            subckts[current] = (tokens[2:end], [])
-        elif head == ".ends":
-            current = None
-        elif current is not None:
-            subckts[current][1].append(card)
-        else:
-            raise ValueError(f"cannot represent top-level card: {card}")
+        if card.tokens[0].lower() != ".param":
+            raise ValueError(f"cannot represent top-level card: {card.text}")
+        for name, expr in _assignments(card.tokens[1:], card.text).items():
+            if name in params or name in en.BIT_PARAMS:
+                raise ValueError(f"ambiguous global parameter: {name}")
+            params[name] = en.evaluate(expr, params)
 
     segment = TOP.replace("_ring_", "_segment_")
-    ports, body = subckts[segment]
-    out = []
-    for tag, card in zip("ab", subckts[TOP][1], strict=True):
-        instance = card.split()
-        at = 1 + len(ports)
-        if not instance[0].lower().startswith("x") or instance[at:at + 1] != [segment]:
-            raise ValueError(f"unexpected instance card: {card}")
-        nets = dict(zip(ports, instance[1:at]))
-        bound = _bit_nets(instance[at + 1:], card)
-        sources = {}
-        for element in body:
-            if element[0].upper() == "E":
-                match = re.fullmatch(r"E\S*\s+(\S+)\s+VSS\s+VDD\s+VSS\s+'vco_load_pfet_bit_([0-4])'",
-                                     element.strip(), re.IGNORECASE)
-                if not match or match[1] in sources:
-                    raise ValueError(f"cannot represent source card: {element}")
-                sources[match[1]] = f"b{bound[int(match[2])]}"
-        nets.update(sources)
-        for element in body:
-            if element[0].upper() == "E":
-                continue
-            tokens = re.findall(r"[^\s=]+='[^']*'|\S+", element)
-            at = next((i for i, t in enumerate(tokens) if t in eu.DEVICE_MODELS), None)
-            if element[0].upper() != "X" or at is None:
-                raise ValueError(f"cannot represent card: {element}")
-            model = tokens[at]
-            resistor = model == "ppolyf_u_1k"
-            keys = _assignments(tokens[at + 1:], element)
-            unknown = set(keys) - (RES_KEYS if resistor else MOS_KEYS)
-            if unknown:
-                raise ValueError(f"cannot represent parameters {sorted(unknown)} on card: {element}")
-            if evaluate(keys.get("m", "1"), params) != 1:
-                raise ValueError(f"cannot represent a multiplicity other than 1 on card: {element}")
-            terminals = [nets.get(n, f"{n.replace('net', 'n')}{tag}") for n in tokens[1:at]]
-            um = lambda key: evaluate(keys[key], params) * 1e6
-            if resistor:
-                sizes = f"r_length={um('r_length'):.6g}U r_width={um('r_width'):.6g}U"
-            else:
-                sizes = f"L={um('L'):.6g}U W={um('W'):.6g}U nf=1"
-            out.append(f"{tokens[0]}{tag} {' '.join(terminals)} {model} {sizes}")
-    pins = " ".join(dc.label(p) for p in dc.PINS)
+    by_name = {block.name: block for block in blocks}
+    if len(blocks) != 2 or set(by_name) != {TOP, segment}:
+        raise ValueError(f"expected the {TOP} and {segment} subcircuits")
+    stage, ring = by_name[segment], by_name[TOP]
+    for block in blocks:
+        defaults = _assignments(block.params, block.name)
+        if set(defaults) != set(en.BIT_PARAMS) or any(v not in ("0", "1") for v in defaults.values()):
+            raise ValueError(f"{block.name}: expected only the five literal bit defaults, got {block.params}")
+        if len({p.lower() for p in block.ports}) != len(block.ports) or any("=" in p for p in block.ports):
+            raise ValueError(f"{block.name}: invalid formal ports {block.ports}")
+    if tuple(p.lower() for p in ring.ports) != tuple(p.lower() for p in en.RING_PORTS):
+        raise ValueError(f"{ring.name}: expected ports {en.RING_PORTS} in order, got {ring.ports}")
+
+    stages = [card for card in ring.cards if card.kind != "comment"]
+    if len(stages) != 2:
+        raise ValueError(f"{ring.name}: expected two segment instances")
+    pins = (*ring.ports, *LOOP_PINS, *BIT_PINS)
     return "\n".join([
         f"* LVS reference for {TOP}. Generated by layout/verify_fingered_core.py -- do not edit by hand.",
-        f".SUBCKT {REF_TOP} {pins}", *out, f".ENDS {REF_TOP}", ""])
+        *_stage_reference(stage, params),
+        "",
+        f".SUBCKT {REF_TOP} {' '.join(pins)}",
+        *(_stage_instance(card, stage) for card in stages),
+        f".ENDS {REF_TOP}",
+        "",
+    ])
 
 
 def stress_devices(dut: str) -> list[dict]:
@@ -202,14 +232,16 @@ def request() -> dict:
         "schema": "klt.lvs.request/1",
         "engine": "klayout",
         "layout": {"file": f"{TOP}.gds", "deck": eu.DECK, "top": TOP,
-                   "declared_pins": [dc.label(p) for p in dc.PINS], "rename_declared_pins": True},
+                   "declared_pins": [*en.RING_PORTS, *LOOP_PINS, *BIT_PINS], "rename_declared_pins": True},
         "reference": {"netlist": "lvs-reference.spice", "top": REF_TOP, "form": "subckt-call", "deck": eu.DECK},
         "options": {"combine_devices": True, "flatten_reference": True, "anchor_top_level_pins": True,
-                    "compare_parameters": {"ppolyf_u_1k": ["L", "W"]}},
+                    "strict_top_level_pin_count": True, "compare_parameters": {"ppolyf_u_1k": ["L", "W"]}},
     }
 
 
 def main() -> int:
+    import draw_fingered_core as dc
+
     klt = eu.klt_command()
     pin = eu.load_pin()
     provenance = eu.check_build(eu.read_build(klt), eu.read_commands(klt), pin)

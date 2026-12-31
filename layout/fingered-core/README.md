@@ -24,12 +24,14 @@ upper routing channel sat 19 um too high and the loop nodes carried extra
 wire. Revision 2 corrects that and compares resistor dimensions in LVS. The
 published frequencies belong to revision 1 and do not describe revision 2.
 
-The reports in `rev1/` record the paths they were run at, which now hold
-revision 2. `rev1/` keeps the run's original inputs, and this re-checks its DRC
-and LVS reports against them:
+The [first verification of revision 2](rev2-initial/) used a flat reference
+and permitted missing layout pins. The current run checks the same GDS with a
+hierarchical reference and a strict pin count. Each archive keeps its original
+inputs. To replay the archived DRC and LVS reports at their recorded paths, run
 
 ```
 KLT=.venv/bin/klt python3 layout/replay_archived.py layout/fingered-core/rev1
+KLT=.venv/bin/klt python3 layout/replay_archived.py layout/fingered-core/rev2-initial
 ```
 
 ## What changed from the upstream sizing
@@ -51,13 +53,27 @@ not in the block; the testbench supplies them.
 | Report | Result |
 |---|---|
 | `*.drc.json` | clean, 0 violations over the rules the curated gf180mcu deck checks. The deck does not model every foundry rule; the report lists what it skips. |
-| `*.lvs.json` | match: 25 of 25 nets, 44 of 44 devices, 17 of 17 pins, against `lvs-reference.spice`. Resistor L and W are compared (`compare_parameters`). The reference is read from the re-centred netlist's cards, with the five E sources replaced by the bit pins each stage binds. A multiplicity other than 1, or a card the flat reference cannot represent, is an error. |
+| `*.lvs.json` | match: 25 of 25 nets, 44 of 44 devices, 17 of 17 pins, against `lvs-reference.spice`. LVS anchors the named pins, requires an equal pin count and compares resistor L and W. The reference retains the schematic's two stage instances. KLayout flattens their local nets. Each stage's five E-source outputs become ports connected to the bit pins selected by that instance. The generator checks the ring's formal pin order and rejects unsupported scoped parameters. |
 | `*.pex.spice` | lumped parasitic extraction. `vco_core_fingered.extracted.spice` is it renamed for ngspice, with the netlist's `.param` cards added for the bias mirrors. |
 
 ## Limits
 
-- No tap ring, density fill, antenna check or electromigration check of the
-  metal has been done. The layout is a long single row (about 326 µm by 35 µm);
-  its area has not been optimised.
+- The separate gf180mcuD PDK runset (open_pdks `f6eeac7`, KLayout 0.30.12)
+  reports five `ANT.16_i_ANT.3` markers on revision 2, one on the long `b0`
+  metal-2 track and one on each of its four PMOS gates. It also reports eight
+  whole-die density markers on this standalone block (`DCF.1b`, `PL.8`,
+  `M1.4` through `M5.4`, and `MT.3`). The curated deck's zero count covers
+  only its checked rules.
+- The single row has no tap ring or density fill. Electromigration and area
+  optimisation remain open.
 - The `VSS` and `VDD` rails run the length of the row. Their resistance is in
   the extracted netlist.
+
+To reproduce the PDK DRC result from the repository root with `PDK_ROOT`
+pointing to the pinned installation, run
+
+```sh
+klayout -b -r "$PDK_ROOT/gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc" \
+  -rd input=layout/fingered-core/vco_core_ring_pfet_fingers_recentred.gds \
+  -rd report=rev2-pdk.lyrdb -rd variant=gf180mcuD -rd threads=1 -rd workers=1
+```

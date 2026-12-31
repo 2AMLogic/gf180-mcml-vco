@@ -1,0 +1,38 @@
+name: Fingered-core LVS
+
+on:
+  pull_request:
+    paths:
+      - "design/**"
+      - "layout/**"
+      - ".github/workflows/fingered-core-lvs.yml"
+  push:
+    branches: [main]
+    paths:
+      - "design/**"
+      - "layout/**"
+      - ".github/workflows/fingered-core-lvs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fingered-core-lvs:
+    name: Fingered-core LVS regressions
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install and verify the layout toolchain
+        run: |
+          python3 -m pip install "klayout-tools==0.9.2" "klayout==0.30.12"
+          python3 layout/toolchain_pin.py
+
+      - name: Run fingered-core regression tests
+        run: python3 -m unittest discover -s layout/tests -p test_fingered_core.py -v
