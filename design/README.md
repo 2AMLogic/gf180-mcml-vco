@@ -39,6 +39,15 @@ as the author drew it, with the coarse-tuning fingers that the GDS does not
 contain, and it is the variant to simulate wherever the question is what the
 schematic does.
 
+### The re-centred fingered netlist
+
+`vco_core_pfet_fingers_recentred.spice` (with its `.devices.json`) is a third
+netlist, written by `design/recentre_netlist.py` from the fingered export: the
+same circuit with the loop and take-off loads and the switched PMOS fingers
+resized for speed (issue #120). The export and `upstream/` are unchanged.
+`python3 design/recentre_netlist.py --check` compares the committed files.
+Its layout is [`layout/fingered-core/`](../layout/fingered-core/README.md).
+
 ## What a netlist contains
 
 Each file holds only the circuit:

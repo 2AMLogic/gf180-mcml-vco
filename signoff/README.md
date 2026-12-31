@@ -169,7 +169,7 @@ as pinned in [`block-manifest.json`](block-manifest.json). Item 10 binds the
 | T1 #6 | Statistical claims carry Monte Carlo evidence | `unmet` | `no_evidence` | No `klt yield` Monte Carlo campaign exists yet |
 | T1 #7 | Post-layout verification | `unmet` | `evidence_not_klt_native` | Disclosed `sim/max-frequency-joined/README.md` (zero credit); the joined-loop sweep measured a frequency shortfall for the supply-load layout and supplies no `klt pex` verification envelope |
 | T1 #8 | Characterization report | `unmet` | `no_evidence` | No T1 characterization report envelope in the baseline |
-| T1 #9 | Testbenches shipped | `met` | — | `envelopes/item9.attest.json`: all 15 benches under `sim/`, PDK/tool pins; cold starts load and validate only, no simulation |
+| T1 #9 | Testbenches shipped | `met` | — | `envelopes/item9.attest.json`: all 19 benches under `sim/`, PDK/tool pins; cold starts load and validate only, no simulation |
 | T1 #10 | Repo hygiene | `met` | — | `envelopes/item10.attest.json`: README and `sim/README.md` (presence only), spec table, license, offline CI workflow, 5 offline audit commands |
 | T1 #11 | Power delivery (structural) | `unmet` | `no_evidence` | No `klt erc` / structural power-delivery signoff envelope yet |
 | T2–T4 | Commercial / silicon / production | `unmet` | `tier_not_supported` | Outside open-source T1 scope |

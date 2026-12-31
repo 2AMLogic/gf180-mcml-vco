@@ -148,6 +148,112 @@
       }
     },
     {
+      "path": "sim/max-frequency-fingered-recentred-fine/testbench/tb.json",
+      "depends_on": [
+        "sim/max-frequency-fingered-recentred-fine/testbench/tb_max_frequency_fingered_recentred_fine.spice",
+        "signoff/check_bench.py"
+      ],
+      "cold_start": {
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "max-frequency-fingered-recentred-fine"
+        ],
+        "cwd": "sim",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "run",
+          "max-frequency-fingered-recentred-fine",
+          "--backend",
+          "batch",
+          "--wait-for-capacity",
+          "600",
+          "--units-per-job",
+          "270",
+          "--max-in-flight",
+          "2",
+          "--capacity-retries",
+          "2",
+          "--evidence-form",
+          "compact",
+          "--tmax-scale",
+          "0.25"
+        ]
+      }
+    },
+    {
+      "path": "sim/max-frequency-fingered-recentred-high-codes/testbench/tb.json",
+      "depends_on": [
+        "sim/max-frequency-fingered-recentred-high-codes/testbench/tb_max_frequency_fingered_recentred_high_codes.spice",
+        "signoff/check_bench.py"
+      ],
+      "cold_start": {
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "max-frequency-fingered-recentred-high-codes"
+        ],
+        "cwd": "sim",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "run",
+          "max-frequency-fingered-recentred-high-codes",
+          "--backend",
+          "batch",
+          "--wait-for-capacity",
+          "600",
+          "--units-per-job",
+          "270",
+          "--max-in-flight",
+          "2",
+          "--capacity-retries",
+          "2",
+          "--evidence-form",
+          "compact",
+          "--subset-reason",
+          "the bench's 125 C hot-corner companion grid"
+        ]
+      }
+    },
+    {
+      "path": "sim/max-frequency-fingered-recentred/testbench/tb.json",
+      "depends_on": [
+        "sim/max-frequency-fingered-recentred/testbench/tb_max_frequency_fingered_recentred.spice",
+        "signoff/check_bench.py"
+      ],
+      "cold_start": {
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "max-frequency-fingered-recentred"
+        ],
+        "cwd": "sim",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "run",
+          "max-frequency-fingered-recentred",
+          "--backend",
+          "batch",
+          "--wait-for-capacity",
+          "600",
+          "--units-per-job",
+          "270",
+          "--max-in-flight",
+          "2",
+          "--capacity-retries",
+          "2",
+          "--evidence-form",
+          "compact"
+        ]
+      }
+    },
+    {
       "path": "sim/max-frequency-joined/testbench/tb.json",
       "depends_on": [
         "sim/max-frequency-joined/testbench/tb_max_frequency_joined.spice",
@@ -354,6 +460,31 @@
           "harness.cli",
           "point",
           "reference-four-phase",
+          "tt",
+          "25",
+          "3.3"
+        ]
+      }
+    },
+    {
+      "path": "sim/reference-late-counter/testbench/tb.json",
+      "depends_on": [
+        "sim/reference-late-counter/testbench/tb_reference_oscillator.spice",
+        "signoff/check_bench.py"
+      ],
+      "cold_start": {
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "reference-late-counter"
+        ],
+        "cwd": "sim",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "point",
+          "reference-late-counter",
           "tt",
           "25",
           "3.3"

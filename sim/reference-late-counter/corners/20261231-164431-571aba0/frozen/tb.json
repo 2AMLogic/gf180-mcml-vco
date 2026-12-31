@@ -1,0 +1,50 @@
+{
+  "name": "reference-late-counter",
+  "description": "Bias of the late-cycle counter at the window and time step of max-frequency-fingered-recentred (issue #120, DR-004 item 4): the ideal 2.578125 GHz source of reference-oscillator read with that bench's oscillator block (10 cycles, late-cycle run required, 16 ns to 40 ns, 3.125 ps).",
+  "claim": "The late-cycle counter reads the known frequency within 50 ppm (129 kHz) at this step and at half of it.",
+  "netlist_provenance": "schematic (ideal behavioural reference source with a start-up envelope: a test fixture, not a design netlist)",
+  "dut": [
+    "sim/reference-oscillator/testbench/reference_oscillator.spice"
+  ],
+  "netlist": "tb_reference_oscillator.spice",
+  "nominal_supply_v": 3.3,
+  "supply_tolerance": 0.1,
+  "temperatures_c": [
+    -40,
+    25,
+    125
+  ],
+  "corners": [
+    "mos_x_res"
+  ],
+  "analyses": [
+    "tran 3.125p 41n 0 3.125p"
+  ],
+  "oscillator": {
+    "t_start": "16n",
+    "t_stop": "40n",
+    "cycles": 10,
+    "outputs": {
+      "osc": [
+        "out_p",
+        "out_n"
+      ]
+    },
+    "sustained": {
+      "min_amplitude": "1m",
+      "require_late_cycle": true
+    }
+  },
+  "checks": {
+    "osc_freq": {
+      "min": 2577996093.75,
+      "max": 2578253906.25,
+      "description": "f0 = 2.578125 GHz +/- 50 ppm"
+    },
+    "osc_vdiff_amp": {
+      "min": 0.3996,
+      "max": 0.4004,
+      "description": "0.4 V differential peak to peak / 2, +/- 0.1 %"
+    }
+  }
+}

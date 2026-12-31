@@ -1,0 +1,136 @@
+{
+  "name": "max-frequency-fingered-recentred-high-codes",
+  "description": "Companion of max-frequency-fingered-recentred (issue #120): the same DUT, fragment, window, counter and stress table at 125 C only, over load codes 20, 22, 24, 26 and 28. At codes 0 to 16 the hot corners with typical or low resistors lack loop gain; more series resistance in the loads (a higher code) restores it. 15 corners x 3 supplies x 5 codes x 5 set currents. The window measurements are the average current of each finger of each stage's loop tail device.",
+  "claim": "A characterization of the extracted netlist. A corner's top is its highest sampled frequency among points that sustain the oscillation (DR-004 late-cycle counter) and pass the stress checks; a shortfall at a corner is a shortfall of these samples only, not a bound over all codes and currents. Start-up uses the kick.",
+  "netlist_provenance": "extracted",
+  "dut": [
+    "layout/fingered-core/vco_core_fingered.extracted.spice",
+    "design/netlist/vco_bias_mirrors.spice"
+  ],
+  "netlist": "tb_max_frequency_fingered_recentred_high_codes.spice",
+  "nominal_supply_v": 3.3,
+  "supply_tolerance": 0.1,
+  "temperatures_c": [
+    125
+  ],
+  "corners": [
+    "mos_x_res"
+  ],
+  "options": [
+    "savecurrents"
+  ],
+  "sweep": [
+    {
+      "name": "load_code",
+      "values": [
+        {
+          "label": "20",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 1
+          }
+        },
+        {
+          "label": "22",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 1,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 1
+          }
+        },
+        {
+          "label": "24",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 1
+          }
+        },
+        {
+          "label": "26",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 1,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 1
+          }
+        },
+        {
+          "label": "28",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "tail_current",
+      "values": [
+        "1625.499u",
+        "2580.318u",
+        "3250.997u",
+        "4096u",
+        "5160.637u"
+      ]
+    }
+  ],
+  "analyses": [
+    "tran 3.125p 41n 0 3.125p"
+  ],
+  "oscillator": {
+    "t_start": "16n",
+    "t_stop": "40n",
+    "cycles": 10,
+    "outputs": {
+      "clk": [
+        "clk_0",
+        "clk_2"
+      ]
+    },
+    "sustained": {
+      "min_amplitude": "1m",
+      "require_late_cycle": true
+    },
+    "window": {
+      "loop_tail_1_finger_1": "avg @m.xvco.xm18.m0[id]",
+      "loop_tail_1_finger_2": "avg @m.xvco.xm19.m0[id]",
+      "loop_tail_1_finger_3": "avg @m.xvco.xm20.m0[id]",
+      "loop_tail_1_finger_4": "avg @m.xvco.xm21.m0[id]",
+      "loop_tail_1_finger_5": "avg @m.xvco.xm22.m0[id]",
+      "loop_tail_1_finger_6": "avg @m.xvco.xm23.m0[id]",
+      "loop_tail_1_finger_7": "avg @m.xvco.xm24.m0[id]",
+      "loop_tail_1_finger_8": "avg @m.xvco.xm25.m0[id]",
+      "loop_tail_1_finger_9": "avg @m.xvco.xm26.m0[id]",
+      "loop_tail_1_finger_10": "avg @m.xvco.xm27.m0[id]",
+      "loop_tail_2_finger_1": "avg @m.xvco.xm28.m0[id]",
+      "loop_tail_2_finger_2": "avg @m.xvco.xm29.m0[id]",
+      "loop_tail_2_finger_3": "avg @m.xvco.xm30.m0[id]",
+      "loop_tail_2_finger_4": "avg @m.xvco.xm31.m0[id]",
+      "loop_tail_2_finger_5": "avg @m.xvco.xm32.m0[id]",
+      "loop_tail_2_finger_6": "avg @m.xvco.xm33.m0[id]",
+      "loop_tail_2_finger_7": "avg @m.xvco.xm34.m0[id]",
+      "loop_tail_2_finger_8": "avg @m.xvco.xm35.m0[id]",
+      "loop_tail_2_finger_9": "avg @m.xvco.xm36.m0[id]",
+      "loop_tail_2_finger_10": "avg @m.xvco.xm37.m0[id]"
+    }
+  },
+  "stress": {
+    "devices": "layout/fingered-core/vco_core_fingered.devices.json"
+  },
+  "evidence": {
+    "record_kind": "characterization",
+    "data_provenance": "simulated in ngspice: a transient of the netlist klt extracted with parasitics from layout/fingered-core"
+  }
+}

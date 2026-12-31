@@ -128,6 +128,13 @@ class RenameTests(unittest.TestCase):
             x.rename_netlist(text)
         self.assertIn("merge nets", str(caught.exception))
 
+    def test_names_are_unique_under_ngspice_case_folding(self):
+        with self.assertRaisesRegex(x.ExtractionError, "merge nets"):
+            x.rename_netlist(".SUBCKT t clk_3 CLK-3\n.ENDS t\n")
+        for other in ("RCLK_3_t0", "Rclk_3_t0"):
+            with self.subTest(other=other), self.assertRaisesRegex(x.ExtractionError, "duplicate ngspice instance"):
+                x.rename_netlist(f".SUBCKT t a b\nRclk_3_t0 a b 1\n{other} a b 2\n.ENDS t\n")
+
     def test_a_device_card_naming_no_known_model_is_refused(self):
         with self.assertRaises(x.ExtractionError):
             x.rename_netlist(".SUBCKT t a\nX$1 a b c d some_model L=1U\n.ENDS t\n")
