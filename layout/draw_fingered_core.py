@@ -206,6 +206,16 @@ def row_items():
     return items
 
 
+def row_height(items) -> float:
+    """The tallest device of the row (um); the upper routing channel starts above it.
+
+    Both lie along x, so the vertical extent is the width: index 2 of a
+    ``("mos", kind, width, ...)`` item and index 1 of a ``("res", width, length, ...)`` one.
+    """
+    widths = [i[2] if i[0] == "mos" else i[1] for i in items if i[0] in ("mos", "res")]
+    return max(*widths, SIZES["pfet_w"])
+
+
 def draw() -> Drawing:
     d = Drawing()
     x = 0.0
@@ -236,7 +246,7 @@ def draw() -> Drawing:
         previous = kind
     row_right = x
 
-    height = max(max(i[2] for i in row_items() if i[0] in ("mos", "res")), SIZES["pfet_w"])
+    height = row_height(row_items())
 
     def tracks(names, start, direction):
         out = {}

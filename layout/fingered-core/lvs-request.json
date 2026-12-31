@@ -35,6 +35,12 @@
   "options": {
     "combine_devices": true,
     "flatten_reference": true,
-    "anchor_top_level_pins": true
+    "anchor_top_level_pins": true,
+    "compare_parameters": {
+      "ppolyf_u_1k": [
+        "L",
+        "W"
+      ]
+    }
   }
 }

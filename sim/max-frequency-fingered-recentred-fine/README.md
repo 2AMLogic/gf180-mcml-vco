@@ -1,13 +1,32 @@
 # Top frequency of the re-centred fingered ring on its own extracted layout (issue #120)
 
-**Row 3 is not met.** 93 of the 135 corners have a converged, stress-passing
-extracted point at or above 2.5794140625 GHz. The other 42 do not, and the
-supply range of DR-002 therefore stays open.
+**Row 3 is not met, and no corner is shown to attain it.** 93 of the 135
+corners are *candidates*: they have a converged extracted point at or above
+2.5794140625 GHz that passes the checks the records ran. Those checks are not
+the whole of DR-008. The other 42 corners have no such point. The supply range
+of DR-002 stays open.
 
-DUT: [`layout/fingered-core/`](../../layout/fingered-core/README.md) through
-`klt extract --parasitics`, ngspice-47, gf180mcuD at open_pdks `f6eeac7`.
+DUT: **layout revision 1** of
+[`layout/fingered-core/`](../../layout/fingered-core/README.md) through
+`klt extract --parasitics`, ngspice-47, gf180mcuD at open_pdks `f6eeac7`
+(extracted netlist sha256 `dd33c9b66c51256905e835d819d997db5961431ee04f98df155f0b7053980fde`,
+frozen under each record's `corners/<id>/frozen/`). The layout now in the tree
+is revision 2, which **none of these records measured**; see the layout README.
 Every frequency below is extracted, not schematic. Start-up uses the 5 uA kick
 (start-up without it is #124).
+
+## No corner is shown to attain row 3
+
+The stress check in these records omits Vgb and source-body bias (#123), and
+the omission matters. In the PR #127 review, a replay of one candidate
+(`typical` MOS, `res_typical`, 25 C, 3.63 V, code 0, 5160.637 uA set,
+0.390625 ps, ngspice-47: 3.4104974716 GHz, 0.62615 V amplitude) measured
+**3.6300477457 V** peak gate-to-bulk on XM147, above the 3.63 V rating, and the
+same peak at 0.78125 ps. That setting **fails**, although the records mark it
+PASS. It is a review replay, not a record in this tree. The other candidates
+have not been checked for Vgb or source-body stress either way; #123 owns that
+campaign. Row 3 attainment is reserved for points with complete DR-008
+evidence.
 
 ## Records
 
@@ -39,24 +58,30 @@ their difference and the amplitude: [`WITNESSES.md`](WITNESSES.md). Temperature,
 resistor and transistor corner are its row labels; windows, ratings and worst
 terminal voltages of every point are in the records.
 
-| Supply | Corners attaining (of 45) | Lowest attaining witness, finer step (GHz) | Lowest best passing sample of any corner (GHz) |
-|---|---|---|---|
-| 2.97 V | 35 | 2.615691 | 0.986 (`ss_res_min`, 125 C) |
-| 3.30 V | 39 | 2.591068 | 1.219 (`ss_res_min`, 125 C) |
-| 3.63 V | 19 | 2.586278 | 1.988 (`ss_res_min`, 125 C) |
+| Supply | Candidate corners (of 45) | Lowest candidate, finer step (GHz) | Corners with a sustained PASS survey sample | Lowest of their best samples (GHz) | Corners with no such sample |
+|---|---|---|---|---|---|
+| 2.97 V | 35 | 2.615691 | 38 | 2.472293 (`ss_res_max`, -40 C) | 7, all 125 C: `ff_res_min`, `fs_res_min`, `sf_res_min`, `sf`, `ss_res_min`, `ss`, `res_min` |
+| 3.30 V | 39 | 2.591068 | 39 | 2.590967 (`ss_res_max`, -40 C) | 6, all 125 C: `ff_res_min`, `fs_res_min`, `sf_res_min`, `ss_res_min`, `ss`, `res_min` |
+| 3.63 V | 19 | 2.586278 | 28 | 1.988112 (`ss_res_min`, 125 C) | 17: `ff_res_min`, `fs_res_min`, `sf_res_min`, `res_min` 125 C; `ff_res_max`, `fs_res_max` -40 and 25 C; `ff`, `fs`, `sf`, `ss`, `tt` -40 C; `sf_res_max`, `ss_res_max` -40 C; `res_max` -40 and 25 C |
 
-The last column is a sample from the survey steps, not a bound: unsampled codes
-and currents (17 to 19 and odd codes in particular) may do better.
+The survey columns come from
+[`diagnostics/survey_summary.py`](diagnostics/survey_summary.py): only samples
+with a sustained oscillation and verdict PASS count. They are samples from the
+survey steps, not bounds: unsampled codes and currents (17 to 19 and odd codes
+in particular) may do better.
 
-## Why 42 corners do not attain
+## Why 42 corners are not candidates
 
-- **Loop gain at 125 C with low or typical resistors.** At codes 0 to 16 the
-  ring does not oscillate there. Codes 20 to 28 restore it through more load
-  resistance, but the passing samples are slower than the bound. This accounts
-  for most of the corners with no sample at or above it.
+- **125 C with low or typical resistors.** Many of these corners do not sustain
+  an oscillation at the low codes: the broad survey shows a sustained
+  oscillation at a sampled code from 0 to 16 in only 12 of the 30, among them
+  typical MOS and resistors at 3.30 V and code 0. Codes 20 to 28 restore
+  oscillation in more of them through more load resistance, but the passing
+  samples are slower than the bound, and some corners have no passing sample.
 - **Speed at `ss_res_max`, 2.97 V.** Best passing witnesses, code 0, 5160.637 uA
   set: 2.472382 GHz (-40 C), 2.534918 GHz (25 C), 2.551684 GHz (125 C), short by
-  107.0, 44.5 and 27.7 MHz.
+  107.0, 44.5 and 27.7 MHz. These are revision 1 figures; the routing defect
+  fixed in revision 2 loaded the loop.
 - **Row 7 at 3.63 V.** At the fine pair's settings, the take-off output exceeds
   the rail by some 10 uV (`vsub` 3.63001 V against 3.63 V) or switched-off PMOS
   fingers read a few microvolts of drain-bulk forward bias (`vdb_fwd` against
@@ -68,6 +93,8 @@ and currents (17 to 19 and odd codes in particular) may do better.
 
 ## Limits
 
+- **All frequencies here are of layout revision 1.** Revision 2 corrects a
+  router defect and has not been swept. No figure above may be quoted for it.
 - DR-002: neither 2.97 V nor 3.30 V qualifies as the lower end, so the range is
   left open.
 - The stress check covers Vds, Vgs, Vgd, Vdb, drain-body forward bias and the

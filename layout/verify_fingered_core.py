@@ -2,7 +2,7 @@
 """DRC, extraction and LVS of the drawn fingered ring at the pinned ``klt`` (issue #120).
 
 Writes, under ``layout/fingered-core/``: the GDS (``draw_fingered_core.py``),
-the LVS reference built from ``design/recentre_netlist.py``'s sizes, the
+the LVS reference read from the re-centred netlist's cards, the
 ``klt drc`` / ``extract`` / ``extract --parasitics`` / ``lvs`` reports, the
 extracted netlist renamed for ngspice (the bench DUT) with its name map, the
 DUT's stress device table and a manifest of sha256s.
@@ -13,6 +13,7 @@ DUT's stress device table and a manifest of sha256s.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -29,42 +30,74 @@ DUT = "vco_core_fingered.extracted.spice"
 REF_TOP = TOP + "_ref"
 
 
-def reference() -> str:
-    """The flat LVS reference: the netlist's devices at SIZES, E sources replaced by the bit pins."""
-    fwd, pf = SIZES["fwd_w"], SIZES["fwd_w"] * 2 / 3
-    tail = SIZES["fwd_w"] * (1 + 2 / 3) * 5
-    cards = []
-    for tag, (op, on, ip, inn, cp, cn) in {
-        "a": ("s1p", "s1n", "s2n", "s2p", "clk_0", "clk_2"),
-        "b": ("s2p", "s2n", "s1p", "s1n", "clk_1", "clk_3"),
-    }.items():
-        n1, n2, n3, n4 = (f"n{i}{tag}" for i in (1, 2, 3, 4))
-        op, on, ip, inn = (dc.label(x) for x in (op, on, ip, inn))
-        def mos(name, d, g, s, b, w, length, kind="nfet_03v3"):
-            cards.append(f"X{name}{tag} {d} {g} {s} {b} {kind} L={length:g}U W={w:.6g}U nf=1")
-        mos("M1", on, ip, n1, "VSS", fwd, 0.28)
-        mos("M2", op, inn, n1, "VSS", fwd, 0.28)
-        mos("M3", on, op, n1, "VSS", pf, 0.28)
-        mos("M4", op, on, n1, "VSS", pf, 0.28)
-        mos("M5", n1, "tail_bias", "VSS", "VSS", tail, 1)
-        mos("M6", cn, op, n2, "VSS", fwd * 0.1, 0.28)
-        mos("M7", cp, on, n2, "VSS", fwd * 0.1, 0.28)
-        mos("M8", n2, "takeoff_tail_bias", "VSS", "VSS", tail * 0.1, 1)
-        for side, drain in (("n", n3), ("p", n4)):
-            for bit in range(5):
-                mos(f"P{side}{bit}", drain, f"b{bit}", "VDD", "VDD",
-                    SIZES["pfet_w"] * 2**bit, SIZES["pfet_l"], "pfet_03v3")
-        for name, a, b, length, width in (
-            ("R1", on, n3, SIZES["load_l"], SIZES["load_w"]),
-            ("R2", op, n4, SIZES["load_l"], SIZES["load_w"]),
-            ("R3", cn, "VDD", SIZES["takeoff_load_l"], SIZES["takeoff_load_w"]),
-            ("R4", cp, "VDD", SIZES["takeoff_load_l"], SIZES["takeoff_load_w"]),
-        ):
-            cards.append(f"X{name}{tag} {a} {b} VSS ppolyf_u_1k r_length={length:g}U r_width={width:g}U")
+def _value(expr: str, params: dict[str, float]) -> float:
+    """A SPICE number or a quoted ``.param`` expression."""
+    expr = expr.strip().strip("'")
+    expr = re.sub(r"\b(\d+(?:\.\d+)?)([ukn])\b",
+                  lambda m: f"({m[1]}*{ {'u': 1e-6, 'n': 1e-9, 'k': 1e3}[m[2]]!r})", expr)
+    return float(eval(expr, {"__builtins__": {}, "int": int}, params))  # noqa: S307 -- our own netlist
+
+
+def reference(text: str | None = None) -> str:
+    """The flat LVS reference, read from the re-centred netlist's own cards.
+
+    Each ring instance of the segment subcircuit is flattened; its E sources are
+    replaced by the block's bit pins (``b<k>``).  MOS W/L and resistor
+    r_width/r_length are the cards' expressions evaluated over the netlist's
+    ``.param`` cards.
+    """
+    text = NETLIST.read_text() if text is None else text
+    params: dict[str, float] = {}
+    subckts: dict[str, tuple[list[str], list[str]]] = {}
+    current = None
+    for card in re.sub(r"\n\+", " ", text).splitlines():
+        tokens = card.split()
+        if not tokens or tokens[0].startswith("*"):
+            continue
+        head = tokens[0].lower()
+        if head == ".param" and current is None:
+            name, expr = card.split(None, 1)[1].split("=", 1)
+            params[name.strip()] = _value(expr, params)
+        elif head == ".subckt":
+            end = next((i for i, t in enumerate(tokens) if t.lower() == "params:"), len(tokens))
+            current = tokens[1]
+            subckts[current] = (tokens[2:end], [])
+        elif head == ".ends":
+            current = None
+        elif current is not None:
+            subckts[current][1].append(card)
+
+    segment = TOP.replace("_ring_", "_segment_")
+    ports, body = subckts[segment]
+    instances = [c.split() for c in subckts[TOP][1] if c.split()[0].lower().startswith("x")]
+    out = []
+    for tag, instance in zip("ab", instances, strict=True):
+        nodes = instance[1:1 + len(ports)]
+        if instance[1 + len(ports)] != segment:
+            raise ValueError(f"unexpected instance card: {' '.join(instance)}")
+        nets = dict(zip(ports, nodes))
+        for card in body:
+            if card[0].upper() == "E":
+                match = re.fullmatch(r"\S+\s+(\S+)\s+VSS\s+VDD\s+VSS\s+'vco_load_pfet_bit_(\d)'", card.strip())
+                nets[match[1]] = f"b{match[2]}"
+        for card in body:
+            if card[0].upper() != "X":
+                continue
+            tokens = re.findall(r"[^\s=]+='[^']*'|\S+", card)
+            at = next(i for i, t in enumerate(tokens) if t in eu.DEVICE_MODELS)
+            model = tokens[at]
+            keys = dict(t.split("=", 1) for t in tokens[at + 1:])
+            terminals = [nets.get(n, f"{n.replace('net', 'n')}{tag}") for n in tokens[1:at]]
+            um = lambda key: _value(keys[key], params) * 1e6
+            if model == "ppolyf_u_1k":
+                sizes = f"r_length={um('r_length'):.6g}U r_width={um('r_width'):.6g}U"
+            else:
+                sizes = f"L={um('L'):.6g}U W={um('W'):.6g}U nf=1"
+            out.append(f"{tokens[0]}{tag} {' '.join(terminals)} {model} {sizes}")
     pins = " ".join(dc.label(p) for p in dc.PINS)
     return "\n".join([
         f"* LVS reference for {TOP}. Generated by layout/verify_fingered_core.py -- do not edit by hand.",
-        f".SUBCKT {REF_TOP} {pins}", *cards, f".ENDS {REF_TOP}", ""])
+        f".SUBCKT {REF_TOP} {pins}", *out, f".ENDS {REF_TOP}", ""])
 
 
 def stress_devices(dut: str) -> list[dict]:
@@ -105,7 +138,8 @@ def request() -> dict:
         "layout": {"file": f"{TOP}.gds", "deck": eu.DECK, "top": TOP,
                    "declared_pins": [dc.label(p) for p in dc.PINS], "rename_declared_pins": True},
         "reference": {"netlist": "lvs-reference.spice", "top": REF_TOP, "form": "subckt-call", "deck": eu.DECK},
-        "options": {"combine_devices": True, "flatten_reference": True, "anchor_top_level_pins": True},
+        "options": {"combine_devices": True, "flatten_reference": True, "anchor_top_level_pins": True,
+                    "compare_parameters": {"ppolyf_u_1k": ["L", "W"]}},
     }
 
 

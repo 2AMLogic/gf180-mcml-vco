@@ -65,11 +65,27 @@ def build() -> str:
     return head + body
 
 
+def devices() -> str:
+    """The exported netlist's stress table with each resistor at its re-centred width."""
+    widths = {"xr1": "load_w", "xr2": "load_w", "xr3": "takeoff_load_w", "xr4": "takeoff_load_w"}
+    lines = DEVICES_SOURCE.read_text().splitlines(keepends=True)
+    count = 0
+    for i, line in enumerate(lines):
+        match = re.search(r'"name": "x\d+_(xr\d+)"', line)
+        if match:
+            width = float(SIZES[widths[match[1]]])
+            lines[i], done = re.subn(r'"width_um": [\d.]+', f'"width_um": {width}', line)
+            count += done
+    if count != 8:
+        raise SystemExit(f"{DEVICES_SOURCE.name}: expected 8 resistor widths, rewrote {count}")
+    return "".join(lines)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    wanted = {NETLIST: build(), DEVICES: DEVICES_SOURCE.read_text()}
+    wanted = {NETLIST: build(), DEVICES: devices()}
     if args.check:
         stale = [p.name for p, t in wanted.items() if not p.exists() or p.read_text() != t]
         print("stale: " + ", ".join(stale) if stale else "up to date")

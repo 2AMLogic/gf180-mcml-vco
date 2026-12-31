@@ -49,7 +49,7 @@
   "role": "nfet_03v3 of the extracted fingered ring",
   "terminals": [
    "xvco.stage1_out_n__t7",
-   "xvco.stage2_out_n__t0",
+   "xvco.stage2_out_n__t2",
    "xvco.net_17__t0",
    "xvco.vss__t34"
   ]
@@ -60,7 +60,7 @@
   "role": "nfet_03v3 of the extracted fingered ring",
   "terminals": [
    "xvco.net_17__t1",
-   "xvco.stage2_out_n__t1",
+   "xvco.stage2_out_n__t0",
    "xvco.stage1_out_n__t6",
    "xvco.vss__t38"
   ]
@@ -93,7 +93,7 @@
   "role": "nfet_03v3 of the extracted fingered ring",
   "terminals": [
    "xvco.stage2_out_n__t6",
-   "xvco.stage1_out_p__t2",
+   "xvco.stage1_out_p__t3",
    "xvco.net_21__t5",
    "xvco.vss__t36"
   ]
@@ -104,7 +104,7 @@
   "role": "nfet_03v3 of the extracted fingered ring",
   "terminals": [
    "xvco.net_21__t3",
-   "xvco.stage1_out_p__t1",
+   "xvco.stage1_out_p__t4",
    "xvco.stage2_out_n__t7",
    "xvco.vss__t40"
   ]
@@ -115,7 +115,7 @@
   "role": "nfet_03v3 of the extracted fingered ring",
   "terminals": [
    "xvco.stage2_out_p__t6",
-   "xvco.stage1_out_n__t4",
+   "xvco.stage1_out_n__t2",
    "xvco.net_21__t4",
    "xvco.vss__t37"
   ]
@@ -126,7 +126,7 @@
   "role": "nfet_03v3 of the extracted fingered ring",
   "terminals": [
    "xvco.net_21__t2",
-   "xvco.stage1_out_n__t3",
+   "xvco.stage1_out_n__t1",
    "xvco.stage2_out_p__t7",
    "xvco.vss__t41"
   ]
@@ -136,8 +136,8 @@
   "model": "nfet_03v3",
   "role": "nfet_03v3 of the extracted fingered ring",
   "terminals": [
-   "xvco.stage1_out_n__t1",
-   "xvco.stage1_out_p__t3",
+   "xvco.stage1_out_n__t3",
+   "xvco.stage1_out_p__t1",
    "xvco.net_17__t2",
    "xvco.vss__t42"
   ]
@@ -147,8 +147,8 @@
   "model": "nfet_03v3",
   "role": "nfet_03v3 of the extracted fingered ring",
   "terminals": [
-   "xvco.stage1_out_p__t4",
-   "xvco.stage1_out_n__t2",
+   "xvco.stage1_out_p__t2",
+   "xvco.stage1_out_n__t4",
    "xvco.net_17__t3",
    "xvco.vss__t43"
   ]
@@ -159,7 +159,7 @@
   "role": "nfet_03v3 of the extracted fingered ring",
   "terminals": [
    "xvco.stage2_out_n__t3",
-   "xvco.stage2_out_p__t2",
+   "xvco.stage2_out_p__t3",
    "xvco.net_21__t0",
    "xvco.vss__t44"
   ]
@@ -169,8 +169,8 @@
   "model": "nfet_03v3",
   "role": "nfet_03v3 of the extracted fingered ring",
   "terminals": [
-   "xvco.stage2_out_p__t3",
-   "xvco.stage2_out_n__t2",
+   "xvco.stage2_out_p__t2",
+   "xvco.stage2_out_n__t4",
    "xvco.net_21__t1",
    "xvco.vss__t45"
   ]
@@ -1834,7 +1834,7 @@
   "model": "ppolyf_u_1k",
   "role": "ppolyf_u_1k of the extracted fingered ring",
   "terminals": [
-   "xvco.stage2_out_n__t4",
+   "xvco.stage2_out_n__t1",
    "xvco.net_20__t0",
    "xvco.vss__t28"
   ],

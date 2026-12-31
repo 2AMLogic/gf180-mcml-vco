@@ -6,7 +6,8 @@
 A point counts when both records hold it with verdict PASS (sustained, inside
 every checked rating) and the two frequencies differ by less than 129 kHz.  A
 corner's witness is its counting point with the highest finer-step frequency;
-it attains the bound only if that frequency less 129 kHz is still at or above
+it is a "candidate" (not an attainment: the records' stress check is not the
+whole of DR-008) only if that frequency less 129 kHz is still at or above
 2.5794140625 GHz, and is "at bound" (unresolved) if the bound lies inside the
 129 kHz.  A corner with no counting point at or above the bound is reported
 with its best sample, which says nothing about settings that were not run.
@@ -46,6 +47,29 @@ def table(record: str) -> dict[tuple, dict]:
     return rows
 
 
+def provenance(record: str) -> tuple[float, list[tuple[str, ...]]]:
+    """A record's maximum time step (s) and the sha256s of its DUT, bench and input files."""
+    text = (BENCH / "records" / f"{record}.md").read_text()
+    steps = re.findall(r"^\s*- `tran \S+ \S+ \S+ ([\d.]+)([pf])`", text, re.M)
+    if len(set(steps)) != 1:
+        raise SystemExit(f"{record}: no single maximum time step recorded")
+    value, unit = steps[0]
+    hashes = re.findall(
+        r"^- \*\*(DUT netlist|Bench fragment|Manifest sha256|Input file)\*\*:? *(.*?)`([a-f0-9]{64})`", text, re.M)
+    if {h[0] for h in hashes} != {"DUT netlist", "Bench fragment", "Manifest sha256", "Input file"}:
+        raise SystemExit(f"{record}: input provenance is incomplete")
+    return float(value) * {"p": 1e-12, "f": 1e-15}[unit], hashes
+
+
+def check_pair(full_id: str, fine_id: str) -> None:
+    """Refuse anything but a 0.78125 / 0.390625 ps pair over the same DUT and bench."""
+    (full_step, full_inputs), (fine_step, fine_inputs) = provenance(full_id), provenance(fine_id)
+    if abs(full_step - 781.25e-15) > 1e-18 or abs(fine_step - 390.625e-15) > 1e-18:
+        raise SystemExit(f"not a full-step/half-step pair: {full_step * 1e12:g} ps and {fine_step * 1e12:g} ps")
+    if full_inputs != fine_inputs:
+        raise SystemExit("the two records did not simulate the same DUT, bench and inputs")
+
+
 def blocks(record: str) -> dict[str, dict[str, float]]:
     """``point id -> {measurement: value}`` of a record's compact evidence."""
     out: dict[str, dict[str, float]] = {}
@@ -62,6 +86,7 @@ def blocks(record: str) -> dict[str, dict[str, float]]:
 
 def main() -> int:
     full_id, fine_id = sys.argv[1], sys.argv[2]
+    check_pair(full_id, fine_id)
     full, fine = table(full_id), table(fine_id)
     a, b = blocks(full_id), blocks(fine_id)
     corners: dict[tuple, list] = {}
@@ -82,7 +107,7 @@ def main() -> int:
             "code": key[3], "set_uA": key[4], "coarse": fa, "fine": fb, "diff": abs(fa - fb),
             "amp": vb["clk_vdiff_amp"], "i1": currents[0] * 1e6, "i2": currents[1] * 1e6,
         })
-    counts = {"attains": 0, "at bound": 0, "short": 0, "unresolved": 0}
+    counts = {"candidate": 0, "at bound": 0, "short": 0, "unresolved": 0}
     rows = []
     for corner in sorted(corners):
         points = corners[corner]
@@ -91,7 +116,7 @@ def main() -> int:
         if not converged:
             state = "unresolved"
         elif best["fine"] - TOLERANCE >= BOUND:
-            state = "attains"
+            state = "candidate"
         elif best["fine"] + TOLERANCE >= BOUND:
             state = "at bound"
         else:
@@ -112,7 +137,7 @@ def main() -> int:
         states = [s for c, s, _ in rows if c[2] == supply]
         values = [p["fine"] for c, s, p in rows if c[2] == supply and p]
         diffs = [p["diff"] for c, s, p in rows if c[2] == supply and p]
-        print(f"{supply:.2f} V: {states.count('attains')}/{len(states)} attain; lowest witness "
+        print(f"{supply:.2f} V: {states.count('candidate')}/{len(states)} candidates; lowest witness "
               f"{min(values) / 1e9 if values else 0:.6f} GHz; largest witness difference "
               f"{max(diffs) / 1e3 if diffs else 0:.1f} kHz")
     return 0
