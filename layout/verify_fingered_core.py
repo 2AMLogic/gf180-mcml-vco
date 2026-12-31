@@ -22,6 +22,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import extract_upstream as eu  # noqa: E402
 import draw_fingered_core as dc  # noqa: E402
+from export_netlist import evaluate  # noqa: E402
 from recentre_netlist import NETLIST, SIZES, TOP  # noqa: E402
 
 OUT = HERE / "fingered-core"
@@ -30,21 +31,46 @@ DUT = "vco_core_fingered.extracted.spice"
 REF_TOP = TOP + "_ref"
 
 
-def _value(expr: str, params: dict[str, float]) -> float:
-    """A SPICE number or a quoted ``.param`` expression."""
-    expr = expr.strip().strip("'")
-    expr = re.sub(r"\b(\d+(?:\.\d+)?)([ukn])\b",
-                  lambda m: f"({m[1]}*{ {'u': 1e-6, 'n': 1e-9, 'k': 1e3}[m[2]]!r})", expr)
-    return float(eval(expr, {"__builtins__": {}, "int": int}, params))  # noqa: S307 -- our own netlist
+BITS = 5
+MOS_KEYS = {"L", "W", "nf", "ad", "as", "pd", "ps", "nrd", "nrs", "sa", "sb", "sd", "m"}
+RES_KEYS = {"r_width", "r_length", "m"}
+
+
+def _assignments(tokens: list[str], card: str) -> dict[str, str]:
+    """``key=value`` tokens as a dict; anything else, or a repeated key, is rejected."""
+    keys: dict[str, str] = {}
+    for token in tokens:
+        name, sep, value = token.partition("=")
+        if not sep or name in keys:
+            raise ValueError(f"cannot represent {token!r} on card: {card}")
+        keys[name] = value
+    return keys
+
+
+def _bit_nets(tokens: list[str], card: str) -> list[int]:
+    """The top-level bit each segment bit parameter of an instance card is bound to."""
+    keys = _assignments(tokens, card)
+    bound = []
+    for k in range(BITS):
+        value = keys.pop(f"vco_load_pfet_bit_{k}", "")
+        match = re.fullmatch(r"\{vco_load_pfet_bit_([0-4])\}", value)
+        if not match:
+            raise ValueError(f"bit {k} is not bound to a top-level bit on card: {card}")
+        bound.append(int(match[1]))
+    if keys:
+        raise ValueError(f"cannot represent parameters {sorted(keys)} on card: {card}")
+    return bound
 
 
 def reference(text: str | None = None) -> str:
     """The flat LVS reference, read from the re-centred netlist's own cards.
 
     Each ring instance of the segment subcircuit is flattened; its E sources are
-    replaced by the block's bit pins (``b<k>``).  MOS W/L and resistor
-    r_width/r_length are the cards' expressions evaluated over the netlist's
-    ``.param`` cards.
+    replaced by the block's bit pins (``b<k>``), following the instance's bit
+    bindings.  MOS W/L and resistor r_width/r_length are the cards' expressions
+    evaluated over the netlist's ``.param`` cards.  A card the flat reference
+    cannot represent (a multiplicity other than 1, an unknown parameter or
+    element) raises ``ValueError`` rather than being skipped.
     """
     text = NETLIST.read_text() if text is None else text
     params: dict[str, float] = {}
@@ -57,7 +83,7 @@ def reference(text: str | None = None) -> str:
         head = tokens[0].lower()
         if head == ".param" and current is None:
             name, expr = card.split(None, 1)[1].split("=", 1)
-            params[name.strip()] = _value(expr, params)
+            params[name.strip()] = evaluate(expr, params)
         elif head == ".subckt":
             end = next((i for i, t in enumerate(tokens) if t.lower() == "params:"), len(tokens))
             current = tokens[1]
@@ -66,30 +92,46 @@ def reference(text: str | None = None) -> str:
             current = None
         elif current is not None:
             subckts[current][1].append(card)
+        else:
+            raise ValueError(f"cannot represent top-level card: {card}")
 
     segment = TOP.replace("_ring_", "_segment_")
     ports, body = subckts[segment]
-    instances = [c.split() for c in subckts[TOP][1] if c.split()[0].lower().startswith("x")]
     out = []
-    for tag, instance in zip("ab", instances, strict=True):
-        nodes = instance[1:1 + len(ports)]
-        if instance[1 + len(ports)] != segment:
-            raise ValueError(f"unexpected instance card: {' '.join(instance)}")
-        nets = dict(zip(ports, nodes))
-        for card in body:
-            if card[0].upper() == "E":
-                match = re.fullmatch(r"\S+\s+(\S+)\s+VSS\s+VDD\s+VSS\s+'vco_load_pfet_bit_(\d)'", card.strip())
-                nets[match[1]] = f"b{match[2]}"
-        for card in body:
-            if card[0].upper() != "X":
+    for tag, card in zip("ab", subckts[TOP][1], strict=True):
+        instance = card.split()
+        at = 1 + len(ports)
+        if not instance[0].lower().startswith("x") or instance[at:at + 1] != [segment]:
+            raise ValueError(f"unexpected instance card: {card}")
+        nets = dict(zip(ports, instance[1:at]))
+        bound = _bit_nets(instance[at + 1:], card)
+        sources = {}
+        for element in body:
+            if element[0].upper() == "E":
+                match = re.fullmatch(r"E\S*\s+(\S+)\s+VSS\s+VDD\s+VSS\s+'vco_load_pfet_bit_([0-4])'",
+                                     element.strip(), re.IGNORECASE)
+                if not match or match[1] in sources:
+                    raise ValueError(f"cannot represent source card: {element}")
+                sources[match[1]] = f"b{bound[int(match[2])]}"
+        nets.update(sources)
+        for element in body:
+            if element[0].upper() == "E":
                 continue
-            tokens = re.findall(r"[^\s=]+='[^']*'|\S+", card)
-            at = next(i for i, t in enumerate(tokens) if t in eu.DEVICE_MODELS)
+            tokens = re.findall(r"[^\s=]+='[^']*'|\S+", element)
+            at = next((i for i, t in enumerate(tokens) if t in eu.DEVICE_MODELS), None)
+            if element[0].upper() != "X" or at is None:
+                raise ValueError(f"cannot represent card: {element}")
             model = tokens[at]
-            keys = dict(t.split("=", 1) for t in tokens[at + 1:])
+            resistor = model == "ppolyf_u_1k"
+            keys = _assignments(tokens[at + 1:], element)
+            unknown = set(keys) - (RES_KEYS if resistor else MOS_KEYS)
+            if unknown:
+                raise ValueError(f"cannot represent parameters {sorted(unknown)} on card: {element}")
+            if evaluate(keys.get("m", "1"), params) != 1:
+                raise ValueError(f"cannot represent a multiplicity other than 1 on card: {element}")
             terminals = [nets.get(n, f"{n.replace('net', 'n')}{tag}") for n in tokens[1:at]]
-            um = lambda key: _value(keys[key], params) * 1e6
-            if model == "ppolyf_u_1k":
+            um = lambda key: evaluate(keys[key], params) * 1e6
+            if resistor:
                 sizes = f"r_length={um('r_length'):.6g}U r_width={um('r_width'):.6g}U"
             else:
                 sizes = f"L={um('L'):.6g}U W={um('W'):.6g}U nf=1"
@@ -129,6 +171,30 @@ def stress_devices(dut: str) -> list[dict]:
         devices.append(entry)
     table = json.loads((eu.REPO_ROOT / "design/netlist/vco_core_pfet_fingers.devices.json").read_text())
     return devices + [e for e in table if e["name"].startswith("xm_")]
+
+
+def run_files(out: Path, tag: str) -> list[Path]:
+    """The artifacts of one run: its tagged klt reports and the files it wrote under fixed names.
+
+    A report of another run left in the directory is not an artifact of this one.
+    """
+    fixed = [f"{TOP}.gds", "lvs-reference.spice", "lvs-request.json", DUT,
+             "vco_core_fingered.extracted.names.json", "vco_core_fingered.devices.json"]
+    reports = [f"{tag}.{TOP}.{kind}" for kind in
+               ("drc.json", "extract.json", "extract.spice", "lvs.json", "pex.json", "pex.spice")]
+    return sorted(out / name for name in fixed + reports)
+
+
+def manifest_problems(out: Path = OUT) -> list[str]:
+    """Manifest entries that do not resolve beside it or do not match their digest."""
+    recorded = json.loads((out / "manifest.json").read_text())["sha256"]
+    problems = []
+    for name, digest in recorded.items():
+        if not (out / name).is_file():
+            problems.append(f"{name}: listed in manifest.json but absent")
+        elif eu.sha256_file(out / name) != digest:
+            problems.append(f"{name}: sha256 differs from manifest.json")
+    return problems
 
 
 def request() -> dict:
@@ -180,7 +246,7 @@ def main() -> int:
         json.dumps({"nets": nets, "instances": instances}, indent=2) + "\n")
     (OUT / "vco_core_fingered.devices.json").write_text(
         json.dumps(stress_devices("\n".join(lines) + "\n"), indent=1) + "\n")
-    files = sorted(p for p in OUT.iterdir() if p.is_file() and p.name not in ("manifest.json", "README.md"))
+    files = run_files(OUT, tag)
     manifest = {"tag": tag, "exit_codes": codes, "provenance": provenance, "sizes_um": SIZES,
                 "sha256": {p.name: eu.sha256_file(p) for p in files}}
     (OUT / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")

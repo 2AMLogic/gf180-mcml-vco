@@ -82,10 +82,15 @@ in particular) may do better.
   set: 2.472382 GHz (-40 C), 2.534918 GHz (25 C), 2.551684 GHz (125 C), short by
   107.0, 44.5 and 27.7 MHz. These are revision 1 figures; the routing defect
   fixed in revision 2 loaded the loop.
-- **Row 7 at 3.63 V.** At the fine pair's settings, the take-off output exceeds
-  the rail by some 10 uV (`vsub` 3.63001 V against 3.63 V) or switched-off PMOS
-  fingers read a few microvolts of drain-bulk forward bias (`vdb_fwd` against
-  1 uV). Those points fail and are not counted. Eight 3.63 V corners have a
+- **Row 7 at 3.63 V.** At the fine pair's settings, a take-off load resistor's
+  terminal-to-substrate voltage exceeds the rating by some 10 uV (`vsub`, the
+  larger of the two terminals' peaks, 3.63001 V against 3.63 V) or switched-off
+  PMOS fingers read a few microvolts of drain-bulk forward bias (`vdb_fwd` against
+  1 uV). Those points fail and are not counted. In a review replay of one of
+  them (typical, -40 C, code 0, 5160.637 uA set, 0.390625 ps; not re-run here)
+  XM169's local VDD terminal reached 3.6300155663 V to substrate while its
+  clock terminal peaked at 2.739 V, and every clock pin stayed below 2.74 V.
+  Which terminal peaked at the other failing points was not measured. Eight 3.63 V corners have a
   passing 1.5625 ps sample at or above the bound at a lower current
   (`ff_res_min` -40 and 25 C, `fs_res_min` -40 C, `res_min` -40 C, `sf_res_max`
   25 C, `sf_res_min` -40 C, `ss_res_max` 25 C, `ss_res_min` -40 C); they have no

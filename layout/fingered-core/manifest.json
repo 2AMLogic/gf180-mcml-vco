@@ -29,12 +29,6 @@
     "pfet_l": 0.28
   },
   "sha256": {
-    "20261231T193150Z-046ba74.vco_core_ring_pfet_fingers_recentred.drc.json": "1d0bc14e33e66f9d55b338c9f4c5ebdf035c8969e65d43f41ad640994bed8d20",
-    "20261231T193150Z-046ba74.vco_core_ring_pfet_fingers_recentred.extract.json": "c77caa365acdab885a946c3a1296a244cca6cf08121092538fb5318f04e556e2",
-    "20261231T193150Z-046ba74.vco_core_ring_pfet_fingers_recentred.extract.spice": "3a0bd092567149d9c653b96a70fa86653015582a6feaf29a2366b48248808d56",
-    "20261231T193150Z-046ba74.vco_core_ring_pfet_fingers_recentred.lvs.json": "d2b3994c0b733f57ffffece603a70c4a6655bccd5e0f7f5df2cf48289c50d11c",
-    "20261231T193150Z-046ba74.vco_core_ring_pfet_fingers_recentred.pex.json": "c83c2830921ef8136b2efb5be0b15ee13aba0cc1ccfa0b7850cc4d0085bfd2ca",
-    "20261231T193150Z-046ba74.vco_core_ring_pfet_fingers_recentred.pex.spice": "a9403609f9acf9b3666209b639b4d911206ee4714db066188189092131062973",
     "20261231T193200Z-046ba74.vco_core_ring_pfet_fingers_recentred.drc.json": "1d0bc14e33e66f9d55b338c9f4c5ebdf035c8969e65d43f41ad640994bed8d20",
     "20261231T193200Z-046ba74.vco_core_ring_pfet_fingers_recentred.extract.json": "408c5905f141029339beb2a35c5ec3f91d0d1025b7dfaff5b73d35727d443470",
     "20261231T193200Z-046ba74.vco_core_ring_pfet_fingers_recentred.extract.spice": "3a0bd092567149d9c653b96a70fa86653015582a6feaf29a2366b48248808d56",

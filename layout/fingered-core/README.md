@@ -24,6 +24,14 @@ upper routing channel sat 19 um too high and the loop nodes carried extra
 wire. Revision 2 corrects that and compares resistor dimensions in LVS. The
 published frequencies belong to revision 1 and do not describe revision 2.
 
+The reports in `rev1/` record the paths they were run at, which now hold
+revision 2. `rev1/` keeps the run's original inputs, and this re-checks its DRC
+and LVS reports against them:
+
+```
+KLT=.venv/bin/klt python3 layout/replay_archived.py layout/fingered-core/rev1
+```
+
 ## What changed from the upstream sizing
 
 | Parameter | Upstream | Here |
@@ -43,7 +51,7 @@ not in the block; the testbench supplies them.
 | Report | Result |
 |---|---|
 | `*.drc.json` | clean, 0 violations over the rules the curated gf180mcu deck checks. The deck does not model every foundry rule; the report lists what it skips. |
-| `*.lvs.json` | match: 25 of 25 nets, 44 of 44 devices, 17 of 17 pins, against `lvs-reference.spice`. Resistor L and W are compared (`compare_parameters`). The reference is read from the re-centred netlist's cards, with the five E sources replaced by the bit pins. |
+| `*.lvs.json` | match: 25 of 25 nets, 44 of 44 devices, 17 of 17 pins, against `lvs-reference.spice`. Resistor L and W are compared (`compare_parameters`). The reference is read from the re-centred netlist's cards, with the five E sources replaced by the bit pins each stage binds. A multiplicity other than 1, or a card the flat reference cannot represent, is an error. |
 | `*.pex.spice` | lumped parasitic extraction. `vco_core_fingered.extracted.spice` is it renamed for ngspice, with the netlist's `.param` cards added for the bias mirrors. |
 
 ## Limits
