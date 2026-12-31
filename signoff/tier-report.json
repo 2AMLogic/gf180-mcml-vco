@@ -562,7 +562,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:d4e6b40a839742d438b080011569a6370b9c5036057803a29ce4d7a45247c97c",
+        "content_hash": "sha256:76c80af7f89824ee5eda0613e12d022d8ad35c77f5ae5de9cdfc8dc487372253",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -571,7 +571,7 @@
             "path": "signoff/item9-inventory.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:d4e6b40a839742d438b080011569a6370b9c5036057803a29ce4d7a45247c97c",
+          "content_hash": "sha256:76c80af7f89824ee5eda0613e12d022d8ad35c77f5ae5de9cdfc8dc487372253",
           "input_verified": true,
           "summary": "T1 item 9 (Testbenches shipped): 80/80 attestation checks passed (klt signoff --attest)",
           "source": "signoff/item9-inventory.json",
@@ -580,7 +580,7 @@
             "inventory_schema_version": 1,
             "check_count": 80,
             "passed_count": 80,
-            "description": "Every testbench under sim/ (manifest, netlist fragment, bench-local netlist). Cold starts only load and validate each bench; nothing is simulated, and documented_argv (run from sim/, never executed by klt) names the reproducing command. Coarse-code documented_argv reproduces one of its 135 corner records; each quadrature documented_argv is the typical-point run only. DUT netlists and sim/harness/ sources are not bound here. The spec row 6 benches (quadrature) are characterizations with no bound, not a pass of that row; row 8 (area) has no bench or measurement."
+            "description": "Every testbench under sim/ (manifest, netlist fragment, bench-local netlist). Cold starts load and validate each bench. The documented_argv entries are commands for the active manifests run from sim/. The coarse-code command selects one corner, and the quadrature commands select the typical point. Historical records specify their own settings. The inventory binds the bench files and the cold-start script. Row 6 benches characterize quadrature. Row 8 defines how to report a future area measurement."
           }
         }
       }

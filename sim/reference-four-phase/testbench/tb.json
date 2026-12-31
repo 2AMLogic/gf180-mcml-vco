@@ -54,7 +54,8 @@
       ]
     },
     "sustained": {
-      "min_amplitude": "1m"
+      "min_amplitude": "1m",
+      "require_late_cycle": true
     }
   },
   "phase": {

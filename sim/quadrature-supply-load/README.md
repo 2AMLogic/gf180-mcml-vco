@@ -6,18 +6,18 @@ The spacing of the four output edges (issue #63): the quadrature error between t
 
 ## How it is measured
 
-- **Circuit, window and step**: those of the two maximum-frequency benches. 10 periods from the first crossing after 20 ns, window 20 ns to 40 ns, maximum time step 2.403846153 ps.
-- **Current**: 2580.318 µA of tail current set at both points. It is the current of the worst corner's top frequency; the typical point takes the same value so the two differ in PVT only.
+- **Circuit, window and step** match the two maximum-frequency benches. The historical records used 20–40 ns. New runs use 20–48 ns with the same 2.403846153 ps maximum time step. Phase still uses the first ten periods after 20 ns.
+- **Current**: 2580.318 µA of tail current set at both points. It is the current at the joined layout's lowest sampled top frequency. The typical point takes the same value so the two differ in PVT only.
 - **Edges**: mean of the 11 rising crossings that bound the 10 periods. Differential edges cross 0 V. Single-ended edges cross their pair's common level, the window average of (v(p) + v(n))/2.
 - **Signs**: B − A is pair B's differential rising edge minus pair A's. Positive means B follows A, so here B reads nearer **+90°**. Quadrature error is that angle minus +90°. In-pair error is (n edge − p edge) minus 180°. Picoseconds are degrees / 360 × the period.
-- A point without sustained oscillation reads -999 in every phase figure: no figure.
+- `phase_valid` requires both pairs to sustain and all 11 crossings of each of the six signals to lie in the window. The first and last differential crossings of pair A set the period for the angle and time calculations. Otherwise the deck returns -999 for each phase figure and the summary shows a dash.
 - **Stress**: every run, mismatch samples included, carries the whole-transient device-stress block; each record holds the per-device result.
 - **Self-test**: [`reference-four-phase`](../reference-four-phase/testbench/tb.json), an ideal source with offsets of +2.65° between the differential edges and +2.1° / −1.6° within the pairs, in both orders of the two pairs, recovered within 0.01° by the same code.
 
 ## Reading the results
 
 - **The schematic is symmetric**, so its errors are zero to within the measurement's resolution: under 0.002°, no larger than what halving the step moves them.
-- **The joined layout is not.** Its errors are a few degrees: up to 2.7° (3.9 ps) in quadrature and 8.9° (12.8 ps) within pair A, both at the worst corner. The amplitudes of the two pairs differ too. These are layout figures only: no device mismatch is included in them.
+- **The joined layout has phase errors.** Of the two sampled PVT points, the larger errors occur at the worst sampled top-frequency corner, reaching 2.7° (3.9 ps) in quadrature and 8.9° (12.8 ps) within pair A. The amplitudes of the two pairs differ too. These are layout figures only: no device mismatch is included in them.
 - **The single-ended outputs are very sensitive to loading**: 5 fF on `clk_0` moves pair A's in-pair error by tens of degrees. The take-off loads are 40 kΩ. No output load is defined for this block, and none is applied here.
 - **NMOS local mismatch moves the edges by a few degrees** (the seeded run: seeds 1 to 100 at the typical point on the schematic, tables below). At the manifest's time step the quadrature error has mean +0.11° and standard deviation 1.92° (1.48 ps) over the 100 samples, the in-pair error +0.12° and 2.31° (1.79 ps) in pair A, and +0.09° and 2.31° (1.79 ps) in pair B. The samples reach -4.07° to +4.61° in quadrature and -6.22° to +5.81° within the pairs. Halving the time step moves no sample's error by more than 0.01°. For scale, the joined layout's quadrature offset above (+2.5° to +2.7°) is inside the samples' range, and its in-pair offset in pair A (+7.8° to +8.9°) is beyond it.
 - **All 100 samples sustain the oscillation and pass the stress check**, at both time steps. The summary script reports each recorded PVT point separately and names any sample that is missing, does not sustain oscillation or does not pass its checks; none is. A sample that fails a check stays in the mean and spread; only one without a phase figure is left out.
@@ -30,18 +30,18 @@ The tables below are printed by [`diagnostics/phase_summary.py`](diagnostics/pha
 | Netlist | Point | B - A (deg) | Quadrature error, deg (ps) | In-pair error A, deg (ps) | In-pair error B, deg (ps) | Amplitude A / B (V) | Frequency (GHz) | Record |
 |---|---|---|---|---|---|---|---|---|
 | schematic | typical: tt, typical R, 25 C, 3.30 V | +90.000 | -0.000 (-0.000) | -0.000 (-0.000) | -0.001 (-0.001) | 2.018 / 2.018 | 3.5927 | `20261225-085550-d5360f2` |
-| schematic | worst corner: ss, max R, -40 C, 2.97 V | +90.000 | +0.000 (+0.000) | -0.000 (-0.000) | +0.001 (+0.001) | 2.015 / 2.015 | 2.5670 | `20261225-085554-d5360f2` |
+| schematic | worst sampled top-frequency corner: ss, max R, -40 C, 2.97 V | +90.000 | +0.000 (+0.000) | -0.000 (-0.000) | +0.001 (+0.001) | 2.015 / 2.015 | 2.5670 | `20261225-085554-d5360f2` |
 | joined, extracted | typical: tt, typical R, 25 C, 3.30 V | +92.517 | +2.517 (+2.577) | +7.841 (+8.029) | +4.231 (+4.332) | 0.983 / 0.809 | 2.7128 | `20261225-085559-d5360f2` |
-| joined, extracted | worst corner: ss, max R, -40 C, 2.97 V | +92.713 | +2.713 (+3.908) | +8.869 (+12.776) | +4.730 (+6.813) | 1.034 / 0.848 | 1.9283 | `20261225-085605-d5360f2` |
+| joined, extracted | worst sampled top-frequency corner: ss, max R, -40 C, 2.97 V | +92.713 | +2.713 (+3.908) | +8.869 (+12.776) | +4.730 (+6.813) | 1.034 / 0.848 | 1.9283 | `20261225-085605-d5360f2` |
 
 ## Effect of halving the time step (halved minus full)
 
 | Netlist | Point | Quadrature error, deg (ps) | In-pair error A, deg (ps) | In-pair error B, deg (ps) | Record at the halved step |
 |---|---|---|---|---|---|
 | schematic | typical: tt, typical R, 25 C, 3.30 V | +0.001 (+0.000) | -0.001 (-0.001) | -0.002 (-0.001) | `20261225-085613-d5360f2` |
-| schematic | worst corner: ss, max R, -40 C, 2.97 V | -0.000 (-0.000) | -0.000 (-0.000) | -0.001 (-0.001) | `20261225-085622-d5360f2` |
+| schematic | worst sampled top-frequency corner: ss, max R, -40 C, 2.97 V | -0.000 (-0.000) | -0.000 (-0.000) | -0.001 (-0.001) | `20261225-085622-d5360f2` |
 | joined, extracted | typical: tt, typical R, 25 C, 3.30 V | +0.000 (+0.000) | +0.001 (+0.000) | +0.001 (+0.001) | `20261225-085630-d5360f2` |
-| joined, extracted | worst corner: ss, max R, -40 C, 2.97 V | -0.001 (-0.002) | -0.001 (-0.002) | +0.003 (+0.004) | `20261225-085644-d5360f2` |
+| joined, extracted | worst sampled top-frequency corner: ss, max R, -40 C, 2.97 V | -0.001 (-0.002) | -0.001 (-0.002) | +0.003 (+0.004) | `20261225-085644-d5360f2` |
 
 ## Negative control: 5 fF added to clk_0 (schematic)
 
@@ -50,9 +50,9 @@ The tables below are printed by [`diagnostics/phase_summary.py`](diagnostics/pha
 | typical: tt, typical R, 25 C, 3.30 V | quad_err | -0.0003 | -10.7714 | -10.7711 | +0.0005 |
 | typical: tt, typical R, 25 C, 3.30 V | in_a_err | -0.0002 | -43.5202 | -43.5200 | -0.0008 |
 | typical: tt, typical R, 25 C, 3.30 V | in_b_err | -0.0010 | -0.2359 | -0.2349 | -0.0015 |
-| worst corner: ss, max R, -40 C, 2.97 V | quad_err | +0.0002 | -12.2307 | -12.2309 | -0.0001 |
-| worst corner: ss, max R, -40 C, 2.97 V | in_a_err | -0.0004 | -51.8647 | -51.8643 | -0.0001 |
-| worst corner: ss, max R, -40 C, 2.97 V | in_b_err | +0.0013 | -0.1854 | -0.1866 | -0.0007 |
+| worst sampled top-frequency corner: ss, max R, -40 C, 2.97 V | quad_err | +0.0002 | -12.2307 | -12.2309 | -0.0001 |
+| worst sampled top-frequency corner: ss, max R, -40 C, 2.97 V | in_a_err | -0.0004 | -51.8647 | -51.8643 | -0.0001 |
+| worst sampled top-frequency corner: ss, max R, -40 C, 2.97 V | in_b_err | +0.0013 | -0.1854 | -0.1866 | -0.0007 |
 
 ## Seeded NMOS local mismatch (schematic)
 
@@ -60,7 +60,7 @@ The bench [`quadrature-mismatch-supply-load`](../quadrature-mismatch-supply-load
 
 ### PVT point `tt_25c_3.30v`
 
-| Time step | Samples requested | Measured | Not measured | Without sustained oscillation | Verdict not PASS (stress check) | Record |
+| Time step | Samples requested | Measured | Not measured | Without a phase figure | Verdict not PASS (stress check) | Record |
 |---|---|---|---|---|---|---|
 | full | 100 | 100 | 0 | 0 | 0 | `20261225-231346-fe4b393` |
 | halved | 100 | 100 | 0 | 0 | 0 | `20261225-211206-fe4b393` |

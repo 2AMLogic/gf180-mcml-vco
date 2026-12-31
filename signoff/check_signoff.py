@@ -150,9 +150,7 @@ def _check_manifest(repo_root: Path) -> tuple[dict[str, Any] | None, list[str]]:
             )
         spec = dut.get("spec")
         if not isinstance(spec, dict) or spec.get("ratified") is not False:
-            errs.append(
-                "dut_revision.spec must mark ratified=false while spec/target-spec.md is proposed"
-            )
+            errs.append("dut_revision.spec must mark the graded draft ratified=false")
 
     variants = manifest.get("layout_variants")
     if not isinstance(variants, dict):

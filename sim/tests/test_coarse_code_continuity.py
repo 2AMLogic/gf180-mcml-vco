@@ -3,7 +3,8 @@
 #7): what it sweeps, what its fragment contains, how a point is judged, and
 how ``diagnostics/tuning_continuity.py`` reads a corner's record -- lock
 ranges, sign changes, gaps and the lowest gap-free frequency -- from records
-of the shape the harness writes. No PDK and no ngspice is required.
+of the shape the harness writes. The ring-down replay uses ngspice and the
+pinned PDK when available.
 
     python3 -m unittest sim/tests/test_coarse_code_continuity.py -v
 """
@@ -22,6 +23,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from dataclasses import replace
 from functools import cache
 from itertools import product
 from hashlib import sha256
@@ -34,7 +36,8 @@ sys.path.insert(0, str(SIM_DIR))
 sys.path.insert(0, str(REPO_ROOT / "design"))
 
 import export_netlist as en  # noqa: E402
-from _fixtures import fake_pdk  # noqa: E402
+from _fixtures import REQUIRES_TOOLS, fake_pdk  # noqa: E402
+from harness.pdk import find_pdk  # noqa: E402
 from harness import cli, corners, oscillator, report, runner, stress  # noqa: E402
 
 BENCH = str(SIM_DIR / "coarse-code-continuity")
@@ -187,23 +190,24 @@ class JudgementTests(unittest.TestCase):
         return oscillator.parse_oscillator(
             {"analyses": self.tb.analyses[:1], "oscillator": manifest["oscillator"]}, Path("tb.json"))
 
-    def test_a_point_is_sustained_by_6_crossings_of_at_least_a_millivolt_between_20_and_90_ns(self):
+    def test_the_window_counts_six_crossings_and_qualifies_late_persistence(self):
         osc = self.osc()
         self.assertEqual(osc.cycles, 5)
         self.assertAlmostEqual(osc.t_start, 20e-9)
-        self.assertAlmostEqual(osc.t_stop, 90e-9)
+        self.assertAlmostEqual(osc.t_stop, 188e-9)
         self.assertEqual(osc.sustained_floor, 1e-3)
-        self.assertIn("meas tran h_clk_span trig h_clk_diff val=0 rise=1 td=20n "
-                      "targ h_clk_diff val=0 rise=6 td=20n", self.tb.analyses)
-        self.assertIn("let h_clk_sustained = (h_clk_last <= 9e-08)*(h_clk_amp >= 0.001)", self.tb.analyses)
-        self.assertEqual(self.tb.measure["clk_freq"], "h_clk_sustained*(5/h_clk_span + 1) - 1")
+        self.assertTrue(osc.require_late_cycle)
+        self.assertIn("if (h_clk_late_window_count >= 6)*(h_clk_late_count >= 3)", self.tb.analyses)
+        self.assertIn("meas tran h_clk_vhi max h_clk_sig from=146n to=188n", self.tb.analyses)
+        self.assertEqual(self.tb.measure["clk_freq"], "h_clk_sustained*(1/h_clk_late_period + 1) - 1")
         self.assertEqual([(o.name, o.diff_p, o.diff_n) for o in osc.outputs], [("clk", "clk_0", "clk_2")])
         self.assertEqual(self.tb.measure["loop_tail_1_current"], "h_win_loop_tail_1_current")
 
-    def test_the_window_counts_an_oscillation_down_to_71_mhz(self):
+    def test_the_final_quarter_fits_two_complete_periods_at_75_mhz_at_any_phase(self):
         osc = self.osc()
-        self.assertAlmostEqual(osc.cycles / (71.4e6), osc.t_stop - osc.t_start, delta=0.5e-9)
-        self.assertAlmostEqual(osc.cycles / (osc.t_stop - osc.t_start), 5 / 70e-9)
+        window = osc.t_stop - osc.t_start
+        self.assertGreater(window, (osc.cycles + 1) / 75e6)
+        self.assertGreater(window / 4, 3 / 75e6)
 
     def test_the_time_step_and_the_padding_are_the_max_frequency_bench_s(self):
         tran = oscillator.parse_tran(self.tb.analyses[0], Path("t"))
@@ -211,7 +215,7 @@ class JudgementTests(unittest.TestCase):
         self.assertAlmostEqual(tran.tmax, 1 / (80 * 4e9))
         self.assertEqual(tran.tstart, 0.0)
         osc = self.osc()
-        self.assertAlmostEqual(tran.tstop, 91e-9)
+        self.assertAlmostEqual(tran.tstop, 189e-9)
         self.assertAlmostEqual(tran.tstop - osc.t_stop, 1e-9)
         self.assertAlmostEqual(osc.pad_period, 75e-12)
         self.assertGreaterEqual(tran.tstop - osc.t_stop, (osc.cycles + 1) * osc.pad_period)
@@ -241,18 +245,22 @@ COLUMNS = (
 )
 
 
-def record_text(rows, status="characterized") -> str:
+def record_text(rows, status="characterized", *, evidence_lines=None) -> str:
+    if evidence_lines is None:
+        evidence_lines = [
+            "- **Evidence form**: `compact` -- one block per point",
+            "- **Averaged cycles**: 5 rising zero-crossing periods per differential output, taken after "
+            "the window start",
+            "- **Measurement window**: 20 ns to 90 ns after t = 0",
+            "- **Maximum time step**: 3.125 ps (tran tmax)",
+            "- **Stress maximum time step**: 3.125 ps (tran tmax)",
+        ]
     lines = [
         "# 20261207-000000-abcdef0", "", f"**Status**: {status}", "",
         "**Started (UTC)**: 2026-12-07T00:00:00+00:00", "**Wall time**: 1.00s", "",
         "## Input provenance", "- **Analysis and measurement commands**:",
         "  - `tran 3.125p 91n 0 3.125p`", "",
-        "## Evidence", "- **Evidence form**: `compact` -- one block per point",
-        "- **Averaged cycles**: 5 rising zero-crossing periods per differential output, taken after "
-        "the window start",
-        "- **Measurement window**: 20 ns to 90 ns after t = 0",
-        "- **Maximum time step**: 3.125 ps (tran tmax)",
-        "- **Stress maximum time step**: 3.125 ps (tran tmax)", "",
+        "## Evidence", *evidence_lines, "",
         "## Result", "", "  | " + " | ".join(COLUMNS) + " |",
         "  |" + "---|" * len(COLUMNS),
     ]
@@ -346,6 +354,23 @@ class ReaderTests(unittest.TestCase):
     def test_the_floor_is_the_window_s_own_slowest_countable_oscillation(self):
         record = self.tuning.parse_record(self.write("floor", [row(0, "64u", 2e9)]))
         self.assertAlmostEqual(self.tuning.measurement_floor(record), 5 / 70e-9)
+
+    def test_a_late_cycle_record_reports_the_stricter_phase_independent_floor(self):
+        window = 168e-9
+        evidence = cli.load(BENCH).evidence
+        manifest = Path(BENCH) / "testbench/tb.json"
+        osc = oscillator.parse_oscillator(json.loads(manifest.read_text()), manifest)
+        path = self.work / "records/late-floor.md"
+        for cycles, floor in ((5, 3 / (window / 4)), (14, 15 / window)):
+            with self.subTest(cycles=cycles):
+                fields = replace(osc, cycles=cycles).evidence_fields()
+                lines = replace(evidence, **fields).render_lines()
+                path.write_text(record_text([row(0, "64u", 2e9)], evidence_lines=lines))
+                record = self.tuning.parse_record(path)
+                self.assertAlmostEqual(self.tuning.measurement_floor(record) / floor, 1)
+                _, document, _ = self.tuning.corner_documents(record)[0]
+                self.assertIn(f"{self.tuning.mhz(floor)} MHz", document)
+                self.assertIn("phase-independent", document)
 
     def test_a_clean_dip_and_peak_give_three_lock_ranges_and_two_sign_changes(self):
         ghz = [2.00, 1.90, 1.80, 1.85, 1.95, 2.05, 2.15, 2.10, 2.00, 1.90]
@@ -450,6 +475,14 @@ class ReaderTests(unittest.TestCase):
                          [(1.5e9, 2.3e9, [0, 1, 2])])
         self.assertFalse(summary.contains_nominal)  # the top, 2.3 GHz, is under the nominal frequency
         self.assertFalse(summary.reaches_stretch)   # and the lowest, 1.5 GHz, is over 1.25 GHz
+
+    def test_the_top_interval_must_contain_the_stretch_frequency(self):
+        for lo, hi, expected in ((0.8, 1.0, False), (0.8, 1.25, True),
+                                 (1.25, 1.5, True), (1.3, 1.5, False)):
+            with self.subTest(lo=lo, hi=hi):
+                rows = curve(0, [("10u", lo), ("20u", hi)])
+                summary = self.tuning.summarise(self.read(rows))
+                self.assertEqual(summary.reaches_stretch, expected)
 
     def test_a_ratings_failure_splits_one_codes_reachable_frequencies(self):
         rows = curve(7, [("10u", 2.0), ("20u", 2.1), ("30u", 2.2), ("40u", 2.3), ("50u", 2.4)])
@@ -696,7 +729,7 @@ FAST_RECORD = "20261207-010915-d87033f"
 
 
 def replay_fast_corner(scratch, record_ids=("full", "half")):
-    """Use the current harness to render both setups from the same saved measurements."""
+    """Build synthetic reports for the two current setups using a saved log as fixture data."""
     pdk = fake_pdk(scratch / "gf180mcuD")
     full, half = (cli.load(BENCH, tmax_scale=scale) for scale in (None, 0.5))
     process = next(c for c in corners.resolve_corners(["mos_x_res"]) if c.name == "ff_res_min")
@@ -777,8 +810,12 @@ class StepPairTests(unittest.TestCase):
         self.assertTrue(self.tuning.complete(full))
         self.assertTrue(self.tuning.complete(half))
         self.assertEqual(self.tuning.split_records([full, half]), ([full], {"full": half}))
+        self.assertIn("final quarter", self.tuning.counting_rule_note(full))
+        self.assertNotIn("can occur early", self.tuning.counting_rule_note(full))
+        self.assertIn("h_clk_late_edge >= 146n", half_text)
         for altered in (
-            half_text.replace("from=20n to=90n", "from=25n to=90n"),
+            half_text.replace("h_clk_late_edge >= 146n", "h_clk_late_edge >= 20n"),
+            half_text.replace("from=20n to=188n", "from=25n to=188n"),
             re.sub(r"(- \*\*DUT netlist\*\*:.*sha256 `)[a-f0-9]{64}", r"\g<1>" + "0" * 64,
                    half_text, count=1),
         ):
@@ -973,6 +1010,65 @@ class CommittedEvidenceTests(unittest.TestCase):
                     self.assertAlmostEqual(late, early, delta=1e-6)
                 else:
                     self.assertLess(late, 1e-6)
+
+    @REQUIRES_TOOLS
+    def test_current_bench_rejects_the_code_6_burst_and_keeps_the_code_30_control(self):
+        tb = cli.load(BENCH)
+        corner, = corners.resolve_corners(["ff_res_min"])
+        pvt = corners.PvtPoint(corner, -40, 3.63)
+        grid = {p.corner_id: p for p in cli._grid(tb, [corner], pvt=[pvt])}
+        pdk = find_pdk(SIM_DIR)
+        with tempfile.TemporaryDirectory() as scratch:
+            for code, tail, sustained in [(6, "45.25483u", False), (30, "8u", True)]:
+                with self.subTest(code=code, tail=tail):
+                    point = grid[f"{pvt.corner_id}_load_code-{code}_tail_current-{tail}"]
+                    result = runner.run_point(tb, pdk, point, Path(scratch), num_threads=1)
+                    self.assertEqual(result.status, "ok", result.message)
+                    m = result.measurements
+                    self.assertEqual(m["clk_sustained"], int(sustained))
+                    self.assertEqual(m["clk_vdiff_amp"] >= 1e-3, sustained)
+                    if sustained:
+                        self.assertGreater(m["clk_freq"], 0.0)
+                    else:
+                        self.assertEqual(m["clk_freq"], -1.0)
+
+    @REQUIRES_TOOLS
+    def test_current_bench_resolves_the_slowest_counted_tuning_point_at_both_steps(self):
+        corner, = corners.resolve_corners(["ss_res_max"])
+        pvt = corners.PvtPoint(corner, 125, 2.97)
+        point_id = f"{pvt.corner_id}_load_code-30_tail_current-11.31371u"
+        pdk = find_pdk(SIM_DIR)
+        readings = []
+        for scale in (None, 0.5):
+            with self.subTest(tmax_scale=scale), tempfile.TemporaryDirectory() as scratch:
+                tb = cli.load(BENCH, tmax_scale=scale)
+                point = next(p for p in cli._grid(tb, [corner], pvt=[pvt]) if p.corner_id == point_id)
+                result = runner.run_point(tb, pdk, point, Path(scratch), num_threads=1)
+                self.assertEqual(result.status, "ok", result.message)
+                m = result.measurements
+                self.assertEqual(m["clk_sustained"], 1)
+                self.assertGreater(m["clk_vdiff_amp"], 0.08)
+                self.assertAlmostEqual(m["clk_freq"], 84.47639e6, delta=129e3)
+                readings.append(m["clk_freq"])
+        if len(readings) == 2:
+            self.assertLess(abs(readings[0] - readings[1]), 129e3)
+
+    @REQUIRES_TOOLS
+    def test_current_bench_leaves_a_decaying_tuning_endpoint_unresolved_at_both_steps(self):
+        corner, = corners.resolve_corners(["sf_res_max"])
+        pvt = corners.PvtPoint(corner, 125, 2.97)
+        point_id = f"{pvt.corner_id}_load_code-0_tail_current-64u"
+        pdk = find_pdk(SIM_DIR)
+        for scale in (None, 0.5):
+            with self.subTest(tmax_scale=scale), tempfile.TemporaryDirectory() as scratch:
+                tb = cli.load(BENCH, tmax_scale=scale)
+                point = next(p for p in cli._grid(tb, [corner], pvt=[pvt]) if p.corner_id == point_id)
+                result = runner.run_point(tb, pdk, point, Path(scratch), num_threads=1)
+                self.assertEqual(result.status, "ok", result.message)
+                m = result.measurements
+                self.assertGreater(m["clk_vdiff_amp"], 1e-3)
+                self.assertEqual(m["clk_sustained"], 0)
+                self.assertEqual(m["clk_freq"], -1)
 
     def test_december_7_timing_estimate_spans_the_six_corner_records(self):
         bench = Path(BENCH)

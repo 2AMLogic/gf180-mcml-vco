@@ -21,6 +21,11 @@ it reads **1.9283 GHz, a margin of −651.1 MHz, −25.24 %, against the 2.5794 
 target: the corner does not meet the target** on the extracted netlist, where
 the schematic read 2.5670 GHz, −0.5 %.
 
+The active [testbench](testbench/tb.json) uses a 20–48 ns window and the
+late-cycle counter. Its 41–48 ns final quarter can fit two complete periods
+of a steady 500 MHz signal at any phase. The results below use the windows
+and counter in their frozen records.
+
 ## The records
 
 One record per transistor × resistor bundle, each one `klt sim` batch job of
@@ -280,8 +285,9 @@ highest resistors, −40 °C, the lowest supply -- and on the joined netlist it 
 The change is nearly the same at every corner, −23 % to −26 %, which is not
 what a resistor's tolerance or a transistor's speed would give: it is the
 layout's own. `python3 sim/max-frequency-joined/diagnostics/what_the_layout_costs.py`
-runs five single decks at one point and takes the difference apart; at tt,
-−40 °C, 2.97 V and 812.7493 µA it prints:
+runs five single decks at one point. Each comparison requires a sustained
+frequency on both decks. The table below is the historical run at tt,
+−40 °C, 2.97 V and 812.7493 µA with the 20–40 ns counter.
 
 tt, -40 C, 2.97 V, tail current set 812.7493u: one deck each, local ngspice, 10 averaged periods at the take-off pair
 | Deck | Frequency (GHz) | Against the schematic | Amplitude at the take-off pair (V) | Tail delivered to a stage (uA) |
@@ -539,9 +545,13 @@ ngspice 47 and gf180mcuD at open_pdks `f6eeac7`. They average the same ten
 rising zero-crossing periods in the 20–40 ns window and check device stress
 through 41 ns. The generated analysis commands differ only in the maximum
 step and the period of the crossing-count padding after the window. To repeat
-the quarter-step run locally, use this command from `sim/`.
+the quarter-step run locally, start at the repository root and use the
+record's revision for both the harness and the bench. The active bench runs
+to 49 ns with the late-cycle counter.
 
 ```sh
+git worktree add --detach ../vco-quarter-step 876e8dc016dda6c2b49155eedc8c5e5e54e703cc
+cd ../vco-quarter-step/sim
 python3 -m harness.cli corner max-frequency-joined ff_res_min --backend local \
     --jobs 8 --num-threads 1 --tmax-scale 0.25 --evidence-form compact
 ```

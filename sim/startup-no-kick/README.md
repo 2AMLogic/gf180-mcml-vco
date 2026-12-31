@@ -24,9 +24,10 @@ with its kick taken out and three things in its place:
   two bias mirrors are fed by current sources as before, so the tail current
   is programmed from `t = 0`.
 - **The asymmetry.** `G3` draws 1 µA × `v(vdd)/vdd_nom` out of stage 1's
-  `out_p`: nothing while the supply is at 0, the full current once it is up.
-  Across the 4 kΩ loop load that is about 4 mV, the order of the input offset
-  of a 6 µm × 0.28 µm pair, and 1.6 % of the lowest tail current swept. With
+  `out_p`: zero at 0 V and 0.9, 1.0 or 1.1 µA once the supply settles at
+  2.97, 3.30 or 3.63 V, respectively. At nominal supply this gives about 4 mV
+  across the 4 kΩ loop load, the order of the input offset of a 6 µm × 0.28 µm
+  pair, and 1.6 % of the lowest tail current swept. With
   the kick gone it is the only thing that decides which way the ring leaves
   the symmetry of the ramp.
 - **The initial conditions.** An `.ic` line holds the four loop nodes at the
@@ -51,23 +52,33 @@ point of the upstream's octave step, 128 µA, the schematic's default, and
 1024 µA, its highest, at all fifteen transistor × resistor corners, three
 temperatures and three supplies: 6075 points, 405 to a corner's record.
 
-**How a point is judged.** A point is *sustained* when at least 21 rising
-zero crossings of `v(clk_0) - v(clk_2)` — stage 1's take-off pair, the
-upstream's measured output — fall between 60 ns and 100 ns with a
-differential amplitude of at least 1 mV there ([`harness/oscillator.py`](../harness/oscillator.py),
-`sustained`). That is the [spec](../../spec/target-spec.md)'s definition of a
-sustained oscillation with this bench's 20 averaged cycles, plus a floor that
-keeps numerical noise from reading as one. A point that is not sustained is a
-recorded outcome, not a failed simulation: `clk_sustained` reads 0,
-`clk_freq`, `clk_t_first` and `clk_t_last` read −1, and the record fails the
-`clk_sustained` check on that row. `clk_vdiff_amp` and `clk_dc` still state
-the amplitude and the direct component the window holds, which is how a ring
-at rest is told from one that is bursting and from one that is latched.
+**Historical records below.** The original counter required at least 21
+rising zero crossings of `v(clk_0) - v(clk_2)` (stage 1's take-off pair)
+and at least 1 mV differential half peak-to-peak over the whole 60–100 ns
+window. It averaged the first 20 periods. Both counters require 21 crossings
+in 40 ns, so a steady signal below 500 MHz fails the count. The verdicts
+and time-to-90 % readings below use the historical rule.
+
+**Active bench.** The [manifest](testbench/tb.json) enables the
+[DR-004 check](../../spec/decision-records/DR-004-top-oscillation-frequency.md).
+The final quarter (90–100 ns) must contain at least two contiguous complete
+periods ending at the last rising crossing. Each counted period must reach
+1 mV differential half peak-to-peak. Every period of the run in that quarter
+must be within one maximum time step of the last, with amplitudes spread by
+at most 1 % of the largest, and the last crossing must be within the last
+period plus one maximum time step of 100 ns. Frequency uses up to 20
+periods from this run.
+Extend the window if too few cycles fit to decide.
+
+When the check fails, `clk_sustained` reads 0 and `clk_freq`, `clk_t_first`
+and `clk_t_last` read −1. The simulation still records `clk_vdiff_amp` over
+90–100 ns in new runs and 60–100 ns historically. `clk_dc` averages the
+whole 60–100 ns window in both cases.
 
 **Time to 90 %.** `clk_t90` ([`harness/startup.py`](../harness/startup.py)) is
 the time after `t = 0` at which `|v(clk_0) - v(clk_2)|` first rises through
-90 % of the settled amplitude, half the peak-to-peak over the window; −1 s
-where the oscillation is not sustained.
+90 % of `clk_vdiff_amp` for that run. It reads −1 s where the oscillation
+fails the check.
 
 The deck runs to 102.4 ns at a 4.166666666 ps maximum time step, with 2.4 ns
 of padding after the window that lets the crossing count succeed at a point
@@ -102,7 +113,7 @@ at half the maximum time step (2.083333333 ps), the time-step check.
 | `sf_res_max` | [`20261206-131534-25192d9`](records/20261206-131534-25192d9.md) | 260 | 145 | 1199.07 |
 
 Every record carries status **fail**, because every corner has operating
-points that do not reach sustained oscillation without the kick (below).
+points that do not meet the criterion without the kick (below).
 Every one of the 6075 points completed; no point failed for a simulator
 reason.
 
@@ -120,19 +131,21 @@ Of 6075 points, 3846 are sustained and 2229 are not. Counted by operating
 point — a corner, a temperature, a supply, a load code and a tail current,
 1215 of them:
 
-- **769 sustain from all five starts.**
-- **445 sustain from none.**
+- **769 meet the criterion from all five starts.**
+- **445 meet it from none.** These are 46 points at rest and 399 code-30
+  points that swing but are not counted (below). The second group is not
+  known to be non-starting.
 - **One is marginal:** `ss_res_min`, 25 °C, 3.30 V, code 0, 64 µA sustains
   from `ramp` (`clk_vdiff_amp` = 1.19 mV, `clk_t90` = 4.15 ns) and from none
   of the four latched starts (0.60 mV).
 
-No operating point latches. At every point that is not sustained the output
-either rests or bursts, so no stage is held with its outputs apart. At the
-bursting points (code 30) the direct component is at most 3.85 % of the
-amplitude. At the 46 at-rest points both quantities are sub-millivolt: the
-amplitude is at most 0.2469 mV and the direct component at most 1.0906 mV,
-so the direct component can exceed the amplitude there, but both are three
-orders of magnitude below the swing a held stage would show. The largest
+At every point that is not sustained the take-off output (`clk_0 - clk_2`)
+either rests or swings with too few crossings to be counted. That is stage 1's separately biased take-off pair; the
+bench reads neither stage's loop nodes, so these records do not establish
+whether a point latches internally. At the swinging points (code 30) the direct component is at most 3.85 % of the
+amplitude. At the 46 at-rest points the amplitude is at most 0.2469 mV and
+the direct component at most 1.0906 mV. The direct component can exceed the
+amplitude at those points. The largest
 direct component in any of the 6,075 rows is 75.75 mV.
 
 ### Start or no start, per corner
@@ -162,7 +175,7 @@ What the sweep shows:
 
 - **Codes 0 and 16 at 128 µA and 1024 µA start from every start at every
   corner, temperature and supply.** All 2700 points are sustained, from the
-  ramp with nothing but the 1 µA asymmetry and from each of the four latched
+  ramp with only the supply-scaled asymmetry and from each of the four latched
   initial conditions.
 - **Code 0 at 64 µA does not sustain at the hot corner of the matrix.** At
   every corner except `ss_res_max` and `fs_res_max` there are temperatures and
@@ -171,17 +184,22 @@ What the sweep shows:
   25 °C where the resistors are low (`res_min`, `ff_res_min`, `sf_res_min`:
   only −40 °C sustains), and never at `ss_res_max` or `fs_res_max`. Code 16
   at 64 µA fails only at `ff_res_min` and `sf_res_min`, 125 °C, 3.63 V.
-- **Code 30 bursts.** At 399 of its 405 operating points the output swings,
-  with 0.26 V to 3.03 V of amplitude, but its envelope rises and falls with a
-  period near 14 ns (read from the waveform of a point probed while the
-  bench was built; the records hold the envelope, not the period) and it
-  does not cross 21 times in 40 ns. At those points the loop-tail
+- **Code 30 is not classified.** At 399 of its 405 operating points the
+  output swings, with 0.26 V to 3.03 V of amplitude, but does not cross 21
+  times in 40 ns. A waveform probed at one point while the bench was built
+  showed an envelope rising and falling with a period near 14 ns; the records
+  hold neither the envelope's shape nor its period, so this is not carried
+  to the other points. A steady signal below 500 MHz gives the same verdict:
+  at `tt`, 25 °C, 3.30 V, 128 µA the
+  [coarse-code sweep](../coarse-code-continuity/records/20261207-010914-d87033f.md#L1499),
+  which kicks the ring and counts with a lower floor, records 291.9365 MHz at
+  0.685 V. That reading does not establish persistence. At the 399 points the loop-tail
   devices deliver 26.5 µA to 88.2 µA (up to 87.2 µA on stage 1 and 88.2 µA on
   stage 2) of the 64 µA to 1024 µA set: with only the
   lightest finger in series with the loop load the outputs sit low and the
-  tail has no headroom. The six exceptions are `ff`, `ff_res_min` and
+  tail has no headroom for the programmed current. The six counted points are `ff`, `ff_res_min` and
   `ff_res_max` at −40 °C and 3.63 V, at 128 µA and 1024 µA.
-- **How the ring is started does not decide whether it starts.** At 1214 of
+- **How the ring is started does not change the verdict.** At 1214 of
   the 1215 operating points the five starts agree. The one exception is the
   marginal `ss_res_min` point above.
 
@@ -219,7 +237,7 @@ is itself a full-swing event.
 
 The time-step check below leaves every verdict where it is.
 
-### Operating points that do not start
+### Operating points that do not meet the criterion
 
 **At rest.** The output rings during the ramp and decays to below 0.25 mV
 with a direct component below 1.1 mV; every start ends the same way.
@@ -235,19 +253,19 @@ with a direct component below 1.1 mV; every start ends the same way.
 | `ss_res_max`, `fs_res_max` | 0 | 64 µA | none | all nine |
 | `ff_res_min`, `sf_res_min` | 16 | 64 µA | 125 °C at 3.63 V | the other eight |
 
-**Bursting.** Code 30 at every corner, temperature and supply and at all
+**Swinging but not counted.** Code 30 at every corner, temperature and supply and at all
 three tail currents, except at `ff`, `ff_res_min` and `ff_res_max` at −40 °C
 and 3.63 V with 128 µA and 1024 µA. The records hold each point's amplitude,
 direct component and delivered tail current.
 
-### The kick does not change these outcomes
+### The kick does not change these verdicts
 
 A diagnostic, not a record: [`diagnostics/kick_control.py`](diagnostics/kick_control.py)
 runs points of this bench the way the upstream testbench starts them, with a
 DC supply from `t = 0` and the 5 µA, 80 ps kick at 1 ns, and reads the same
-measurements. At twelve operating points that do not sustain without the
-kick, spread over every kind above, the kick does not produce a sustained
-oscillation either; at the control that does, it does.
+measurements. At twelve operating points that do not meet the criterion
+without the kick, spread over every kind above, they do not meet it with the
+kick either; the control that meets it without the kick meets it with it.
 
 | Corner | Temperature | Supply | Code | Tail | With the kick: sustained | Amplitude | This bench, without it |
 |---|---|---|---|---|---|---|---|
@@ -265,8 +283,9 @@ oscillation either; at the control that does, it does.
 | `ss_res_max` | −40 °C | 3.63 V | 30 | 1024 µA | 0 | 2.98 V | 0 of 5 |
 | `ff` | −40 °C | 3.63 V | 30 | 128 µA | **1** | 0.90 V | 5 of 5 |
 
-These points are outside the range where this schematic sustains an
-oscillation at all, not points where a kick is what starts it.
+None of the twelve is a point where the kick alone changes the verdict. The
+code-30 rows are subject to the same 500 MHz floor with the kick as without,
+so they do not show that those points fail to oscillate.
 
 ### Device stress in this bench
 
@@ -294,7 +313,7 @@ Every point carries the whole-transient check of the 46 devices (DR-008).
   some drain-bulk junction, by up to 124 mV, and every latched point at
   3.63 V goes over the voltage rating, by up to 121 mV (3.7506 V at
   `ss_res_max`). These rows are marked FAIL on their stress checks. That is
-  the price of imposing a latch the circuit does not hold by itself, not a
+  the price of imposing opposite rails at `t = 0`, not a
   property of the oscillator in operation: the ramp start of the same
   operating point is the in-operation evidence, where codes 0 and 16 pass
   every rating check at 737 of 810 points and otherwise see only the
@@ -316,16 +335,17 @@ is one more reason to read start-up time from the ramp.
 ## What this says about the kick
 
 On this schematic, in ngspice, the upstream's start-up kick is not what makes
-the oscillator start. Wherever the ring sustains an oscillation at all it
-reaches it from a supply ramp with a 1 µA asymmetry as the only disturbance,
+the oscillator start where the criterion can see it. Wherever a point meets
+the criterion it does so from a supply ramp with the supply-scaled asymmetry as the only disturbance,
 and from each of the four latched initial conditions of the two stages, at
 every one of the 1215 operating points but the marginal `ss_res_min` one
-(which sustains from the ramp alone).
-No start-up path latches, at any corner.
+(which meets it from the ramp alone).
+These are statements about the take-off output. Whether a point that is not
+sustained there holds its loop nodes apart is not measured.
 
-The points that do not start are outside the oscillation range of the
-schematic: 64 µA is too little current at the hot end of the matrix, and
-code 30 leaves the tail without headroom. Whether the kicked bench reaches
-them is settled for twelve sampled points above and is otherwise a question
-for the coarse-code sweep (issue #7), which should not assume that codes near
-30 oscillate.
+The 46 at-rest points do not start: all are at 64 µA, mostly at the hot end of
+the matrix. [DR-012](../../spec/decision-records/DR-012-start-up-row-owed.md#comparison-with-the-tuning-sweep)
+identifies three at provisional lock-range endpoints in the kicked sweep.
+The 399 code-30 points are open. Classifying them needs a window
+long enough for the rates the coarse-code sweep records, and a check that the
+last cycles persist.

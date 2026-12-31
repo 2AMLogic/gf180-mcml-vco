@@ -2,7 +2,7 @@
   "schema_version": 1,
   "kind": "t1-attestation-inventory",
   "t1_item": 9,
-  "description": "Every testbench under sim/ (manifest, netlist fragment, bench-local netlist). Cold starts only load and validate each bench; nothing is simulated, and documented_argv (run from sim/, never executed by klt) names the reproducing command. Coarse-code documented_argv reproduces one of its 135 corner records; each quadrature documented_argv is the typical-point run only. DUT netlists and sim/harness/ sources are not bound here. The spec row 6 benches (quadrature) are characterizations with no bound, not a pass of that row; row 8 (area) has no bench or measurement.",
+  "description": "Every testbench under sim/ (manifest, netlist fragment, bench-local netlist). Cold starts load and validate each bench. The documented_argv entries are commands for the active manifests run from sim/. The coarse-code command selects one corner, and the quadrature commands select the typical point. Historical records specify their own settings. The inventory binds the bench files and the cold-start script. Row 6 benches characterize quadrature. Row 8 defines how to report a future area measurement.",
   "testbenches": [
     {
       "path": "sim/coarse-code-continuity/testbench/tb.json",

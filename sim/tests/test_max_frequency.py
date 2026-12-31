@@ -245,26 +245,27 @@ class JudgementTests(unittest.TestCase):
             Path("tb.json"),
         )
 
-    def test_a_point_is_sustained_by_11_crossings_of_at_least_a_millivolt_between_20_and_40_ns(self):
+    def test_the_counter_requires_eleven_crossings_and_a_contiguous_late_run(self):
         for bench, tb in self.tbs.items():
             with self.subTest(bench=bench):
                 osc = self.osc(bench)
                 self.assertEqual(osc.cycles, 10)
                 self.assertAlmostEqual(osc.t_start, 20e-9)
-                self.assertAlmostEqual(osc.t_stop, 40e-9)
+                self.assertAlmostEqual(osc.t_stop, 48e-9)
                 self.assertEqual(osc.sustained_floor, 1e-3)
-                self.assertIn("meas tran h_clk_span trig h_clk_diff val=0 rise=1 td=20n "
-                              "targ h_clk_diff val=0 rise=11 td=20n", tb.analyses)
-                self.assertIn("let h_clk_sustained = (h_clk_last <= 4e-08)*(h_clk_amp >= 0.001)",
-                              tb.analyses)
-                self.assertEqual(tb.measure["clk_freq"], "h_clk_sustained*(10/h_clk_span + 1) - 1")
-                self.assertEqual(tb.evidence.sustained_criterion, (
-                    "sustained oscillation = at least 11 rising zero crossings of the "
-                    "differential output inside the measurement window and a differential "
-                    "amplitude there of at least 1 mV; where it does not hold, "
-                    "<output>_sustained reads 0 and <output>_freq, <output>_t_first and "
-                    "<output>_t_last read -1"
-                ))
+                self.assertTrue(osc.require_late_cycle)
+                self.assertIn("if (h_clk_late_window_count >= 11)*(h_clk_late_count >= 3)", tb.analyses)
+                self.assertIn("meas tran h_clk_vhi max h_clk_sig from=41n to=48n", tb.analyses)
+                self.assertEqual(tb.measure["clk_freq"], "h_clk_sustained*(1/h_clk_late_period + 1) - 1")
+                criterion = tb.evidence.sustained_criterion
+                self.assertIn("at least 11 rising zero crossings", criterion)
+                self.assertIn("last rising crossing in the final quarter", criterion)
+                self.assertIn("first period with differential half peak-to-peak below 1 mV", criterion)
+                self.assertIn("Every period in the run must be within one maximum time step of the last period", criterion)
+                self.assertIn("amplitudes must span no more than 1 % of the largest", criterion)
+                self.assertIn("last period plus one maximum time step of the window's end", criterion)
+                self.assertIn("last 10 periods from that run, or all if fewer", criterion)
+                self.assertIn(f"- **Sustained-oscillation criterion**: {criterion}", tb.evidence.render_lines())
 
     def test_the_measured_output_is_the_upstream_s_and_the_delivered_tail_is_averaged(self):
         for bench, tb in self.tbs.items():
@@ -276,14 +277,16 @@ class JudgementTests(unittest.TestCase):
                 self.assertEqual(tb.measure["loop_tail_1_current"], "h_win_loop_tail_1_current")
                 self.assertEqual(tb.measure["loop_tail_2_current"], "h_win_loop_tail_2_current")
                 self.assertIn("meas tran h_win_loop_tail_1_current avg "
-                              "@m.xvco.x1.xm5.m0[id] from=20n to=40n", tb.analyses)
+                              "@m.xvco.x1.xm5.m0[id] from=20n to=48n", tb.analyses)
                 self.assertIn("meas tran h_win_loop_tail_2_current avg "
-                              "@m.xvco.x2.xm5.m0[id] from=20n to=40n", tb.analyses)
+                              "@m.xvco.x2.xm5.m0[id] from=20n to=48n", tb.analyses)
 
-    def test_ten_periods_fill_the_window_down_to_half_a_gigahertz(self):
+    def test_the_windows_fit_both_crossing_counts_at_half_a_gigahertz_at_any_phase(self):
         for bench in self.tbs:
             osc = self.osc(bench)
-            self.assertAlmostEqual(osc.cycles / 0.5e9, osc.t_stop - osc.t_start)
+            window = osc.t_stop - osc.t_start
+            self.assertGreater(window, (osc.cycles + 1) / 0.5e9)
+            self.assertGreater(window / 4, 3 / 0.5e9)
 
     def test_the_time_step_gives_80_steps_per_cycle_at_the_bench_s_fastest_point(self):
         # 4 GHz on the fingered netlist, 5.2 GHz on the supply-load netlist.
@@ -300,11 +303,11 @@ class JudgementTests(unittest.TestCase):
             with self.subTest(bench=bench):
                 tran = oscillator.parse_tran(tb.analyses[0], Path("t"))
                 osc = self.osc(bench)
-                self.assertAlmostEqual(tran.tstop, 41e-9)
+                self.assertAlmostEqual(tran.tstop, 49e-9)
                 self.assertAlmostEqual(tran.tstop - osc.t_stop, 1e-9)
                 self.assertAlmostEqual(osc.pad_period, {FINGERS: 75e-12, SUPPLY: 57.7e-12}[bench])
                 self.assertGreaterEqual(tran.tstop - osc.t_stop, (osc.cycles + 1) * osc.pad_period)
-                self.assertIn(f"sin(2*PI*(time - 4e-08)/{oscillator.format_time(osc.pad_period)} + PI)",
+                self.assertIn(f"sin(2*PI*(time - 4.8e-08)/{oscillator.format_time(osc.pad_period)} + PI)",
                               tb.analyses[2])
 
     def test_a_missing_oscillation_is_an_outcome_and_only_the_ratings_fail_a_point(self):

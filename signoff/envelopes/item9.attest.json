@@ -17,7 +17,7 @@
         "role": "testbench",
         "path": "sim/coarse-code-continuity/testbench/tb.json",
         "passed": true,
-        "content_hash": "sha256:2256b12b7a1e65e52f8f25293c52e9da1f4fc93c9da982307ea4ba6170967341"
+        "content_hash": "sha256:aac28bcad042d0fc6d88e0f8ec4d43d832d4dddeb4e2b99636d9ab40cec6f6fc"
       },
       {
         "check": "present",
@@ -45,56 +45,56 @@
         "role": "testbench",
         "path": "sim/max-frequency-extracted/testbench/tb.json",
         "passed": true,
-        "content_hash": "sha256:3bf48028ce149aa7696c18ffcb053ac8a3916b28bbf97107975024ff5c4d138b"
+        "content_hash": "sha256:1d7dfbac2a5372f34ff0f11b505941daf20615754d6291d5e729caaf0494ecb1"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/max-frequency-joined/testbench/tb.json",
         "passed": true,
-        "content_hash": "sha256:53dd3b28e152fb6f54c4e48164e692183edb994f8cfe6a566c36639e3e80dc6a"
+        "content_hash": "sha256:422fed1cdf219d89265b0909b270e7c4d8da33ec8ea982b4ddd562d6c4d80b0b"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/max-frequency-pfet-fingers/testbench/tb.json",
         "passed": true,
-        "content_hash": "sha256:fcf663ce0cef45992f4f425d658da77cb0ebbd8aee76eb6697be94aa01cd9c0f"
+        "content_hash": "sha256:e05f07c0bc27a5bdfae63e25794e5b38fe46a2660444c6900236114d1b04c042"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/max-frequency-supply-load/testbench/tb.json",
         "passed": true,
-        "content_hash": "sha256:8acca4d2b2fb3e1ee818c27716f139d0bcb964de3c94c199363eed47fe305502"
+        "content_hash": "sha256:85e8215f70bbf5b478236cbc9f47d115e14ca336dcf24f01cc4a0eabf2dab173"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/quadrature-joined/testbench/tb.json",
         "passed": true,
-        "content_hash": "sha256:31501688773a07aef5582fe96ad13e12db58e693738a16b4e4bd75c8a1aa98be"
+        "content_hash": "sha256:d8f18634b235e8eba3bb1ce4ef584763fa85ead8d319bee61452c5dbf159ef71"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/quadrature-mismatch-supply-load/testbench/tb.json",
         "passed": true,
-        "content_hash": "sha256:87f0e24e05da97a1cfd76f08ac17c15a49b9fb9f691040575c0975dfdc743b08"
+        "content_hash": "sha256:50ad729962593f4fb29aa24d0d929dd0dbc3a34d9402cf452fb913e14e3037c0"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/quadrature-supply-load/testbench/tb.json",
         "passed": true,
-        "content_hash": "sha256:f61bbe9a52d5a87eb03b9c08aacd8b53d1bf65c655fe73d7ac0f28fc5fa09d68"
+        "content_hash": "sha256:3cee03eac4fb78ad67f35505a0bad10aa4859bace2be316a44211f1d08e69e41"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/reference-four-phase/testbench/tb.json",
         "passed": true,
-        "content_hash": "sha256:6a8f0c50d0cfb7249d764d1e013ce6c6cdc8f700c255f86c598bb436a5b8e370"
+        "content_hash": "sha256:ae077867865258e26035c7acd5495ab0416f60988b992b93edb5ee8562288bb0"
       },
       {
         "check": "present",
@@ -108,7 +108,7 @@
         "role": "testbench",
         "path": "sim/startup-no-kick/testbench/tb.json",
         "passed": true,
-        "content_hash": "sha256:b378ee7b1c3d10b62c6bfe2566457b82a93669162421d327320453f32ae37487"
+        "content_hash": "sha256:e86f2ce1dd475300c26e52af61bd52b70f79a6ac5e4c146665e20589a995aa74"
       },
       {
         "check": "present",
@@ -945,7 +945,7 @@
         "value": "0.10.0"
       }
     ],
-    "description": "Every testbench under sim/ (manifest, netlist fragment, bench-local netlist). Cold starts only load and validate each bench; nothing is simulated, and documented_argv (run from sim/, never executed by klt) names the reproducing command. Coarse-code documented_argv reproduces one of its 135 corner records; each quadrature documented_argv is the typical-point run only. DUT netlists and sim/harness/ sources are not bound here. The spec row 6 benches (quadrature) are characterizations with no bound, not a pass of that row; row 8 (area) has no bench or measurement."
+    "description": "Every testbench under sim/ (manifest, netlist fragment, bench-local netlist). Cold starts load and validate each bench. The documented_argv entries are commands for the active manifests run from sim/. The coarse-code command selects one corner, and the quadrature commands select the typical point. Historical records specify their own settings. The inventory binds the bench files and the cold-start script. Row 6 benches characterize quadrature. Row 8 defines how to report a future area measurement."
   },
   "provenance": {
     "klt_version": "0.10.0",
@@ -959,7 +959,7 @@
         "path": "signoff/item9-inventory.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:d4e6b40a839742d438b080011569a6370b9c5036057803a29ce4d7a45247c97c"
+      "content_hash": "sha256:76c80af7f89824ee5eda0613e12d022d8ad35c77f5ae5de9cdfc8dc487372253"
     }
   }
 }

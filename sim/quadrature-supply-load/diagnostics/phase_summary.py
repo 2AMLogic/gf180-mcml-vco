@@ -22,7 +22,7 @@ FULL_STEP = 2.403846153
 FIGURES = ("quad_err", "in_a_err", "in_b_err")
 POINTS = (
     ("typical: tt, typical R, 25 C, 3.30 V", "tt_25c_3.30v"),
-    ("worst corner: ss, max R, -40 C, 2.97 V", "ss_res_max_-40c_2.97v"),
+    ("worst sampled top-frequency corner: ss, max R, -40 C, 2.97 V", "ss_res_max_-40c_2.97v"),
 )
 
 
@@ -38,8 +38,15 @@ def load(bench: str) -> dict[tuple[str, bool], tuple[str, dict[str, float]]]:
     return found
 
 
-def cell(values: dict[str, float], name: str) -> str:
-    return f"{values[name + '_deg']:+.3f} ({values[name + '_ps']:+.3f})"
+def cell(values: dict[str, float], name: str, base: dict[str, float] | None = None) -> str:
+    """A phase figure or its change, in degrees and ps."""
+    if values["phase_valid"] != 1 or (base is not None and base["phase_valid"] != 1):
+        return "-"
+    deg, ps = values[name + "_deg"], values[name + "_ps"]
+    if base is not None:
+        deg -= base[name + "_deg"]
+        ps -= base[name + "_ps"]
+    return f"{deg:+.3f} ({ps:+.3f})"
 
 
 def table(*header: str) -> None:
@@ -62,9 +69,10 @@ def main() -> None:
     for net, data, tag in nets:
         for label, point in POINTS:
             record, v = data[(point + tag, False)]
-            row(net, label, f"{v['quad_phase_deg']:+.3f}", *(cell(v, f) for f in FIGURES),
+            quad = f"{v['quad_phase_deg']:+.3f}" if v["phase_valid"] == 1 else "-"
+            row(net, label, quad, *(cell(v, f) for f in FIGURES),
                 f"{v['clk_vdiff_amp']:.3f} / {v['clkq_vdiff_amp']:.3f}",
-                f"{v['clk_freq'] / 1e9:.4f}", f"`{record}`")
+                f"{v['clk_freq'] / 1e9:.4f}" if v["clk_freq"] > 0 else "-", f"`{record}`")
 
     print("\n## Effect of halving the time step (halved minus full)\n")
     table("Netlist", "Point", "Quadrature error, deg (ps)", "In-pair error A, deg (ps)",
@@ -73,8 +81,7 @@ def main() -> None:
         for label, point in POINTS:
             _, v = data[(point + tag, False)]
             record, h = data[(point + tag, True)]
-            diff = {k: h[k] - v[k] for f in FIGURES for k in (f + "_deg", f + "_ps")}
-            row(net, label, *(cell(diff, f) for f in FIGURES), f"`{record}`")
+            row(net, label, *(cell(h, f, v) for f in FIGURES), f"`{record}`")
 
     print("\n## Negative control: 5 fF added to clk_0 (schematic)\n")
     table("Point", "Figure", "Unmodified, deg", "With 5 fF, deg", "Moved by, deg",
@@ -85,14 +92,20 @@ def main() -> None:
         _, skew = schematic[(point + "_skew_cap-5f", False)]
         for f in FIGURES:
             k = f + "_deg"
-            row(label, f, f"{base[k]:+.4f}", f"{skew[k]:+.4f}", f"{skew[k] - base[k]:+.4f}",
-                f"{half[k] - base[k]:+.4f}")
+            row(label, f, angle(base, k), angle(skew, k), angle(skew, k, base), angle(half, k, base))
 
     print("\n## Seeded NMOS local mismatch (schematic)\n")
     if not mismatch:
         print("No record yet.")
         return
     mismatch_tables(mismatch)
+
+
+def angle(values: dict, key: str, base: dict | None = None) -> str:
+    """An angle or its change, only when every operand has a phase figure."""
+    if values["phase_valid"] != 1 or (base is not None and base["phase_valid"] != 1):
+        return "-"
+    return f"{values[key] - (base[key] if base is not None else 0):+.4f}"
 
 
 def seed_of(point: str) -> int:
@@ -126,7 +139,7 @@ def mismatch_tables(mismatch: dict) -> None:
 
 
 def point_tables(mismatch: dict) -> None:
-    """The tables of one PVT point's samples. A sample with no record, without sustained oscillation or with a
+    """The tables of one PVT point's samples. A sample with no record, without a phase figure or with a
     verdict other than PASS is counted and named. Only a sample without a
     phase figure in either step is left out of the phase statistics, which
     need two samples; a figure that one step lacks prints as a dash. Raises
@@ -141,7 +154,7 @@ def point_tables(mismatch: dict) -> None:
     }
 
     table("Time step", "Samples requested", "Measured", "Not measured",
-          "Without sustained oscillation", "Verdict not PASS (stress check)", "Record")
+          "Without a phase figure", "Verdict not PASS (stress check)", "Record")
     for label, samples in steps.items():
         records = sorted({r for r, _, _ in samples.values()})
         verdict = {r: verdicts(r) for r in records}

@@ -20,6 +20,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from collections import Counter
 from contextlib import redirect_stdout
 from datetime import datetime
 from pathlib import Path
@@ -609,6 +610,114 @@ class CommittedCoverageTests(unittest.TestCase):
         self.assertEqual(small_gaps, int(small), "corners with a small gap")
         self.assertEqual(large_gaps, int(large), "corners with a large gap")
         self.assertEqual(missing_ranges, int(no_range), "corners with no rated range for code 30")
+
+    def test_readme_and_decision_records_match_each_rows_status(self):
+        repo = SIM_DIR.parent
+        spec = (repo / "spec/target-spec.md").read_text()
+        readme = (repo / "README.md").read_text().split("## Target specification\n", 1)[1]
+        summary = [line.strip("| ").split(" | ") for line in readme.strip().split("\n\n", 1)[0].splitlines()[2:]]
+        rows = [line.strip("| ").split(" | ") for line in spec.splitlines() if re.match(r"^\| \d+ \|", line)]
+        self.assertEqual(len(rows), 9)
+        self.assertEqual(summary, [[*row[1:4], row[-1]] for row in rows])
+        for row in rows:
+            record, status = row[-2:]
+            with self.subTest(row=row[0]):
+                self.assertIn(status, {"RATIFIED", "proposed"})
+                path, = (repo / "spec/decision-records").glob(f"{record}-*.md")
+                self.assertIn(f"- **Status: {status}**", path.read_text().splitlines())
+
+    def test_row3_condition_applies_at_every_corner(self):
+        spec = (SIM_DIR.parent / "spec/target-spec.md").read_text()
+        row = next(line for line in spec.splitlines() if line.startswith("| 3 |"))
+        condition = row.strip("| ").split(" | ")[4]
+        self.assertTrue(condition.startswith("At every corner "))
+        self.assertIn("2.5794140625 GHz", condition)
+
+    def test_temperature_row_narrows_to_the_documented_device_range(self):
+        repo = SIM_DIR.parent
+        spec = (repo / "spec/target-spec.md").read_text()
+        row = next(line for line in spec.splitlines() if line.startswith("| 2 |"))
+        condition = row.strip("| ").split(" | ")[4]
+        with self.subTest(document="target-spec.md"):
+            self.assertIn("the row narrows through a superseding record", condition)
+
+        path = repo / "spec/decision-records/DR-003-temperature-envelope-and-corner-set.md"
+        decision = path.read_text().split("6. Compare", 1)[1].split("## Evidence", 1)[0]
+        with self.subTest(document="DR-003"):
+            self.assertIn(
+                "documented operating range is narrower than this row, the row narrows "
+                "through a superseding record",
+                " ".join(decision.split()),
+            )
+
+    def test_spec_keeps_adjacent_code_overlap_and_sample_coverage_distinct(self):
+        readme = load_readme()
+        tuning = readme.tuning()
+        complete, _ = readme.complete_records(tuning.load_records([]))
+        held, _ = readme.completed_corners(complete)
+        union_with_nominal = 0
+        disjoint_pair_in_union = 0
+        no_code_30_range = Counter()
+        stretch_coverage = 0
+        for record in held.values():
+            summary = tuning.summarise(tuning.read_corner(record))
+            stretch_coverage += summary.reaches_stretch
+            codes = summary.codes
+            if not codes[30].ranges:
+                self.assertEqual(summary.corner[-1], 3.63, record["id"])
+                rated_currents = tuple(sample.label for sample in codes[30].samples if sample.valid)
+                no_code_30_range[rated_currents] += 1
+            if summary.gaps or not summary.contains_nominal:
+                continue
+            union_with_nominal += 1
+            for code in range(31):
+                pair = tuning.adjacent_code_pair(codes[code], codes[code + 1])
+                if not pair.no_range and not pair.overlaps:
+                    disjoint_pair_in_union += 1
+                    break
+
+        spec = (SIM_DIR.parent / "spec/target-spec.md").read_text()
+        tuning_row = next(line for line in spec.splitlines() if line.startswith("| 4 |"))
+        slope_row = next(line for line in spec.splitlines() if line.startswith("| 5 |"))
+        self.assertEqual(stretch_coverage, len(held))
+        self.assertIn(f"contains 1.25 GHz in all {stretch_coverage} sampled readings", tuning_row)
+        matches = union_with_nominal - disjoint_pair_in_union
+        self.assertIn(
+            f"Of the {union_with_nominal} corners with an ungapped union containing nominal, "
+            f"{disjoint_pair_in_union} have an adjacent pair with no shared frequency",
+            tuning_row,
+        )
+        self.assertIn(
+            f"Across the {len(held)} corners, {matches} meet both sampled checks and "
+            f"{len(held) - matches} miss at least one",
+            tuning_row,
+        )
+        self.assertEqual(set(no_code_30_range), {(), ("8u",)})
+        self.assertIn(
+            f"Of those {no_code_30_range.total()} corners, {no_code_30_range[()]} have zero samples "
+            f"passing the counting and stress checks and {no_code_30_range[('8u',)]} have one at 8 µA",
+            slope_row,
+        )
+
+    def test_dr012_identifies_the_three_at_rest_points_on_provisional_lock_ranges(self):
+        tuning = load_tuning()
+        decision = (SIM_DIR.parent / "spec/decision-records/DR-012-start-up-row-owed.md").read_text()
+        cases = re.findall(r"startup-no-kick/records/([^/]+)\.md\).*?"
+                           r"coarse-code-continuity/records/([^/]+)\.md\).*?([\d.]+) mV", decision)
+        self.assertEqual(len(cases), 3)
+        for startup_id, tuning_id, amplitude in cases:
+            with self.subTest(tuning_id=tuning_id):
+                record, = tuning.load_records([tuning_id])
+                reading = tuning.read_corner(record)
+                starts = tuning.parse_record(SIM_DIR / "startup-no-kick/records" / f"{startup_id}.md")
+                points = [p for p in starts["points"] if tuning.corner_of(p) == reading.corner
+                          and p["load_code"] == "0" and p["tail_current"] == "64u"]
+                self.assertEqual(len(points), 5)
+                self.assertTrue(all(float(p["clk_vdiff_amp"]) < 0.00025 for p in points))
+                lock = reading.codes[0].ranges[0]
+                self.assertEqual((lock.samples[0].label, lock.samples[-1].label, lock.sign),
+                                 ("64u", "71.83757u", 1))
+                self.assertAlmostEqual(lock.samples[0].amp * 1000, float(amplitude), places=4)
 
     def test_record_notes_with_dates_match_their_record_ids(self):
         readme = (Path(BENCH) / "README.md").read_text()

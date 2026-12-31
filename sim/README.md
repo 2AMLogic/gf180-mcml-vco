@@ -163,7 +163,7 @@ without `--subset-reason`, or written by `corner` with its own justification.
 | [`device-stress-pfet-fingers`](device-stress-pfet-fingers/testbench/tb.json) | `design/netlist/vco_core_pfet_fingers.spice` (code 0, 1.0 mA, 3.63 V) + bias mirrors (46 devices) | Whole-transient device-stress check (`t = 0` to `30 ns`, start-up and kick included, `tmax = 2.5 ps`) against GF180MCU PDK ratings for every `nfet_03v3`, `pfet_03v3` and `ppolyf_u_1k` (issue #9, DR-008). |
 | [`device-stress-supply-load`](device-stress-supply-load/testbench/tb.json) | `design/netlist/vco_core_supply_load.spice` (1.5 mA, 3.63 V) + bias mirrors (26 devices) | Same whole-transient device-stress check (`t = 0` to `30 ns`, `tmax = 2.0 ps`) on the supply-load netlist variant matching the upstream layout description (issue #9, DR-008). |
 | [`upstream-typical-point`](upstream-typical-point/README.md) | the exported schematic netlist with the switched PMOS load fingers, at tt, typical resistors, 25 °C, 3.3 V | The first bench of the real oscillator (issue #5): load codes 0 and 1 over thirteen tail currents, a characterization record that is compared with the upstream author's Xyce figures. |
-| [`startup-no-kick`](startup-no-kick/README.md) | the same netlist, with the kick removed: a supply ramp and a 1 µA asymmetry, or each of the four latched initial conditions of the two stages | Start-up without the kick at every corner (issue #10): three load codes and three tail currents from five starts, one record per transistor × resistor corner; a point that does not reach sustained oscillation is recorded and fails the `clk_sustained` check. |
+| [`startup-no-kick`](startup-no-kick/README.md) | the same netlist, with the kick removed: a supply ramp and a supply-scaled asymmetry (1 µA nominal), or each of the four latched initial conditions of the two stages | Start-up without the kick at every corner (issue #10): three load codes and three tail currents from five starts, one record per transistor × resistor corner; a point that does not reach sustained oscillation is recorded and fails the `clk_sustained` check. |
 | [`max-frequency-pfet-fingers`](max-frequency-pfet-fingers/README.md) | `design/netlist/vco_core_pfet_fingers.spice` at load code 0 + bias mirrors (46 devices) | Maximum oscillation frequency at every corner of the matrix (issue #6), schematic level: nine tail currents from 64 µA to 2048 µA swept upward at each of the 135 corners; the top of a corner is read off its points that sustain the oscillation inside the PDK ratings. |
 | [`max-frequency-supply-load`](max-frequency-supply-load/README.md) | `design/netlist/vco_core_supply_load.spice` + bias mirrors (26 devices) | The same measurement on the supply-load netlist variant (issue #6), with fifteen tail currents to 8192 µA and a 2.403846153 ps step because that netlist is faster; the two benches differ in the fingers alone. |
 | [`coarse-code-continuity`](coarse-code-continuity/README.md) | `design/netlist/vco_core_pfet_fingers.spice` + bias mirrors (46 devices) | Coarse-code overlap and tuning-slope sign at every corner (issue #7), schematic level: every load code from 0 to 31 over 46 tail currents at six points per octave from 8 µA to 1024 µA, one record per PVT corner; from each record `diagnostics/tuning_continuity.py` reads each code's lock ranges, where the slope changes sign, and the gaps between the codes. |
@@ -270,18 +270,16 @@ records the sustained frequency and differential amplitude at its exact operatin
 Every record of an oscillator bench carries, and every point of it shows:
 
 - **Measurement window** — `t_start` to `t_stop`, after start-up.
-- **Averaged cycles** — the number of rising zero-crossing periods averaged
-  per differential output: frequency is `N / (t_(N+1) − t_1)`.
+- **Averaged cycles** — the configured count N. For M periods between the
+  first and last crossings used, frequency is `M / (t_last − t_first)`.
 - **Maximum time step** — the deck's explicit `tran` time-step limit.
 - **Differential outputs** — the `v(p) − v(n)` pairs measured.
 - Per point: corner, MOS section, resistor section, temperature, supply, the
-  frequency, the sustained differential amplitude (half the peak-to-peak of
-  `v(p) − v(n)` in the window), the first and last crossing used, and a
-  PASS / FAIL / ERROR verdict.
+  frequency, differential half peak-to-peak amplitude, the first and last
+  crossing used, and a PASS / FAIL / ERROR verdict.
 
 A point with fewer than N + 1 rising crossings after `t_start` reports no
-frequency and fails; a decaying ring-down never becomes a number. The
-method, its accuracy and the time step a bench should take are in
+frequency. The method, its accuracy and the time step a bench should take are in
 [`harness/oscillator.py`](harness/oscillator.py).
 
 An `oscillator` block may add a `window` map, further measurements taken
@@ -294,11 +292,16 @@ step the manifest states, and `compare` tabulates the two records.
 default a point without `cycles + 1` rising crossings in its window fails. A
 bench whose question is whether the circuit oscillates declares
 `"sustained": {"min_amplitude": "1m"}` in its `oscillator` block, and the
-point becomes a recorded outcome: `<o>_sustained` reads 1 when the window
-holds at least `cycles + 1` rising crossings of the differential output and
-an amplitude of at least the floor, else 0, and `<o>_freq`, `<o>_t_first`
-and `<o>_t_last` read −1 where it reads 0 while `<o>_vdiff_amp` still states
-the amplitude. No `meas` fails for want of a crossing: the crossings are
+point becomes a recorded outcome. The historical counter requires at least
+`cycles + 1` rising crossings and the amplitude floor over the whole window.
+With `require_late_cycle: true` in `sustained`, the bench measures a
+contiguous run of two to N complete periods ending at the last rising
+crossing in the final quarter. Every period of the
+run must meet the amplitude floor and be settled in duration and amplitude.
+The bench checks the last edge's recency and reports amplitude over the
+whole quarter. [DR-004](../spec/decision-records/DR-004-top-oscillation-frequency.md)
+When `<o>_sustained` reads 0, `<o>_freq`, `<o>_t_first` and `<o>_t_last`
+read −1 while `<o>_vdiff_amp` still states the amplitude. The crossings are
 counted on a copy of the signal padded beyond the window, and the `(cycles +
 1)`-th crossing's time says whether it lies inside the window
 ([`harness/oscillator.py`](harness/oscillator.py)). Whether a 0 fails the

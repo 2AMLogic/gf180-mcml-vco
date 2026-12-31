@@ -223,7 +223,7 @@ class ManifestTests(unittest.TestCase):
             fingers = [f"loop_tail_{stage}_finger_{k}" for k in range(1, 5)]
             for k, name in enumerate(fingers):
                 self.assertEqual(window[name], f"avg @m.xdut.xm{first + k}.m0[id]")
-                self.assertIn(f"meas tran h_win_{name} avg @m.xdut.xm{first + k}.m0[id] from=20n to=40n",
+                self.assertIn(f"meas tran h_win_{name} avg @m.xdut.xm{first + k}.m0[id] from=20n to=48n",
                               self.joined.analyses)
             self.assertEqual(self.joined.measure[f"loop_tail_{stage}_current"],
                              " + ".join(f"h_win_{name}" for name in fingers))
@@ -344,7 +344,7 @@ class DeckTests(unittest.TestCase):
         for line in (
             f'.include "{DUT.resolve()}"',
             "let h_clk_sig = v(clk_0_p) - v(clk_0_n)",
-            "meas tran h_win_loop_tail_1_finger_1 avg @m.xdut.xm7.m0[id] from=20n to=40n",
+            "meas tran h_win_loop_tail_1_finger_1 avg @m.xdut.xm7.m0[id] from=20n to=48n",
             "let m_loop_tail_1_current = h_win_loop_tail_1_finger_1 + h_win_loop_tail_1_finger_2"
             " + h_win_loop_tail_1_finger_3 + h_win_loop_tail_1_finger_4",
             # The cross-coupled device of stage 1: its gate on the out_n node, its
@@ -469,6 +469,41 @@ class WiringGroupTests(unittest.TestCase):
 
     def setUp(self):
         self.mod = load_costs()
+
+    def test_five_decks_use_qualified_frequency_on_both_sides_of_the_comparison(self):
+        def run_decks(decks, *args, **kwargs):
+            outputs = {}
+            for label, path in decks.items():
+                values = {name: 0.0 for name in re.findall(r"^  print m_(\w+)", path.read_text(), re.M)}
+                values.update(clk_sustained=1, clk_freq=2.5e9, clk_vdiff_amp=0.9,
+                              loop_tail_1_current=68e-6, loop_tail_2_current=69e-6)
+                if label == "schematic":
+                    values["clk_freq"] = 3e9
+                if label == rejected:
+                    values.update(clk_sustained=0, clk_freq=-1, clk_vdiff_amp=83.54e-6)
+                # The early span implies 2 GHz even for the rejected deck.
+                text = "h_clk_span = 5e-9\nh_clk_vhi = 0.1\nh_clk_vlo = -0.1\n"
+                text += "".join(f"m_{key} = {value}\n" for key, value in values.items())
+                outputs[label] = (text, 0, 1.0, None)
+            return outputs, "local ngspice", {}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            pdk = fake_pdk(Path(tmp) / "gf180mcuD")
+            for rejected in ("joined", "schematic"):
+                out = io.StringIO()
+                with self.subTest(rejected=rejected), contextlib.redirect_stdout(out), \
+                        mock.patch.object(self.mod, "find_pdk", return_value=pdk), \
+                        mock.patch.object(self.mod, "_run_decks", side_effect=run_decks):
+                    self.assertEqual(self.mod.main([]), 0)
+                table = out.getvalue()
+                self.assertIn(f"| {rejected} | not sustained (8.35e-05 V) | -- |", table)
+                self.assertNotIn("2.0000", table)
+                if rejected == "schematic":
+                    self.assertIn("| joined | 2.5000 | -- |", table)
+                    self.assertNotIn("%", table)
+                else:
+                    self.assertIn("| schematic | 3.0000 | +0.0 % | 0.900 | 68.5 |", table)
+                    self.assertIn("| joined, no wiring C | 2.5000 | -16.7 % |", table)
 
     def netlist(self, *lines: str) -> Path:
         tmp = tempfile.TemporaryDirectory()

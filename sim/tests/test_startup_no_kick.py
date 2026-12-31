@@ -165,7 +165,7 @@ class JudgementTests(unittest.TestCase):
         cls.tb = cli.load(BENCH)
         cls.manifest = json.loads((SIM_DIR / BENCH / "testbench" / "tb.json").read_text())
 
-    def test_a_point_is_sustained_by_21_crossings_of_at_least_a_millivolt_between_60_and_100_ns(self):
+    def test_the_window_counts_21_crossings_and_qualifies_late_persistence(self):
         osc = oscillator.parse_oscillator(
             {"analyses": self.tb.analyses[:1], "oscillator": self.manifest["oscillator"]}, Path("tb.json")
         )
@@ -173,9 +173,10 @@ class JudgementTests(unittest.TestCase):
         self.assertAlmostEqual(osc.t_start, 60e-9)
         self.assertAlmostEqual(osc.t_stop, 100e-9)
         self.assertEqual(osc.sustained_floor, 1e-3)
-        self.assertIn("meas tran h_clk_span trig h_clk_diff val=0 rise=1 td=60n "
-                      "targ h_clk_diff val=0 rise=21 td=60n", self.tb.analyses)
-        self.assertIn("let h_clk_sustained = (h_clk_last <= 1e-07)*(h_clk_amp >= 0.001)", self.tb.analyses)
+        self.assertTrue(osc.require_late_cycle)
+        self.assertIn("if (h_clk_late_window_count >= 21)*(h_clk_late_count >= 3)", self.tb.analyses)
+        self.assertIn("meas tran h_clk_vhi max h_clk_sig from=90n to=100n", self.tb.analyses)
+        self.assertEqual(self.tb.measure["clk_freq"], "h_clk_sustained*(1/h_clk_late_period + 1) - 1")
         self.assertEqual(self.tb.checks["clk_sustained"], {"min": 1, "description": self.tb.checks[
             "clk_sustained"]["description"]})
 
@@ -196,18 +197,27 @@ class JudgementTests(unittest.TestCase):
                       self.tb.analyses)
         self.assertIn("meas tran h_clk_dc avg h_clk_sig from=60n to=100n", self.tb.analyses)
 
+    def test_the_claim_and_pass_check_refer_to_the_generated_criterion(self):
+        for text in (self.tb.claim, self.tb.checks["clk_sustained"]["description"]):
+            self.assertIn("Sustained-oscillation criterion", text)
+            self.assertIn("Evidence", text)
+        criterion = self.tb.evidence.sustained_criterion
+        self.assertIn("within one maximum time step of the last period", criterion)
+        self.assertIn("no more than 1 % of the largest", criterion)
+        self.assertIn("within the last period plus one maximum time step", criterion)
+
     def test_every_device_is_checked_for_stress_with_the_bench_s_own_ratings_check(self):
         stress_bench = json.loads(
             (SIM_DIR / "device-stress-pfet-fingers/testbench/tb.json").read_text())
         self.assertEqual(self.manifest["stress"], stress_bench["stress"])
         self.assertEqual(self.tb.evidence.as_dict()["stress_device_count"], 46)
         self.assertEqual(sum(1 for name in self.tb.measure if name.endswith("_vds")), 38)
-        self.assertEqual(self.tb.evidence.sustained_criterion, (
-            "sustained oscillation = at least 21 rising zero crossings of the differential output "
-            "inside the measurement window and a differential amplitude there of at least 1 mV; "
-            "where it does not hold, <output>_sustained reads 0 and <output>_freq, <output>_t_first "
-            "and <output>_t_last read -1"
-        ))
+        criterion = self.tb.evidence.sustained_criterion
+        self.assertIn("at least 21 rising zero crossings", criterion)
+        self.assertIn("two contiguous complete periods", criterion)
+        self.assertIn("first period with differential half peak-to-peak below 1 mV", criterion)
+        self.assertIn("last 20 periods from that run, or all if fewer", criterion)
+        self.assertIn("final quarter of the measurement window", self.tb.evidence.t90_definition)
         self.assertTrue(self.tb.evidence.is_characterization)
 
 

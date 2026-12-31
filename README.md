@@ -39,9 +39,9 @@ Design stage: schematic-sim
      — describing what this repo has produced and recorded evidence for, never
      what it is aiming at. One token; not a range, not a hedge, not prose. -->
 
-**Specified and characterized at schematic level, and once on an extracted
-netlist: the upstream layout with its eight open loop nodes joined, which
-oscillates at every corner and falls a quarter short of the target.** The
+**Characterized at schematic level and on the joined-loop extraction.
+The joined layout's worst sampled top is 25.24 % below the frequency
+target. The design with coarse-tuning fingers awaits extraction.** The
 upstream layout does not work as drawn. Nothing has been taped out here, and
 nothing has been measured in silicon.
 
@@ -69,12 +69,15 @@ for the extracted netlist.
 
 Every coarse code has been swept the same way at all 135 corners
 ([`sim/coarse-code-continuity/`](sim/coarse-code-continuity/README.md)). At the
-typical corner the codes' lock ranges form one unbroken interval from 2.3152 GHz
-down to 0.1559 GHz. At 98 of the 135 corners the two slowest codes do not meet on
+typical corner the inferred lock ranges form one unbroken interval
+from 2.3152 GHz down to 0.1559 GHz under the provisional counting rule.
+At 98 of the 135 corners the two slowest codes do not meet on
 their rated ranges: at 53 of them they leave a gap of 0.9 to 35.3 MHz,
 at 16 by 173 MHz and more, and at 29 of them, all at 3.63 V, the
-slowest code has no rated range at all because the take-off outputs rise above
-the supply, which is also the rating.
+slowest code has no rated range in the provisional sweep. At those 29
+corners, code 30 has zero or one sample that passes both the counting
+and stress checks. Row 4 also checks each adjacent pair, even where
+the overall span is continuous.
 
 The GDS itself has now been read through `klt`
 ([`layout/upstream-extraction/`](layout/upstream-extraction/README.md),
@@ -97,9 +100,11 @@ corners ([`sim/max-frequency-joined/`](sim/max-frequency-joined/README.md)) and
 is slower than the schematic at every one: the top frequency drops by 23.1 %
 to 26.4 %, median 24.5 %. At the worst corner, ss transistors with the highest
 resistors at −40 °C and 2.97 V, it reads 1.9283 GHz, a margin of −651.1 MHz,
-−25.24 % against 2.5794 GHz. The top-frequency row is now read on an extracted
-netlist, and it is not met. Most of the drop is the layout's wiring
-capacitance; the rest is its single-finger devices' junction areas.
+−25.24 % against 2.5794 GHz in the original sweep. The finer-step reading
+is 1.928441 GHz. These are sampled tops for the joined supply-load layout.
+Row 3 requires the fingered design's extraction. The wiring capacitance
+accounts for most of the measured drop, followed by the single-finger
+devices' junction areas.
 
 Deliberately not being built yet:
 
@@ -120,40 +125,46 @@ Deliberately not being built yet:
 ## Built agent-native
 
 Every specification, decision record, testbench, and line of documentation in
-this repo is produced by AI agents working from a ratified spec and an
-append-only evidence trail — not human-authored work that agents merely
-assisted with. Verification is the product: every claim traces to a recorded
-result. Where the agents hit friction with the open-source tooling — most often
+this repo is produced by AI agents working from a specification and an
+append-only evidence trail. Each claim traces to a recorded result. Where the
+agents hit friction with the open-source tooling — most often
 [klayout-tools](https://github.com/2AMLogic/klayout-tools) — that friction gets
 filed as a public issue against the tool itself, so the fix benefits everyone
 using gf180mcu, not just this repo.
 
-## Target specification (DRAFT — engineering to ratify, see issue #2)
+## Target specification
 
-| Parameter | Target | Stretch |
-|---|---|---|
-| Process, devices | gf180mcuD; `nfet_03v3`, `pfet_03v3`, `ppolyf_u_1k` | — |
-| Supply | 3.3 V nominal; the lower bound is set from corner evidence (issue #2) | operation down to 2.97 V |
-| Temperature | −40 °C to 125 °C | — |
-| Top oscillation frequency | ≥ 2.5794 GHz (2.578125 GHz + 500 ppm) at every transistor, resistor and temperature corner, extracted netlist | same with ≥ 10 % margin |
-| Tuning | continuous from the top frequency downward: adjacent coarse codes overlap in their tail-current range at every corner | continuous down to 1.25 GHz |
-| Tuning slope | monotonic in tail current over the range a loop would use, at every corner | — |
-| Outputs | differential quadrature: 0°/180° and 90°/270° | — |
-| Device stress | every node inside its device's rated Vds/Vgs/Vdb, transients included | — |
-| Area | reported as measured; no ceiling set (upstream core is 26.87 × 121.15 µm) | — |
-
-Issue #2 takes this target spec through review. A separate EE reviewer and a
-separate market reviewer, neither the author of the PR or of the design, read centrally pinned
-instructions and record their reviews against the PR's current head; the
-operator then ratifies, and the `2am/ratification` status turns green. The
-review instructions are not stored in this repo, and a new push to the PR
-starts the reviews over.
+| Parameter | Target | Stretch | Status on merge |
+|---|---|---|---|
+| Process, devices | gf180mcuD; `nfet_03v3`, `pfet_03v3`, `ppolyf_u_1k` | — | RATIFIED |
+| Supply | 3.3 V nominal; the lower bound is set from corner evidence (issue #2) | operation down to 2.97 V | proposed |
+| Temperature | −40 °C to 125 °C | — | RATIFIED |
+| Top oscillation frequency | ≥ 2.5794 GHz (2.578125 GHz + 500 ppm) at every transistor, resistor and temperature corner, extracted netlist | same with ≥ 10 % margin | proposed |
+| Tuning | continuous from the top frequency downward: adjacent coarse codes overlap in their tail-current range at every corner | continuous down to 1.25 GHz | proposed |
+| Tuning slope | monotonic in tail current over the range a loop would use, at every corner | — | proposed |
+| Outputs | differential quadrature: 0°/180° and 90°/270° | — | RATIFIED |
+| Device stress | every node inside its device's rated Vds/Vgs/Vdb, transients included | — | proposed |
+| Area | reported as measured; no ceiling set (upstream core is 26.87 × 121.15 µm) | — | RATIFIED |
 
 The table is a summary. [`spec/target-spec.md`](spec/target-spec.md) repeats
 its Target and Stretch columns word for word and adds, for each row, the
 condition it is checked under, the evidence behind it and the decision record
-that justifies it. Every row there is proposed, and none is binding; its
-Evidence column says, row by row, what stands behind it.
+that justifies it. The operating supply range is unresolved. The joined
+extraction records frequency shortfalls for the supply-load layout. The
+fingered design's frequency and tuning qualification needs its own
+extraction, including stress, sustained oscillation and slope checks.
+
+On merge, rows 0, 2, 6 and 8 bind the device set, sampled temperature
+envelope, output interface and area-reporting method. DR-003 requires the
+temperature row to narrow through a superseding record if the devices'
+documented operating ranges are narrower. The supply, frequency, tuning,
+slope and stress rows remain proposed. The recorded misses and repair issues
+are listed in [DR-011](spec/decision-records/DR-011-evidence-read-into-the-rows.md).
+
+Ratification requires independent EE and market reviews at the current PR head,
+operator ratification and a green `2am/ratification` status. A change to
+a binding row or bound requires a new decision record. See
+[`CLAUDE.md`](CLAUDE.md) and [`spec/README.md`](spec/README.md).
 
 ## Repo layout
 

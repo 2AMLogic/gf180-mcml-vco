@@ -38,24 +38,30 @@ def fake_pdk(root: Path) -> Pdk:
     )
 
 
-def toolchain_ready() -> bool:
-    """ngspice on PATH, the PDK resolvable, and ``sim/toolchain.json`` met."""
+def toolchain_ready(*, need_pdk: bool = True) -> bool:
+    """Check the pinned tools, omitting the PDK for ideal sources."""
     from harness import toolchain as toolchain_mod
     from harness.pdk import PdkConfigError, PdkNotFound, find_pdk
     from harness.runner import NgspiceMissing, ngspice_version
 
+    pins = toolchain_mod.load_pins(SIM_DIR)
     try:
         ngspice = ngspice_version()
-        pdk = find_pdk(SIM_DIR)
+        if need_pdk:
+            pdk_version = find_pdk(SIM_DIR).version
+        else:
+            pins.pop("pdk_version", None)
+            pdk_version = "unknown"
     except (NgspiceMissing, PdkNotFound, PdkConfigError):
         return False
-    return not toolchain_mod.check(
-        pdk.version, ngspice, sys.version.split()[0], toolchain_mod.load_pins(SIM_DIR)
-    )
+    return not toolchain_mod.check(pdk_version, ngspice, sys.version.split()[0], pins)
 
 
 REQUIRES_TOOLS = unittest.skipUnless(
     toolchain_ready(), "ngspice and the pinned gf180mcu PDK are required"
+)
+REQUIRES_NGSPICE = unittest.skipUnless(
+    toolchain_ready(need_pdk=False), "ngspice meeting sim/toolchain.json is required"
 )
 
 

@@ -27,7 +27,7 @@ names the record beside its row.
 ## Status of a row
 
 - `proposed` — written down with its justification; not yet binding.
-- `ratified` — binding on design work; changing it needs a new record.
+- `RATIFIED` — binding on design work; changing it needs a new record.
 - `superseded` — replaced by a later record and kept for history.
 
 A row stops being proposed through the route the repository's `CLAUDE.md`
@@ -55,6 +55,8 @@ records cite it as `DR-NNN`, never by its title.
 | [DR-008](decision-records/DR-008-device-stress.md) | Device stress | 7 |
 | [DR-009](decision-records/DR-009-area.md) | Area | 8 |
 | [DR-010](decision-records/DR-010-no-jitter-or-phase-noise-row.md) | No period-jitter or phase-noise row | none |
+| [DR-011](decision-records/DR-011-evidence-read-into-the-rows.md) | Evidence of record and qualification checks | 0–8 |
+| [DR-012](decision-records/DR-012-start-up-row-owed.md) | A start-up row is owed | none |
 
 ## Evidence
 

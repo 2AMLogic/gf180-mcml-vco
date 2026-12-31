@@ -10,7 +10,7 @@ import sys
 import unittest
 from pathlib import Path
 
-from _fixtures import REQUIRES_TOOLS, SIM_DIR, fake_pdk
+from _fixtures import ExperimentFixture, REQUIRES_NGSPICE, REQUIRES_TOOLS, SIM_DIR, fake_pdk
 
 import tempfile
 
@@ -60,7 +60,59 @@ class BlockTests(unittest.TestCase):
                 self.assertTrue(expr.endswith(f"- {-phase.NO_PHASE}"), (name, expr))
         ok = next(line for line in spec.analyses() if line.startswith("let h_phase_ok ="))
         self.assertIn("h_clk_sustained*h_clkq_sustained", ok)
-        self.assertEqual(ok.count("<="), 4, "every leg's last edge is inside the window")
+        for edge in ("a_d", "b_d", "a_p", "a_n", "b_p", "b_n"):
+            self.assertIn(f"h_phase_{edge}_11 <= ", ok)
+
+
+@REQUIRES_NGSPICE
+class PhaseWindowTests(ExperimentFixture):
+    def test_sustained_pairs_need_in_window_differential_edges_for_phase(self):
+        # The common mode drives the leg crossings throughout. Before 40 ns
+        # the differential sine crosses zero but stays below the 1 nV offset.
+        data = manifest("quadrature-joined")
+        del data["oscillator"]["window"]  # The ideal source has no tail devices.
+        source = """
+            .param w=6.283185307179586g
+            .param onset=40n
+            Bcm cm 0 V = 1.5 + 0.01*sin(w*time + 0.3)
+            Ba a 0 V = (time < onset ? 0.25n : 0.2)*sin(w*time)
+            Bb b 0 V = (time < onset ? 0.25n : 0.2)*sin(w*time - pi/2)
+            Bap clk_0_p 0 V = v(cm) + v(a)/2
+            Ban clk_0_n 0 V = v(cm) - v(a)/2
+            Bbp clk_1_p 0 V = v(cm) + v(b)/2
+            Bbn clk_1_n 0 V = v(cm) - v(b)/2
+        """
+        self.write_manifest({
+            "netlist": "x.spice", "analyses": data["analyses"],
+            "oscillator": data["oscillator"], "phase": data["phase"],
+            "checks": {"clk_sustained": {"min": 1}, "clkq_sustained": {"min": 1}},
+            "measure": {f"last_{edge}": f"h_phase_{edge}_11"
+                        for edge in ("a_d", "b_d", "a_p", "a_n", "b_p", "b_n")},
+        })
+        pdk = fake_pdk(self.root / "pdk")
+        pdk.model_lib.write_text(".lib typical\n.endl typical\n.lib res_typical\n.endl res_typical\n")
+        point = corners.build_grid(corners.resolve_corners(["tt"]), [25.0], [3.3])[0]
+        for scale in (None, 0.5):
+            for onset in ("40n", "0"):
+                with self.subTest(scale=scale, onset=onset):
+                    self.write("x.spice", source.replace("onset=40n", f"onset={onset}"))
+                    tb = cli.load(self.tb_dir, tmax_scale=scale)
+                    result = runner.run_point(tb, pdk, point, self.root / "work", num_threads=1)
+                    self.assertEqual(result.status, "ok", result.message)
+                    m = result.measurements
+                    self.assertEqual((m["clk_sustained"], m["clkq_sustained"]), (1, 1))
+                    for leg in ("a_p", "a_n", "b_p", "b_n"):
+                        self.assertLessEqual(m[f"last_{leg}"], 48e-9)
+                    if onset == "0":
+                        self.assertEqual(m["phase_valid"], 1)
+                        self.assertAlmostEqual(m["quad_phase_deg"], 90, places=3)
+                    else:
+                        self.assertGreater(m["last_a_d"], 48e-9)
+                        self.assertGreater(m["last_b_d"], 48e-9)
+                        self.assertEqual(m["phase_valid"], 0)
+                        for name in tb.measure:
+                            if name.endswith(("_deg", "_ps")):
+                                self.assertEqual(m[name], phase.NO_PHASE, name)
 
 
 class SeedTests(unittest.TestCase):

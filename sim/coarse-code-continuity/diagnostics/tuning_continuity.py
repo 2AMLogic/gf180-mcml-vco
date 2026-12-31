@@ -80,7 +80,7 @@ STEP_LIMIT_HZ = 129e3
 #: the frequency its stretch asks it to reach down to.
 NOMINAL_HZ = 2.578125e9
 STRETCH_HZ = 1.25e9
-COUNTING_RULE_NOTE = (
+HISTORICAL_COUNTING_RULE_NOTE = (
     "DR-004 provisionally counts six rising crossings and at least 1 mV differential amplitude "
     "(half peak-to-peak) over 20–90 ns. Both can occur early in a decaying transient. "
     "Onsets, lock ranges and sign changes below are inferred from points passing this rule. "
@@ -307,9 +307,17 @@ def sample_of(point: dict) -> Sample:
     )
 
 
+def late_cycle_criterion(text: str) -> str | None:
+    """Read the generated late-cycle criterion, when recorded."""
+    evidence = text.partition("## Evidence\n")[2].partition("\n## ")[0]
+    criterion = re.search(r"^- \*\*Sustained-oscillation criterion\*\*: (.+)$", evidence, re.MULTILINE)
+    if criterion and "final quarter" in criterion[1]:
+        return criterion[1]
+    return None
+
+
 def measurement_floor(record: dict) -> float:
-    """The slowest oscillation the record's window counts: its averaged
-    cycles over the window's length, in Hz."""
+    """The record's counting floor in Hz, using DR-004's any-phase rule for late cycles."""
     text = record["path"].read_text()
     window = _WINDOW_RE.search(text)
     cycles = _CYCLES_RE.search(text)
@@ -318,7 +326,11 @@ def measurement_floor(record: dict) -> float:
     span = seconds(window.group(2)) - seconds(window.group(1))
     if span <= 0:
         raise RecordError(f"{record['path']}: the measurement window is empty")
-    return int(cycles.group(1)) / span
+    configured = int(cycles.group(1))
+    if late_cycle_criterion(text):
+        return max((configured + 1) / span,
+                   (oscillator.MIN_LATE_PERIODS + 1) / (span * oscillator.LATE_WINDOW_FRACTION))
+    return configured / span
 
 
 def analysis_commands(provenance: str) -> list[str]:
@@ -796,7 +808,7 @@ def _summarise_codes(corner: tuple[str, str, float, float], codes: dict[int, Cod
         corner=corner, codes=codes, top=top, components=components, gaps=gaps,
         lowest_gap_free=lowest,
         contains_nominal=lowest is not None and lowest[0] <= NOMINAL_HZ <= top[0],
-        reaches_stretch=lowest is not None and lowest[0] <= STRETCH_HZ,
+        reaches_stretch=lowest is not None and lowest[0] <= STRETCH_HZ <= top[0],
     )
 
 
@@ -1108,6 +1120,14 @@ def unrated_line(summary: CornerSummary) -> str:
     return text
 
 
+def counting_rule_note(record: dict) -> str:
+    """Use the record's criterion and preserve the note in the historical reports."""
+    criterion = late_cycle_criterion(record["path"].read_text())
+    if criterion:
+        return f"Recorded criterion: {criterion}. The phase-independent floor covers both crossing counts."
+    return HISTORICAL_COUNTING_RULE_NOTE
+
+
 def render(summary: CornerSummary, record: dict | None = None, name: str | None = None) -> str:
     """One corner's document: what it was read from, what it adds up to, and
     every code's lock ranges. ``name`` is the
@@ -1126,7 +1146,7 @@ def render(summary: CornerSummary, record: dict | None = None, name: str | None 
         )
         lines.append("")
         if not historical:  # Preserve the published historical readings.
-            lines += [COUNTING_RULE_NOTE, ""]
+            lines += [counting_rule_note(record), ""]
         if name and record["id"] in REVISED_LOCK_RANGES:
             original = f"{record['id']}__{name}.md"
             lines += [f"This reading merges each rated lock range separately. "
@@ -1148,7 +1168,7 @@ def step_document(full: dict, half: dict) -> str:
     lines = [f"# Time-step check for {corner_id(full['points'][0])}", "",
              f"Full step: [`{full['id']}`](../records/{full['id']}.md) ({ps(stated_step(full))} ps).",
              f"Half step: [`{half['id']}`](../records/{half['id']}.md) ({ps(stated_step(half))} ps).", "",
-             COUNTING_RULE_NOTE, "",
+             counting_rule_note(full), "",
              "Frequency differences use the retained ngspice measurements before rounding.", "",
              *step_lines(compared), "",
              "## Full-step tuning continuity", "", *continuity_lines(summarise(full_reading), digits=6), "",

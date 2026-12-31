@@ -33,8 +33,8 @@ Definitions.
 - **Time to 90 % of the settled amplitude** (``<o>_t90``, with ``f`` the
   declared fraction) is the time after ``t = 0`` at which
   ``|v(p) - v(n)|`` first rises through ``f`` times the settled amplitude --
-  half the peak-to-peak of the same signal over the measurement window, the
-  ``oscillator`` block's amplitude. It is searched from ``t = 0``, so a ring
+  the ``oscillator`` block's half peak-to-peak amplitude (in the final quarter
+  for benches that require a late cycle). It is searched from ``t = 0``, so a ring
   that reaches the level while its supply is still ramping reports that
   time. It reads ``-1`` (in seconds) where the oscillation is not sustained:
   there is no settled amplitude to take 90 % of. The crossing is found on
@@ -102,6 +102,7 @@ class Startup:
     t_start: float
     t_stop: float
     fraction: float
+    require_late_cycle: bool = False
 
     def analyses(self) -> list[str]:
         start, stop = format_time(self.t_start), format_time(self.t_stop)
@@ -127,11 +128,14 @@ class Startup:
         return found
 
     def evidence_fields(self) -> dict[str, object]:
+        window = "the measurement window"
+        if self.require_late_cycle:
+            window = f"the final quarter of {window}"
         return {
             T90_DEFINITION_KEY: (
                 f"time after t = 0 at which the magnitude of the differential output first "
                 f"rises through {self.fraction:g} x its settled amplitude (half the "
-                f"peak-to-peak over the measurement window); -1 s where the oscillation "
+                f"peak-to-peak over {window}); -1 s where the oscillation "
                 "is not sustained"
             )
         }
@@ -192,7 +196,10 @@ def parse_startup(manifest: dict, path: Path) -> Startup:
             f"measured from the first time point on; the 'tran' line starts at "
             f"{oscillator.tran.tstart:g} s"
         )
-    return Startup(oscillator.outputs, oscillator.t_start, oscillator.t_stop, float(fraction))
+    return Startup(
+        oscillator.outputs, oscillator.t_start, oscillator.t_stop, float(fraction),
+        oscillator.require_late_cycle,
+    )
 
 
 def derive(manifest: dict, path: Path) -> None:

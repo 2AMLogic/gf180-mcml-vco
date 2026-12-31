@@ -19,10 +19,10 @@ ngspice with one thread, all composed by the harness:
 
 For each it prints the frequency at the take-off pair, the differential
 amplitude there and the loop tail current delivered to each stage, and the
-change of each deck against the schematic's. The difference from one deck to
-the next is what that difference alone costs at the point: the junction areas,
-then the wiring's capacitance; what remains at ``no wiring C`` is the wiring's
-resistance and the devices as drawn.
+change of each deck against the schematic's. Both frequencies must qualify
+under the bench's sustained-oscillation rule to report a change. The successive
+differences isolate the junction areas and the wiring capacitance. What remains
+at ``no wiring C`` is the wiring's resistance and the devices as drawn.
 
 A diagnostic, not a record: one point, single decks, and nothing written. The
 evidence of the joined netlist is the bench's records, which its README reads.
@@ -345,7 +345,7 @@ def _run_decks(decks: dict, pdk, workdir: Path, backend: str, dry_run: bool = Fa
 def _frequency(result) -> float | None:
     """GHz of a sustained deck, else ``None``."""
     m = result.measurements
-    return m["clk_freq"] / 1e9 if m["clk_sustained"] == 1 else None
+    return m["clk_freq"] / 1e9 if m["clk_sustained"] == 1 and m["clk_freq"] > 0 else None
 
 
 def _cell(result) -> str:
@@ -495,21 +495,6 @@ def by_group(backend: str, workdir: Path, dry_run: bool = False, capacity_wait_s
     return code
 
 
-def _measure(text: str) -> dict:
-    def value(key: str) -> float:
-        found = re.search(rf"^{key}\s*=\s*([-+0-9.e]+)", text, re.M)
-        if not found:
-            raise SystemExit(f"ngspice printed no {key}; its output ends:\n{text[-800:]}")
-        return float(found.group(1))
-
-    span = value("h_clk_span")
-    return {
-        "ghz": 10 / span / 1e9,
-        "amp": (value("h_clk_vhi") - value("h_clk_vlo")) / 2,
-        "tail_ua": (value("m_loop_tail_1_current") + value("m_loop_tail_2_current")) / 2 * 1e6,
-    }
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--corner", default="tt")
@@ -540,14 +525,13 @@ def main(argv: list[str] | None = None) -> int:
     pdk = find_pdk(SIM_DIR)
     joined, schematic = cli.load(SIM_DIR / JOINED), cli.load(SIM_DIR / SCHEMATIC)
     dut = Path(joined.dut_paths[0])
-    decks = {}
-    for label, tb in (("joined", joined), ("schematic", schematic)):
-        decks[label] = runner.compose_deck(tb, pdk, _point(tb, args), num_threads=1)
-    ring = next(p for p in re.findall(r'^\.include "([^"]+)"$', decks["schematic"], re.M)
+    schematic_point, joined_point = _point(schematic, args), _point(joined, args)
+    schematic_deck = runner.compose_deck(schematic, pdk, schematic_point, num_threads=1)
+    joined_deck = runner.compose_deck(joined, pdk, joined_point, num_threads=1)
+    ring = next(p for p in re.findall(r'^\.include "([^"]+)"$', schematic_deck, re.M)
                 if p.endswith("vco_core_supply_load.spice"))
-    tile = next(p for p in re.findall(r'^\.include "([^"]+)"$', decks["joined"], re.M)
+    tile = next(p for p in re.findall(r'^\.include "([^"]+)"$', joined_deck, re.M)
                 if p.endswith(dut.name))
-    env = {**os.environ, "OMP_NUM_THREADS": "1"}
     with tempfile.TemporaryDirectory() as tmp:
         scratch = Path(tmp)
 
@@ -562,29 +546,40 @@ def main(argv: list[str] | None = None) -> int:
             return deck.replace(include, str(copy))
 
         variants = [
-            ("schematic", decks["schematic"]),
-            ("schematic, tile areas", swap(decks["schematic"], ring, schematic_with_tile_areas(Path(ring), dut))),
-            ("joined", decks["joined"]),
-            ("joined, no wiring C", swap(decks["joined"], tile, with_wiring_capacitance(dut, 1e-6))),
-            ("joined, half wiring C", swap(decks["joined"], tile, with_wiring_capacitance(dut, 0.5))),
+            ("schematic", schematic, schematic_point, schematic_deck),
+            ("schematic, tile areas", schematic, schematic_point,
+             swap(schematic_deck, ring, schematic_with_tile_areas(Path(ring), dut))),
+            ("joined", joined, joined_point, joined_deck),
+            ("joined, no wiring C", joined, joined_point,
+             swap(joined_deck, tile, with_wiring_capacitance(dut, REMOVED))),
+            ("joined, half wiring C", joined, joined_point,
+             swap(joined_deck, tile, with_wiring_capacitance(dut, 0.5))),
         ]
-        results = {}
-        for index, (label, deck) in enumerate(variants):
-            path, out = scratch / f"{index}.spice", scratch / f"{index}.out"
+        decks = {}
+        for index, (label, _, _, deck) in enumerate(variants):
+            path = scratch / f"{index}.spice"
             path.write_text(deck, encoding="utf-8")
-            subprocess.run(["ngspice", "-b", "-o", str(out), str(path)],
-                           capture_output=True, text=True, timeout=900, env=env, check=False)
-            results[label] = _measure(out.read_text(encoding="utf-8"))
-    base = results["schematic"]["ghz"]
+            decks[label] = path
+        outputs, _, _ = _run_decks(decks, pdk, scratch, "local")
+        results = {}
+        for label, tb, point, _ in variants:
+            text, code, seconds, _ = outputs[label]
+            result = runner._evaluate_output(tb, point, text, code, seconds, {})
+            if result.status != "ok":
+                raise SystemExit(f"{label}: {result.message}")
+            results[label] = result
+    base = _frequency(results["schematic"])
     print(f"{args.corner}, {args.temperature:g} C, {args.supply:g} V, tail current set {args.tail}: one deck "
-          "each, local ngspice, 10 averaged periods at the take-off pair")
+          "each, local ngspice, qualified frequency at the take-off pair")
     print("| Deck | Frequency (GHz) | Against the schematic | Amplitude at the take-off pair (V) | "
           "Tail delivered to a stage (uA) |")
     print("|---|---|---|---|---|")
-    for label, _deck in variants:
-        r = results[label]
-        print(f"| {label} | {r['ghz']:.4f} | {100 * (r['ghz'] - base) / base:+.1f} % | {r['amp']:.3f} | "
-              f"{r['tail_ua']:.1f} |")
+    for label, result in results.items():
+        ghz = _frequency(result)
+        change = "--" if ghz is None or base is None else f"{100 * (ghz - base) / base:+.1f} %"
+        m = result.measurements
+        tail_ua = (m["loop_tail_1_current"] + m["loop_tail_2_current"]) / 2 * 1e6
+        print(f"| {label} | {_cell(result)} | {change} | {m['clk_vdiff_amp']:.3f} | {tail_ua:.1f} |")
     return 0
 
 

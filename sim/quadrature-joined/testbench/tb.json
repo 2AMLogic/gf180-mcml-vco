@@ -24,7 +24,7 @@
     "tail_current": "2580.318u"
   },
   "analyses": [
-    "tran 2.403846153p 41n 0 2.403846153p"
+    "tran 2.403846153p 49n 0 2.403846153p"
   ],
   "measure": {
     "loop_tail_1_current": "h_win_loop_tail_1_finger_1 + h_win_loop_tail_1_finger_2 + h_win_loop_tail_1_finger_3 + h_win_loop_tail_1_finger_4",
@@ -32,7 +32,7 @@
   },
   "oscillator": {
     "t_start": "20n",
-    "t_stop": "40n",
+    "t_stop": "48n",
     "cycles": 10,
     "outputs": {
       "clk": [
@@ -45,7 +45,8 @@
       ]
     },
     "sustained": {
-      "min_amplitude": "1m"
+      "min_amplitude": "1m",
+      "require_late_cycle": true
     },
     "window": {
       "loop_tail_1_finger_1": "avg @m.xdut.xm7.m0[id]",

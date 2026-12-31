@@ -1,6 +1,6 @@
 # DR-009: Area
 
-- **Status: proposed**
+- **Status: RATIFIED**
 - **Date**: 2026-12-05
 - **Decided by**: Builder agent, issue #2
 - **Supersedes**: none
@@ -49,4 +49,6 @@ figure has to name the cell.
 - The README's `Area (measured, post-layout)` line stays at "not yet
   measured" until the layout exists.
 - A layout with the coarse-tuning fingers, and whatever drives their gates
-  (DR-001), is larger than the upstream core. How much larger is a result.
+  (DR-001), needs more device area than the upstream core and is expected to
+  have a larger footprint. Whether the bounding box grows, and by how much,
+  depends on placement and routing and is not measured.

@@ -34,17 +34,37 @@ oscillator itself (main `a3aa7a0`, 2026-12-05).
    orientation and is reported as such. Of the two committed netlists
    (`design/README.md`), `vco_core_supply_load` is the one the upstream
    layout implements, and `vco_core_pfet_fingers` has no layout yet.
-4. **Measurement.** A frequency measurement supports this row only if:
-   - repeating the point at half the maximum time step moves it by less than
-     129 kHz, and
-   - the bench's self-test on a source of known frequency shows a bias below
-     the same figure.
+4. **Measurement.** A frequency measurement must pass all three checks.
 
-   129 kHz is one tenth of the 500 ppm allowance, which is 1.289 MHz. A
-   result closer to the bound than that is reported as at the bound, not
-   above it. The second condition is the simulation harness's own self-test
-   tolerance: a known 2.578125 GHz source read within 50 ppm, which is the
-   same 129 kHz (`sim/reference-oscillator/testbench/tb.json`).
+   - Count at least N + 1 rising zero crossings after settling within the
+     stated window. Use the unshifted differential output in the whole
+     window and its final quarter. A rising crossing goes from negative to
+     positive. If samples land on zero between those signs, count one
+     crossing at the last zero sample. Starting at the last rising crossing,
+     take the contiguous complete periods in the final quarter, each with
+     differential half peak-to-peak of at least 1 mV. Stop at the first
+     period below the floor and require at least two periods in the run.
+     Every period in the run must be within one maximum time step of the
+     last one, and their half peak-to-peak values may spread by no more than
+     1 % of the largest. If either check fails, the point is unresolved.
+     Use only the last N periods (or all, if fewer) for the mean period,
+     frequency and crossing timestamps. The final crossing must be within
+     the last period plus one maximum time step of the window's end. Record
+     the quarter's half peak-to-peak. Extend the window if too few late
+     cycles fit. At the lowest steady frequency of interest, allow at
+     least N + 1 periods across the whole window and three periods in its
+     final quarter, so both crossing counts can be met at any phase.
+   - Repeat the point at half the maximum time step. The measured frequency
+     must change by less than 129 kHz.
+   - Check the bench against a source of known frequency. Its bias must be
+     below 129 kHz.
+
+   129 kHz is one tenth of the 500 ppm allowance, which is 1.289 MHz. Compare
+   the unrounded finer-step frequency with the exact bound. If the measured
+   uncertainty spans the bound, record the point as unresolved and refine
+   the measurement before using it to establish attainment. The
+   reference-source check uses the simulation harness's own
+   tolerance of 50 ppm at 2.578125 GHz, which is the same 129 kHz (`sim/reference-oscillator/testbench/tb.json`).
 5. **Valid operating points.** A point counts toward the top frequency only
    if it passes row 7. A frequency reached by exceeding a rating is a
    failing result.
@@ -71,10 +91,14 @@ The measurement's self-test is landed and passing:
 `a3aa7a0`, 2026-12-05) passed at all 135 points of the corner matrix on an
 ideal source, and `sim/harness/oscillator.py` records that the method read
 17 ideal sources between 2.50 and 2.66 GHz to within 0.26 ppm at 80 time
-steps per cycle and 3.1 ppm at 20. Both are far inside 129 kHz, so the
-second condition of item 4 holds. The first condition, the half-step repeat,
-is a property of each oscillator point and is owed by #5. No result on the
-oscillator itself exists.
+steps per cycle and 3.1 ppm at 20. Both meet the 129 kHz reference-source
+tolerance in item 4. That record used the historical whole-window counter and
+stands for coverage of the corner matrix. The current late-cycle estimator is
+checked at 2.5794140625 GHz at two time steps (2.4 and 1.2 ps) by
+`test_the_late_frequency_averages_up_to_the_configured_count_near_the_bound`
+in `sim/tests/test_startup.py`, within the same 129 kHz. Each deciding DUT
+point also needs a late-cycle check and a half-step repeat. [DR-011](DR-011-evidence-read-into-the-rows.md#frequency-evidence)
+records the later DUT sweeps and the limits of their historical counting rule.
 
 ## Alternatives considered
 
@@ -98,12 +122,11 @@ oscillator itself exists.
 
 - #6 and #8 carry the time-step check and the amplitude in every point. #9
   covers every operating point behind a top-frequency result.
-- Open: the landed bench reports one amplitude per window and so cannot
-  tell a sustained oscillation from one that is still decaying inside the
-  window. Comparing the amplitude of the window's first and last parts would
-  close that. Until a bench does, a point counts as sustained when it
-  crosses N + 1 times after the settle time, and this is written down so
-  that no reader takes it for more.
+- One sustained, stress-qualified point at or above the bound, with the
+  measurement checks in item 4, establishes attainment at that corner.
+  A shortfall requires a bound on the maximum over eligible codes and
+  currents. A below-bound value at the last sampled current leaves the
+  maximum open. DR-011 records how to treat older sweeps.
 - #6 runs on both committed netlists, so the difference between them is
   the fingers' cost at the schematic level before any layout exists.
 - The row can fail only when the extracted netlist of the fingered design

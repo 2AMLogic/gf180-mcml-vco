@@ -1,6 +1,6 @@
 # DR-010: No period-jitter or phase-noise row
 
-- **Status: proposed**
+- **Status: RATIFIED**
 - **Date**: 2026-12-05
 - **Decided by**: Builder agent, issue #2
 - **Supersedes**: none
@@ -41,9 +41,9 @@ row is set at the requirement and the design falls short of it, visibly.
 
 ## Reasons
 
-- **No derivation.** Every number in rows 1 to 8 comes from the upstream
-  author's stated goal, from the envelope the corner matrix samples, or
-  from the layout itself. The upstream author states no jitter or
+- **No derivation.** Rows 1 to 8 trace their targets to the upstream goals,
+  the sampled envelope, the layout or an explicit draft choice such as
+  DR-005's 1.25 GHz stretch. The upstream author states no jitter or
   phase-noise goal. A bound written now would be invented.
 - **No bench.** The specification sets no bound a bench cannot check, and
   no bench here measures either quantity.
