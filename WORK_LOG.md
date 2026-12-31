@@ -10,7 +10,14 @@ None yet.
 
 ## Entries
 
+### 2026-12-30
+
+- **PR #117**: Remove the unused subcircuit injection hook from the sim harness
+- **Issue #83** (closed): Remove the unused extra_subckts deck-injection hook from the sim harness
+
 ### 2026-12-29
+
+- **Issue #61** (closed): Finish the DR-004 step check at ff_res_min on the joined extracted netlist
 
 - **PR #115**: test: record ff_res_min quarter-step frequency convergence
 - **PR #114**: sim(max-frequency-joined): eighth-step ff_res_min record for the DR-004 check
