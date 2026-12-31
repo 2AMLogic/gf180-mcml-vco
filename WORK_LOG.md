@@ -10,6 +10,11 @@ None yet.
 
 ## Entries
 
+### 2026-12-31
+
+- **PR #108**: Ratify four target-specification rows and qualify the oscillator counter
+- **Issue #2** (closed): Ratify the target spec
+
 ### 2026-12-30
 
 - **PR #117**: Remove the unused subcircuit injection hook from the sim harness
