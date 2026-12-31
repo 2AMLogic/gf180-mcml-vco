@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # _fixtures, when run 
 SIM_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SIM_DIR))
 
-from _fixtures import ExperimentFixture, fake_pdk
+from _fixtures import ExperimentFixture, REQUIRES_NGSPICE, fake_pdk
 from harness import cli, corners, evidence, oscillator, runner
 
 
@@ -254,17 +254,7 @@ class StartupDeriveTests(ExperimentFixture):
             self.load(startup_manifest(measure={"osc_t90": "0"}))
 
 
-def ngspice_present() -> bool:
-    from harness.runner import NgspiceMissing, ngspice_version
-
-    try:
-        ngspice_version()
-    except NgspiceMissing:
-        return False
-    return True
-
-
-@unittest.skipUnless(ngspice_present(), "ngspice is required")
+@REQUIRES_NGSPICE
 class SustainedIdealSourceTests(unittest.TestCase):
     """The padded crossings on three ideal sources, through the composed
     deck: a sine that is sustained, one below the amplitude floor, and a

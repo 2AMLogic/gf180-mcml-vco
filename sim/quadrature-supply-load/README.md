@@ -10,7 +10,7 @@ The spacing of the four output edges (issue #63): the quadrature error between t
 - **Current**: 2580.318 µA of tail current set at both points. It is the current at the joined layout's lowest sampled top frequency. The typical point takes the same value so the two differ in PVT only.
 - **Edges**: mean of the 11 rising crossings that bound the 10 periods. Differential edges cross 0 V. Single-ended edges cross their pair's common level, the window average of (v(p) + v(n))/2.
 - **Signs**: B − A is pair B's differential rising edge minus pair A's. Positive means B follows A, so here B reads nearer **+90°**. Quadrature error is that angle minus +90°. In-pair error is (n edge − p edge) minus 180°. Picoseconds are degrees / 360 × the period.
-- A point without sustained oscillation reads -999 in every phase figure: no figure.
+- `phase_valid` requires both pairs to sustain and all 11 crossings of each of the six signals to lie in the window. The first and last differential crossings of pair A set the period for the angle and time calculations. Otherwise the deck returns -999 for each phase figure and the summary shows a dash.
 - **Stress**: every run, mismatch samples included, carries the whole-transient device-stress block; each record holds the per-device result.
 - **Self-test**: [`reference-four-phase`](../reference-four-phase/testbench/tb.json), an ideal source with offsets of +2.65° between the differential edges and +2.1° / −1.6° within the pairs, in both orders of the two pairs, recovered within 0.01° by the same code.
 
@@ -60,7 +60,7 @@ The bench [`quadrature-mismatch-supply-load`](../quadrature-mismatch-supply-load
 
 ### PVT point `tt_25c_3.30v`
 
-| Time step | Samples requested | Measured | Not measured | Without sustained oscillation | Verdict not PASS (stress check) | Record |
+| Time step | Samples requested | Measured | Not measured | Without a phase figure | Verdict not PASS (stress check) | Record |
 |---|---|---|---|---|---|---|
 | full | 100 | 100 | 0 | 0 | 0 | `20261225-231346-fe4b393` |
 | halved | 100 | 100 | 0 | 0 | 0 | `20261225-211206-fe4b393` |

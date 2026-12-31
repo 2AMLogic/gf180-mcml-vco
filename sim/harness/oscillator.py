@@ -399,15 +399,11 @@ class Output:
                 f"*(time >= {_number(t_stop)})*sin(2*PI*(time - {_number(t_stop)})/"
                 f"{format_time(pad_period)} + PI)"
             ),
-            # The phase block still normalizes its separately measured
-            # early edges with this early span.
-            (
-                f"meas tran h_{self.name}_span trig {d} val=0 rise=1 td={start} "
-                f"targ {d} val=0 rise={cycles + 1} td={start}"
-            ),
         ]
         if not require_late_cycle:
             lines += [
+                f"meas tran h_{self.name}_span trig {d} val=0 rise=1 td={start} "
+                f"targ {d} val=0 rise={cycles + 1} td={start}",
                 f"meas tran h_{self.name}_first when {d}=0 rise=1 td={start}",
                 f"meas tran h_{self.name}_last when {d}=0 rise={cycles + 1} td={start}",
             ]

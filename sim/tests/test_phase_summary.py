@@ -51,6 +51,15 @@ def render(full, halved, verdict=None, requested=5, others=None):
     return out.getvalue()
 
 
+class PhaseTablesTest(unittest.TestCase):
+    def test_invalid_phase_is_not_used_in_angles_or_differences(self):
+        valid = sample(1)
+        invalid = sample(2, valid=0, clk_sustained=1, clkq_sustained=1)
+        for value, base in ((invalid, None), (valid, invalid), (invalid, valid)):
+            self.assertEqual(summary.cell(value, "quad_err", base), "-")
+            self.assertEqual(summary.angle(value, "quad_err_deg", base), "-")
+
+
 class MismatchTablesTest(unittest.TestCase):
     def test_bad_samples_are_named_and_only_phaseless_ones_left_out(self):
         # seed 3 does not oscillate; seed 4 fails a check; seed 5 has no result
