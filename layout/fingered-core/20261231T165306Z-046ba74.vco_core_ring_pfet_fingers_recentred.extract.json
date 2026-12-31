@@ -7,7 +7,7 @@
   "deck": "gf180mcu",
   "top": "vco_core_ring_pfet_fingers_recentred",
   "dbu_um": 0.001,
-  "netlist_path": "layout/fingered-core/20261231T164501Z-046ba74.vco_core_ring_pfet_fingers_recentred.extract.spice",
+  "netlist_path": "layout/fingered-core/20261231T165306Z-046ba74.vco_core_ring_pfet_fingers_recentred.extract.spice",
   "netlist_sha256": "3a0bd092567149d9c653b96a70fa86653015582a6feaf29a2366b48248808d56",
   "netlist_normalized_sha256": "0e1140ad3fd0cb34545d8c1f5bdf5b5adf3080364d7a28a0205154f9ac1bf860",
   "status": "extracted",
@@ -3683,13 +3683,13 @@
   "timing": {
     "stages": {
       "read_layout": 0.001,
-      "device_extraction": 0.093,
+      "device_extraction": 0.088,
       "diagnostics": 0.0,
       "netlist_write": 0.008,
       "netlist_hash": 0.0,
       "netlist_normalized_hash": 0.002
     },
-    "total_seconds": 0.163,
-    "unattributed_seconds": 0.059
+    "total_seconds": 0.155,
+    "unattributed_seconds": 0.055
   }
 }

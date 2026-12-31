@@ -494,7 +494,11 @@ class CommittedBenchCoverageTests(unittest.TestCase):
         "quadrature-supply-load": ("design/netlist/vco_core_supply_load.spice", 26),
         "quadrature-mismatch-supply-load": ("design/netlist/vco_core_supply_load.spice", 26),
         "quadrature-joined": ("layout/joined-loop-nodes/tt_um_mcml_vco.extracted.spice", 68),
+        "max-frequency-fingered-recentred": ("layout/fingered-core/vco_core_fingered.extracted.spice", 172),
     }
+    #: A flat, extracted DUT with the bias mirrors outside it: its ports are
+    #: the bench's nodes, and its table is a file beside the layout.
+    EXTRACTED_EXTERNAL_MIRRORS = ("max-frequency-fingered-recentred",)
     #: The benches on a flat, extracted DUT: its devices sit directly in the
     #: DUT's subcircuit and are wired to the bench's instance of it.
     EXTRACTED = ("max-frequency-extracted", "max-frequency-joined", "quadrature-joined")
@@ -521,6 +525,13 @@ class CommittedBenchCoverageTests(unittest.TestCase):
                     d["name"]: (d["model"], tuple(d["terminals"])) for d in tb.evidence.stress_devices
                 }
                 stem = Path(dut).stem
+                if slug in self.EXTRACTED_EXTERNAL_MIRRORS:
+                    self.assertEqual(
+                        [tb.repo_rel(source.path) for source in tb.inputs],
+                        ["layout/fingered-core/vco_core_fingered.devices.json"],
+                    )
+                    self.assertEqual(monitored, self._ported_devices(tb), f"device coverage mismatch in {slug}")
+                    continue
                 if slug in self.EXTRACTED:
                     # No table file to share: one bench reads this DUT. Its
                     # table is held to the netlist here, and to what
@@ -597,6 +608,26 @@ class CommittedBenchCoverageTests(unittest.TestCase):
             wired[card[0].lower()] = (
                 card[model], tuple(f"{instance}.{node}" for node in card[1:model]),
             )
+        return wired
+
+    def _ported_devices(self, tb) -> dict[str, tuple[str, tuple[str, ...]]]:
+        """:meth:`_flat_devices`, with a DUT port under the node the fragment's
+        ``xvco`` card gives it, plus the two diode-connected bias mirrors."""
+        dut = tb.captured_dut()[0].decode("utf-8").lower()
+        ports = next(line.split()[2:] for line in dut.splitlines() if line.startswith(".subckt"))
+        instance = next(
+            line.split() for line in tb.captured_netlist().decode("utf-8").lower().splitlines()
+            if line.startswith("xvco ")
+        )
+        given = {f"xvco.{port}": node for port, node in zip(ports, instance[1:-1], strict=True)}
+        wired = {
+            name: (model, tuple(given.get(n.lower(), n.lower()) for n in nodes))
+            for name, (model, nodes) in (
+                (k, (v[0].lower(), v[1])) for k, v in self._flat_devices(tb).items()
+            )
+        }
+        for name, node in (("xm_tail", "tail_bias"), ("xm_takeoff_tail", "takeoff_tail_bias")):
+            wired[name] = ("nfet_03v3", (node, node, "0", "0"))
         return wired
 
     def _wired_devices(self, tb) -> dict[str, tuple[str, tuple[str, ...]]]:
