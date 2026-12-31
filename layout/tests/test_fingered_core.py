@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -223,7 +224,12 @@ class FingeredCoreLVSTests(unittest.TestCase):
         drawing.layout.write(str(self.gds))
 
         klt = verify.eu.klt_command()
-        pdk = verify.eu.resolve_pdk(klt)
+        try:
+            pdk = verify.eu.resolve_pdk(klt)
+        except verify.eu.ExtractionError as exc:
+            if os.environ.get("PDK_ROOT"):
+                raise
+            self.skipTest(str(exc))
         return verify.verify_gds(self.work, klt, pdk, verify.check_toolchain(klt))
 
     def test_extraction_keeps_clock_alias_and_internal_label_off_the_interface(self):
