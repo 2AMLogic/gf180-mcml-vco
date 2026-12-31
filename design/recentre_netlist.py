@@ -31,7 +31,8 @@ SIZES = {
     "load_r_kohm": 1.6,      # upstream: 4
     "load_w": 1.5,           # upstream: 1
     "load_l": 2.4,           # load_r_kohm * load_w, the netlist's own expression
-    "takeoff_load_l": 16.0,  # load_r / takeoff_ratio, follows load_r
+    "takeoff_load_w": 1.5,    # upstream: 1; the loop loads' width, so one current limit covers both
+    "takeoff_load_l": 24.0,  # load_r / takeoff_ratio * takeoff_load_w
     "pfet_w": 0.7,           # unit finger; upstream: 0.22
     "pfet_l": 0.28,          # upstream: 0.7
 }
@@ -42,6 +43,7 @@ def overrides() -> dict[str, str]:
         "vco_fwd_w": f"{SIZES['fwd_w']:g}u",
         "vco_load_r": f"{SIZES['load_r_kohm']:g}k",
         "vco_load_w": f"{SIZES['load_w']:g}u",
+        "vco_takeoff_load_w": f"{SIZES['takeoff_load_w']:g}u",
         "vco_load_pfet_w": f"{SIZES['pfet_w']:g}u",
         "vco_load_pfet_l": f"{SIZES['pfet_l']:g}u",
     }

@@ -7,9 +7,9 @@
   "deck": "gf180mcu",
   "top": "vco_core_ring_pfet_fingers_recentred",
   "dbu_um": 0.001,
-  "netlist_path": "layout/fingered-core/20261231T164412Z-046ba74.vco_core_ring_pfet_fingers_recentred.extract.spice",
-  "netlist_sha256": "b8b81f81ab538dbf7693300311820d6d8fce9440dad15690910e359e89c3b968",
-  "netlist_normalized_sha256": "79dca4c158d9cea4298d10fc475f46a435dbd810b7ef5f808f8413d3031d9319",
+  "netlist_path": "layout/fingered-core/20261231T164501Z-046ba74.vco_core_ring_pfet_fingers_recentred.extract.spice",
+  "netlist_sha256": "3a0bd092567149d9c653b96a70fa86653015582a6feaf29a2366b48248808d56",
+  "netlist_normalized_sha256": "0e1140ad3fd0cb34545d8c1f5bdf5b5adf3080364d7a28a0205154f9ac1bf860",
   "status": "extracted",
   "device_count": 170,
   "net_count": 25,
@@ -1419,10 +1419,10 @@
       },
       "params": {
         "r_ohm": 16000.0,
-        "l_um": 16.0,
-        "w_um": 1.0,
-        "area_um2": 16.0,
-        "perimeter_um": 34.0
+        "l_um": 24.0,
+        "w_um": 1.5,
+        "area_um2": 36.0,
+        "perimeter_um": 51.0
       },
       "instance_path": []
     },
@@ -1436,10 +1436,10 @@
       },
       "params": {
         "r_ohm": 16000.0,
-        "l_um": 16.0,
-        "w_um": 1.0,
-        "area_um2": 16.0,
-        "perimeter_um": 34.0
+        "l_um": 24.0,
+        "w_um": 1.5,
+        "area_um2": 36.0,
+        "perimeter_um": 51.0
       },
       "instance_path": []
     },
@@ -1521,10 +1521,10 @@
       },
       "params": {
         "r_ohm": 16000.0,
-        "l_um": 16.0,
-        "w_um": 1.0,
-        "area_um2": 16.0,
-        "perimeter_um": 34.0
+        "l_um": 24.0,
+        "w_um": 1.5,
+        "area_um2": 36.0,
+        "perimeter_um": 51.0
       },
       "instance_path": []
     },
@@ -1557,10 +1557,10 @@
       },
       "params": {
         "r_ohm": 16000.0,
-        "l_um": 16.0,
-        "w_um": 1.0,
-        "area_um2": 16.0,
-        "perimeter_um": 34.0
+        "l_um": 24.0,
+        "w_um": 1.5,
+        "area_um2": 36.0,
+        "perimeter_um": 51.0
       },
       "instance_path": []
     },
@@ -3286,7 +3286,7 @@
         {
           "text": "VDD",
           "x_um": 0.19,
-          "y_um": 29.32
+          "y_um": 37.32
         }
       ]
     },
@@ -3305,7 +3305,7 @@
         {
           "text": "VSS",
           "x_um": 0.19,
-          "y_um": 31.66
+          "y_um": 39.66
         }
       ]
     },
@@ -3452,8 +3452,8 @@
       "label_positions_um": [
         {
           "text": "clk_0",
-          "x_um": 76.78,
-          "y_um": 25.63
+          "x_um": 84.78,
+          "y_um": 33.63
         }
       ]
     },
@@ -3466,8 +3466,8 @@
       "label_positions_um": [
         {
           "text": "clk_1",
-          "x_um": 177.88,
-          "y_um": 27.07
+          "x_um": 193.88,
+          "y_um": 35.07
         }
       ]
     },
@@ -3481,7 +3481,7 @@
         {
           "text": "clk_2",
           "x_um": 57.4,
-          "y_um": 26.35
+          "y_um": 34.35
         }
       ]
     },
@@ -3494,8 +3494,8 @@
       "label_positions_um": [
         {
           "text": "clk_3",
-          "x_um": 175.42,
-          "y_um": 27.79
+          "x_um": 191.42,
+          "y_um": 35.79
         }
       ]
     },
@@ -3508,13 +3508,13 @@
       "label_positions_um": [
         {
           "text": "stage1_out_n",
-          "x_um": 118.66,
+          "x_um": 134.66,
           "y_um": -2.31
         },
         {
           "text": "stage1_out_n",
-          "x_um": 121.12,
-          "y_um": 17.71
+          "x_um": 137.12,
+          "y_um": 25.71
         }
       ]
     },
@@ -3527,13 +3527,13 @@
       "label_positions_um": [
         {
           "text": "stage1_out_p",
-          "x_um": 116.2,
+          "x_um": 132.2,
           "y_um": -1.59
         },
         {
           "text": "stage1_out_p",
-          "x_um": 133.24,
-          "y_um": 16.99
+          "x_um": 149.24,
+          "y_um": 24.99
         }
       ]
     },
@@ -3546,13 +3546,13 @@
       "label_positions_um": [
         {
           "text": "stage2_out_n",
-          "x_um": 126.9,
+          "x_um": 142.9,
           "y_um": -3.75
         },
         {
           "text": "stage2_out_n",
-          "x_um": 149.12,
-          "y_um": 19.15
+          "x_um": 165.12,
+          "y_um": 27.15
         }
       ]
     },
@@ -3565,13 +3565,13 @@
       "label_positions_um": [
         {
           "text": "stage2_out_p",
-          "x_um": 137.98,
+          "x_um": 153.98,
           "y_um": -3.03
         },
         {
           "text": "stage2_out_p",
-          "x_um": 161.24,
-          "y_um": 18.43
+          "x_um": 177.24,
+          "y_um": 26.43
         }
       ]
     },
@@ -3584,7 +3584,7 @@
       "label_positions_um": [
         {
           "text": "tail_bias",
-          "x_um": 99.7,
+          "x_um": 115.7,
           "y_um": -4.47
         }
       ]
@@ -3598,7 +3598,7 @@
       "label_positions_um": [
         {
           "text": "takeoff_tail_bias",
-          "x_um": 96.52,
+          "x_um": 112.52,
           "y_um": -5.19
         }
       ]
@@ -3668,7 +3668,7 @@
       "options_hash": "sha256:6a7dc7660a470994263c5ca8ace6d8ac8c605d77e6876a9c5490949de6e7cb05"
     },
     "input": {
-      "content_hash": "sha256:cfdad4163d320dd2982a76fbdacf59feb6bbba95cd5081327112158da7f8f290",
+      "content_hash": "sha256:743e648be6301dc6f2a2592846e44bbe639f8b4de1a1ba76aafc8df1d3c16183",
       "role": "layout"
     }
   },
@@ -3683,13 +3683,13 @@
   "timing": {
     "stages": {
       "read_layout": 0.001,
-      "device_extraction": 0.098,
+      "device_extraction": 0.093,
       "diagnostics": 0.0,
       "netlist_write": 0.008,
       "netlist_hash": 0.0,
       "netlist_normalized_hash": 0.002
     },
-    "total_seconds": 0.165,
-    "unattributed_seconds": 0.056
+    "total_seconds": 0.163,
+    "unattributed_seconds": 0.059
   }
 }

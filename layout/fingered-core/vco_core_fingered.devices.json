@@ -1790,7 +1790,7 @@
    "xvco.vdd__t4",
    "xvco.vss__t22"
   ],
-  "width_um": 1.0,
+  "width_um": 1.5,
   "current_vector": "@r.xvco.xm163.rt1[i]"
  },
  {
@@ -1802,7 +1802,7 @@
    "xvco.vdd__t6",
    "xvco.vss__t23"
   ],
-  "width_um": 1.0,
+  "width_um": 1.5,
   "current_vector": "@r.xvco.xm164.rt1[i]"
  },
  {
@@ -1862,7 +1862,7 @@
    "xvco.vdd__t5",
    "xvco.vss__t24"
   ],
-  "width_um": 1.0,
+  "width_um": 1.5,
   "current_vector": "@r.xvco.xm169.rt1[i]"
  },
  {
@@ -1874,7 +1874,7 @@
    "xvco.vdd__t7",
    "xvco.vss__t25"
   ],
-  "width_um": 1.0,
+  "width_um": 1.5,
   "current_vector": "@r.xvco.xm170.rt1[i]"
  },
  {

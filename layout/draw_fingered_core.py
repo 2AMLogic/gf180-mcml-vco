@@ -185,8 +185,8 @@ def stage_devices(tag: str, out_p: str, out_n: str, in_p: str, in_n: str, clk_p:
         "takeoff_p": mos_item("n", fwd * 0.1, l, clk_p, out_n, n2),
         "tail": mos_item("n", tail, 1.0, n1, "tail_bias", "VSS"),
         "takeoff_tail": mos_item("n", tail * 0.1, 1.0, n2, "takeoff_tail_bias", "VSS"),
-        "r3": ("res", 1.0, SIZES["takeoff_load_l"], clk_n, "VDD"),
-        "r4": ("res", 1.0, SIZES["takeoff_load_l"], clk_p, "VDD"),
+        "r3": ("res", SIZES["takeoff_load_w"], SIZES["takeoff_load_l"], clk_n, "VDD"),
+        "r4": ("res", SIZES["takeoff_load_w"], SIZES["takeoff_load_l"], clk_p, "VDD"),
         "pfet_n": pfet_array(n3),
         "pfet_p": pfet_array(n4),
     }

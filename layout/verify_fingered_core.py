@@ -57,8 +57,8 @@ def reference() -> str:
         for name, a, b, length, width in (
             ("R1", on, n3, SIZES["load_l"], SIZES["load_w"]),
             ("R2", op, n4, SIZES["load_l"], SIZES["load_w"]),
-            ("R3", cn, "VDD", SIZES["takeoff_load_l"], 1),
-            ("R4", cp, "VDD", SIZES["takeoff_load_l"], 1),
+            ("R3", cn, "VDD", SIZES["takeoff_load_l"], SIZES["takeoff_load_w"]),
+            ("R4", cp, "VDD", SIZES["takeoff_load_l"], SIZES["takeoff_load_w"]),
         ):
             cards.append(f"X{name}{tag} {a} {b} VSS ppolyf_u_1k r_length={length:g}U r_width={width:g}U")
     pins = " ".join(dc.label(p) for p in dc.PINS)

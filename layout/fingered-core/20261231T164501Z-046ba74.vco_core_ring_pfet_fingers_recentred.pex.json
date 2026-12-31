@@ -7,9 +7,9 @@
   "deck": "gf180mcu",
   "top": "vco_core_ring_pfet_fingers_recentred",
   "dbu_um": 0.001,
-  "netlist_path": "layout/fingered-core/20261231T164412Z-046ba74.vco_core_ring_pfet_fingers_recentred.pex.spice",
-  "netlist_sha256": "d7a4f2978ba82e833792b561ae0eca3a381e4286ce6e4debada8ac1bb2227b41",
-  "netlist_normalized_sha256": "79dca4c158d9cea4298d10fc475f46a435dbd810b7ef5f808f8413d3031d9319",
+  "netlist_path": "layout/fingered-core/20261231T164501Z-046ba74.vco_core_ring_pfet_fingers_recentred.pex.spice",
+  "netlist_sha256": "0763709978e299e18873a3b0f526439b5d64b3c7ae4dd600b2d15f3d470d1996",
+  "netlist_normalized_sha256": "0e1140ad3fd0cb34545d8c1f5bdf5b5adf3080364d7a28a0205154f9ac1bf860",
   "status": "extracted",
   "device_count": 170,
   "net_count": 25,
@@ -1419,10 +1419,10 @@
       },
       "params": {
         "r_ohm": 16000.0,
-        "l_um": 16.0,
-        "w_um": 1.0,
-        "area_um2": 16.0,
-        "perimeter_um": 34.0
+        "l_um": 24.0,
+        "w_um": 1.5,
+        "area_um2": 36.0,
+        "perimeter_um": 51.0
       },
       "instance_path": []
     },
@@ -1436,10 +1436,10 @@
       },
       "params": {
         "r_ohm": 16000.0,
-        "l_um": 16.0,
-        "w_um": 1.0,
-        "area_um2": 16.0,
-        "perimeter_um": 34.0
+        "l_um": 24.0,
+        "w_um": 1.5,
+        "area_um2": 36.0,
+        "perimeter_um": 51.0
       },
       "instance_path": []
     },
@@ -1521,10 +1521,10 @@
       },
       "params": {
         "r_ohm": 16000.0,
-        "l_um": 16.0,
-        "w_um": 1.0,
-        "area_um2": 16.0,
-        "perimeter_um": 34.0
+        "l_um": 24.0,
+        "w_um": 1.5,
+        "area_um2": 36.0,
+        "perimeter_um": 51.0
       },
       "instance_path": []
     },
@@ -1557,10 +1557,10 @@
       },
       "params": {
         "r_ohm": 16000.0,
-        "l_um": 16.0,
-        "w_um": 1.0,
-        "area_um2": 16.0,
-        "perimeter_um": 34.0
+        "l_um": 24.0,
+        "w_um": 1.5,
+        "area_um2": 36.0,
+        "perimeter_um": 51.0
       },
       "instance_path": []
     },
@@ -3286,7 +3286,7 @@
         {
           "text": "VDD",
           "x_um": 0.19,
-          "y_um": 29.32
+          "y_um": 37.32
         }
       ]
     },
@@ -3305,7 +3305,7 @@
         {
           "text": "VSS",
           "x_um": 0.19,
-          "y_um": 31.66
+          "y_um": 39.66
         }
       ]
     },
@@ -3452,8 +3452,8 @@
       "label_positions_um": [
         {
           "text": "clk_0",
-          "x_um": 76.78,
-          "y_um": 25.63
+          "x_um": 84.78,
+          "y_um": 33.63
         }
       ]
     },
@@ -3466,8 +3466,8 @@
       "label_positions_um": [
         {
           "text": "clk_1",
-          "x_um": 177.88,
-          "y_um": 27.07
+          "x_um": 193.88,
+          "y_um": 35.07
         }
       ]
     },
@@ -3481,7 +3481,7 @@
         {
           "text": "clk_2",
           "x_um": 57.4,
-          "y_um": 26.35
+          "y_um": 34.35
         }
       ]
     },
@@ -3494,8 +3494,8 @@
       "label_positions_um": [
         {
           "text": "clk_3",
-          "x_um": 175.42,
-          "y_um": 27.79
+          "x_um": 191.42,
+          "y_um": 35.79
         }
       ]
     },
@@ -3508,13 +3508,13 @@
       "label_positions_um": [
         {
           "text": "stage1_out_n",
-          "x_um": 118.66,
+          "x_um": 134.66,
           "y_um": -2.31
         },
         {
           "text": "stage1_out_n",
-          "x_um": 121.12,
-          "y_um": 17.71
+          "x_um": 137.12,
+          "y_um": 25.71
         }
       ]
     },
@@ -3527,13 +3527,13 @@
       "label_positions_um": [
         {
           "text": "stage1_out_p",
-          "x_um": 116.2,
+          "x_um": 132.2,
           "y_um": -1.59
         },
         {
           "text": "stage1_out_p",
-          "x_um": 133.24,
-          "y_um": 16.99
+          "x_um": 149.24,
+          "y_um": 24.99
         }
       ]
     },
@@ -3546,13 +3546,13 @@
       "label_positions_um": [
         {
           "text": "stage2_out_n",
-          "x_um": 126.9,
+          "x_um": 142.9,
           "y_um": -3.75
         },
         {
           "text": "stage2_out_n",
-          "x_um": 149.12,
-          "y_um": 19.15
+          "x_um": 165.12,
+          "y_um": 27.15
         }
       ]
     },
@@ -3565,13 +3565,13 @@
       "label_positions_um": [
         {
           "text": "stage2_out_p",
-          "x_um": 137.98,
+          "x_um": 153.98,
           "y_um": -3.03
         },
         {
           "text": "stage2_out_p",
-          "x_um": 161.24,
-          "y_um": 18.43
+          "x_um": 177.24,
+          "y_um": 26.43
         }
       ]
     },
@@ -3584,7 +3584,7 @@
       "label_positions_um": [
         {
           "text": "tail_bias",
-          "x_um": 99.7,
+          "x_um": 115.7,
           "y_um": -4.47
         }
       ]
@@ -3598,7 +3598,7 @@
       "label_positions_um": [
         {
           "text": "takeoff_tail_bias",
-          "x_um": 96.52,
+          "x_um": 112.52,
           "y_um": -5.19
         }
       ]
@@ -3668,7 +3668,7 @@
       "options_hash": "sha256:6a7dc7660a470994263c5ca8ace6d8ac8c605d77e6876a9c5490949de6e7cb05"
     },
     "input": {
-      "content_hash": "sha256:cfdad4163d320dd2982a76fbdacf59feb6bbba95cd5081327112158da7f8f290",
+      "content_hash": "sha256:743e648be6301dc6f2a2592846e44bbe639f8b4de1a1ba76aafc8df1d3c16183",
       "role": "layout"
     }
   },
@@ -3677,16 +3677,16 @@
     "c_count": 25,
     "cc_count": 82,
     "l_count": 0,
-    "total_resistance_ohm": 7364.7233,
-    "total_capacitance_ff": 930.801469,
+    "total_resistance_ohm": 7877.6754,
+    "total_capacitance_ff": 1112.618319,
     "total_coupling_capacitance_ff": 6.068258,
     "total_inductance_nh": 0.0,
     "nets": [
       {
         "net": "\\$12",
         "net_id": 12,
-        "resistance_ohm": 132.4538,
-        "capacitance_ff": 42.477822,
+        "resistance_ohm": 168.4538,
+        "capacitance_ff": 55.910288,
         "by_layer": [
           {
             "layer": "poly",
@@ -3695,13 +3695,13 @@
           },
           {
             "layer": "metal0",
-            "resistance_ohm": 86.4876,
-            "capacitance_ff": 33.461759
+            "resistance_ohm": 118.6982,
+            "capacitance_ff": 45.737391
           },
           {
             "layer": "metal1",
-            "resistance_ohm": 28.8568,
-            "capacitance_ff": 8.69582
+            "resistance_ohm": 32.6463,
+            "capacitance_ff": 9.852653
           }
         ],
         "resistance_ohm_top_cell": null,
@@ -3714,193 +3714,193 @@
             "device": "$69",
             "terminal": "D",
             "leg_net": "\\$12__t0",
-            "resistance_ohm": 3.6677
+            "resistance_ohm": 4.1287
           },
           {
             "device": "$165",
             "terminal": "B",
             "leg_net": "\\$12__t1",
-            "resistance_ohm": 44.6061
+            "resistance_ohm": 61.1868
           },
           {
             "device": "$63",
             "terminal": "D",
             "leg_net": "\\$12__t2",
-            "resistance_ohm": 1.6251
+            "resistance_ohm": 1.6877
           },
           {
             "device": "$61",
             "terminal": "D",
             "leg_net": "\\$12__t3",
-            "resistance_ohm": 0.9442
+            "resistance_ohm": 0.8741
           },
           {
             "device": "$59",
             "terminal": "D",
             "leg_net": "\\$12__t4",
-            "resistance_ohm": 0.2634
+            "resistance_ohm": 0.0607
           },
           {
             "device": "$55",
             "terminal": "D",
             "leg_net": "\\$12__t5",
-            "resistance_ohm": 1.0985
+            "resistance_ohm": 1.5669
           },
           {
             "device": "$53",
             "terminal": "D",
             "leg_net": "\\$12__t6",
-            "resistance_ohm": 1.7793
+            "resistance_ohm": 2.3806
           },
           {
             "device": "$51",
             "terminal": "D",
             "leg_net": "\\$12__t7",
-            "resistance_ohm": 2.4602
+            "resistance_ohm": 3.1943
           },
           {
             "device": "$49",
             "terminal": "D",
             "leg_net": "\\$12__t8",
-            "resistance_ohm": 3.1411
+            "resistance_ohm": 4.0079
           },
           {
             "device": "$57",
             "terminal": "D",
             "leg_net": "\\$12__t9",
-            "resistance_ohm": 0.4176
+            "resistance_ohm": 0.7533
           },
           {
             "device": "$65",
             "terminal": "D",
             "leg_net": "\\$12__t10",
-            "resistance_ohm": 2.306
+            "resistance_ohm": 2.5014
           },
           {
             "device": "$67",
             "terminal": "D",
             "leg_net": "\\$12__t11",
-            "resistance_ohm": 2.9868
+            "resistance_ohm": 3.315
           },
           {
             "device": "$41",
             "terminal": "D",
             "leg_net": "\\$12__t12",
-            "resistance_ohm": 5.8646
+            "resistance_ohm": 7.2625
           },
           {
             "device": "$45",
             "terminal": "D",
             "leg_net": "\\$12__t13",
-            "resistance_ohm": 4.5029
+            "resistance_ohm": 5.6352
           },
           {
             "device": "$43",
             "terminal": "D",
             "leg_net": "\\$12__t14",
-            "resistance_ohm": 5.1838
+            "resistance_ohm": 6.4489
           },
           {
             "device": "$47",
             "terminal": "D",
             "leg_net": "\\$12__t15",
-            "resistance_ohm": 3.822
+            "resistance_ohm": 4.8216
           },
           {
             "device": "$40",
             "terminal": "S",
             "leg_net": "\\$12__t16",
-            "resistance_ohm": 6.2051
+            "resistance_ohm": 7.6694
           },
           {
             "device": "$39",
             "terminal": "D",
             "leg_net": "\\$12__t17",
-            "resistance_ohm": 6.5455
+            "resistance_ohm": 8.0762
           },
           {
             "device": "$64",
             "terminal": "S",
             "leg_net": "\\$12__t18",
-            "resistance_ohm": 1.9655
+            "resistance_ohm": 2.0945
           },
           {
             "device": "$62",
             "terminal": "S",
             "leg_net": "\\$12__t19",
-            "resistance_ohm": 1.2846
+            "resistance_ohm": 1.2809
           },
           {
             "device": "$60",
             "terminal": "S",
             "leg_net": "\\$12__t20",
-            "resistance_ohm": 0.6038
+            "resistance_ohm": 0.4673
           },
           {
             "device": "$58",
             "terminal": "S",
             "leg_net": "\\$12__t21",
-            "resistance_ohm": 0.0773
+            "resistance_ohm": 0.3465
           },
           {
             "device": "$48",
             "terminal": "S",
             "leg_net": "\\$12__t22",
-            "resistance_ohm": 3.4816
+            "resistance_ohm": 4.4147
           },
           {
             "device": "$56",
             "terminal": "S",
             "leg_net": "\\$12__t23",
-            "resistance_ohm": 0.758
+            "resistance_ohm": 1.1601
           },
           {
             "device": "$54",
             "terminal": "S",
             "leg_net": "\\$12__t24",
-            "resistance_ohm": 1.4389
+            "resistance_ohm": 1.9738
           },
           {
             "device": "$52",
             "terminal": "S",
             "leg_net": "\\$12__t25",
-            "resistance_ohm": 2.1198
+            "resistance_ohm": 2.7874
           },
           {
             "device": "$50",
             "terminal": "S",
             "leg_net": "\\$12__t26",
-            "resistance_ohm": 2.8007
+            "resistance_ohm": 3.6011
           },
           {
             "device": "$68",
             "terminal": "S",
             "leg_net": "\\$12__t27",
-            "resistance_ohm": 3.3273
+            "resistance_ohm": 3.7219
           },
           {
             "device": "$66",
             "terminal": "S",
             "leg_net": "\\$12__t28",
-            "resistance_ohm": 2.6464
+            "resistance_ohm": 2.9082
           },
           {
             "device": "$46",
             "terminal": "S",
             "leg_net": "\\$12__t29",
-            "resistance_ohm": 4.1624
+            "resistance_ohm": 5.2284
           },
           {
             "device": "$44",
             "terminal": "S",
             "leg_net": "\\$12__t30",
-            "resistance_ohm": 4.8433
+            "resistance_ohm": 6.0421
           },
           {
             "device": "$42",
             "terminal": "S",
             "leg_net": "\\$12__t31",
-            "resistance_ohm": 5.5242
+            "resistance_ohm": 6.8557
           }
         ],
         "segments": [],
@@ -4029,8 +4029,8 @@
           },
           "capacitance": {
             "status": "pass",
-            "declared_ff": 42.477822,
-            "computed_ff": 42.477822,
+            "declared_ff": 55.910288,
+            "computed_ff": 55.910288,
             "delta_ff": 0.0,
             "reason": null,
             "tolerance": {
@@ -4043,8 +4043,8 @@
       {
         "net": "\\$13",
         "net_id": 13,
-        "resistance_ohm": 133.1596,
-        "capacitance_ff": 42.917518,
+        "resistance_ohm": 169.1596,
+        "capacitance_ff": 56.349983,
         "by_layer": [
           {
             "layer": "poly",
@@ -4053,13 +4053,13 @@
           },
           {
             "layer": "metal0",
-            "resistance_ohm": 89.3866,
-            "capacitance_ff": 34.501586
+            "resistance_ohm": 121.5971,
+            "capacitance_ff": 46.777218
           },
           {
             "layer": "metal1",
-            "resistance_ohm": 26.6637,
-            "capacitance_ff": 8.095689
+            "resistance_ohm": 30.4532,
+            "capacitance_ff": 9.252522
           }
         ],
         "resistance_ohm_top_cell": null,
@@ -4072,193 +4072,193 @@
             "device": "$166",
             "terminal": "A",
             "leg_net": "\\$13__t0",
-            "resistance_ohm": 43.4153
+            "resistance_ohm": 59.8462
           },
           {
             "device": "$100",
             "terminal": "D",
             "leg_net": "\\$13__t1",
-            "resistance_ohm": 3.8585
+            "resistance_ohm": 4.338
           },
           {
             "device": "$86",
             "terminal": "D",
             "leg_net": "\\$13__t2",
-            "resistance_ohm": 1.0499
+            "resistance_ohm": 1.5126
           },
           {
             "device": "$88",
             "terminal": "D",
             "leg_net": "\\$13__t3",
-            "resistance_ohm": 0.3487
+            "resistance_ohm": 0.6768
           },
           {
             "device": "$90",
             "terminal": "D",
             "leg_net": "\\$13__t4",
-            "resistance_ohm": 0.3526
+            "resistance_ohm": 0.1591
           },
           {
             "device": "$92",
             "terminal": "D",
             "leg_net": "\\$13__t5",
-            "resistance_ohm": 1.0537
+            "resistance_ohm": 0.9948
           },
           {
             "device": "$84",
             "terminal": "D",
             "leg_net": "\\$13__t6",
-            "resistance_ohm": 1.7511
+            "resistance_ohm": 2.3484
           },
           {
             "device": "$82",
             "terminal": "D",
             "leg_net": "\\$13__t7",
-            "resistance_ohm": 2.4523
+            "resistance_ohm": 3.1842
           },
           {
             "device": "$80",
             "terminal": "D",
             "leg_net": "\\$13__t8",
-            "resistance_ohm": 3.1535
+            "resistance_ohm": 4.02
           },
           {
             "device": "$78",
             "terminal": "D",
             "leg_net": "\\$13__t9",
-            "resistance_ohm": 3.8547
+            "resistance_ohm": 4.8558
           },
           {
             "device": "$74",
             "terminal": "D",
             "leg_net": "\\$13__t10",
-            "resistance_ohm": 5.2571
+            "resistance_ohm": 6.5274
           },
           {
             "device": "$72",
             "terminal": "D",
             "leg_net": "\\$13__t11",
-            "resistance_ohm": 5.9583
+            "resistance_ohm": 7.3632
           },
           {
             "device": "$76",
             "terminal": "D",
             "leg_net": "\\$13__t12",
-            "resistance_ohm": 4.5559
+            "resistance_ohm": 5.6916
           },
           {
             "device": "$94",
             "terminal": "D",
             "leg_net": "\\$13__t13",
-            "resistance_ohm": 1.7549
+            "resistance_ohm": 1.8306
           },
           {
             "device": "$98",
             "terminal": "D",
             "leg_net": "\\$13__t14",
-            "resistance_ohm": 3.1573
+            "resistance_ohm": 3.5022
           },
           {
             "device": "$96",
             "terminal": "D",
             "leg_net": "\\$13__t15",
-            "resistance_ohm": 2.4561
+            "resistance_ohm": 2.6664
           },
           {
             "device": "$70",
             "terminal": "D",
             "leg_net": "\\$13__t16",
-            "resistance_ohm": 6.6595
+            "resistance_ohm": 8.199
           },
           {
             "device": "$87",
             "terminal": "S",
             "leg_net": "\\$13__t17",
-            "resistance_ohm": 0.6993
+            "resistance_ohm": 1.0947
           },
           {
             "device": "$89",
             "terminal": "S",
             "leg_net": "\\$13__t18",
-            "resistance_ohm": 0.0058
+            "resistance_ohm": 0.259
           },
           {
             "device": "$91",
             "terminal": "S",
             "leg_net": "\\$13__t19",
-            "resistance_ohm": 0.7031
+            "resistance_ohm": 0.5769
           },
           {
             "device": "$93",
             "terminal": "S",
             "leg_net": "\\$13__t20",
-            "resistance_ohm": 1.4043
+            "resistance_ohm": 1.4127
           },
           {
             "device": "$83",
             "terminal": "S",
             "leg_net": "\\$13__t21",
-            "resistance_ohm": 2.1017
+            "resistance_ohm": 2.7663
           },
           {
             "device": "$81",
             "terminal": "S",
             "leg_net": "\\$13__t22",
-            "resistance_ohm": 2.8029
+            "resistance_ohm": 3.6021
           },
           {
             "device": "$79",
             "terminal": "S",
             "leg_net": "\\$13__t23",
-            "resistance_ohm": 3.5041
+            "resistance_ohm": 4.4379
           },
           {
             "device": "$77",
             "terminal": "S",
             "leg_net": "\\$13__t24",
-            "resistance_ohm": 4.2053
+            "resistance_ohm": 5.2737
           },
           {
             "device": "$75",
             "terminal": "S",
             "leg_net": "\\$13__t25",
-            "resistance_ohm": 4.9065
+            "resistance_ohm": 6.1095
           },
           {
             "device": "$73",
             "terminal": "S",
             "leg_net": "\\$13__t26",
-            "resistance_ohm": 5.6077
+            "resistance_ohm": 6.9453
           },
           {
             "device": "$71",
             "terminal": "S",
             "leg_net": "\\$13__t27",
-            "resistance_ohm": 6.3089
+            "resistance_ohm": 7.7811
           },
           {
             "device": "$99",
             "terminal": "S",
             "leg_net": "\\$13__t28",
-            "resistance_ohm": 3.5079
+            "resistance_ohm": 3.9201
           },
           {
             "device": "$97",
             "terminal": "S",
             "leg_net": "\\$13__t29",
-            "resistance_ohm": 2.8067
+            "resistance_ohm": 3.0843
           },
           {
             "device": "$95",
             "terminal": "S",
             "leg_net": "\\$13__t30",
-            "resistance_ohm": 2.1055
+            "resistance_ohm": 2.2485
           },
           {
             "device": "$85",
             "terminal": "S",
             "leg_net": "\\$13__t31",
-            "resistance_ohm": 1.4005
+            "resistance_ohm": 1.9305
           }
         ],
         "segments": [],
@@ -4376,8 +4376,8 @@
           },
           "capacitance": {
             "status": "pass",
-            "declared_ff": 42.917518,
-            "computed_ff": 42.917518,
+            "declared_ff": 56.349983,
+            "computed_ff": 56.349983,
             "delta_ff": 0.0,
             "reason": null,
             "tolerance": {
@@ -4390,13 +4390,13 @@
       {
         "net": "\\$16",
         "net_id": 16,
-        "resistance_ohm": 22.3674,
-        "capacitance_ff": 8.206094,
+        "resistance_ohm": 28.0516,
+        "capacitance_ff": 10.372382,
         "by_layer": [
           {
             "layer": "metal0",
-            "resistance_ohm": 17.3084,
-            "capacitance_ff": 6.651594
+            "resistance_ohm": 22.9926,
+            "capacitance_ff": 8.817882
           },
           {
             "layer": "metal1",
@@ -4414,19 +4414,19 @@
             "device": "$17",
             "terminal": "D",
             "leg_net": "\\$16__t0",
-            "resistance_ohm": 11.1827
+            "resistance_ohm": 14.0246
           },
           {
             "device": "$1",
             "terminal": "S",
             "leg_net": "\\$16__t1",
-            "resistance_ohm": 4.6166
+            "resistance_ohm": 5.7898
           },
           {
             "device": "$2",
             "terminal": "S",
             "leg_net": "\\$16__t2",
-            "resistance_ohm": 6.5681
+            "resistance_ohm": 8.2372
           }
         ],
         "segments": [],
@@ -4522,8 +4522,8 @@
           },
           "capacitance": {
             "status": "pass",
-            "declared_ff": 8.206094,
-            "computed_ff": 8.206094,
+            "declared_ff": 10.372382,
+            "computed_ff": 10.372382,
             "delta_ff": 0.0,
             "reason": null,
             "tolerance": {
@@ -4536,13 +4536,13 @@
       {
         "net": "\\$17",
         "net_id": 17,
-        "resistance_ohm": 61.47,
-        "capacitance_ff": 23.031641,
+        "resistance_ohm": 82.3121,
+        "capacitance_ff": 30.974697,
         "by_layer": [
           {
             "layer": "metal0",
-            "resistance_ohm": 52.2095,
-            "capacitance_ff": 20.201006
+            "resistance_ohm": 73.0516,
+            "capacitance_ff": 28.144062
           },
           {
             "layer": "metal1",
@@ -4560,97 +4560,97 @@
             "device": "$5",
             "terminal": "S",
             "leg_net": "\\$17__t0",
-            "resistance_ohm": 3.2762
+            "resistance_ohm": 4.387
           },
           {
             "device": "$6",
             "terminal": "D",
             "leg_net": "\\$17__t1",
-            "resistance_ohm": 3.5248
+            "resistance_ohm": 4.72
           },
           {
             "device": "$13",
             "terminal": "S",
             "leg_net": "\\$17__t2",
-            "resistance_ohm": 4.2848
+            "resistance_ohm": 5.7377
           },
           {
             "device": "$14",
             "terminal": "S",
             "leg_net": "\\$17__t3",
-            "resistance_ohm": 5.954
+            "resistance_ohm": 7.9727
           },
           {
             "device": "$8",
             "terminal": "D",
             "leg_net": "\\$17__t4",
-            "resistance_ohm": 6.9722
+            "resistance_ohm": 9.3362
           },
           {
             "device": "$7",
             "terminal": "S",
             "leg_net": "\\$17__t5",
-            "resistance_ohm": 6.7232
+            "resistance_ohm": 9.0028
           },
           {
             "device": "$20",
             "terminal": "D",
             "leg_net": "\\$17__t6",
-            "resistance_ohm": 4.256
+            "resistance_ohm": 5.699
           },
           {
             "device": "$22",
             "terminal": "D",
             "leg_net": "\\$17__t7",
-            "resistance_ohm": 3.3096
+            "resistance_ohm": 4.4317
           },
           {
             "device": "$24",
             "terminal": "D",
             "leg_net": "\\$17__t8",
-            "resistance_ohm": 2.3634
+            "resistance_ohm": 3.1647
           },
           {
             "device": "$26",
             "terminal": "D",
             "leg_net": "\\$17__t9",
-            "resistance_ohm": 1.418
+            "resistance_ohm": 1.8988
           },
           {
             "device": "$27",
             "terminal": "S",
             "leg_net": "\\$17__t10",
-            "resistance_ohm": 0.9463
+            "resistance_ohm": 1.2672
           },
           {
             "device": "$19",
             "terminal": "S",
             "leg_net": "\\$17__t11",
-            "resistance_ohm": 4.7292
+            "resistance_ohm": 6.3327
           },
           {
             "device": "$18",
             "terminal": "D",
             "leg_net": "\\$17__t12",
-            "resistance_ohm": 5.2025
+            "resistance_ohm": 6.9665
           },
           {
             "device": "$23",
             "terminal": "S",
             "leg_net": "\\$17__t13",
-            "resistance_ohm": 2.8364
+            "resistance_ohm": 3.7982
           },
           {
             "device": "$25",
             "terminal": "S",
             "leg_net": "\\$17__t14",
-            "resistance_ohm": 1.8905
+            "resistance_ohm": 2.5315
           },
           {
             "device": "$21",
             "terminal": "S",
             "leg_net": "\\$17__t15",
-            "resistance_ohm": 3.7827
+            "resistance_ohm": 5.0653
           }
         ],
         "segments": [],
@@ -4768,8 +4768,8 @@
           },
           "capacitance": {
             "status": "pass",
-            "declared_ff": 23.031641,
-            "computed_ff": 23.031641,
+            "declared_ff": 30.974697,
+            "computed_ff": 30.974697,
             "delta_ff": 0.0,
             "reason": null,
             "tolerance": {
@@ -4782,8 +4782,8 @@
       {
         "net": "\\$20",
         "net_id": 20,
-        "resistance_ohm": 136.177,
-        "capacitance_ff": 44.123451,
+        "resistance_ohm": 172.177,
+        "capacitance_ff": 57.555916,
         "by_layer": [
           {
             "layer": "poly",
@@ -4792,13 +4792,13 @@
           },
           {
             "layer": "metal0",
-            "resistance_ohm": 92.2855,
-            "capacitance_ff": 35.675705
+            "resistance_ohm": 124.4961,
+            "capacitance_ff": 47.951337
           },
           {
             "layer": "metal1",
-            "resistance_ohm": 26.7821,
-            "capacitance_ff": 8.127503
+            "resistance_ohm": 30.5716,
+            "capacitance_ff": 9.284336
           }
         ],
         "resistance_ohm_top_cell": null,
@@ -4811,193 +4811,193 @@
             "device": "$167",
             "terminal": "B",
             "leg_net": "\\$20__t0",
-            "resistance_ohm": 44.3214
+            "resistance_ohm": 60.8296
           },
           {
             "device": "$131",
             "terminal": "D",
             "leg_net": "\\$20__t1",
-            "resistance_ohm": 6.8143
+            "resistance_ohm": 8.35
           },
           {
             "device": "$117",
             "terminal": "D",
             "leg_net": "\\$20__t2",
-            "resistance_ohm": 1.7887
+            "resistance_ohm": 2.3881
           },
           {
             "device": "$115",
             "terminal": "D",
             "leg_net": "\\$20__t3",
-            "resistance_ohm": 1.0708
+            "resistance_ohm": 1.5364
           },
           {
             "device": "$113",
             "terminal": "D",
             "leg_net": "\\$20__t4",
-            "resistance_ohm": 0.3528
+            "resistance_ohm": 0.6847
           },
           {
             "device": "$111",
             "terminal": "D",
             "leg_net": "\\$20__t5",
-            "resistance_ohm": 0.3652
+            "resistance_ohm": 0.1671
           },
           {
             "device": "$109",
             "terminal": "D",
             "leg_net": "\\$20__t6",
-            "resistance_ohm": 1.0831
+            "resistance_ohm": 1.0187
           },
           {
             "device": "$107",
             "terminal": "D",
             "leg_net": "\\$20__t7",
-            "resistance_ohm": 1.801
+            "resistance_ohm": 1.8704
           },
           {
             "device": "$105",
             "terminal": "D",
             "leg_net": "\\$20__t8",
-            "resistance_ohm": 2.519
+            "resistance_ohm": 2.7221
           },
           {
             "device": "$103",
             "terminal": "D",
             "leg_net": "\\$20__t9",
-            "resistance_ohm": 3.2369
+            "resistance_ohm": 3.5738
           },
           {
             "device": "$129",
             "terminal": "D",
             "leg_net": "\\$20__t10",
-            "resistance_ohm": 6.0963
+            "resistance_ohm": 7.4983
           },
           {
             "device": "$119",
             "terminal": "D",
             "leg_net": "\\$20__t11",
-            "resistance_ohm": 2.5066
+            "resistance_ohm": 3.2398
           },
           {
             "device": "$127",
             "terminal": "D",
             "leg_net": "\\$20__t12",
-            "resistance_ohm": 5.3784
+            "resistance_ohm": 6.6466
           },
           {
             "device": "$125",
             "terminal": "D",
             "leg_net": "\\$20__t13",
-            "resistance_ohm": 4.6604
+            "resistance_ohm": 5.7949
           },
           {
             "device": "$123",
             "terminal": "D",
             "leg_net": "\\$20__t14",
-            "resistance_ohm": 3.9425
+            "resistance_ohm": 4.9432
           },
           {
             "device": "$121",
             "terminal": "D",
             "leg_net": "\\$20__t15",
-            "resistance_ohm": 3.2246
+            "resistance_ohm": 4.0915
           },
           {
             "device": "$101",
             "terminal": "D",
             "leg_net": "\\$20__t16",
-            "resistance_ohm": 3.9548
+            "resistance_ohm": 4.4255
           },
           {
             "device": "$118",
             "terminal": "S",
             "leg_net": "\\$20__t17",
-            "resistance_ohm": 2.1477
+            "resistance_ohm": 2.8139
           },
           {
             "device": "$116",
             "terminal": "S",
             "leg_net": "\\$20__t18",
-            "resistance_ohm": 1.4297
+            "resistance_ohm": 1.9622
           },
           {
             "device": "$114",
             "terminal": "S",
             "leg_net": "\\$20__t19",
-            "resistance_ohm": 0.7118
+            "resistance_ohm": 1.1106
           },
           {
             "device": "$112",
             "terminal": "S",
             "leg_net": "\\$20__t20",
-            "resistance_ohm": 0.0083
+            "resistance_ohm": 0.2589
           },
           {
             "device": "$108",
             "terminal": "S",
             "leg_net": "\\$20__t21",
-            "resistance_ohm": 1.4421
+            "resistance_ohm": 1.4446
           },
           {
             "device": "$106",
             "terminal": "S",
             "leg_net": "\\$20__t22",
-            "resistance_ohm": 2.16
+            "resistance_ohm": 2.2963
           },
           {
             "device": "$104",
             "terminal": "S",
             "leg_net": "\\$20__t23",
-            "resistance_ohm": 2.8779
+            "resistance_ohm": 3.148
           },
           {
             "device": "$102",
             "terminal": "S",
             "leg_net": "\\$20__t24",
-            "resistance_ohm": 3.5959
+            "resistance_ohm": 3.9997
           },
           {
             "device": "$110",
             "terminal": "S",
             "leg_net": "\\$20__t25",
-            "resistance_ohm": 0.7241
+            "resistance_ohm": 0.5929
           },
           {
             "device": "$130",
             "terminal": "S",
             "leg_net": "\\$20__t26",
-            "resistance_ohm": 6.4553
+            "resistance_ohm": 7.9241
           },
           {
             "device": "$126",
             "terminal": "S",
             "leg_net": "\\$20__t27",
-            "resistance_ohm": 5.0194
+            "resistance_ohm": 6.2207
           },
           {
             "device": "$124",
             "terminal": "S",
             "leg_net": "\\$20__t28",
-            "resistance_ohm": 4.3015
+            "resistance_ohm": 5.369
           },
           {
             "device": "$122",
             "terminal": "S",
             "leg_net": "\\$20__t29",
-            "resistance_ohm": 3.5835
+            "resistance_ohm": 4.5173
           },
           {
             "device": "$120",
             "terminal": "S",
             "leg_net": "\\$20__t30",
-            "resistance_ohm": 2.8656
+            "resistance_ohm": 3.6656
           },
           {
             "device": "$128",
             "terminal": "S",
             "leg_net": "\\$20__t31",
-            "resistance_ohm": 5.7374
+            "resistance_ohm": 7.0724
           }
         ],
         "segments": [],
@@ -5115,8 +5115,8 @@
           },
           "capacitance": {
             "status": "pass",
-            "declared_ff": 44.123451,
-            "computed_ff": 44.123451,
+            "declared_ff": 57.555916,
+            "computed_ff": 57.555916,
             "delta_ff": 0.0,
             "reason": null,
             "tolerance": {
@@ -5129,13 +5129,13 @@
       {
         "net": "\\$21",
         "net_id": 21,
-        "resistance_ohm": 63.3458,
-        "capacitance_ff": 23.746516,
+        "resistance_ohm": 84.1879,
+        "capacitance_ff": 31.689572,
         "by_layer": [
           {
             "layer": "metal0",
-            "resistance_ohm": 54.0853,
-            "capacitance_ff": 20.915881
+            "resistance_ohm": 74.9274,
+            "capacitance_ff": 28.858937
           },
           {
             "layer": "metal1",
@@ -5153,97 +5153,97 @@
             "device": "$15",
             "terminal": "S",
             "leg_net": "\\$21__t0",
-            "resistance_ohm": 6.1357
+            "resistance_ohm": 8.1544
           },
           {
             "device": "$16",
             "terminal": "S",
             "leg_net": "\\$21__t1",
-            "resistance_ohm": 4.4156
+            "resistance_ohm": 5.8684
           },
           {
             "device": "$12",
             "terminal": "D",
             "leg_net": "\\$21__t2",
-            "resistance_ohm": 3.3762
+            "resistance_ohm": 4.487
           },
           {
             "device": "$10",
             "terminal": "D",
             "leg_net": "\\$21__t3",
-            "resistance_ohm": 6.9284
+            "resistance_ohm": 9.208
           },
           {
             "device": "$11",
             "terminal": "S",
             "leg_net": "\\$21__t4",
-            "resistance_ohm": 3.6324
+            "resistance_ohm": 4.8276
           },
           {
             "device": "$9",
             "terminal": "S",
             "leg_net": "\\$21__t5",
-            "resistance_ohm": 7.185
+            "resistance_ohm": 9.549
           },
           {
             "device": "$37",
             "terminal": "S",
             "leg_net": "\\$21__t6",
-            "resistance_ohm": 5.3613
+            "resistance_ohm": 7.1252
           },
           {
             "device": "$36",
             "terminal": "D",
             "leg_net": "\\$21__t7",
-            "resistance_ohm": 4.8735
+            "resistance_ohm": 6.477
           },
           {
             "device": "$34",
             "terminal": "D",
             "leg_net": "\\$21__t8",
-            "resistance_ohm": 3.8982
+            "resistance_ohm": 5.1808
           },
           {
             "device": "$32",
             "terminal": "D",
             "leg_net": "\\$21__t9",
-            "resistance_ohm": 2.923
+            "resistance_ohm": 3.8847
           },
           {
             "device": "$30",
             "terminal": "D",
             "leg_net": "\\$21__t10",
-            "resistance_ohm": 1.9482
+            "resistance_ohm": 2.5892
           },
           {
             "device": "$28",
             "terminal": "D",
             "leg_net": "\\$21__t11",
-            "resistance_ohm": 0.9752
+            "resistance_ohm": 1.296
           },
           {
             "device": "$35",
             "terminal": "S",
             "leg_net": "\\$21__t12",
-            "resistance_ohm": 4.3858
+            "resistance_ohm": 5.8289
           },
           {
             "device": "$33",
             "terminal": "S",
             "leg_net": "\\$21__t13",
-            "resistance_ohm": 3.4106
+            "resistance_ohm": 4.5327
           },
           {
             "device": "$31",
             "terminal": "S",
             "leg_net": "\\$21__t14",
-            "resistance_ohm": 2.4355
+            "resistance_ohm": 3.2369
           },
           {
             "device": "$29",
             "terminal": "S",
             "leg_net": "\\$21__t15",
-            "resistance_ohm": 1.4613
+            "resistance_ohm": 1.9421
           }
         ],
         "segments": [],
@@ -5361,8 +5361,8 @@
           },
           "capacitance": {
             "status": "pass",
-            "declared_ff": 23.746516,
-            "computed_ff": 23.746516,
+            "declared_ff": 31.689572,
+            "computed_ff": 31.689572,
             "delta_ff": 0.0,
             "reason": null,
             "tolerance": {
@@ -5375,8 +5375,8 @@
       {
         "net": "\\$22",
         "net_id": 22,
-        "resistance_ohm": 141.2691,
-        "capacitance_ff": 45.856587,
+        "resistance_ohm": 177.2691,
+        "capacitance_ff": 59.289052,
         "by_layer": [
           {
             "layer": "poly",
@@ -5385,13 +5385,13 @@
           },
           {
             "layer": "metal0",
-            "resistance_ohm": 95.1845,
-            "capacitance_ff": 36.771848
+            "resistance_ohm": 127.395,
+            "capacitance_ff": 49.04748
           },
           {
             "layer": "metal1",
-            "resistance_ohm": 28.9753,
-            "capacitance_ff": 8.764496
+            "resistance_ohm": 32.7647,
+            "capacitance_ff": 9.921329
           }
         ],
         "resistance_ohm_top_cell": null,
@@ -5404,193 +5404,193 @@
             "device": "$168",
             "terminal": "A",
             "leg_net": "\\$22__t0",
-            "resistance_ohm": 47.5001
+            "resistance_ohm": 64.3061
           },
           {
             "device": "$162",
             "terminal": "D",
             "leg_net": "\\$22__t1",
-            "resistance_ohm": 6.9853
+            "resistance_ohm": 8.5034
           },
           {
             "device": "$148",
             "terminal": "D",
             "leg_net": "\\$22__t2",
-            "resistance_ohm": 1.8958
+            "resistance_ohm": 2.503
           },
           {
             "device": "$150",
             "terminal": "D",
             "leg_net": "\\$22__t3",
-            "resistance_ohm": 2.6229
+            "resistance_ohm": 3.3602
           },
           {
             "device": "$146",
             "terminal": "D",
             "leg_net": "\\$22__t4",
-            "resistance_ohm": 1.1687
+            "resistance_ohm": 1.6458
           },
           {
             "device": "$144",
             "terminal": "D",
             "leg_net": "\\$22__t5",
-            "resistance_ohm": 0.4417
+            "resistance_ohm": 0.7886
           },
           {
             "device": "$142",
             "terminal": "D",
             "leg_net": "\\$22__t6",
-            "resistance_ohm": 0.2855
+            "resistance_ohm": 0.069
           },
           {
             "device": "$152",
             "terminal": "D",
             "leg_net": "\\$22__t7",
-            "resistance_ohm": 3.3499
+            "resistance_ohm": 4.2174
           },
           {
             "device": "$154",
             "terminal": "D",
             "leg_net": "\\$22__t8",
-            "resistance_ohm": 4.077
+            "resistance_ohm": 5.0746
           },
           {
             "device": "$156",
             "terminal": "D",
             "leg_net": "\\$22__t9",
-            "resistance_ohm": 4.8041
+            "resistance_ohm": 5.9318
           },
           {
             "device": "$158",
             "terminal": "D",
             "leg_net": "\\$22__t10",
-            "resistance_ohm": 5.5312
+            "resistance_ohm": 6.789
           },
           {
             "device": "$160",
             "terminal": "D",
             "leg_net": "\\$22__t11",
-            "resistance_ohm": 6.2582
+            "resistance_ohm": 7.6462
           },
           {
             "device": "$140",
             "terminal": "D",
             "leg_net": "\\$22__t12",
-            "resistance_ohm": 1.0125
+            "resistance_ohm": 0.9259
           },
           {
             "device": "$136",
             "terminal": "D",
             "leg_net": "\\$22__t13",
-            "resistance_ohm": 2.4667
+            "resistance_ohm": 2.6403
           },
           {
             "device": "$138",
             "terminal": "D",
             "leg_net": "\\$22__t14",
-            "resistance_ohm": 1.7396
+            "resistance_ohm": 1.7831
           },
           {
             "device": "$134",
             "terminal": "D",
             "leg_net": "\\$22__t15",
-            "resistance_ohm": 3.1937
+            "resistance_ohm": 3.4975
           },
           {
             "device": "$132",
             "terminal": "D",
             "leg_net": "\\$22__t16",
-            "resistance_ohm": 3.9208
+            "resistance_ohm": 4.3547
           },
           {
             "device": "$147",
             "terminal": "S",
             "leg_net": "\\$22__t17",
-            "resistance_ohm": 1.5323
+            "resistance_ohm": 2.0744
           },
           {
             "device": "$149",
             "terminal": "S",
             "leg_net": "\\$22__t18",
-            "resistance_ohm": 2.2593
+            "resistance_ohm": 2.9316
           },
           {
             "device": "$151",
             "terminal": "S",
             "leg_net": "\\$22__t19",
-            "resistance_ohm": 2.9864
+            "resistance_ohm": 3.7888
           },
           {
             "device": "$153",
             "terminal": "S",
             "leg_net": "\\$22__t20",
-            "resistance_ohm": 3.7135
+            "resistance_ohm": 4.646
           },
           {
             "device": "$145",
             "terminal": "S",
             "leg_net": "\\$22__t21",
-            "resistance_ohm": 0.8052
+            "resistance_ohm": 1.2172
           },
           {
             "device": "$143",
             "terminal": "S",
             "leg_net": "\\$22__t22",
-            "resistance_ohm": 0.0783
+            "resistance_ohm": 0.36
           },
           {
             "device": "$141",
             "terminal": "S",
             "leg_net": "\\$22__t23",
-            "resistance_ohm": 0.649
+            "resistance_ohm": 0.4973
           },
           {
             "device": "$139",
             "terminal": "S",
             "leg_net": "\\$22__t24",
-            "resistance_ohm": 1.3761
+            "resistance_ohm": 1.3545
           },
           {
             "device": "$155",
             "terminal": "S",
             "leg_net": "\\$22__t25",
-            "resistance_ohm": 4.4406
+            "resistance_ohm": 5.5032
           },
           {
             "device": "$157",
             "terminal": "S",
             "leg_net": "\\$22__t26",
-            "resistance_ohm": 5.1676
+            "resistance_ohm": 6.3604
           },
           {
             "device": "$159",
             "terminal": "S",
             "leg_net": "\\$22__t27",
-            "resistance_ohm": 5.8947
+            "resistance_ohm": 7.2176
           },
           {
             "device": "$161",
             "terminal": "S",
             "leg_net": "\\$22__t28",
-            "resistance_ohm": 6.6218
+            "resistance_ohm": 8.0748
           },
           {
             "device": "$137",
             "terminal": "S",
             "leg_net": "\\$22__t29",
-            "resistance_ohm": 2.1031
+            "resistance_ohm": 2.2117
           },
           {
             "device": "$135",
             "terminal": "S",
             "leg_net": "\\$22__t30",
-            "resistance_ohm": 2.8302
+            "resistance_ohm": 3.0689
           },
           {
             "device": "$133",
             "terminal": "S",
             "leg_net": "\\$22__t31",
-            "resistance_ohm": 3.5573
+            "resistance_ohm": 3.9261
           }
         ],
         "segments": [],
@@ -5719,8 +5719,8 @@
           },
           "capacitance": {
             "status": "pass",
-            "declared_ff": 45.856587,
-            "computed_ff": 45.856587,
+            "declared_ff": 59.289052,
+            "computed_ff": 59.289052,
             "delta_ff": 0.0,
             "reason": null,
             "tolerance": {
@@ -5733,13 +5733,13 @@
       {
         "net": "\\$23",
         "net_id": 23,
-        "resistance_ohm": 23.4284,
-        "capacitance_ff": 8.564465,
+        "resistance_ohm": 29.1126,
+        "capacitance_ff": 10.730753,
         "by_layer": [
           {
             "layer": "metal0",
-            "resistance_ohm": 17.82,
-            "capacitance_ff": 6.84656
+            "resistance_ohm": 23.5042,
+            "capacitance_ff": 9.012848
           },
           {
             "layer": "metal1",
@@ -5757,19 +5757,19 @@
             "device": "$3",
             "terminal": "S",
             "leg_net": "\\$23__t0",
-            "resistance_ohm": 6.8796
+            "resistance_ohm": 8.5488
           },
           {
             "device": "$4",
             "terminal": "S",
             "leg_net": "\\$23__t1",
-            "resistance_ohm": 4.8356
+            "resistance_ohm": 6.0088
           },
           {
             "device": "$38",
             "terminal": "D",
             "leg_net": "\\$23__t2",
-            "resistance_ohm": 11.7132
+            "resistance_ohm": 14.555
           }
         ],
         "segments": [],
@@ -5876,8 +5876,8 @@
           },
           "capacitance": {
             "status": "pass",
-            "declared_ff": 8.564465,
-            "computed_ff": 8.564465,
+            "declared_ff": 10.730753,
+            "computed_ff": 10.730753,
             "delta_ff": 0.0,
             "reason": null,
             "tolerance": {
@@ -5890,23 +5890,23 @@
       {
         "net": "VDD",
         "net_id": 11,
-        "resistance_ohm": 569.2353,
-        "capacitance_ff": 225.47479,
+        "resistance_ohm": 729.9089,
+        "capacitance_ff": 280.899456,
         "by_layer": [
           {
             "layer": "poly",
-            "resistance_ohm": 45.625,
-            "capacitance_ff": 0.939315
+            "resistance_ohm": 68.4375,
+            "capacitance_ff": 1.280973
           },
           {
             "layer": "metal0",
-            "resistance_ohm": 510.3947,
-            "capacitance_ff": 196.195754
+            "resistance_ohm": 646.8158,
+            "capacitance_ff": 248.186666
           },
           {
             "layer": "metal1",
-            "resistance_ohm": 13.2156,
-            "capacitance_ff": 28.339721
+            "resistance_ohm": 14.6556,
+            "capacitance_ff": 31.431817
           }
         ],
         "resistance_ohm_top_cell": null,
@@ -5919,1513 +5919,1513 @@
             "device": "$39",
             "terminal": "S",
             "leg_net": "VDD__t0",
-            "resistance_ohm": 2.7512
+            "resistance_ohm": 3.4559
           },
           {
             "device": "$39",
             "terminal": "B",
             "leg_net": "VDD__t1",
-            "resistance_ohm": 2.7512
+            "resistance_ohm": 3.4559
           },
           {
             "device": "$40",
             "terminal": "B",
             "leg_net": "VDD__t2",
-            "resistance_ohm": 2.736
+            "resistance_ohm": 3.4386
           },
           {
             "device": "$69",
             "terminal": "B",
             "leg_net": "VDD__t3",
-            "resistance_ohm": 2.2931
+            "resistance_ohm": 2.9379
           },
           {
             "device": "$163",
             "terminal": "B",
             "leg_net": "VDD__t4",
-            "resistance_ohm": 1.5432
+            "resistance_ohm": 2.0037
           },
           {
             "device": "$169",
             "terminal": "B",
             "leg_net": "VDD__t5",
-            "resistance_ohm": 1.1788
+            "resistance_ohm": 1.4191
           },
           {
             "device": "$164",
             "terminal": "B",
             "leg_net": "VDD__t6",
-            "resistance_ohm": 1.1732
+            "resistance_ohm": 1.4128
           },
           {
             "device": "$170",
             "terminal": "B",
             "leg_net": "VDD__t7",
-            "resistance_ohm": 1.5488
+            "resistance_ohm": 2.0101
           },
           {
             "device": "$162",
             "terminal": "B",
             "leg_net": "VDD__t8",
-            "resistance_ohm": 2.7512
+            "resistance_ohm": 3.4558
           },
           {
             "device": "$131",
             "terminal": "B",
             "leg_net": "VDD__t9",
-            "resistance_ohm": 2.2536
+            "resistance_ohm": 2.8933
           },
           {
             "device": "$100",
             "terminal": "B",
             "leg_net": "VDD__t10",
-            "resistance_ohm": 1.7956
+            "resistance_ohm": 2.3754
           },
           {
             "device": "$148",
             "terminal": "B",
             "leg_net": "VDD__t11",
-            "resistance_ohm": 2.5373
+            "resistance_ohm": 3.214
           },
           {
             "device": "$147",
             "terminal": "B",
             "leg_net": "VDD__t12",
-            "resistance_ohm": 2.5221
+            "resistance_ohm": 3.1968
           },
           {
             "device": "$149",
             "terminal": "B",
             "leg_net": "VDD__t13",
-            "resistance_ohm": 2.5526
+            "resistance_ohm": 3.2313
           },
           {
             "device": "$150",
             "terminal": "B",
             "leg_net": "VDD__t14",
-            "resistance_ohm": 2.5679
+            "resistance_ohm": 3.2486
           },
           {
             "device": "$151",
             "terminal": "B",
             "leg_net": "VDD__t15",
-            "resistance_ohm": 2.5832
+            "resistance_ohm": 3.2658
           },
           {
             "device": "$153",
             "terminal": "B",
             "leg_net": "VDD__t16",
-            "resistance_ohm": 2.6137
+            "resistance_ohm": 3.3004
           },
           {
             "device": "$146",
             "terminal": "B",
             "leg_net": "VDD__t17",
-            "resistance_ohm": 2.5068
+            "resistance_ohm": 3.1795
           },
           {
             "device": "$145",
             "terminal": "B",
             "leg_net": "VDD__t18",
-            "resistance_ohm": 2.4915
+            "resistance_ohm": 3.1622
           },
           {
             "device": "$144",
             "terminal": "B",
             "leg_net": "VDD__t19",
-            "resistance_ohm": 2.4762
+            "resistance_ohm": 3.145
           },
           {
             "device": "$143",
             "terminal": "B",
             "leg_net": "VDD__t20",
-            "resistance_ohm": 2.461
+            "resistance_ohm": 3.1277
           },
           {
             "device": "$142",
             "terminal": "B",
             "leg_net": "VDD__t21",
-            "resistance_ohm": 2.4457
+            "resistance_ohm": 3.1104
           },
           {
             "device": "$141",
             "terminal": "B",
             "leg_net": "VDD__t22",
-            "resistance_ohm": 2.4304
+            "resistance_ohm": 3.0932
           },
           {
             "device": "$139",
             "terminal": "B",
             "leg_net": "VDD__t23",
-            "resistance_ohm": 2.3999
+            "resistance_ohm": 3.0586
           },
           {
             "device": "$152",
             "terminal": "B",
             "leg_net": "VDD__t24",
-            "resistance_ohm": 2.5984
+            "resistance_ohm": 3.2831
           },
           {
             "device": "$154",
             "terminal": "B",
             "leg_net": "VDD__t25",
-            "resistance_ohm": 2.629
+            "resistance_ohm": 3.3176
           },
           {
             "device": "$155",
             "terminal": "B",
             "leg_net": "VDD__t26",
-            "resistance_ohm": 2.6442
+            "resistance_ohm": 3.3349
           },
           {
             "device": "$156",
             "terminal": "B",
             "leg_net": "VDD__t27",
-            "resistance_ohm": 2.6595
+            "resistance_ohm": 3.3522
           },
           {
             "device": "$157",
             "terminal": "B",
             "leg_net": "VDD__t28",
-            "resistance_ohm": 2.6748
+            "resistance_ohm": 3.3694
           },
           {
             "device": "$158",
             "terminal": "B",
             "leg_net": "VDD__t29",
-            "resistance_ohm": 2.6901
+            "resistance_ohm": 3.3867
           },
           {
             "device": "$159",
             "terminal": "B",
             "leg_net": "VDD__t30",
-            "resistance_ohm": 2.7053
+            "resistance_ohm": 3.404
           },
           {
             "device": "$160",
             "terminal": "B",
             "leg_net": "VDD__t31",
-            "resistance_ohm": 2.7206
+            "resistance_ohm": 3.4212
           },
           {
             "device": "$161",
             "terminal": "B",
             "leg_net": "VDD__t32",
-            "resistance_ohm": 2.7359
+            "resistance_ohm": 3.4385
           },
           {
             "device": "$86",
             "terminal": "B",
             "leg_net": "VDD__t33",
-            "resistance_ohm": 2.0094
+            "resistance_ohm": 2.6171
           },
           {
             "device": "$87",
             "terminal": "B",
             "leg_net": "VDD__t34",
-            "resistance_ohm": 1.9941
+            "resistance_ohm": 2.5999
           },
           {
             "device": "$88",
             "terminal": "B",
             "leg_net": "VDD__t35",
-            "resistance_ohm": 1.9788
+            "resistance_ohm": 2.5826
           },
           {
             "device": "$89",
             "terminal": "B",
             "leg_net": "VDD__t36",
-            "resistance_ohm": 1.9636
+            "resistance_ohm": 2.5653
           },
           {
             "device": "$90",
             "terminal": "B",
             "leg_net": "VDD__t37",
-            "resistance_ohm": 1.9483
+            "resistance_ohm": 2.5481
           },
           {
             "device": "$91",
             "terminal": "B",
             "leg_net": "VDD__t38",
-            "resistance_ohm": 1.933
+            "resistance_ohm": 2.5308
           },
           {
             "device": "$92",
             "terminal": "B",
             "leg_net": "VDD__t39",
-            "resistance_ohm": 1.9177
+            "resistance_ohm": 2.5135
           },
           {
             "device": "$140",
             "terminal": "B",
             "leg_net": "VDD__t40",
-            "resistance_ohm": 2.4152
+            "resistance_ohm": 3.0759
           },
           {
             "device": "$118",
             "terminal": "B",
             "leg_net": "VDD__t41",
-            "resistance_ohm": 2.0551
+            "resistance_ohm": 2.6688
           },
           {
             "device": "$117",
             "terminal": "B",
             "leg_net": "VDD__t42",
-            "resistance_ohm": 2.0398
+            "resistance_ohm": 2.6516
           },
           {
             "device": "$116",
             "terminal": "B",
             "leg_net": "VDD__t43",
-            "resistance_ohm": 2.0246
+            "resistance_ohm": 2.6343
           },
           {
             "device": "$115",
             "terminal": "B",
             "leg_net": "VDD__t44",
-            "resistance_ohm": 2.0093
+            "resistance_ohm": 2.617
           },
           {
             "device": "$114",
             "terminal": "B",
             "leg_net": "VDD__t45",
-            "resistance_ohm": 1.994
+            "resistance_ohm": 2.5998
           },
           {
             "device": "$113",
             "terminal": "B",
             "leg_net": "VDD__t46",
-            "resistance_ohm": 1.9787
+            "resistance_ohm": 2.5825
           },
           {
             "device": "$112",
             "terminal": "B",
             "leg_net": "VDD__t47",
-            "resistance_ohm": 1.9635
+            "resistance_ohm": 2.5652
           },
           {
             "device": "$111",
             "terminal": "B",
             "leg_net": "VDD__t48",
-            "resistance_ohm": 1.9482
+            "resistance_ohm": 2.5479
           },
           {
             "device": "$136",
             "terminal": "B",
             "leg_net": "VDD__t49",
-            "resistance_ohm": 2.3541
+            "resistance_ohm": 3.0068
           },
           {
             "device": "$109",
             "terminal": "B",
             "leg_net": "VDD__t50",
-            "resistance_ohm": 1.9176
+            "resistance_ohm": 2.5134
           },
           {
             "device": "$108",
             "terminal": "B",
             "leg_net": "VDD__t51",
-            "resistance_ohm": 1.9024
+            "resistance_ohm": 2.4961
           },
           {
             "device": "$107",
             "terminal": "B",
             "leg_net": "VDD__t52",
-            "resistance_ohm": 1.8871
+            "resistance_ohm": 2.4789
           },
           {
             "device": "$106",
             "terminal": "B",
             "leg_net": "VDD__t53",
-            "resistance_ohm": 1.8718
+            "resistance_ohm": 2.4616
           },
           {
             "device": "$105",
             "terminal": "B",
             "leg_net": "VDD__t54",
-            "resistance_ohm": 1.8566
+            "resistance_ohm": 2.4443
           },
           {
             "device": "$104",
             "terminal": "B",
             "leg_net": "VDD__t55",
-            "resistance_ohm": 1.8413
+            "resistance_ohm": 2.4271
           },
           {
             "device": "$103",
             "terminal": "B",
             "leg_net": "VDD__t56",
-            "resistance_ohm": 1.826
+            "resistance_ohm": 2.4098
           },
           {
             "device": "$102",
             "terminal": "B",
             "leg_net": "VDD__t57",
-            "resistance_ohm": 1.8107
+            "resistance_ohm": 2.3925
           },
           {
             "device": "$110",
             "terminal": "B",
             "leg_net": "VDD__t58",
-            "resistance_ohm": 1.9329
+            "resistance_ohm": 2.5307
           },
           {
             "device": "$138",
             "terminal": "B",
             "leg_net": "VDD__t59",
-            "resistance_ohm": 2.3846
+            "resistance_ohm": 3.0414
           },
           {
             "device": "$137",
             "terminal": "B",
             "leg_net": "VDD__t60",
-            "resistance_ohm": 2.3693
+            "resistance_ohm": 3.0241
           },
           {
             "device": "$93",
             "terminal": "B",
             "leg_net": "VDD__t61",
-            "resistance_ohm": 1.9025
+            "resistance_ohm": 2.4963
           },
           {
             "device": "$135",
             "terminal": "B",
             "leg_net": "VDD__t62",
-            "resistance_ohm": 2.3388
+            "resistance_ohm": 2.9896
           },
           {
             "device": "$134",
             "terminal": "B",
             "leg_net": "VDD__t63",
-            "resistance_ohm": 2.3235
+            "resistance_ohm": 2.9723
           },
           {
             "device": "$133",
             "terminal": "B",
             "leg_net": "VDD__t64",
-            "resistance_ohm": 2.3082
+            "resistance_ohm": 2.955
           },
           {
             "device": "$130",
             "terminal": "B",
             "leg_net": "VDD__t65",
-            "resistance_ohm": 2.2384
+            "resistance_ohm": 2.876
           },
           {
             "device": "$129",
             "terminal": "B",
             "leg_net": "VDD__t66",
-            "resistance_ohm": 2.2231
+            "resistance_ohm": 2.8588
           },
           {
             "device": "$119",
             "terminal": "B",
             "leg_net": "VDD__t67",
-            "resistance_ohm": 2.0704
+            "resistance_ohm": 2.6861
           },
           {
             "device": "$127",
             "terminal": "B",
             "leg_net": "VDD__t68",
-            "resistance_ohm": 2.1926
+            "resistance_ohm": 2.8242
           },
           {
             "device": "$126",
             "terminal": "B",
             "leg_net": "VDD__t69",
-            "resistance_ohm": 2.1773
+            "resistance_ohm": 2.807
           },
           {
             "device": "$125",
             "terminal": "B",
             "leg_net": "VDD__t70",
-            "resistance_ohm": 2.162
+            "resistance_ohm": 2.7897
           },
           {
             "device": "$124",
             "terminal": "B",
             "leg_net": "VDD__t71",
-            "resistance_ohm": 2.1467
+            "resistance_ohm": 2.7724
           },
           {
             "device": "$123",
             "terminal": "B",
             "leg_net": "VDD__t72",
-            "resistance_ohm": 2.1315
+            "resistance_ohm": 2.7552
           },
           {
             "device": "$122",
             "terminal": "B",
             "leg_net": "VDD__t73",
-            "resistance_ohm": 2.1162
+            "resistance_ohm": 2.7379
           },
           {
             "device": "$121",
             "terminal": "B",
             "leg_net": "VDD__t74",
-            "resistance_ohm": 2.1009
+            "resistance_ohm": 2.7206
           },
           {
             "device": "$120",
             "terminal": "B",
             "leg_net": "VDD__t75",
-            "resistance_ohm": 2.0856
+            "resistance_ohm": 2.7034
           },
           {
             "device": "$128",
             "terminal": "B",
             "leg_net": "VDD__t76",
-            "resistance_ohm": 2.2078
+            "resistance_ohm": 2.8415
           },
           {
             "device": "$64",
             "terminal": "B",
             "leg_net": "VDD__t77",
-            "resistance_ohm": 2.3694
+            "resistance_ohm": 3.0242
           },
           {
             "device": "$63",
             "terminal": "B",
             "leg_net": "VDD__t78",
-            "resistance_ohm": 2.3847
+            "resistance_ohm": 3.0415
           },
           {
             "device": "$62",
             "terminal": "B",
             "leg_net": "VDD__t79",
-            "resistance_ohm": 2.4
+            "resistance_ohm": 3.0587
           },
           {
             "device": "$61",
             "terminal": "B",
             "leg_net": "VDD__t80",
-            "resistance_ohm": 2.4152
+            "resistance_ohm": 3.076
           },
           {
             "device": "$60",
             "terminal": "B",
             "leg_net": "VDD__t81",
-            "resistance_ohm": 2.4305
+            "resistance_ohm": 3.0933
           },
           {
             "device": "$59",
             "terminal": "B",
             "leg_net": "VDD__t82",
-            "resistance_ohm": 2.4458
+            "resistance_ohm": 3.1105
           },
           {
             "device": "$58",
             "terminal": "B",
             "leg_net": "VDD__t83",
-            "resistance_ohm": 2.4611
+            "resistance_ohm": 3.1278
           },
           {
             "device": "$48",
             "terminal": "B",
             "leg_net": "VDD__t84",
-            "resistance_ohm": 2.6138
+            "resistance_ohm": 3.3005
           },
           {
             "device": "$56",
             "terminal": "B",
             "leg_net": "VDD__t85",
-            "resistance_ohm": 2.4916
+            "resistance_ohm": 3.1623
           },
           {
             "device": "$55",
             "terminal": "B",
             "leg_net": "VDD__t86",
-            "resistance_ohm": 2.5069
+            "resistance_ohm": 3.1796
           },
           {
             "device": "$54",
             "terminal": "B",
             "leg_net": "VDD__t87",
-            "resistance_ohm": 2.5222
+            "resistance_ohm": 3.1969
           },
           {
             "device": "$53",
             "terminal": "B",
             "leg_net": "VDD__t88",
-            "resistance_ohm": 2.5374
+            "resistance_ohm": 3.2141
           },
           {
             "device": "$52",
             "terminal": "B",
             "leg_net": "VDD__t89",
-            "resistance_ohm": 2.5527
+            "resistance_ohm": 3.2314
           },
           {
             "device": "$51",
             "terminal": "B",
             "leg_net": "VDD__t90",
-            "resistance_ohm": 2.568
+            "resistance_ohm": 3.2487
           },
           {
             "device": "$50",
             "terminal": "B",
             "leg_net": "VDD__t91",
-            "resistance_ohm": 2.5832
+            "resistance_ohm": 3.2659
           },
           {
             "device": "$49",
             "terminal": "B",
             "leg_net": "VDD__t92",
-            "resistance_ohm": 2.5985
+            "resistance_ohm": 3.2832
           },
           {
             "device": "$57",
             "terminal": "B",
             "leg_net": "VDD__t93",
-            "resistance_ohm": 2.4763
+            "resistance_ohm": 3.1451
           },
           {
             "device": "$84",
             "terminal": "B",
             "leg_net": "VDD__t94",
-            "resistance_ohm": 2.0399
+            "resistance_ohm": 2.6517
           },
           {
             "device": "$83",
             "terminal": "B",
             "leg_net": "VDD__t95",
-            "resistance_ohm": 2.0552
+            "resistance_ohm": 2.6689
           },
           {
             "device": "$82",
             "terminal": "B",
             "leg_net": "VDD__t96",
-            "resistance_ohm": 2.0705
+            "resistance_ohm": 2.6862
           },
           {
             "device": "$81",
             "terminal": "B",
             "leg_net": "VDD__t97",
-            "resistance_ohm": 2.0857
+            "resistance_ohm": 2.7035
           },
           {
             "device": "$80",
             "terminal": "B",
             "leg_net": "VDD__t98",
-            "resistance_ohm": 2.101
+            "resistance_ohm": 2.7207
           },
           {
             "device": "$79",
             "terminal": "B",
             "leg_net": "VDD__t99",
-            "resistance_ohm": 2.1163
+            "resistance_ohm": 2.738
           },
           {
             "device": "$78",
             "terminal": "B",
             "leg_net": "VDD__t100",
-            "resistance_ohm": 2.1316
+            "resistance_ohm": 2.7553
           },
           {
             "device": "$77",
             "terminal": "B",
             "leg_net": "VDD__t101",
-            "resistance_ohm": 2.1468
+            "resistance_ohm": 2.7725
           },
           {
             "device": "$65",
             "terminal": "B",
             "leg_net": "VDD__t102",
-            "resistance_ohm": 2.3542
+            "resistance_ohm": 3.0069
           },
           {
             "device": "$75",
             "terminal": "B",
             "leg_net": "VDD__t103",
-            "resistance_ohm": 2.1774
+            "resistance_ohm": 2.8071
           },
           {
             "device": "$74",
             "terminal": "B",
             "leg_net": "VDD__t104",
-            "resistance_ohm": 2.1926
+            "resistance_ohm": 2.8243
           },
           {
             "device": "$73",
             "terminal": "B",
             "leg_net": "VDD__t105",
-            "resistance_ohm": 2.2079
+            "resistance_ohm": 2.8416
           },
           {
             "device": "$72",
             "terminal": "B",
             "leg_net": "VDD__t106",
-            "resistance_ohm": 2.2232
+            "resistance_ohm": 2.8589
           },
           {
             "device": "$71",
             "terminal": "B",
             "leg_net": "VDD__t107",
-            "resistance_ohm": 2.2385
+            "resistance_ohm": 2.8761
           },
           {
             "device": "$68",
             "terminal": "B",
             "leg_net": "VDD__t108",
-            "resistance_ohm": 2.3083
+            "resistance_ohm": 2.9551
           },
           {
             "device": "$67",
             "terminal": "B",
             "leg_net": "VDD__t109",
-            "resistance_ohm": 2.3236
+            "resistance_ohm": 2.9724
           },
           {
             "device": "$66",
             "terminal": "B",
             "leg_net": "VDD__t110",
-            "resistance_ohm": 2.3389
+            "resistance_ohm": 2.9897
           },
           {
             "device": "$76",
             "terminal": "B",
             "leg_net": "VDD__t111",
-            "resistance_ohm": 2.1621
+            "resistance_ohm": 2.7898
           },
           {
             "device": "$94",
             "terminal": "B",
             "leg_net": "VDD__t112",
-            "resistance_ohm": 1.8872
+            "resistance_ohm": 2.479
           },
           {
             "device": "$99",
             "terminal": "B",
             "leg_net": "VDD__t113",
-            "resistance_ohm": 1.8108
+            "resistance_ohm": 2.3926
           },
           {
             "device": "$98",
             "terminal": "B",
             "leg_net": "VDD__t114",
-            "resistance_ohm": 1.8261
+            "resistance_ohm": 2.4099
           },
           {
             "device": "$97",
             "terminal": "B",
             "leg_net": "VDD__t115",
-            "resistance_ohm": 1.8414
+            "resistance_ohm": 2.4272
           },
           {
             "device": "$96",
             "terminal": "B",
             "leg_net": "VDD__t116",
-            "resistance_ohm": 1.8566
+            "resistance_ohm": 2.4444
           },
           {
             "device": "$95",
             "terminal": "B",
             "leg_net": "VDD__t117",
-            "resistance_ohm": 1.8719
+            "resistance_ohm": 2.4617
           },
           {
             "device": "$85",
             "terminal": "B",
             "leg_net": "VDD__t118",
-            "resistance_ohm": 2.0246
+            "resistance_ohm": 2.6344
           },
           {
             "device": "$41",
             "terminal": "B",
             "leg_net": "VDD__t119",
-            "resistance_ohm": 2.7207
+            "resistance_ohm": 3.4213
           },
           {
             "device": "$46",
             "terminal": "B",
             "leg_net": "VDD__t120",
-            "resistance_ohm": 2.6443
+            "resistance_ohm": 3.335
           },
           {
             "device": "$45",
             "terminal": "B",
             "leg_net": "VDD__t121",
-            "resistance_ohm": 2.6596
+            "resistance_ohm": 3.3523
           },
           {
             "device": "$44",
             "terminal": "B",
             "leg_net": "VDD__t122",
-            "resistance_ohm": 2.6749
+            "resistance_ohm": 3.3695
           },
           {
             "device": "$43",
             "terminal": "B",
             "leg_net": "VDD__t123",
-            "resistance_ohm": 2.6902
+            "resistance_ohm": 3.3868
           },
           {
             "device": "$42",
             "terminal": "B",
             "leg_net": "VDD__t124",
-            "resistance_ohm": 2.7054
+            "resistance_ohm": 3.4041
           },
           {
             "device": "$47",
             "terminal": "B",
             "leg_net": "VDD__t125",
-            "resistance_ohm": 2.6291
+            "resistance_ohm": 3.3177
           },
           {
             "device": "$70",
             "terminal": "B",
             "leg_net": "VDD__t126",
-            "resistance_ohm": 2.2537
+            "resistance_ohm": 2.8934
           },
           {
             "device": "$132",
             "terminal": "B",
             "leg_net": "VDD__t127",
-            "resistance_ohm": 2.293
+            "resistance_ohm": 2.9378
           },
           {
             "device": "$101",
             "terminal": "B",
             "leg_net": "VDD__t128",
-            "resistance_ohm": 1.7955
+            "resistance_ohm": 2.3753
           },
           {
             "device": "$70",
             "terminal": "S",
             "leg_net": "VDD__t129",
-            "resistance_ohm": 2.2537
+            "resistance_ohm": 2.8934
           },
           {
             "device": "$132",
             "terminal": "S",
             "leg_net": "VDD__t130",
-            "resistance_ohm": 2.293
+            "resistance_ohm": 2.9378
           },
           {
             "device": "$101",
             "terminal": "S",
             "leg_net": "VDD__t131",
-            "resistance_ohm": 1.7955
+            "resistance_ohm": 2.3753
           },
           {
             "device": "$162",
             "terminal": "S",
             "leg_net": "VDD__t132",
-            "resistance_ohm": 2.7512
+            "resistance_ohm": 3.4558
           },
           {
             "device": "$131",
             "terminal": "S",
             "leg_net": "VDD__t133",
-            "resistance_ohm": 2.2536
+            "resistance_ohm": 2.8933
           },
           {
             "device": "$100",
             "terminal": "S",
             "leg_net": "VDD__t134",
-            "resistance_ohm": 1.7956
+            "resistance_ohm": 2.3754
           },
           {
             "device": "$147",
             "terminal": "D",
             "leg_net": "VDD__t135",
-            "resistance_ohm": 2.5221
+            "resistance_ohm": 3.1968
           },
           {
             "device": "$149",
             "terminal": "D",
             "leg_net": "VDD__t136",
-            "resistance_ohm": 2.5526
+            "resistance_ohm": 3.2313
           },
           {
             "device": "$151",
             "terminal": "D",
             "leg_net": "VDD__t137",
-            "resistance_ohm": 2.5832
+            "resistance_ohm": 3.2658
           },
           {
             "device": "$153",
             "terminal": "D",
             "leg_net": "VDD__t138",
-            "resistance_ohm": 2.6137
+            "resistance_ohm": 3.3004
           },
           {
             "device": "$145",
             "terminal": "D",
             "leg_net": "VDD__t139",
-            "resistance_ohm": 2.4915
+            "resistance_ohm": 3.1622
           },
           {
             "device": "$143",
             "terminal": "D",
             "leg_net": "VDD__t140",
-            "resistance_ohm": 2.461
+            "resistance_ohm": 3.1277
           },
           {
             "device": "$141",
             "terminal": "D",
             "leg_net": "VDD__t141",
-            "resistance_ohm": 2.4304
+            "resistance_ohm": 3.0932
           },
           {
             "device": "$139",
             "terminal": "D",
             "leg_net": "VDD__t142",
-            "resistance_ohm": 2.3999
+            "resistance_ohm": 3.0586
           },
           {
             "device": "$155",
             "terminal": "D",
             "leg_net": "VDD__t143",
-            "resistance_ohm": 2.6442
+            "resistance_ohm": 3.3349
           },
           {
             "device": "$157",
             "terminal": "D",
             "leg_net": "VDD__t144",
-            "resistance_ohm": 2.6748
+            "resistance_ohm": 3.3694
           },
           {
             "device": "$159",
             "terminal": "D",
             "leg_net": "VDD__t145",
-            "resistance_ohm": 2.7053
+            "resistance_ohm": 3.404
           },
           {
             "device": "$161",
             "terminal": "D",
             "leg_net": "VDD__t146",
-            "resistance_ohm": 2.7359
+            "resistance_ohm": 3.4385
           },
           {
             "device": "$87",
             "terminal": "D",
             "leg_net": "VDD__t147",
-            "resistance_ohm": 1.9941
+            "resistance_ohm": 2.5999
           },
           {
             "device": "$89",
             "terminal": "D",
             "leg_net": "VDD__t148",
-            "resistance_ohm": 1.9636
+            "resistance_ohm": 2.5653
           },
           {
             "device": "$91",
             "terminal": "D",
             "leg_net": "VDD__t149",
-            "resistance_ohm": 1.933
+            "resistance_ohm": 2.5308
           },
           {
             "device": "$118",
             "terminal": "D",
             "leg_net": "VDD__t150",
-            "resistance_ohm": 2.0551
+            "resistance_ohm": 2.6688
           },
           {
             "device": "$116",
             "terminal": "D",
             "leg_net": "VDD__t151",
-            "resistance_ohm": 2.0246
+            "resistance_ohm": 2.6343
           },
           {
             "device": "$114",
             "terminal": "D",
             "leg_net": "VDD__t152",
-            "resistance_ohm": 1.994
+            "resistance_ohm": 2.5998
           },
           {
             "device": "$112",
             "terminal": "D",
             "leg_net": "VDD__t153",
-            "resistance_ohm": 1.9635
+            "resistance_ohm": 2.5652
           },
           {
             "device": "$108",
             "terminal": "D",
             "leg_net": "VDD__t154",
-            "resistance_ohm": 1.9024
+            "resistance_ohm": 2.4961
           },
           {
             "device": "$106",
             "terminal": "D",
             "leg_net": "VDD__t155",
-            "resistance_ohm": 1.8718
+            "resistance_ohm": 2.4616
           },
           {
             "device": "$104",
             "terminal": "D",
             "leg_net": "VDD__t156",
-            "resistance_ohm": 1.8413
+            "resistance_ohm": 2.4271
           },
           {
             "device": "$102",
             "terminal": "D",
             "leg_net": "VDD__t157",
-            "resistance_ohm": 1.8107
+            "resistance_ohm": 2.3925
           },
           {
             "device": "$110",
             "terminal": "D",
             "leg_net": "VDD__t158",
-            "resistance_ohm": 1.9329
+            "resistance_ohm": 2.5307
           },
           {
             "device": "$137",
             "terminal": "D",
             "leg_net": "VDD__t159",
-            "resistance_ohm": 2.3693
+            "resistance_ohm": 3.0241
           },
           {
             "device": "$93",
             "terminal": "D",
             "leg_net": "VDD__t160",
-            "resistance_ohm": 1.9025
+            "resistance_ohm": 2.4963
           },
           {
             "device": "$135",
             "terminal": "D",
             "leg_net": "VDD__t161",
-            "resistance_ohm": 2.3388
+            "resistance_ohm": 2.9896
           },
           {
             "device": "$133",
             "terminal": "D",
             "leg_net": "VDD__t162",
-            "resistance_ohm": 2.3082
+            "resistance_ohm": 2.955
           },
           {
             "device": "$130",
             "terminal": "D",
             "leg_net": "VDD__t163",
-            "resistance_ohm": 2.2384
+            "resistance_ohm": 2.876
           },
           {
             "device": "$126",
             "terminal": "D",
             "leg_net": "VDD__t164",
-            "resistance_ohm": 2.1773
+            "resistance_ohm": 2.807
           },
           {
             "device": "$124",
             "terminal": "D",
             "leg_net": "VDD__t165",
-            "resistance_ohm": 2.1467
+            "resistance_ohm": 2.7724
           },
           {
             "device": "$122",
             "terminal": "D",
             "leg_net": "VDD__t166",
-            "resistance_ohm": 2.1162
+            "resistance_ohm": 2.7379
           },
           {
             "device": "$120",
             "terminal": "D",
             "leg_net": "VDD__t167",
-            "resistance_ohm": 2.0856
+            "resistance_ohm": 2.7034
           },
           {
             "device": "$128",
             "terminal": "D",
             "leg_net": "VDD__t168",
-            "resistance_ohm": 2.2078
+            "resistance_ohm": 2.8415
           },
           {
             "device": "$64",
             "terminal": "D",
             "leg_net": "VDD__t169",
-            "resistance_ohm": 2.3694
+            "resistance_ohm": 3.0242
           },
           {
             "device": "$62",
             "terminal": "D",
             "leg_net": "VDD__t170",
-            "resistance_ohm": 2.4
+            "resistance_ohm": 3.0587
           },
           {
             "device": "$60",
             "terminal": "D",
             "leg_net": "VDD__t171",
-            "resistance_ohm": 2.4305
+            "resistance_ohm": 3.0933
           },
           {
             "device": "$58",
             "terminal": "D",
             "leg_net": "VDD__t172",
-            "resistance_ohm": 2.4611
+            "resistance_ohm": 3.1278
           },
           {
             "device": "$48",
             "terminal": "D",
             "leg_net": "VDD__t173",
-            "resistance_ohm": 2.6138
+            "resistance_ohm": 3.3005
           },
           {
             "device": "$56",
             "terminal": "D",
             "leg_net": "VDD__t174",
-            "resistance_ohm": 2.4916
+            "resistance_ohm": 3.1623
           },
           {
             "device": "$54",
             "terminal": "D",
             "leg_net": "VDD__t175",
-            "resistance_ohm": 2.5222
+            "resistance_ohm": 3.1969
           },
           {
             "device": "$52",
             "terminal": "D",
             "leg_net": "VDD__t176",
-            "resistance_ohm": 2.5527
+            "resistance_ohm": 3.2314
           },
           {
             "device": "$50",
             "terminal": "D",
             "leg_net": "VDD__t177",
-            "resistance_ohm": 2.5832
+            "resistance_ohm": 3.2659
           },
           {
             "device": "$83",
             "terminal": "D",
             "leg_net": "VDD__t178",
-            "resistance_ohm": 2.0552
+            "resistance_ohm": 2.6689
           },
           {
             "device": "$81",
             "terminal": "D",
             "leg_net": "VDD__t179",
-            "resistance_ohm": 2.0857
+            "resistance_ohm": 2.7035
           },
           {
             "device": "$79",
             "terminal": "D",
             "leg_net": "VDD__t180",
-            "resistance_ohm": 2.1163
+            "resistance_ohm": 2.738
           },
           {
             "device": "$77",
             "terminal": "D",
             "leg_net": "VDD__t181",
-            "resistance_ohm": 2.1468
+            "resistance_ohm": 2.7725
           },
           {
             "device": "$75",
             "terminal": "D",
             "leg_net": "VDD__t182",
-            "resistance_ohm": 2.1774
+            "resistance_ohm": 2.8071
           },
           {
             "device": "$73",
             "terminal": "D",
             "leg_net": "VDD__t183",
-            "resistance_ohm": 2.2079
+            "resistance_ohm": 2.8416
           },
           {
             "device": "$71",
             "terminal": "D",
             "leg_net": "VDD__t184",
-            "resistance_ohm": 2.2385
+            "resistance_ohm": 2.8761
           },
           {
             "device": "$68",
             "terminal": "D",
             "leg_net": "VDD__t185",
-            "resistance_ohm": 2.3083
+            "resistance_ohm": 2.9551
           },
           {
             "device": "$69",
             "terminal": "S",
             "leg_net": "VDD__t186",
-            "resistance_ohm": 2.2931
+            "resistance_ohm": 2.9379
           },
           {
             "device": "$66",
             "terminal": "D",
             "leg_net": "VDD__t187",
-            "resistance_ohm": 2.3389
+            "resistance_ohm": 2.9897
           },
           {
             "device": "$99",
             "terminal": "D",
             "leg_net": "VDD__t188",
-            "resistance_ohm": 1.8108
+            "resistance_ohm": 2.3926
           },
           {
             "device": "$97",
             "terminal": "D",
             "leg_net": "VDD__t189",
-            "resistance_ohm": 1.8414
+            "resistance_ohm": 2.4272
           },
           {
             "device": "$95",
             "terminal": "D",
             "leg_net": "VDD__t190",
-            "resistance_ohm": 1.8719
+            "resistance_ohm": 2.4617
           },
           {
             "device": "$85",
             "terminal": "D",
             "leg_net": "VDD__t191",
-            "resistance_ohm": 2.0246
+            "resistance_ohm": 2.6344
           },
           {
             "device": "$46",
             "terminal": "D",
             "leg_net": "VDD__t192",
-            "resistance_ohm": 2.6443
+            "resistance_ohm": 3.335
           },
           {
             "device": "$44",
             "terminal": "D",
             "leg_net": "VDD__t193",
-            "resistance_ohm": 2.6749
+            "resistance_ohm": 3.3695
           },
           {
             "device": "$42",
             "terminal": "D",
             "leg_net": "VDD__t194",
-            "resistance_ohm": 2.7054
+            "resistance_ohm": 3.4041
           },
           {
             "device": "$148",
             "terminal": "S",
             "leg_net": "VDD__t195",
-            "resistance_ohm": 2.5373
+            "resistance_ohm": 3.214
           },
           {
             "device": "$150",
             "terminal": "S",
             "leg_net": "VDD__t196",
-            "resistance_ohm": 2.5679
+            "resistance_ohm": 3.2486
           },
           {
             "device": "$146",
             "terminal": "S",
             "leg_net": "VDD__t197",
-            "resistance_ohm": 2.5068
+            "resistance_ohm": 3.1795
           },
           {
             "device": "$144",
             "terminal": "S",
             "leg_net": "VDD__t198",
-            "resistance_ohm": 2.4762
+            "resistance_ohm": 3.145
           },
           {
             "device": "$142",
             "terminal": "S",
             "leg_net": "VDD__t199",
-            "resistance_ohm": 2.4457
+            "resistance_ohm": 3.1104
           },
           {
             "device": "$152",
             "terminal": "S",
             "leg_net": "VDD__t200",
-            "resistance_ohm": 2.5984
+            "resistance_ohm": 3.2831
           },
           {
             "device": "$154",
             "terminal": "S",
             "leg_net": "VDD__t201",
-            "resistance_ohm": 2.629
+            "resistance_ohm": 3.3176
           },
           {
             "device": "$156",
             "terminal": "S",
             "leg_net": "VDD__t202",
-            "resistance_ohm": 2.6595
+            "resistance_ohm": 3.3522
           },
           {
             "device": "$158",
             "terminal": "S",
             "leg_net": "VDD__t203",
-            "resistance_ohm": 2.6901
+            "resistance_ohm": 3.3867
           },
           {
             "device": "$160",
             "terminal": "S",
             "leg_net": "VDD__t204",
-            "resistance_ohm": 2.7206
+            "resistance_ohm": 3.4212
           },
           {
             "device": "$86",
             "terminal": "S",
             "leg_net": "VDD__t205",
-            "resistance_ohm": 2.0094
+            "resistance_ohm": 2.6171
           },
           {
             "device": "$88",
             "terminal": "S",
             "leg_net": "VDD__t206",
-            "resistance_ohm": 1.9788
+            "resistance_ohm": 2.5826
           },
           {
             "device": "$90",
             "terminal": "S",
             "leg_net": "VDD__t207",
-            "resistance_ohm": 1.9483
+            "resistance_ohm": 2.5481
           },
           {
             "device": "$92",
             "terminal": "S",
             "leg_net": "VDD__t208",
-            "resistance_ohm": 1.9177
+            "resistance_ohm": 2.5135
           },
           {
             "device": "$140",
             "terminal": "S",
             "leg_net": "VDD__t209",
-            "resistance_ohm": 2.4152
+            "resistance_ohm": 3.0759
           },
           {
             "device": "$117",
             "terminal": "S",
             "leg_net": "VDD__t210",
-            "resistance_ohm": 2.0398
+            "resistance_ohm": 2.6516
           },
           {
             "device": "$115",
             "terminal": "S",
             "leg_net": "VDD__t211",
-            "resistance_ohm": 2.0093
+            "resistance_ohm": 2.617
           },
           {
             "device": "$113",
             "terminal": "S",
             "leg_net": "VDD__t212",
-            "resistance_ohm": 1.9787
+            "resistance_ohm": 2.5825
           },
           {
             "device": "$111",
             "terminal": "S",
             "leg_net": "VDD__t213",
-            "resistance_ohm": 1.9482
+            "resistance_ohm": 2.5479
           },
           {
             "device": "$136",
             "terminal": "S",
             "leg_net": "VDD__t214",
-            "resistance_ohm": 2.3541
+            "resistance_ohm": 3.0068
           },
           {
             "device": "$109",
             "terminal": "S",
             "leg_net": "VDD__t215",
-            "resistance_ohm": 1.9176
+            "resistance_ohm": 2.5134
           },
           {
             "device": "$107",
             "terminal": "S",
             "leg_net": "VDD__t216",
-            "resistance_ohm": 1.8871
+            "resistance_ohm": 2.4789
           },
           {
             "device": "$105",
             "terminal": "S",
             "leg_net": "VDD__t217",
-            "resistance_ohm": 1.8566
+            "resistance_ohm": 2.4443
           },
           {
             "device": "$103",
             "terminal": "S",
             "leg_net": "VDD__t218",
-            "resistance_ohm": 1.826
+            "resistance_ohm": 2.4098
           },
           {
             "device": "$138",
             "terminal": "S",
             "leg_net": "VDD__t219",
-            "resistance_ohm": 2.3846
+            "resistance_ohm": 3.0414
           },
           {
             "device": "$134",
             "terminal": "S",
             "leg_net": "VDD__t220",
-            "resistance_ohm": 2.3235
+            "resistance_ohm": 2.9723
           },
           {
             "device": "$129",
             "terminal": "S",
             "leg_net": "VDD__t221",
-            "resistance_ohm": 2.2231
+            "resistance_ohm": 2.8588
           },
           {
             "device": "$119",
             "terminal": "S",
             "leg_net": "VDD__t222",
-            "resistance_ohm": 2.0704
+            "resistance_ohm": 2.6861
           },
           {
             "device": "$127",
             "terminal": "S",
             "leg_net": "VDD__t223",
-            "resistance_ohm": 2.1926
+            "resistance_ohm": 2.8242
           },
           {
             "device": "$125",
             "terminal": "S",
             "leg_net": "VDD__t224",
-            "resistance_ohm": 2.162
+            "resistance_ohm": 2.7897
           },
           {
             "device": "$123",
             "terminal": "S",
             "leg_net": "VDD__t225",
-            "resistance_ohm": 2.1315
+            "resistance_ohm": 2.7552
           },
           {
             "device": "$121",
             "terminal": "S",
             "leg_net": "VDD__t226",
-            "resistance_ohm": 2.1009
+            "resistance_ohm": 2.7206
           },
           {
             "device": "$63",
             "terminal": "S",
             "leg_net": "VDD__t227",
-            "resistance_ohm": 2.3847
+            "resistance_ohm": 3.0415
           },
           {
             "device": "$61",
             "terminal": "S",
             "leg_net": "VDD__t228",
-            "resistance_ohm": 2.4152
+            "resistance_ohm": 3.076
           },
           {
             "device": "$59",
             "terminal": "S",
             "leg_net": "VDD__t229",
-            "resistance_ohm": 2.4458
+            "resistance_ohm": 3.1105
           },
           {
             "device": "$55",
             "terminal": "S",
             "leg_net": "VDD__t230",
-            "resistance_ohm": 2.5069
+            "resistance_ohm": 3.1796
           },
           {
             "device": "$53",
             "terminal": "S",
             "leg_net": "VDD__t231",
-            "resistance_ohm": 2.5374
+            "resistance_ohm": 3.2141
           },
           {
             "device": "$51",
             "terminal": "S",
             "leg_net": "VDD__t232",
-            "resistance_ohm": 2.568
+            "resistance_ohm": 3.2487
           },
           {
             "device": "$49",
             "terminal": "S",
             "leg_net": "VDD__t233",
-            "resistance_ohm": 2.5985
+            "resistance_ohm": 3.2832
           },
           {
             "device": "$57",
             "terminal": "S",
             "leg_net": "VDD__t234",
-            "resistance_ohm": 2.4763
+            "resistance_ohm": 3.1451
           },
           {
             "device": "$84",
             "terminal": "S",
             "leg_net": "VDD__t235",
-            "resistance_ohm": 2.0399
+            "resistance_ohm": 2.6517
           },
           {
             "device": "$82",
             "terminal": "S",
             "leg_net": "VDD__t236",
-            "resistance_ohm": 2.0705
+            "resistance_ohm": 2.6862
           },
           {
             "device": "$80",
             "terminal": "S",
             "leg_net": "VDD__t237",
-            "resistance_ohm": 2.101
+            "resistance_ohm": 2.7207
           },
           {
             "device": "$78",
             "terminal": "S",
             "leg_net": "VDD__t238",
-            "resistance_ohm": 2.1316
+            "resistance_ohm": 2.7553
           },
           {
             "device": "$65",
             "terminal": "S",
             "leg_net": "VDD__t239",
-            "resistance_ohm": 2.3542
+            "resistance_ohm": 3.0069
           },
           {
             "device": "$74",
             "terminal": "S",
             "leg_net": "VDD__t240",
-            "resistance_ohm": 2.1926
+            "resistance_ohm": 2.8243
           },
           {
             "device": "$72",
             "terminal": "S",
             "leg_net": "VDD__t241",
-            "resistance_ohm": 2.2232
+            "resistance_ohm": 2.8589
           },
           {
             "device": "$67",
             "terminal": "S",
             "leg_net": "VDD__t242",
-            "resistance_ohm": 2.3236
+            "resistance_ohm": 2.9724
           },
           {
             "device": "$76",
             "terminal": "S",
             "leg_net": "VDD__t243",
-            "resistance_ohm": 2.1621
+            "resistance_ohm": 2.7898
           },
           {
             "device": "$94",
             "terminal": "S",
             "leg_net": "VDD__t244",
-            "resistance_ohm": 1.8872
+            "resistance_ohm": 2.479
           },
           {
             "device": "$98",
             "terminal": "S",
             "leg_net": "VDD__t245",
-            "resistance_ohm": 1.8261
+            "resistance_ohm": 2.4099
           },
           {
             "device": "$96",
             "terminal": "S",
             "leg_net": "VDD__t246",
-            "resistance_ohm": 1.8566
+            "resistance_ohm": 2.4444
           },
           {
             "device": "$41",
             "terminal": "S",
             "leg_net": "VDD__t247",
-            "resistance_ohm": 2.7207
+            "resistance_ohm": 3.4213
           },
           {
             "device": "$40",
             "terminal": "D",
             "leg_net": "VDD__t248",
-            "resistance_ohm": 2.736
+            "resistance_ohm": 3.4386
           },
           {
             "device": "$45",
             "terminal": "S",
             "leg_net": "VDD__t249",
-            "resistance_ohm": 2.6596
+            "resistance_ohm": 3.3523
           },
           {
             "device": "$43",
             "terminal": "S",
             "leg_net": "VDD__t250",
-            "resistance_ohm": 2.6902
+            "resistance_ohm": 3.3868
           },
           {
             "device": "$47",
             "terminal": "S",
             "leg_net": "VDD__t251",
-            "resistance_ohm": 2.6291
+            "resistance_ohm": 3.3177
           }
         ],
         "segments": [],
@@ -7554,8 +7554,8 @@
           },
           "capacitance": {
             "status": "pass",
-            "declared_ff": 225.47479,
-            "computed_ff": 225.47479,
+            "declared_ff": 280.899456,
+            "computed_ff": 280.899456,
             "delta_ff": 0.0,
             "reason": null,
             "tolerance": {
@@ -7568,18 +7568,18 @@
       {
         "net": "VSS",
         "net_id": 26,
-        "resistance_ohm": 223.6117,
-        "capacitance_ff": 131.916133,
+        "resistance_ohm": 265.078,
+        "capacitance_ff": 152.80581,
         "by_layer": [
           {
             "layer": "metal0",
-            "resistance_ohm": 197.1805,
-            "capacitance_ff": 74.894326
+            "resistance_ohm": 235.7668,
+            "capacitance_ff": 89.599811
           },
           {
             "layer": "metal1",
-            "resistance_ohm": 26.4312,
-            "capacitance_ff": 57.021806
+            "resistance_ohm": 29.3112,
+            "capacitance_ff": 63.205998
           }
         ],
         "resistance_ohm_top_cell": null,
@@ -7592,409 +7592,409 @@
             "device": "$17",
             "terminal": "S",
             "leg_net": "VSS__t0",
-            "resistance_ohm": 4.6098
+            "resistance_ohm": 5.394
           },
           {
             "device": "$18",
             "terminal": "S",
             "leg_net": "VSS__t1",
-            "resistance_ohm": 4.3185
+            "resistance_ohm": 5.0531
           },
           {
             "device": "$27",
             "terminal": "D",
             "leg_net": "VSS__t2",
-            "resistance_ohm": 3.0655
+            "resistance_ohm": 3.5869
           },
           {
             "device": "$37",
             "terminal": "D",
             "leg_net": "VSS__t3",
-            "resistance_ohm": 4.3185
+            "resistance_ohm": 5.0531
           },
           {
             "device": "$28",
             "terminal": "S",
             "leg_net": "VSS__t4",
-            "resistance_ohm": 3.0655
+            "resistance_ohm": 3.5869
           },
           {
             "device": "$38",
             "terminal": "S",
             "leg_net": "VSS__t5",
-            "resistance_ohm": 4.6098
+            "resistance_ohm": 5.394
           },
           {
             "device": "$35",
             "terminal": "D",
             "leg_net": "VSS__t6",
-            "resistance_ohm": 4.0401
+            "resistance_ohm": 4.7273
           },
           {
             "device": "$33",
             "terminal": "D",
             "leg_net": "VSS__t7",
-            "resistance_ohm": 3.7616
+            "resistance_ohm": 4.4015
           },
           {
             "device": "$31",
             "terminal": "D",
             "leg_net": "VSS__t8",
-            "resistance_ohm": 3.4832
+            "resistance_ohm": 4.0756
           },
           {
             "device": "$29",
             "terminal": "D",
             "leg_net": "VSS__t9",
-            "resistance_ohm": 3.2047
+            "resistance_ohm": 3.7498
           },
           {
             "device": "$23",
             "terminal": "D",
             "leg_net": "VSS__t10",
-            "resistance_ohm": 3.6224
+            "resistance_ohm": 4.2386
           },
           {
             "device": "$25",
             "terminal": "D",
             "leg_net": "VSS__t11",
-            "resistance_ohm": 3.3439
+            "resistance_ohm": 3.9127
           },
           {
             "device": "$21",
             "terminal": "D",
             "leg_net": "VSS__t12",
-            "resistance_ohm": 3.9008
+            "resistance_ohm": 4.5644
           },
           {
             "device": "$36",
             "terminal": "S",
             "leg_net": "VSS__t13",
-            "resistance_ohm": 4.1793
+            "resistance_ohm": 4.8902
           },
           {
             "device": "$34",
             "terminal": "S",
             "leg_net": "VSS__t14",
-            "resistance_ohm": 3.9008
+            "resistance_ohm": 4.5644
           },
           {
             "device": "$32",
             "terminal": "S",
             "leg_net": "VSS__t15",
-            "resistance_ohm": 3.6224
+            "resistance_ohm": 4.2386
           },
           {
             "device": "$30",
             "terminal": "S",
             "leg_net": "VSS__t16",
-            "resistance_ohm": 3.3439
+            "resistance_ohm": 3.9127
           },
           {
             "device": "$20",
             "terminal": "S",
             "leg_net": "VSS__t17",
-            "resistance_ohm": 4.0401
+            "resistance_ohm": 4.7273
           },
           {
             "device": "$19",
             "terminal": "D",
             "leg_net": "VSS__t18",
-            "resistance_ohm": 4.1793
+            "resistance_ohm": 4.8902
           },
           {
             "device": "$22",
             "terminal": "S",
             "leg_net": "VSS__t19",
-            "resistance_ohm": 3.7616
+            "resistance_ohm": 4.4015
           },
           {
             "device": "$24",
             "terminal": "S",
             "leg_net": "VSS__t20",
-            "resistance_ohm": 3.4832
+            "resistance_ohm": 4.0756
           },
           {
             "device": "$26",
             "terminal": "S",
             "leg_net": "VSS__t21",
-            "resistance_ohm": 3.2047
+            "resistance_ohm": 3.7498
           },
           {
             "device": "$163",
             "terminal": "W",
             "leg_net": "VSS__t22",
-            "resistance_ohm": 7.4195
+            "resistance_ohm": 9.9673
           },
           {
             "device": "$164",
             "terminal": "W",
             "leg_net": "VSS__t23",
-            "resistance_ohm": 5.6446
+            "resistance_ohm": 7.0329
           },
           {
             "device": "$169",
             "terminal": "W",
             "leg_net": "VSS__t24",
-            "resistance_ohm": 5.6446
+            "resistance_ohm": 7.0329
           },
           {
             "device": "$170",
             "terminal": "W",
             "leg_net": "VSS__t25",
-            "resistance_ohm": 7.4195
+            "resistance_ohm": 9.9673
           },
           {
             "device": "$165",
             "terminal": "W",
             "leg_net": "VSS__t26",
-            "resistance_ohm": 2.207
+            "resistance_ohm": 2.5825
           },
           {
             "device": "$166",
             "terminal": "W",
             "leg_net": "VSS__t27",
-            "resistance_ohm": 0.3787
+            "resistance_ohm": 0.4436
           },
           {
             "device": "$167",
             "terminal": "W",
             "leg_net": "VSS__t28",
-            "resistance_ohm": 0.3787
+            "resistance_ohm": 0.4436
           },
           {
             "device": "$168",
             "terminal": "W",
             "leg_net": "VSS__t29",
-            "resistance_ohm": 2.207
+            "resistance_ohm": 2.5825
           },
           {
             "device": "$1",
             "terminal": "B",
             "leg_net": "VSS__t30",
-            "resistance_ohm": 2.8111
+            "resistance_ohm": 3.2894
           },
           {
             "device": "$2",
             "terminal": "B",
             "leg_net": "VSS__t31",
-            "resistance_ohm": 2.5862
+            "resistance_ohm": 3.0262
           },
           {
             "device": "$3",
             "terminal": "B",
             "leg_net": "VSS__t32",
-            "resistance_ohm": 2.5862
+            "resistance_ohm": 3.0262
           },
           {
             "device": "$4",
             "terminal": "B",
             "leg_net": "VSS__t33",
-            "resistance_ohm": 2.8111
+            "resistance_ohm": 3.2894
           },
           {
             "device": "$5",
             "terminal": "B",
             "leg_net": "VSS__t34",
-            "resistance_ohm": 1.8272
+            "resistance_ohm": 2.1381
           },
           {
             "device": "$7",
             "terminal": "B",
             "leg_net": "VSS__t35",
-            "resistance_ohm": 0.8129
+            "resistance_ohm": 0.9513
           },
           {
             "device": "$9",
             "terminal": "B",
             "leg_net": "VSS__t36",
-            "resistance_ohm": 0.7398
+            "resistance_ohm": 0.8657
           },
           {
             "device": "$11",
             "terminal": "B",
             "leg_net": "VSS__t37",
-            "resistance_ohm": 1.7539
+            "resistance_ohm": 2.0523
           },
           {
             "device": "$6",
             "terminal": "B",
             "leg_net": "VSS__t38",
-            "resistance_ohm": 1.7539
+            "resistance_ohm": 2.0523
           },
           {
             "device": "$8",
             "terminal": "B",
             "leg_net": "VSS__t39",
-            "resistance_ohm": 0.7398
+            "resistance_ohm": 0.8657
           },
           {
             "device": "$10",
             "terminal": "B",
             "leg_net": "VSS__t40",
-            "resistance_ohm": 0.8129
+            "resistance_ohm": 0.9513
           },
           {
             "device": "$12",
             "terminal": "B",
             "leg_net": "VSS__t41",
-            "resistance_ohm": 1.8272
+            "resistance_ohm": 2.1381
           },
           {
             "device": "$13",
             "terminal": "B",
             "leg_net": "VSS__t42",
-            "resistance_ohm": 1.528
+            "resistance_ohm": 1.7879
           },
           {
             "device": "$14",
             "terminal": "B",
             "leg_net": "VSS__t43",
-            "resistance_ohm": 1.037
+            "resistance_ohm": 1.2134
           },
           {
             "device": "$15",
             "terminal": "B",
             "leg_net": "VSS__t44",
-            "resistance_ohm": 1.037
+            "resistance_ohm": 1.2134
           },
           {
             "device": "$16",
             "terminal": "B",
             "leg_net": "VSS__t45",
-            "resistance_ohm": 1.528
+            "resistance_ohm": 1.7879
           },
           {
             "device": "$17",
             "terminal": "B",
             "leg_net": "VSS__t46",
-            "resistance_ohm": 4.6098
+            "resistance_ohm": 5.394
           },
           {
             "device": "$38",
             "terminal": "B",
             "leg_net": "VSS__t47",
-            "resistance_ohm": 4.6098
+            "resistance_ohm": 5.394
           },
           {
             "device": "$18",
             "terminal": "B",
             "leg_net": "VSS__t48",
-            "resistance_ohm": 4.3185
+            "resistance_ohm": 5.0531
           },
           {
             "device": "$28",
             "terminal": "B",
             "leg_net": "VSS__t49",
-            "resistance_ohm": 3.0655
+            "resistance_ohm": 3.5869
           },
           {
             "device": "$19",
             "terminal": "B",
             "leg_net": "VSS__t50",
-            "resistance_ohm": 4.1793
+            "resistance_ohm": 4.8902
           },
           {
             "device": "$20",
             "terminal": "B",
             "leg_net": "VSS__t51",
-            "resistance_ohm": 4.0401
+            "resistance_ohm": 4.7273
           },
           {
             "device": "$21",
             "terminal": "B",
             "leg_net": "VSS__t52",
-            "resistance_ohm": 3.9008
+            "resistance_ohm": 4.5644
           },
           {
             "device": "$22",
             "terminal": "B",
             "leg_net": "VSS__t53",
-            "resistance_ohm": 3.7616
+            "resistance_ohm": 4.4015
           },
           {
             "device": "$23",
             "terminal": "B",
             "leg_net": "VSS__t54",
-            "resistance_ohm": 3.6224
+            "resistance_ohm": 4.2386
           },
           {
             "device": "$24",
             "terminal": "B",
             "leg_net": "VSS__t55",
-            "resistance_ohm": 3.4832
+            "resistance_ohm": 4.0756
           },
           {
             "device": "$25",
             "terminal": "B",
             "leg_net": "VSS__t56",
-            "resistance_ohm": 3.3439
+            "resistance_ohm": 3.9127
           },
           {
             "device": "$26",
             "terminal": "B",
             "leg_net": "VSS__t57",
-            "resistance_ohm": 3.2047
+            "resistance_ohm": 3.7498
           },
           {
             "device": "$29",
             "terminal": "B",
             "leg_net": "VSS__t58",
-            "resistance_ohm": 3.2047
+            "resistance_ohm": 3.7498
           },
           {
             "device": "$30",
             "terminal": "B",
             "leg_net": "VSS__t59",
-            "resistance_ohm": 3.3439
+            "resistance_ohm": 3.9127
           },
           {
             "device": "$31",
             "terminal": "B",
             "leg_net": "VSS__t60",
-            "resistance_ohm": 3.4832
+            "resistance_ohm": 4.0756
           },
           {
             "device": "$32",
             "terminal": "B",
             "leg_net": "VSS__t61",
-            "resistance_ohm": 3.6224
+            "resistance_ohm": 4.2386
           },
           {
             "device": "$33",
             "terminal": "B",
             "leg_net": "VSS__t62",
-            "resistance_ohm": 3.7616
+            "resistance_ohm": 4.4015
           },
           {
             "device": "$34",
             "terminal": "B",
             "leg_net": "VSS__t63",
-            "resistance_ohm": 3.9008
+            "resistance_ohm": 4.5644
           },
           {
             "device": "$35",
             "terminal": "B",
             "leg_net": "VSS__t64",
-            "resistance_ohm": 4.0401
+            "resistance_ohm": 4.7273
           },
           {
             "device": "$36",
             "terminal": "B",
             "leg_net": "VSS__t65",
-            "resistance_ohm": 4.1793
+            "resistance_ohm": 4.8902
           },
           {
             "device": "$27",
             "terminal": "B",
             "leg_net": "VSS__t66",
-            "resistance_ohm": 3.0655
+            "resistance_ohm": 3.5869
           },
           {
             "device": "$37",
             "terminal": "B",
             "leg_net": "VSS__t67",
-            "resistance_ohm": 4.3185
+            "resistance_ohm": 5.0531
           }
         ],
         "segments": [],
@@ -8299,8 +8299,8 @@
           },
           "capacitance": {
             "status": "pass",
-            "declared_ff": 131.916133,
-            "computed_ff": 131.916133,
+            "declared_ff": 152.80581,
+            "computed_ff": 152.80581,
             "delta_ff": 0.0,
             "reason": null,
             "tolerance": {
@@ -8313,8 +8313,8 @@
       {
         "net": "b0",
         "net_id": 6,
-        "resistance_ohm": 183.4414,
-        "capacitance_ff": 21.931963,
+        "resistance_ohm": 191.0203,
+        "capacitance_ff": 24.245629,
         "by_layer": [
           {
             "layer": "poly",
@@ -8328,8 +8328,8 @@
           },
           {
             "layer": "metal1",
-            "resistance_ohm": 62.6684,
-            "capacitance_ff": 18.959121
+            "resistance_ohm": 70.2474,
+            "capacitance_ff": 21.272787
           }
         ],
         "resistance_ohm_top_cell": null,
@@ -8342,25 +8342,25 @@
             "device": "$147",
             "terminal": "G",
             "leg_net": "b0__t0",
-            "resistance_ohm": 50.8785
+            "resistance_ohm": 52.3616
           },
           {
             "device": "$116",
             "terminal": "G",
             "leg_net": "b0__t1",
-            "resistance_ohm": 40.8422
+            "resistance_ohm": 43.1486
           },
           {
             "device": "$54",
             "terminal": "G",
             "leg_net": "b0__t2",
-            "resistance_ohm": 50.8785
+            "resistance_ohm": 52.3616
           },
           {
             "device": "$85",
             "terminal": "G",
             "leg_net": "b0__t3",
-            "resistance_ohm": 40.8422
+            "resistance_ohm": 43.1486
           }
         ],
         "segments": [],
@@ -8456,8 +8456,8 @@
           },
           "capacitance": {
             "status": "pass",
-            "declared_ff": 21.931963,
-            "computed_ff": 21.931963,
+            "declared_ff": 24.245629,
+            "computed_ff": 24.245629,
             "delta_ff": 0.0,
             "reason": null,
             "tolerance": {
@@ -8470,8 +8470,8 @@
       {
         "net": "b1",
         "net_id": 5,
-        "resistance_ohm": 308.6101,
-        "capacitance_ff": 26.306842,
+        "resistance_ohm": 316.1891,
+        "capacitance_ff": 28.620508,
         "by_layer": [
           {
             "layer": "poly",
@@ -8485,8 +8485,8 @@
           },
           {
             "layer": "metal1",
-            "resistance_ohm": 65.7,
-            "capacitance_ff": 19.867241
+            "resistance_ohm": 73.2789,
+            "capacitance_ff": 22.180907
           }
         ],
         "resistance_ohm_top_cell": null,
@@ -8499,49 +8499,49 @@
             "device": "$139",
             "terminal": "G",
             "leg_net": "b1__t0",
-            "resistance_ohm": 40.7241
+            "resistance_ohm": 41.4635
           },
           {
             "device": "$155",
             "terminal": "G",
             "leg_net": "b1__t1",
-            "resistance_ohm": 44.8707
+            "resistance_ohm": 45.2087
           },
           {
             "device": "$108",
             "terminal": "G",
             "leg_net": "b1__t2",
-            "resistance_ohm": 32.2819
+            "resistance_ohm": 33.8385
           },
           {
             "device": "$93",
             "terminal": "G",
             "leg_net": "b1__t3",
-            "resistance_ohm": 32.2819
+            "resistance_ohm": 33.8385
           },
           {
             "device": "$124",
             "terminal": "G",
             "leg_net": "b1__t4",
-            "resistance_ohm": 36.4285
+            "resistance_ohm": 37.5837
           },
           {
             "device": "$62",
             "terminal": "G",
             "leg_net": "b1__t5",
-            "resistance_ohm": 40.7241
+            "resistance_ohm": 41.4635
           },
           {
             "device": "$77",
             "terminal": "G",
             "leg_net": "b1__t6",
-            "resistance_ohm": 36.4285
+            "resistance_ohm": 37.5837
           },
           {
             "device": "$46",
             "terminal": "G",
             "leg_net": "b1__t7",
-            "resistance_ohm": 44.8707
+            "resistance_ohm": 45.2087
           }
         ],
         "segments": [],
@@ -8637,8 +8637,8 @@
           },
           "capacitance": {
             "status": "pass",
-            "declared_ff": 26.306842,
-            "computed_ff": 26.306842,
+            "declared_ff": 28.620508,
+            "computed_ff": 28.620508,
             "delta_ff": 0.0,
             "reason": null,
             "tolerance": {
@@ -8651,8 +8651,8 @@
       {
         "net": "b2",
         "net_id": 4,
-        "resistance_ohm": 555.7645,
-        "capacitance_ff": 34.205693,
+        "resistance_ohm": 563.3434,
+        "capacitance_ff": 36.519359,
         "by_layer": [
           {
             "layer": "poly",
@@ -8666,8 +8666,8 @@
           },
           {
             "layer": "metal1",
-            "resistance_ohm": 67.2158,
-            "capacitance_ff": 20.347321
+            "resistance_ohm": 74.7947,
+            "capacitance_ff": 22.660987
           }
         ],
         "resistance_ohm_top_cell": null,
@@ -8680,97 +8680,97 @@
             "device": "$151",
             "terminal": "G",
             "leg_net": "b2__t0",
-            "resistance_ohm": 39.4695
+            "resistance_ohm": 39.4394
           },
           {
             "device": "$143",
             "terminal": "G",
             "leg_net": "b2__t1",
-            "resistance_ohm": 37.6027
+            "resistance_ohm": 37.7712
           },
           {
             "device": "$159",
             "terminal": "G",
             "leg_net": "b2__t2",
-            "resistance_ohm": 41.3364
+            "resistance_ohm": 41.1075
           },
           {
             "device": "$89",
             "terminal": "G",
             "leg_net": "b2__t3",
-            "resistance_ohm": 30.001
+            "resistance_ohm": 30.9786
           },
           {
             "device": "$112",
             "terminal": "G",
             "leg_net": "b2__t4",
-            "resistance_ohm": 30.001
+            "resistance_ohm": 30.9786
           },
           {
             "device": "$104",
             "terminal": "G",
             "leg_net": "b2__t5",
-            "resistance_ohm": 28.1342
+            "resistance_ohm": 29.3104
           },
           {
             "device": "$135",
             "terminal": "G",
             "leg_net": "b2__t6",
-            "resistance_ohm": 35.7358
+            "resistance_ohm": 36.103
           },
           {
             "device": "$120",
             "terminal": "G",
             "leg_net": "b2__t7",
-            "resistance_ohm": 31.8679
+            "resistance_ohm": 32.6467
           },
           {
             "device": "$128",
             "terminal": "G",
             "leg_net": "b2__t8",
-            "resistance_ohm": 33.7348
+            "resistance_ohm": 34.3149
           },
           {
             "device": "$58",
             "terminal": "G",
             "leg_net": "b2__t9",
-            "resistance_ohm": 37.6027
+            "resistance_ohm": 37.7712
           },
           {
             "device": "$50",
             "terminal": "G",
             "leg_net": "b2__t10",
-            "resistance_ohm": 39.4695
+            "resistance_ohm": 39.4394
           },
           {
             "device": "$81",
             "terminal": "G",
             "leg_net": "b2__t11",
-            "resistance_ohm": 31.8679
+            "resistance_ohm": 32.6467
           },
           {
             "device": "$73",
             "terminal": "G",
             "leg_net": "b2__t12",
-            "resistance_ohm": 33.7348
+            "resistance_ohm": 34.3149
           },
           {
             "device": "$66",
             "terminal": "G",
             "leg_net": "b2__t13",
-            "resistance_ohm": 35.7358
+            "resistance_ohm": 36.103
           },
           {
             "device": "$97",
             "terminal": "G",
             "leg_net": "b2__t14",
-            "resistance_ohm": 28.1342
+            "resistance_ohm": 29.3104
           },
           {
             "device": "$42",
             "terminal": "G",
             "leg_net": "b2__t15",
-            "resistance_ohm": 41.3364
+            "resistance_ohm": 41.1075
           }
         ],
         "segments": [],
@@ -8866,8 +8866,8 @@
           },
           "capacitance": {
             "status": "pass",
-            "declared_ff": 34.205693,
-            "computed_ff": 34.205693,
+            "declared_ff": 36.519359,
+            "computed_ff": 36.519359,
             "delta_ff": 0.0,
             "reason": null,
             "tolerance": {
@@ -8880,8 +8880,8 @@
       {
         "net": "b3",
         "net_id": 3,
-        "resistance_ohm": 1050.5279,
-        "capacitance_ff": 50.305821,
+        "resistance_ohm": 1058.1069,
+        "capacitance_ff": 52.619487,
         "by_layer": [
           {
             "layer": "poly",
@@ -8895,8 +8895,8 @@
           },
           {
             "layer": "metal1",
-            "resistance_ohm": 67.9737,
-            "capacitance_ff": 20.6394
+            "resistance_ohm": 75.5526,
+            "capacitance_ff": 22.953066
           }
         ],
         "resistance_ohm_top_cell": null,
@@ -8909,193 +8909,193 @@
             "device": "$40",
             "terminal": "G",
             "leg_net": "b3__t0",
-            "resistance_ohm": 39.5089
+            "resistance_ohm": 38.997
           },
           {
             "device": "$149",
             "terminal": "G",
             "leg_net": "b3__t1",
-            "resistance_ohm": 36.8623
+            "resistance_ohm": 36.6471
           },
           {
             "device": "$153",
             "terminal": "G",
             "leg_net": "b3__t2",
-            "resistance_ohm": 37.7445
+            "resistance_ohm": 37.4304
           },
           {
             "device": "$145",
             "terminal": "G",
             "leg_net": "b3__t3",
-            "resistance_ohm": 35.9801
+            "resistance_ohm": 35.8638
           },
           {
             "device": "$141",
             "terminal": "G",
             "leg_net": "b3__t4",
-            "resistance_ohm": 35.0979
+            "resistance_ohm": 35.0804
           },
           {
             "device": "$157",
             "terminal": "G",
             "leg_net": "b3__t5",
-            "resistance_ohm": 38.6267
+            "resistance_ohm": 38.2137
           },
           {
             "device": "$161",
             "terminal": "G",
             "leg_net": "b3__t6",
-            "resistance_ohm": 39.5089
+            "resistance_ohm": 38.997
           },
           {
             "device": "$87",
             "terminal": "G",
             "leg_net": "b3__t7",
-            "resistance_ohm": 28.7957
+            "resistance_ohm": 29.4846
           },
           {
             "device": "$91",
             "terminal": "G",
             "leg_net": "b3__t8",
-            "resistance_ohm": 27.9135
+            "resistance_ohm": 28.7013
           },
           {
             "device": "$118",
             "terminal": "G",
             "leg_net": "b3__t9",
-            "resistance_ohm": 29.6779
+            "resistance_ohm": 30.2679
           },
           {
             "device": "$114",
             "terminal": "G",
             "leg_net": "b3__t10",
-            "resistance_ohm": 28.7957
+            "resistance_ohm": 29.4846
           },
           {
             "device": "$106",
             "terminal": "G",
             "leg_net": "b3__t11",
-            "resistance_ohm": 27.0313
+            "resistance_ohm": 27.918
           },
           {
             "device": "$102",
             "terminal": "G",
             "leg_net": "b3__t12",
-            "resistance_ohm": 26.1491
+            "resistance_ohm": 27.1346
           },
           {
             "device": "$110",
             "terminal": "G",
             "leg_net": "b3__t13",
-            "resistance_ohm": 27.9135
+            "resistance_ohm": 28.7013
           },
           {
             "device": "$137",
             "terminal": "G",
             "leg_net": "b3__t14",
-            "resistance_ohm": 34.2157
+            "resistance_ohm": 34.2971
           },
           {
             "device": "$133",
             "terminal": "G",
             "leg_net": "b3__t15",
-            "resistance_ohm": 33.3335
+            "resistance_ohm": 33.5138
           },
           {
             "device": "$130",
             "terminal": "G",
             "leg_net": "b3__t16",
-            "resistance_ohm": 32.3245
+            "resistance_ohm": 32.6179
           },
           {
             "device": "$126",
             "terminal": "G",
             "leg_net": "b3__t17",
-            "resistance_ohm": 31.4423
+            "resistance_ohm": 31.8346
           },
           {
             "device": "$122",
             "terminal": "G",
             "leg_net": "b3__t18",
-            "resistance_ohm": 30.5601
+            "resistance_ohm": 31.0512
           },
           {
             "device": "$64",
             "terminal": "G",
             "leg_net": "b3__t19",
-            "resistance_ohm": 34.2157
+            "resistance_ohm": 34.2971
           },
           {
             "device": "$60",
             "terminal": "G",
             "leg_net": "b3__t20",
-            "resistance_ohm": 35.0979
+            "resistance_ohm": 35.0804
           },
           {
             "device": "$48",
             "terminal": "G",
             "leg_net": "b3__t21",
-            "resistance_ohm": 37.7445
+            "resistance_ohm": 37.4304
           },
           {
             "device": "$56",
             "terminal": "G",
             "leg_net": "b3__t22",
-            "resistance_ohm": 35.9801
+            "resistance_ohm": 35.8638
           },
           {
             "device": "$52",
             "terminal": "G",
             "leg_net": "b3__t23",
-            "resistance_ohm": 36.8623
+            "resistance_ohm": 36.6471
           },
           {
             "device": "$83",
             "terminal": "G",
             "leg_net": "b3__t24",
-            "resistance_ohm": 29.6779
+            "resistance_ohm": 30.2679
           },
           {
             "device": "$79",
             "terminal": "G",
             "leg_net": "b3__t25",
-            "resistance_ohm": 30.5601
+            "resistance_ohm": 31.0512
           },
           {
             "device": "$75",
             "terminal": "G",
             "leg_net": "b3__t26",
-            "resistance_ohm": 31.4423
+            "resistance_ohm": 31.8346
           },
           {
             "device": "$71",
             "terminal": "G",
             "leg_net": "b3__t27",
-            "resistance_ohm": 32.3245
+            "resistance_ohm": 32.6179
           },
           {
             "device": "$68",
             "terminal": "G",
             "leg_net": "b3__t28",
-            "resistance_ohm": 33.3335
+            "resistance_ohm": 33.5138
           },
           {
             "device": "$99",
             "terminal": "G",
             "leg_net": "b3__t29",
-            "resistance_ohm": 26.1491
+            "resistance_ohm": 27.1346
           },
           {
             "device": "$95",
             "terminal": "G",
             "leg_net": "b3__t30",
-            "resistance_ohm": 27.0313
+            "resistance_ohm": 27.918
           },
           {
             "device": "$44",
             "terminal": "G",
             "leg_net": "b3__t31",
-            "resistance_ohm": 38.6267
+            "resistance_ohm": 38.2137
           }
         ],
         "segments": [],
@@ -9191,8 +9191,8 @@
           },
           "capacitance": {
             "status": "pass",
-            "declared_ff": 50.305821,
-            "computed_ff": 50.305821,
+            "declared_ff": 52.619487,
+            "computed_ff": 52.619487,
             "delta_ff": 0.0,
             "reason": null,
             "tolerance": {
@@ -9205,8 +9205,8 @@
       {
         "net": "b4",
         "net_id": 2,
-        "resistance_ohm": 2044.3748,
-        "capacitance_ff": 84.113049,
+        "resistance_ohm": 2051.9537,
+        "capacitance_ff": 86.426716,
         "by_layer": [
           {
             "layer": "poly",
@@ -9220,8 +9220,8 @@
           },
           {
             "layer": "metal1",
-            "resistance_ohm": 68.3526,
-            "capacitance_ff": 20.889518
+            "resistance_ohm": 75.9316,
+            "capacitance_ff": 23.203185
           }
         ],
         "resistance_ohm_top_cell": null,
@@ -9234,385 +9234,385 @@
             "device": "$39",
             "terminal": "G",
             "leg_net": "b4__t0",
-            "resistance_ohm": 38.6577
+            "resistance_ohm": 38.0027
           },
           {
             "device": "$69",
             "terminal": "G",
             "leg_net": "b4__t1",
-            "resistance_ohm": 32.2197
+            "resistance_ohm": 32.3063
           },
           {
             "device": "$162",
             "terminal": "G",
             "leg_net": "b4__t2",
-            "resistance_ohm": 38.6577
+            "resistance_ohm": 38.0027
           },
           {
             "device": "$131",
             "terminal": "G",
             "leg_net": "b4__t3",
-            "resistance_ohm": 31.6671
+            "resistance_ohm": 31.8173
           },
           {
             "device": "$100",
             "terminal": "G",
             "leg_net": "b4__t4",
-            "resistance_ohm": 25.229
+            "resistance_ohm": 26.1208
           },
           {
             "device": "$148",
             "terminal": "G",
             "leg_net": "b4__t5",
-            "resistance_ohm": 35.6533
+            "resistance_ohm": 35.3444
           },
           {
             "device": "$150",
             "terminal": "G",
             "leg_net": "b4__t6",
-            "resistance_ohm": 36.0825
+            "resistance_ohm": 35.7241
           },
           {
             "device": "$146",
             "terminal": "G",
             "leg_net": "b4__t7",
-            "resistance_ohm": 35.2241
+            "resistance_ohm": 34.9646
           },
           {
             "device": "$144",
             "terminal": "G",
             "leg_net": "b4__t8",
-            "resistance_ohm": 34.7949
+            "resistance_ohm": 34.5848
           },
           {
             "device": "$142",
             "terminal": "G",
             "leg_net": "b4__t9",
-            "resistance_ohm": 34.3657
+            "resistance_ohm": 34.2051
           },
           {
             "device": "$152",
             "terminal": "G",
             "leg_net": "b4__t10",
-            "resistance_ohm": 36.5117
+            "resistance_ohm": 36.1039
           },
           {
             "device": "$154",
             "terminal": "G",
             "leg_net": "b4__t11",
-            "resistance_ohm": 36.9409
+            "resistance_ohm": 36.4837
           },
           {
             "device": "$156",
             "terminal": "G",
             "leg_net": "b4__t12",
-            "resistance_ohm": 37.3701
+            "resistance_ohm": 36.8634
           },
           {
             "device": "$158",
             "terminal": "G",
             "leg_net": "b4__t13",
-            "resistance_ohm": 37.7993
+            "resistance_ohm": 37.2432
           },
           {
             "device": "$160",
             "terminal": "G",
             "leg_net": "b4__t14",
-            "resistance_ohm": 38.2285
+            "resistance_ohm": 37.623
           },
           {
             "device": "$86",
             "terminal": "G",
             "leg_net": "b4__t15",
-            "resistance_ohm": 28.2334
+            "resistance_ohm": 28.7792
           },
           {
             "device": "$88",
             "terminal": "G",
             "leg_net": "b4__t16",
-            "resistance_ohm": 27.8042
+            "resistance_ohm": 28.3994
           },
           {
             "device": "$90",
             "terminal": "G",
             "leg_net": "b4__t17",
-            "resistance_ohm": 27.375
+            "resistance_ohm": 28.0196
           },
           {
             "device": "$92",
             "terminal": "G",
             "leg_net": "b4__t18",
-            "resistance_ohm": 26.9458
+            "resistance_ohm": 27.6399
           },
           {
             "device": "$140",
             "terminal": "G",
             "leg_net": "b4__t19",
-            "resistance_ohm": 33.9365
+            "resistance_ohm": 33.8253
           },
           {
             "device": "$117",
             "terminal": "G",
             "leg_net": "b4__t20",
-            "resistance_ohm": 28.6626
+            "resistance_ohm": 29.1589
           },
           {
             "device": "$115",
             "terminal": "G",
             "leg_net": "b4__t21",
-            "resistance_ohm": 28.2334
+            "resistance_ohm": 28.7792
           },
           {
             "device": "$113",
             "terminal": "G",
             "leg_net": "b4__t22",
-            "resistance_ohm": 27.8042
+            "resistance_ohm": 28.3994
           },
           {
             "device": "$111",
             "terminal": "G",
             "leg_net": "b4__t23",
-            "resistance_ohm": 27.375
+            "resistance_ohm": 28.0196
           },
           {
             "device": "$136",
             "terminal": "G",
             "leg_net": "b4__t24",
-            "resistance_ohm": 33.0781
+            "resistance_ohm": 33.0658
           },
           {
             "device": "$109",
             "terminal": "G",
             "leg_net": "b4__t25",
-            "resistance_ohm": 26.9458
+            "resistance_ohm": 27.6399
           },
           {
             "device": "$107",
             "terminal": "G",
             "leg_net": "b4__t26",
-            "resistance_ohm": 26.5166
+            "resistance_ohm": 27.2601
           },
           {
             "device": "$105",
             "terminal": "G",
             "leg_net": "b4__t27",
-            "resistance_ohm": 26.0874
+            "resistance_ohm": 26.8803
           },
           {
             "device": "$103",
             "terminal": "G",
             "leg_net": "b4__t28",
-            "resistance_ohm": 25.6582
+            "resistance_ohm": 26.5006
           },
           {
             "device": "$138",
             "terminal": "G",
             "leg_net": "b4__t29",
-            "resistance_ohm": 33.5073
+            "resistance_ohm": 33.4456
           },
           {
             "device": "$134",
             "terminal": "G",
             "leg_net": "b4__t30",
-            "resistance_ohm": 32.6489
+            "resistance_ohm": 32.686
           },
           {
             "device": "$129",
             "terminal": "G",
             "leg_net": "b4__t31",
-            "resistance_ohm": 31.2379
+            "resistance_ohm": 31.4375
           },
           {
             "device": "$119",
             "terminal": "G",
             "leg_net": "b4__t32",
-            "resistance_ohm": 29.0918
+            "resistance_ohm": 29.5387
           },
           {
             "device": "$127",
             "terminal": "G",
             "leg_net": "b4__t33",
-            "resistance_ohm": 30.8087
+            "resistance_ohm": 31.0578
           },
           {
             "device": "$125",
             "terminal": "G",
             "leg_net": "b4__t34",
-            "resistance_ohm": 30.3795
+            "resistance_ohm": 30.678
           },
           {
             "device": "$123",
             "terminal": "G",
             "leg_net": "b4__t35",
-            "resistance_ohm": 29.9502
+            "resistance_ohm": 30.2982
           },
           {
             "device": "$121",
             "terminal": "G",
             "leg_net": "b4__t36",
-            "resistance_ohm": 29.521
+            "resistance_ohm": 29.9185
           },
           {
             "device": "$63",
             "terminal": "G",
             "leg_net": "b4__t37",
-            "resistance_ohm": 33.5073
+            "resistance_ohm": 33.4456
           },
           {
             "device": "$61",
             "terminal": "G",
             "leg_net": "b4__t38",
-            "resistance_ohm": 33.9365
+            "resistance_ohm": 33.8253
           },
           {
             "device": "$59",
             "terminal": "G",
             "leg_net": "b4__t39",
-            "resistance_ohm": 34.3657
+            "resistance_ohm": 34.2051
           },
           {
             "device": "$55",
             "terminal": "G",
             "leg_net": "b4__t40",
-            "resistance_ohm": 35.2241
+            "resistance_ohm": 34.9646
           },
           {
             "device": "$53",
             "terminal": "G",
             "leg_net": "b4__t41",
-            "resistance_ohm": 35.6533
+            "resistance_ohm": 35.3444
           },
           {
             "device": "$51",
             "terminal": "G",
             "leg_net": "b4__t42",
-            "resistance_ohm": 36.0825
+            "resistance_ohm": 35.7241
           },
           {
             "device": "$49",
             "terminal": "G",
             "leg_net": "b4__t43",
-            "resistance_ohm": 36.5117
+            "resistance_ohm": 36.1039
           },
           {
             "device": "$57",
             "terminal": "G",
             "leg_net": "b4__t44",
-            "resistance_ohm": 34.7949
+            "resistance_ohm": 34.5848
           },
           {
             "device": "$84",
             "terminal": "G",
             "leg_net": "b4__t45",
-            "resistance_ohm": 28.6626
+            "resistance_ohm": 29.1589
           },
           {
             "device": "$82",
             "terminal": "G",
             "leg_net": "b4__t46",
-            "resistance_ohm": 29.0918
+            "resistance_ohm": 29.5387
           },
           {
             "device": "$80",
             "terminal": "G",
             "leg_net": "b4__t47",
-            "resistance_ohm": 29.521
+            "resistance_ohm": 29.9185
           },
           {
             "device": "$78",
             "terminal": "G",
             "leg_net": "b4__t48",
-            "resistance_ohm": 29.9502
+            "resistance_ohm": 30.2982
           },
           {
             "device": "$65",
             "terminal": "G",
             "leg_net": "b4__t49",
-            "resistance_ohm": 33.0781
+            "resistance_ohm": 33.0658
           },
           {
             "device": "$74",
             "terminal": "G",
             "leg_net": "b4__t50",
-            "resistance_ohm": 30.8087
+            "resistance_ohm": 31.0578
           },
           {
             "device": "$72",
             "terminal": "G",
             "leg_net": "b4__t51",
-            "resistance_ohm": 31.2379
+            "resistance_ohm": 31.4375
           },
           {
             "device": "$67",
             "terminal": "G",
             "leg_net": "b4__t52",
-            "resistance_ohm": 32.6489
+            "resistance_ohm": 32.686
           },
           {
             "device": "$76",
             "terminal": "G",
             "leg_net": "b4__t53",
-            "resistance_ohm": 30.3795
+            "resistance_ohm": 30.678
           },
           {
             "device": "$94",
             "terminal": "G",
             "leg_net": "b4__t54",
-            "resistance_ohm": 26.5166
+            "resistance_ohm": 27.2601
           },
           {
             "device": "$98",
             "terminal": "G",
             "leg_net": "b4__t55",
-            "resistance_ohm": 25.6582
+            "resistance_ohm": 26.5006
           },
           {
             "device": "$96",
             "terminal": "G",
             "leg_net": "b4__t56",
-            "resistance_ohm": 26.0874
+            "resistance_ohm": 26.8803
           },
           {
             "device": "$41",
             "terminal": "G",
             "leg_net": "b4__t57",
-            "resistance_ohm": 38.2285
+            "resistance_ohm": 37.623
           },
           {
             "device": "$45",
             "terminal": "G",
             "leg_net": "b4__t58",
-            "resistance_ohm": 37.3701
+            "resistance_ohm": 36.8634
           },
           {
             "device": "$43",
             "terminal": "G",
             "leg_net": "b4__t59",
-            "resistance_ohm": 37.7993
+            "resistance_ohm": 37.2432
           },
           {
             "device": "$47",
             "terminal": "G",
             "leg_net": "b4__t60",
-            "resistance_ohm": 36.9409
+            "resistance_ohm": 36.4837
           },
           {
             "device": "$70",
             "terminal": "G",
             "leg_net": "b4__t61",
-            "resistance_ohm": 31.6671
+            "resistance_ohm": 31.8173
           },
           {
             "device": "$132",
             "terminal": "G",
             "leg_net": "b4__t62",
-            "resistance_ohm": 32.2197
+            "resistance_ohm": 32.3063
           },
           {
             "device": "$101",
             "terminal": "G",
             "leg_net": "b4__t63",
-            "resistance_ohm": 25.229
+            "resistance_ohm": 26.1208
           }
         ],
         "segments": [],
@@ -9708,8 +9708,8 @@
           },
           "capacitance": {
             "status": "pass",
-            "declared_ff": 84.113049,
-            "computed_ff": 84.113049,
+            "declared_ff": 86.426716,
+            "computed_ff": 86.426716,
             "delta_ff": 0.0,
             "reason": null,
             "tolerance": {
@@ -9722,23 +9722,23 @@
       {
         "net": "clk_0",
         "net_id": 15,
-        "resistance_ohm": 33.7334,
-        "capacitance_ff": 8.021724,
+        "resistance_ohm": 45.1207,
+        "capacitance_ff": 10.129747,
         "by_layer": [
           {
             "layer": "poly",
-            "resistance_ohm": 11.4063,
-            "capacitance_ff": 0.234829
+            "resistance_ohm": 17.1094,
+            "capacitance_ff": 0.320243
           },
           {
             "layer": "metal0",
-            "resistance_ohm": 12.2234,
-            "capacitance_ff": 4.696697
+            "resistance_ohm": 16.0129,
+            "capacitance_ff": 6.140889
           },
           {
             "layer": "metal1",
-            "resistance_ohm": 10.1037,
-            "capacitance_ff": 3.090198
+            "resistance_ohm": 11.9984,
+            "capacitance_ff": 3.668615
           }
         ],
         "resistance_ohm_top_cell": null,
@@ -9751,13 +9751,13 @@
             "device": "$2",
             "terminal": "D",
             "leg_net": "clk_0__t0",
-            "resistance_ohm": 16.8667
+            "resistance_ohm": 22.5603
           },
           {
             "device": "$164",
             "terminal": "A",
             "leg_net": "clk_0__t1",
-            "resistance_ohm": 16.8667
+            "resistance_ohm": 22.5604
           }
         ],
         "segments": [],
@@ -9864,8 +9864,8 @@
           },
           "capacitance": {
             "status": "pass",
-            "declared_ff": 8.021724,
-            "computed_ff": 8.021724,
+            "declared_ff": 10.129747,
+            "computed_ff": 10.129747,
             "delta_ff": 0.0,
             "reason": null,
             "tolerance": {
@@ -9878,23 +9878,23 @@
       {
         "net": "clk_1",
         "net_id": 25,
-        "resistance_ohm": 34.226,
-        "capacitance_ff": 8.219505,
+        "resistance_ohm": 45.6133,
+        "capacitance_ff": 10.327528,
         "by_layer": [
           {
             "layer": "poly",
-            "resistance_ohm": 11.4063,
-            "capacitance_ff": 0.234829
+            "resistance_ohm": 17.1094,
+            "capacitance_ff": 0.320243
           },
           {
             "layer": "metal0",
-            "resistance_ohm": 12.9055,
-            "capacitance_ff": 4.95232
+            "resistance_ohm": 16.695,
+            "capacitance_ff": 6.396511
           },
           {
             "layer": "metal1",
-            "resistance_ohm": 9.9142,
-            "capacitance_ff": 3.032357
+            "resistance_ohm": 11.8089,
+            "capacitance_ff": 3.610773
           }
         ],
         "resistance_ohm_top_cell": null,
@@ -9907,13 +9907,13 @@
             "device": "$4",
             "terminal": "D",
             "leg_net": "clk_1__t0",
-            "resistance_ohm": 17.113
+            "resistance_ohm": 22.8067
           },
           {
             "device": "$170",
             "terminal": "A",
             "leg_net": "clk_1__t1",
-            "resistance_ohm": 17.113
+            "resistance_ohm": 22.8067
           }
         ],
         "segments": [],
@@ -10031,8 +10031,8 @@
           },
           "capacitance": {
             "status": "pass",
-            "declared_ff": 8.219505,
-            "computed_ff": 8.219505,
+            "declared_ff": 10.327528,
+            "computed_ff": 10.327528,
             "delta_ff": 0.0,
             "reason": null,
             "tolerance": {
@@ -10045,23 +10045,23 @@
       {
         "net": "clk_2",
         "net_id": 14,
-        "resistance_ohm": 38.0818,
-        "capacitance_ff": 9.366389,
+        "resistance_ohm": 51.3638,
+        "capacitance_ff": 12.052828,
         "by_layer": [
           {
             "layer": "poly",
-            "resistance_ohm": 11.4063,
-            "capacitance_ff": 0.234829
+            "resistance_ohm": 17.1094,
+            "capacitance_ff": 0.320243
           },
           {
             "layer": "metal0",
-            "resistance_ohm": 12.5645,
-            "capacitance_ff": 4.81801
+            "resistance_ohm": 16.3539,
+            "capacitance_ff": 6.262202
           },
           {
             "layer": "metal1",
-            "resistance_ohm": 14.1111,
-            "capacitance_ff": 4.31355
+            "resistance_ohm": 17.9005,
+            "capacitance_ff": 5.470383
           }
         ],
         "resistance_ohm_top_cell": null,
@@ -10074,13 +10074,13 @@
             "device": "$163",
             "terminal": "A",
             "leg_net": "clk_2__t0",
-            "resistance_ohm": 19.0409
+            "resistance_ohm": 25.6819
           },
           {
             "device": "$1",
             "terminal": "D",
             "leg_net": "clk_2__t1",
-            "resistance_ohm": 19.0409
+            "resistance_ohm": 25.6819
           }
         ],
         "segments": [],
@@ -10198,8 +10198,8 @@
           },
           "capacitance": {
             "status": "pass",
-            "declared_ff": 9.366389,
-            "computed_ff": 9.366389,
+            "declared_ff": 12.052828,
+            "computed_ff": 12.052828,
             "delta_ff": 0.0,
             "reason": null,
             "tolerance": {
@@ -10212,18 +10212,18 @@
       {
         "net": "clk_3",
         "net_id": 24,
-        "resistance_ohm": 30.5597,
-        "capacitance_ff": 7.126136,
+        "resistance_ohm": 40.0523,
+        "capacitance_ff": 8.655742,
         "by_layer": [
           {
             "layer": "poly",
-            "resistance_ohm": 11.4063,
-            "capacitance_ff": 0.234829
+            "resistance_ohm": 17.1094,
+            "capacitance_ff": 0.320243
           },
           {
             "layer": "metal0",
-            "resistance_ohm": 13.2466,
-            "capacitance_ff": 5.077965
+            "resistance_ohm": 17.0361,
+            "capacitance_ff": 6.522157
           },
           {
             "layer": "metal1",
@@ -10241,13 +10241,13 @@
             "device": "$3",
             "terminal": "D",
             "leg_net": "clk_3__t0",
-            "resistance_ohm": 15.2799
+            "resistance_ohm": 20.0262
           },
           {
             "device": "$169",
             "terminal": "A",
             "leg_net": "clk_3__t1",
-            "resistance_ohm": 15.2798
+            "resistance_ohm": 20.0261
           }
         ],
         "segments": [],
@@ -10354,8 +10354,8 @@
           },
           "capacitance": {
             "status": "pass",
-            "declared_ff": 7.126136,
-            "computed_ff": 7.126136,
+            "declared_ff": 8.655742,
+            "computed_ff": 8.655742,
             "delta_ff": 0.0,
             "reason": null,
             "tolerance": {
@@ -10368,8 +10368,8 @@
       {
         "net": "stage1_out_n",
         "net_id": 18,
-        "resistance_ohm": 166.2679,
-        "capacitance_ff": 13.159098,
+        "resistance_ohm": 173.8468,
+        "capacitance_ff": 16.047482,
         "by_layer": [
           {
             "layer": "poly",
@@ -10378,8 +10378,8 @@
           },
           {
             "layer": "metal0",
-            "resistance_ohm": 19.5845,
-            "capacitance_ff": 7.690509
+            "resistance_ohm": 27.1634,
+            "capacitance_ff": 10.578893
           },
           {
             "layer": "metal1",
@@ -10397,49 +10397,49 @@
             "device": "$165",
             "terminal": "A",
             "leg_net": "stage1_out_n__t0",
-            "resistance_ohm": 19.7058
+            "resistance_ohm": 20.6041
           },
           {
             "device": "$13",
             "terminal": "D",
             "leg_net": "stage1_out_n__t1",
-            "resistance_ohm": 9.3711
+            "resistance_ohm": 9.7983
           },
           {
             "device": "$14",
             "terminal": "G",
             "leg_net": "stage1_out_n__t2",
-            "resistance_ohm": 2.0075
+            "resistance_ohm": 2.099
           },
           {
             "device": "$12",
             "terminal": "G",
             "leg_net": "stage1_out_n__t3",
-            "resistance_ohm": 42.0522
+            "resistance_ohm": 43.969
           },
           {
             "device": "$11",
             "terminal": "G",
             "leg_net": "stage1_out_n__t4",
-            "resistance_ohm": 40.9297
+            "resistance_ohm": 42.7953
           },
           {
             "device": "$2",
             "terminal": "G",
             "leg_net": "stage1_out_n__t5",
-            "resistance_ohm": 25.512
+            "resistance_ohm": 26.6749
           },
           {
             "device": "$6",
             "terminal": "S",
             "leg_net": "stage1_out_n__t6",
-            "resistance_ohm": 12.7836
+            "resistance_ohm": 13.3663
           },
           {
             "device": "$5",
             "terminal": "D",
             "leg_net": "stage1_out_n__t7",
-            "resistance_ohm": 13.906
+            "resistance_ohm": 14.5399
           }
         ],
         "segments": [],
@@ -10546,8 +10546,8 @@
           },
           "capacitance": {
             "status": "pass",
-            "declared_ff": 13.159098,
-            "computed_ff": 13.159098,
+            "declared_ff": 16.047482,
+            "computed_ff": 16.047482,
             "delta_ff": 0.0,
             "reason": null,
             "tolerance": {
@@ -10560,8 +10560,8 @@
       {
         "net": "stage1_out_p",
         "net_id": 10,
-        "resistance_ohm": 162.6915,
-        "capacitance_ff": 11.96612,
+        "resistance_ohm": 170.2705,
+        "capacitance_ff": 14.854504,
         "by_layer": [
           {
             "layer": "poly",
@@ -10570,8 +10570,8 @@
           },
           {
             "layer": "metal0",
-            "resistance_ohm": 18.0497,
-            "capacitance_ff": 7.118608
+            "resistance_ohm": 25.6287,
+            "capacitance_ff": 10.006991
           },
           {
             "layer": "metal1",
@@ -10589,49 +10589,49 @@
             "device": "$1",
             "terminal": "G",
             "leg_net": "stage1_out_p__t0",
-            "resistance_ohm": 50.8514
+            "resistance_ohm": 53.2203
           },
           {
             "device": "$10",
             "terminal": "G",
             "leg_net": "stage1_out_p__t1",
-            "resistance_ohm": 37.1381
+            "resistance_ohm": 38.8682
           },
           {
             "device": "$9",
             "terminal": "G",
             "leg_net": "stage1_out_p__t2",
-            "resistance_ohm": 35.3573
+            "resistance_ohm": 37.0044
           },
           {
             "device": "$13",
             "terminal": "G",
             "leg_net": "stage1_out_p__t3",
-            "resistance_ohm": 19.7659
+            "resistance_ohm": 20.6867
           },
           {
             "device": "$14",
             "terminal": "D",
             "leg_net": "stage1_out_p__t4",
-            "resistance_ohm": 7.9067
+            "resistance_ohm": 8.2751
           },
           {
             "device": "$166",
             "terminal": "B",
             "leg_net": "stage1_out_p__t5",
-            "resistance_ohm": 8.7564
+            "resistance_ohm": 9.1643
           },
           {
             "device": "$7",
             "terminal": "D",
             "leg_net": "stage1_out_p__t6",
-            "resistance_ohm": 2.3247
+            "resistance_ohm": 2.433
           },
           {
             "device": "$8",
             "terminal": "S",
             "leg_net": "stage1_out_p__t7",
-            "resistance_ohm": 0.5911
+            "resistance_ohm": 0.6186
           }
         ],
         "segments": [],
@@ -10738,8 +10738,8 @@
           },
           "capacitance": {
             "status": "pass",
-            "declared_ff": 11.96612,
-            "computed_ff": 11.96612,
+            "declared_ff": 14.854504,
+            "computed_ff": 14.854504,
             "delta_ff": 0.0,
             "reason": null,
             "tolerance": {
@@ -10752,8 +10752,8 @@
       {
         "net": "stage2_out_n",
         "net_id": 19,
-        "resistance_ohm": 169.92,
-        "capacitance_ff": 14.502443,
+        "resistance_ohm": 177.4989,
+        "capacitance_ff": 17.390827,
         "by_layer": [
           {
             "layer": "poly",
@@ -10762,8 +10762,8 @@
           },
           {
             "layer": "metal0",
-            "resistance_ohm": 22.6539,
-            "capacitance_ff": 8.838645
+            "resistance_ohm": 30.2329,
+            "capacitance_ff": 11.727029
           },
           {
             "layer": "metal1",
@@ -10781,49 +10781,49 @@
             "device": "$5",
             "terminal": "G",
             "leg_net": "stage2_out_n__t0",
-            "resistance_ohm": 42.1156
+            "resistance_ohm": 43.9941
           },
           {
             "device": "$6",
             "terminal": "G",
             "leg_net": "stage2_out_n__t1",
-            "resistance_ohm": 40.7675
+            "resistance_ohm": 42.5859
           },
           {
             "device": "$16",
             "terminal": "G",
             "leg_net": "stage2_out_n__t2",
-            "resistance_ohm": 19.6213
+            "resistance_ohm": 20.4965
           },
           {
             "device": "$15",
             "terminal": "D",
             "leg_net": "stage2_out_n__t3",
-            "resistance_ohm": 10.6128
+            "resistance_ohm": 11.0861
           },
           {
             "device": "$167",
             "terminal": "A",
             "leg_net": "stage2_out_n__t4",
-            "resistance_ohm": 2.1554
+            "resistance_ohm": 2.2516
           },
           {
             "device": "$4",
             "terminal": "G",
             "leg_net": "stage2_out_n__t5",
-            "resistance_ohm": 43.1562
+            "resistance_ohm": 45.0811
           },
           {
             "device": "$9",
             "terminal": "D",
             "leg_net": "stage2_out_n__t6",
-            "resistance_ohm": 5.0719
+            "resistance_ohm": 5.2981
           },
           {
             "device": "$10",
             "terminal": "S",
             "leg_net": "stage2_out_n__t7",
-            "resistance_ohm": 6.4192
+            "resistance_ohm": 6.7055
           }
         ],
         "segments": [],
@@ -10930,8 +10930,8 @@
           },
           "capacitance": {
             "status": "pass",
-            "declared_ff": 14.502443,
-            "computed_ff": 14.502443,
+            "declared_ff": 17.390827,
+            "computed_ff": 17.390827,
             "delta_ff": 0.0,
             "reason": null,
             "tolerance": {
@@ -10944,8 +10944,8 @@
       {
         "net": "stage2_out_p",
         "net_id": 9,
-        "resistance_ohm": 165.1784,
-        "capacitance_ff": 12.942902,
+        "resistance_ohm": 172.7573,
+        "capacitance_ff": 15.831286,
         "by_layer": [
           {
             "layer": "poly",
@@ -10954,8 +10954,8 @@
           },
           {
             "layer": "metal0",
-            "resistance_ohm": 21.1192,
-            "capacitance_ff": 8.262411
+            "resistance_ohm": 28.6982,
+            "capacitance_ff": 11.150795
           },
           {
             "layer": "metal1",
@@ -10973,49 +10973,49 @@
             "device": "$8",
             "terminal": "G",
             "leg_net": "stage2_out_p__t0",
-            "resistance_ohm": 39.0527
+            "resistance_ohm": 40.8445
           },
           {
             "device": "$7",
             "terminal": "G",
             "leg_net": "stage2_out_p__t1",
-            "resistance_ohm": 40.5503
+            "resistance_ohm": 42.4109
           },
           {
             "device": "$15",
             "terminal": "G",
             "leg_net": "stage2_out_p__t2",
-            "resistance_ohm": 3.0031
+            "resistance_ohm": 3.1409
           },
           {
             "device": "$16",
             "terminal": "D",
             "leg_net": "stage2_out_p__t3",
-            "resistance_ohm": 7.3555
+            "resistance_ohm": 7.693
           },
           {
             "device": "$168",
             "terminal": "B",
             "leg_net": "stage2_out_p__t4",
-            "resistance_ohm": 21.113
+            "resistance_ohm": 22.0817
           },
           {
             "device": "$3",
             "terminal": "G",
             "leg_net": "stage2_out_p__t5",
-            "resistance_ohm": 28.864
+            "resistance_ohm": 30.1883
           },
           {
             "device": "$11",
             "terminal": "D",
             "leg_net": "stage2_out_p__t6",
-            "resistance_ohm": 11.8712
+            "resistance_ohm": 12.4159
           },
           {
             "device": "$12",
             "terminal": "S",
             "leg_net": "stage2_out_p__t7",
-            "resistance_ohm": 13.3686
+            "resistance_ohm": 13.982
           }
         ],
         "segments": [],
@@ -11122,8 +11122,8 @@
           },
           "capacitance": {
             "status": "pass",
-            "declared_ff": 12.942902,
-            "computed_ff": 12.942902,
+            "declared_ff": 15.831286,
+            "computed_ff": 15.831286,
             "delta_ff": 0.0,
             "reason": null,
             "tolerance": {
@@ -11498,21 +11498,21 @@
     "extract__capacitor__count": 25,
     "extract__coupling__capacitor__count": 82,
     "extract__inductor__count": 0,
-    "extract__resistance__ohm": 7364.7233,
-    "extract__capacitance__ff": 930.801469,
+    "extract__resistance__ohm": 7877.6754,
+    "extract__capacitance__ff": 1112.618319,
     "extract__coupling__capacitance__ff": 6.068258,
     "extract__inductance__nh": 0.0
   },
   "timing": {
     "stages": {
       "read_layout": 0.001,
-      "device_extraction": 0.18,
+      "device_extraction": 0.182,
       "diagnostics": 0.0,
       "netlist_write": 0.013,
       "netlist_hash": 0.0,
       "netlist_normalized_hash": 0.002
     },
-    "total_seconds": 0.265,
-    "unattributed_seconds": 0.068
+    "total_seconds": 0.27,
+    "unattributed_seconds": 0.072
   }
 }
