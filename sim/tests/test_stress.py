@@ -495,10 +495,13 @@ class CommittedBenchCoverageTests(unittest.TestCase):
         "quadrature-mismatch-supply-load": ("design/netlist/vco_core_supply_load.spice", 26),
         "quadrature-joined": ("layout/joined-loop-nodes/tt_um_mcml_vco.extracted.spice", 68),
         "max-frequency-fingered-recentred": ("layout/fingered-core/vco_core_fingered.extracted.spice", 172),
+        "max-frequency-fingered-recentred-high-codes": (
+            "layout/fingered-core/vco_core_fingered.extracted.spice", 172),
     }
     #: A flat, extracted DUT with the bias mirrors outside it: its ports are
     #: the bench's nodes, and its table is a file beside the layout.
-    EXTRACTED_EXTERNAL_MIRRORS = ("max-frequency-fingered-recentred",)
+    EXTRACTED_EXTERNAL_MIRRORS = (
+        "max-frequency-fingered-recentred", "max-frequency-fingered-recentred-high-codes")
     #: The benches on a flat, extracted DUT: its devices sit directly in the
     #: DUT's subcircuit and are wired to the bench's instance of it.
     EXTRACTED = ("max-frequency-extracted", "max-frequency-joined", "quadrature-joined")
