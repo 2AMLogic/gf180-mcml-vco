@@ -10,6 +10,11 @@ None yet.
 
 ## Entries
 
+### 2026-12-30
+
+- **PR #117**: Remove the unused subcircuit injection hook from the sim harness
+- **Issue #83** (closed): Remove the unused extra_subckts deck-injection hook from the sim harness
+
 ### 2026-12-29
 
 - **PR #115**: test: record ff_res_min quarter-step frequency convergence
