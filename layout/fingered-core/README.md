@@ -25,13 +25,17 @@ wire. Revision 2 corrects that and compares resistor dimensions in LVS. The
 published frequencies belong to revision 1 and do not describe revision 2.
 
 The [first verification of revision 2](rev2-initial/) used a flat reference
-and permitted missing layout pins. The current run checks the same GDS with a
-hierarchical reference and a strict pin count. Each archive keeps its original
-inputs. To replay the archived DRC and LVS reports at their recorded paths, run
+and permitted missing layout pins. The [next run](rev2-lvs-pins/) checked the
+same GDS with a hierarchical reference and a strict LVS pin count. The current
+run also declares the bench pin order for extraction and compares MOS flavour
+in LVS. CI redraws the GDS and requires a byte-for-byte match before running
+the layout regressions. Each archive keeps its original inputs. To replay the
+archived DRC and LVS reports at their recorded paths, run
 
 ```
 KLT=.venv/bin/klt python3 layout/replay_archived.py layout/fingered-core/rev1
 KLT=.venv/bin/klt python3 layout/replay_archived.py layout/fingered-core/rev2-initial
+KLT=.venv/bin/klt python3 layout/replay_archived.py layout/fingered-core/rev2-lvs-pins
 ```
 
 ## What changed from the upstream sizing
@@ -53,8 +57,8 @@ not in the block; the testbench supplies them.
 | Report | Result |
 |---|---|
 | `*.drc.json` | clean, 0 violations over the rules the curated gf180mcu deck checks. The deck does not model every foundry rule; the report lists what it skips. |
-| `*.lvs.json` | match: 25 of 25 nets, 44 of 44 devices, 17 of 17 pins, against `lvs-reference.spice`. LVS anchors the named pins, requires an equal pin count and compares resistor L and W. The reference retains the schematic's two stage instances. KLayout flattens their local nets. Each stage's five E-source outputs become ports connected to the bit pins selected by that instance. The generator checks the ring's formal pin order and rejects unsupported scoped parameters. |
-| `*.pex.spice` | lumped parasitic extraction. `vco_core_fingered.extracted.spice` is it renamed for ngspice, with the netlist's `.param` cards added for the bias mirrors. |
+| `*.lvs.json` | match: 25 of 25 nets, 44 of 44 devices, 17 of 17 pins, against `lvs-reference.spice`. LVS anchors the named pins, requires an equal pin count and compares MOS flavour and resistor L and W. The reference retains the schematic's two stage instances. KLayout flattens their local nets. Each stage's five E-source outputs become ports connected to the bit pins selected by that instance. The generator checks the ring's formal pin order and rejects unsupported scoped parameters. |
+| `*.pex.spice` | lumped parasitic extraction. `vco_core_fingered.extracted.spice` is it renamed for ngspice, with the netlist's `.param` cards added for the bias mirrors. Both extracts and the final DUT must declare the same 17 canonical pins in the positional order used by the frequency benches. Publication also checks for collisions with ngspice globals and between names after conversion. |
 
 ## Limits
 

@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 LAYOUT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(LAYOUT))
@@ -101,7 +102,7 @@ class FingeredCoreTests(unittest.TestCase):
         self.assertEqual(verify.reference(changed), verify.reference(self.netlist))
 
     def test_every_manifest_entry_resolves_and_matches(self):
-        for out in (verify.OUT, verify.OUT / "rev1", verify.OUT / "rev2-initial"):
+        for out in (verify.OUT, verify.OUT / "rev1", verify.OUT / "rev2-initial", verify.OUT / "rev2-lvs-pins"):
             with self.subTest(out=out.name):
                 manifest = json.loads((out / "manifest.json").read_text())
                 files = verify.run_files(out, manifest["tag"])
@@ -111,10 +112,64 @@ class FingeredCoreTests(unittest.TestCase):
     def test_committed_request_checks_fixed_pins_and_resistor_dimensions(self):
         committed = json.loads((verify.OUT / "lvs-request.json").read_text())
         self.assertEqual(verify.request(), committed)
+        self.assertEqual(committed["layout"]["declared_pins"], list(verify.DUT_PINS))
         options = committed["options"]
         self.assertIs(options["anchor_top_level_pins"], True)
         self.assertIs(options["strict_top_level_pin_count"], True)
+        self.assertIs(options["compare_mos_flavour"], True)
         self.assertEqual(options["compare_parameters"], {"ppolyf_u_1k": ["L", "W"]})
+
+    def test_extracted_interface_matches_every_frequency_bench_call(self):
+        root = verify.eu.REPO_ROOT
+        dut = (verify.OUT / verify.DUT).relative_to(root).as_posix()
+        nodes = tuple("0" if pin == "VSS" else pin.lower() for pin in verify.DUT_PINS)
+        benches = []
+        for path in (root / "sim").glob("*/testbench/tb.json"):
+            manifest = json.loads(path.read_text())
+            if dut in manifest.get("dut", []):
+                benches.append(path.parent / manifest["netlist"])
+        self.assertTrue(benches)
+        for path in benches:
+            with self.subTest(bench=path):
+                instances = [c.tokens for c in verify.eu.read_cards(path.read_text()) if c.tokens[0].upper() == "XVCO"]
+                self.assertEqual(instances, [("XVCO", *nodes, verify.TOP)])
+
+        tag = json.loads((verify.OUT / "manifest.json").read_text())["tag"]
+        for name in (f"{tag}.{verify.TOP}.extract.spice", f"{tag}.{verify.TOP}.pex.spice", verify.DUT):
+            path = verify.OUT / name
+            verify.check_interface(path.read_text(), path)
+
+    def test_a_bad_header_in_either_extract_blocks_dut_publication(self):
+        tag = json.loads((verify.OUT / "manifest.json").read_text())["tag"]
+        committed = {kind: verify.OUT / f"{tag}.{verify.TOP}.{kind}"
+                     for kind in ("extract.json", "extract.spice", "pex.spice")}
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            dut = out / verify.DUT
+            dut.write_text("previous DUT")
+            for kind in ("extract.spice", "pex.spice"):
+                with self.subTest(extraction=kind):
+                    invalid = out / kind
+                    text = committed[kind].read_text()
+                    invalid.write_text(text.replace(f".SUBCKT {verify.TOP} VDD VSS", f".SUBCKT {verify.TOP} VSS VDD"))
+                    with self.assertRaisesRegex(verify.eu.ExtractionError, "expected .SUBCKT"):
+                        verify.write_bench_files(out, {**committed, kind: invalid})
+                    self.assertEqual(dut.read_text(), "previous DUT")
+
+    def test_extracted_interface_rejects_bad_headers(self):
+        pins = verify.DUT_PINS
+        good = f".SUBCKT {verify.TOP} {' '.join(pins)}"
+        for name, header in {
+            "no DUT": "* no subcircuit",
+            "wrong top": good.replace(verify.TOP, "other"),
+            "swapped rails": good.replace("VDD VSS", "VSS VDD"),
+            "missing clock": good.replace(" clk_3", ""),
+            "alias": good.replace("clk_3", "A_CLKMON|clk_3"),
+            "extra port on continuation": good + "\n+ tail_monitor",
+            "duplicate DUT": good + "\n" + good,
+        }.items():
+            with self.subTest(change=name), self.assertRaisesRegex(verify.eu.ExtractionError, "expected .SUBCKT"):
+                verify.check_interface(header, Path("dut.spice"))
 
 
 @unittest.skipUnless(HAS_KLAYOUT and shutil.which(verify.eu.klt_command()), "needs klayout and klt lvs")
@@ -153,6 +208,60 @@ class FingeredCoreLVSTests(unittest.TestCase):
         report = self.run_lvs(verify.NETLIST.read_text(), 3)
         self.assertEqual(report["counts"]["pins"]["layout"], 16)
         self.assertIn("pin.count", [m["category"] for m in report["mismatches"]])
+
+    def verify_labelled_layout(self, tail_label):
+        import draw_fingered_core as draw
+        import klayout.db as db
+
+        # Put a label on the first stage's internal tail conductor and an alias
+        # on the clk_3 conductor.
+        with patch.object(draw, "PINS", [*draw.PINS, "n1a"]), patch.dict(draw.LABEL, {"n1a": tail_label}):
+            drawing = draw.draw()
+        labels = drawing.cell.shapes(drawing.index["m2lbl"])
+        clock, = [s.text for s in labels.each() if s.is_text() and s.text.string == "clk_3"]
+        labels.insert(db.Text("A_CLKMON", clock.trans))
+        drawing.layout.write(str(self.gds))
+
+        klt = verify.eu.klt_command()
+        pdk = verify.eu.resolve_pdk(klt)
+        return verify.verify_gds(self.work, klt, pdk, verify.check_toolchain(klt))
+
+    def test_extraction_keeps_clock_alias_and_internal_label_off_the_interface(self):
+        self.assertEqual(self.verify_labelled_layout("n1a"), 0)
+        tag = json.loads((self.work / "manifest.json").read_text())["tag"]
+        for kind in ("extract", "pex"):
+            path = self.work / f"{tag}.{verify.TOP}.{kind}.spice"
+            with self.subTest(extraction=kind):
+                cards = verify.eu.read_cards(path.read_text())
+                header, = [c for c in cards if c.tokens[0].upper() == ".SUBCKT"]
+                self.assertEqual(header.tokens[2:], verify.DUT_PINS)
+                report = json.loads(path.with_suffix(".json").read_text())
+                self.assertEqual(report["pin_count"], len(verify.DUT_PINS))
+                tail, = [net for net in report["nets"] if net["name"] == "n1a"]
+                self.assertFalse(tail["pin"])
+                self.assertEqual(report["pin_renames"]["renamed"], [{"from": "A_CLKMON|clk_3", "to": "clk_3"}])
+        dut = self.work / verify.DUT
+        verify.check_interface(dut.read_text(), dut)
+
+    def test_an_internal_label_cannot_change_the_ngspice_circuit(self):
+        for label, message in (("GND", "global node"), ("CLK-3", "duplicate ngspice instance")):
+            with self.subTest(label=label):
+                with self.assertRaisesRegex(verify.eu.ExtractionError, message):
+                    self.verify_labelled_layout(label)
+                self.assertFalse((self.work / verify.DUT).exists())
+                self.assertFalse((self.work / "manifest.json").exists())
+
+    def test_thick_oxide_takeoff_tail_fails_lvs(self):
+        import klayout.db as db
+
+        layout = db.Layout()
+        layout.read(str(self.gds))
+        # Dualgate (55/0) over the stage-one take-off tail, centred at 112.52, 2.5 um.
+        layout.top_cell().shapes(layout.layer(55, 0)).insert(db.DBox(111.5, -1.0, 113.55, 6.0))
+        layout.write(str(self.gds))
+        report = self.run_lvs(verify.NETLIST.read_text(), 3)
+        self.assertEqual(report["status"], "mismatch")
+        self.assertGreater(report["error_count"], 0)
 
     def test_resizing_the_global_loop_load_fails_lvs(self):
         netlist = verify.NETLIST.read_text()

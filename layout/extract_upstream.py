@@ -225,16 +225,35 @@ def rename_netlist(text: str) -> tuple[list[str], dict[str, str], dict[str, str]
     """
     nets: dict[str, str] = {}
     instances: dict[str, str] = {}
+    # ngspice folds identifiers to lower case when it reads the deck.
+    net_sources = {"vsubs": "vsubs", "0": "0"}
+    instance_sources: dict[str, str] = {}
     out: list[str] = []
 
     def node(token: str) -> str:
         if token in ("vsubs", "0"):
             return token
-        return nets.setdefault(token, net_name(token))
+        if token not in nets:
+            name = net_name(token)
+            previous = net_sources.setdefault(name.lower(), token)
+            if previous != token:
+                raise ExtractionError(f"the rename would merge nets {previous!r} and {token!r} as {name!r}")
+            nets[token] = name
+        return nets[token]
+
+    def instance(token: str) -> str:
+        name = instance_name(token)
+        key = name.lower()
+        if key in instance_sources:
+            raise ExtractionError(f"duplicate ngspice instance {name!r} from {instance_sources[key]!r} and {token!r}")
+        instance_sources[key] = token
+        instances[token] = name
+        return name
 
     for card in read_cards(text):
         word = card.tokens[0].upper()
         if word == ".SUBCKT":
+            instance_sources.clear()
             out.append(".SUBCKT " + card.tokens[1] + " " + " ".join(node(t) for t in card.tokens[2:]))
         elif word == ".ENDS":
             out.append(".ENDS " + card.tokens[1])
@@ -249,20 +268,16 @@ def rename_netlist(text: str) -> tuple[list[str], dict[str, str], dict[str, str]
                 raise ExtractionError(
                     f"a device card has {len(terminals)} terminals: {card.text!r}"
                 )
-            new = instances.setdefault(card.tokens[0], instance_name(card.tokens[0]))
+            new = instance(card.tokens[0])
             where = _device_position(card.comment)
             if where:
                 out.append(f"* {card.tokens[0]} at {where}")
             out.append(" ".join([new, *(node(t) for t in terminals), *card.tokens[model_index:]]))
         elif card.tokens[0].startswith(("R", "r", "C", "c")):
-            new = instances.setdefault(card.tokens[0], _sanitize(card.tokens[0]))
+            new = instance(card.tokens[0])
             out.append(" ".join([new, node(card.tokens[1]), node(card.tokens[2]), *card.tokens[3:]]))
         else:
             raise ExtractionError(f"an unexpected card in the extracted netlist: {card.text!r}")
-    for label, mapping in (("net", nets), ("instance", instances)):
-        if len(set(mapping.values())) != len(mapping):
-            clash = sorted(k for k, v in mapping.items() if list(mapping.values()).count(v) > 1)
-            raise ExtractionError(f"the rename would merge {label}s: {', '.join(clash)}")
     return out, nets, instances
 
 

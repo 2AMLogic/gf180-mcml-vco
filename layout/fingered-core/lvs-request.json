@@ -8,21 +8,21 @@
     "declared_pins": [
       "VDD",
       "VSS",
-      "tail_bias",
-      "takeoff_tail_bias",
-      "clk_0",
-      "clk_1",
-      "clk_2",
-      "clk_3",
-      "stage1_out_p",
-      "stage1_out_n",
-      "stage2_out_p",
-      "stage2_out_n",
       "b0",
       "b1",
       "b2",
       "b3",
-      "b4"
+      "b4",
+      "clk_0",
+      "clk_1",
+      "clk_2",
+      "clk_3",
+      "stage1_out_n",
+      "stage1_out_p",
+      "stage2_out_n",
+      "stage2_out_p",
+      "tail_bias",
+      "takeoff_tail_bias"
     ],
     "rename_declared_pins": true
   },
@@ -37,6 +37,7 @@
     "flatten_reference": true,
     "anchor_top_level_pins": true,
     "strict_top_level_pin_count": true,
+    "compare_mos_flavour": true,
     "compare_parameters": {
       "ppolyf_u_1k": [
         "L",

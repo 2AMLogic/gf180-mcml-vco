@@ -24,7 +24,7 @@ XM17 net4 net6 VDD VDD pfet_03v3 L=0.28U W=5.6U nf=1
 XM18 net4 net7 VDD VDD pfet_03v3 L=0.28U W=11.2U nf=1
 .ENDS vco_core_segment_pfet_fingers_recentred
 
-.SUBCKT vco_core_ring_pfet_fingers_recentred_ref VDD VSS tail_bias takeoff_tail_bias clk_0 clk_1 clk_2 clk_3 stage1_out_p stage1_out_n stage2_out_p stage2_out_n b0 b1 b2 b3 b4
+.SUBCKT vco_core_ring_pfet_fingers_recentred_ref VDD VSS b0 b1 b2 b3 b4 clk_0 clk_1 clk_2 clk_3 stage1_out_n stage1_out_p stage2_out_n stage2_out_p tail_bias takeoff_tail_bias
 x1 VSS VDD stage1_out_n stage1_out_p stage2_out_n stage2_out_p clk_2 clk_0 tail_bias takeoff_tail_bias b0 b1 b2 b3 b4 vco_core_segment_pfet_fingers_recentred
 x2 VSS VDD stage2_out_n stage2_out_p stage1_out_p stage1_out_n clk_3 clk_1 tail_bias takeoff_tail_bias b0 b1 b2 b3 b4 vco_core_segment_pfet_fingers_recentred
 .ENDS vco_core_ring_pfet_fingers_recentred_ref
