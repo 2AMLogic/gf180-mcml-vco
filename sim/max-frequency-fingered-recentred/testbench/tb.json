@@ -1,6 +1,6 @@
 {
   "name": "max-frequency-fingered-recentred",
-  "description": "Top frequency of the re-centred fingered ring on its own extracted layout (issue #120). DUT: layout/fingered-core/vco_core_fingered.extracted.spice (klt extract --parasitics of the drawn ring) with the testbench bias mirrors. Load codes 0, 4, 8 and 16 over five set tail currents at all 135 corners. Each load-code bit is a source at 0 or at the rail on the block's bit pins. Kick, 1 G resistors, output pair (clk_0, clk_2), late-cycle counter, window and stress limits are those of max-frequency-pfet-fingers, with a 16 ns to 40 ns window.",
+  "description": "Top frequency of the re-centred fingered ring on its own extracted layout (issue #120). DUT: layout/fingered-core/vco_core_fingered.extracted.spice (klt extract --parasitics of the drawn ring) with the testbench bias mirrors. Load codes 0, 4, 8 and 16 over five set tail currents at all 135 corners. Each load-code bit is a source at 0 or at the rail on the block's bit pins. Kick, 1 G resistors, output pair (clk_0, clk_2), late-cycle counter, window and stress limits are those of max-frequency-pfet-fingers, with a 16 ns to 40 ns window. The window measurements are the average current of each finger of each stage's loop tail device; a stage's delivered tail current is their sum.",
   "claim": "A characterization of the extracted netlist. A corner's top is its highest sampled frequency among points that sustain the oscillation (DR-004 late-cycle counter) and pass the stress checks; a shortfall at a corner is a shortfall of these samples only, not a bound over all codes and currents. Start-up uses the kick.",
   "netlist_provenance": "extracted",
   "dut": [
@@ -94,6 +94,28 @@
     "sustained": {
       "min_amplitude": "1m",
       "require_late_cycle": true
+    },
+    "window": {
+      "loop_tail_1_finger_1": "avg @m.xvco.xm18.m0[id]",
+      "loop_tail_1_finger_2": "avg @m.xvco.xm19.m0[id]",
+      "loop_tail_1_finger_3": "avg @m.xvco.xm20.m0[id]",
+      "loop_tail_1_finger_4": "avg @m.xvco.xm21.m0[id]",
+      "loop_tail_1_finger_5": "avg @m.xvco.xm22.m0[id]",
+      "loop_tail_1_finger_6": "avg @m.xvco.xm23.m0[id]",
+      "loop_tail_1_finger_7": "avg @m.xvco.xm24.m0[id]",
+      "loop_tail_1_finger_8": "avg @m.xvco.xm25.m0[id]",
+      "loop_tail_1_finger_9": "avg @m.xvco.xm26.m0[id]",
+      "loop_tail_1_finger_10": "avg @m.xvco.xm27.m0[id]",
+      "loop_tail_2_finger_1": "avg @m.xvco.xm28.m0[id]",
+      "loop_tail_2_finger_2": "avg @m.xvco.xm29.m0[id]",
+      "loop_tail_2_finger_3": "avg @m.xvco.xm30.m0[id]",
+      "loop_tail_2_finger_4": "avg @m.xvco.xm31.m0[id]",
+      "loop_tail_2_finger_5": "avg @m.xvco.xm32.m0[id]",
+      "loop_tail_2_finger_6": "avg @m.xvco.xm33.m0[id]",
+      "loop_tail_2_finger_7": "avg @m.xvco.xm34.m0[id]",
+      "loop_tail_2_finger_8": "avg @m.xvco.xm35.m0[id]",
+      "loop_tail_2_finger_9": "avg @m.xvco.xm36.m0[id]",
+      "loop_tail_2_finger_10": "avg @m.xvco.xm37.m0[id]"
     }
   },
   "stress": {
