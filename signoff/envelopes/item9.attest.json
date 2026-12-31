@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 9,
-  "summary": "T1 item 9 (Testbenches shipped): 80/80 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 9 (Testbenches shipped): 100/100 attestation checks passed (klt signoff --attest)",
   "source": "signoff/item9-inventory.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 80,
-    "passed_count": 80,
+    "check_count": 100,
+    "passed_count": 100,
     "checks": [
       {
         "check": "present",
@@ -46,6 +46,27 @@
         "path": "sim/max-frequency-extracted/testbench/tb.json",
         "passed": true,
         "content_hash": "sha256:1d7dfbac2a5372f34ff0f11b505941daf20615754d6291d5e729caaf0494ecb1"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/max-frequency-fingered-recentred-fine/testbench/tb.json",
+        "passed": true,
+        "content_hash": "sha256:b690e3d50ffd06282967281cf8d3b61444fc0f35254398ad42313213a854fb7b"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/max-frequency-fingered-recentred-high-codes/testbench/tb.json",
+        "passed": true,
+        "content_hash": "sha256:4aa4f19f866570f2fcc42f01b3bcea0a9e6c8bcf29c4c11af60b1ab98f56f690"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/max-frequency-fingered-recentred/testbench/tb.json",
+        "passed": true,
+        "content_hash": "sha256:1b6b95aa922973326bb998f7bad5e100d886dd11ae05ffadde7f9ccdbe29432c"
       },
       {
         "check": "present",
@@ -95,6 +116,13 @@
         "path": "sim/reference-four-phase/testbench/tb.json",
         "passed": true,
         "content_hash": "sha256:ae077867865258e26035c7acd5495ab0416f60988b992b93edb5ee8562288bb0"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/reference-late-counter/testbench/tb.json",
+        "passed": true,
+        "content_hash": "sha256:45521e7859e882ae1b130858d63fc53759ec31b44db45b3e6bbb7f66c72f4e67"
       },
       {
         "check": "present",
@@ -196,6 +224,54 @@
         "path": "sim/max-frequency-extracted/testbench/tb_max_frequency_extracted.spice",
         "passed": true,
         "content_hash": "sha256:61142998c3f805af97204ba07f90e2268975a0cc691359227a185af50c9b7e73"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/max-frequency-fingered-recentred-fine/testbench/tb.json",
+        "path": "signoff/check_bench.py",
+        "passed": true,
+        "content_hash": "sha256:04fd412cac7daf0a9893dd91dea01d71e369ba2f7895d85de63985ab6419f4f5"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/max-frequency-fingered-recentred-fine/testbench/tb.json",
+        "path": "sim/max-frequency-fingered-recentred-fine/testbench/tb_max_frequency_fingered_recentred_fine.spice",
+        "passed": true,
+        "content_hash": "sha256:b8d998b040816e6a8fc4bf170db02bfffd2003f3a4a7f66943728e4b22a8c8eb"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/max-frequency-fingered-recentred-high-codes/testbench/tb.json",
+        "path": "signoff/check_bench.py",
+        "passed": true,
+        "content_hash": "sha256:04fd412cac7daf0a9893dd91dea01d71e369ba2f7895d85de63985ab6419f4f5"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/max-frequency-fingered-recentred-high-codes/testbench/tb.json",
+        "path": "sim/max-frequency-fingered-recentred-high-codes/testbench/tb_max_frequency_fingered_recentred_high_codes.spice",
+        "passed": true,
+        "content_hash": "sha256:b8d998b040816e6a8fc4bf170db02bfffd2003f3a4a7f66943728e4b22a8c8eb"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/max-frequency-fingered-recentred/testbench/tb.json",
+        "path": "signoff/check_bench.py",
+        "passed": true,
+        "content_hash": "sha256:04fd412cac7daf0a9893dd91dea01d71e369ba2f7895d85de63985ab6419f4f5"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/max-frequency-fingered-recentred/testbench/tb.json",
+        "path": "sim/max-frequency-fingered-recentred/testbench/tb_max_frequency_fingered_recentred.spice",
+        "passed": true,
+        "content_hash": "sha256:b8d998b040816e6a8fc4bf170db02bfffd2003f3a4a7f66943728e4b22a8c8eb"
       },
       {
         "check": "present",
@@ -316,6 +392,22 @@
         "path": "sim/reference-four-phase/testbench/tb_reference_four_phase.spice",
         "passed": true,
         "content_hash": "sha256:6b66519b095122c89b2fc04820345ed56d5a53c167314f88c80dc30e567966aa"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/reference-late-counter/testbench/tb.json",
+        "path": "signoff/check_bench.py",
+        "passed": true,
+        "content_hash": "sha256:04fd412cac7daf0a9893dd91dea01d71e369ba2f7895d85de63985ab6419f4f5"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/reference-late-counter/testbench/tb.json",
+        "path": "sim/reference-late-counter/testbench/tb_reference_oscillator.spice",
+        "passed": true,
+        "content_hash": "sha256:9fdfabf8ca8dcb4c1aa3fe5f1d9b7817fb61a565494e541bd5846a7aefb1478a"
       },
       {
         "check": "present",
@@ -509,6 +601,109 @@
           "compact",
           "--batch-workers",
           "2"
+        ]
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
+        "testbench": "sim/max-frequency-fingered-recentred-fine/testbench/tb.json",
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "max-frequency-fingered-recentred-fine"
+        ],
+        "cwd": "sim",
+        "exit_status": 0,
+        "passed": true,
+        "reproduces": "validates",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "run",
+          "max-frequency-fingered-recentred-fine",
+          "--backend",
+          "batch",
+          "--wait-for-capacity",
+          "600",
+          "--units-per-job",
+          "270",
+          "--max-in-flight",
+          "2",
+          "--capacity-retries",
+          "2",
+          "--evidence-form",
+          "compact",
+          "--tmax-scale",
+          "0.25"
+        ]
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
+        "testbench": "sim/max-frequency-fingered-recentred-high-codes/testbench/tb.json",
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "max-frequency-fingered-recentred-high-codes"
+        ],
+        "cwd": "sim",
+        "exit_status": 0,
+        "passed": true,
+        "reproduces": "validates",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "run",
+          "max-frequency-fingered-recentred-high-codes",
+          "--backend",
+          "batch",
+          "--wait-for-capacity",
+          "600",
+          "--units-per-job",
+          "270",
+          "--max-in-flight",
+          "2",
+          "--capacity-retries",
+          "2",
+          "--evidence-form",
+          "compact",
+          "--subset-reason",
+          "the bench's 125 C hot-corner companion grid"
+        ]
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
+        "testbench": "sim/max-frequency-fingered-recentred/testbench/tb.json",
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "max-frequency-fingered-recentred"
+        ],
+        "cwd": "sim",
+        "exit_status": 0,
+        "passed": true,
+        "reproduces": "validates",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "run",
+          "max-frequency-fingered-recentred",
+          "--backend",
+          "batch",
+          "--wait-for-capacity",
+          "600",
+          "--units-per-job",
+          "270",
+          "--max-in-flight",
+          "2",
+          "--capacity-retries",
+          "2",
+          "--evidence-form",
+          "compact"
         ]
       },
       {
@@ -719,6 +914,30 @@
       {
         "check": "command",
         "role": "cold_start",
+        "testbench": "sim/reference-late-counter/testbench/tb.json",
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "reference-late-counter"
+        ],
+        "cwd": "sim",
+        "exit_status": 0,
+        "passed": true,
+        "reproduces": "validates",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "point",
+          "reference-late-counter",
+          "tt",
+          "25",
+          "3.3"
+        ]
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
         "testbench": "sim/reference-oscillator/testbench/tb.json",
         "argv": [
           "python3",
@@ -835,6 +1054,27 @@
       {
         "check": "dependency_binding",
         "role": "testbench",
+        "testbench": "sim/max-frequency-fingered-recentred-fine/testbench/tb.json",
+        "declared": 2,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/max-frequency-fingered-recentred-high-codes/testbench/tb.json",
+        "declared": 2,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/max-frequency-fingered-recentred/testbench/tb.json",
+        "declared": 2,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
         "testbench": "sim/max-frequency-joined/testbench/tb.json",
         "declared": 2,
         "passed": true
@@ -879,6 +1119,13 @@
         "role": "testbench",
         "testbench": "sim/reference-four-phase/testbench/tb.json",
         "declared": 3,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/reference-late-counter/testbench/tb.json",
+        "declared": 2,
         "passed": true
       },
       {
@@ -959,7 +1206,7 @@
         "path": "signoff/item9-inventory.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:76c80af7f89824ee5eda0613e12d022d8ad35c77f5ae5de9cdfc8dc487372253"
+      "content_hash": "sha256:2e92c9ef826ad3d303b5b15a3d6d7e6e03c19f0cd79508bd8a9c9048f9b1c9b9"
     }
   }
 }

@@ -281,7 +281,7 @@
     },
     "9": {
       "file": "signoff/envelopes/item9.attest.json",
-      "content_hash": "sha256:76c80af7f89824ee5eda0613e12d022d8ad35c77f5ae5de9cdfc8dc487372253"
+      "content_hash": "sha256:2e92c9ef826ad3d303b5b15a3d6d7e6e03c19f0cd79508bd8a9c9048f9b1c9b9"
     },
     "10": {
       "file": "signoff/envelopes/item10.attest.json",
