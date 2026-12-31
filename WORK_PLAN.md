@@ -7,7 +7,13 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-31T16:17:30Z (snapshot; compare against live labels)_
+_Generated: 2026-12-31T16:29:04Z (snapshot; compare against live labels)_
+## Operator Attention: Merge-Risk-Hold Pileup
+
+Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
+
+_None._
+
 ## Very Important
 
 `loom:very-important` (one counts per workspace); every stage takes these first.
@@ -55,18 +61,12 @@ _None._
 Issues carrying `loom:curated`.
 
 - **#120**: Repair row 3: reach the top-frequency target on the extracted fingered VCO *(curated)*
-- **#121**: Repair row 4: restore continuous and overlapping coarse-code tuning *(curated, blocked by #120)*
+- **#121**: Repair row 4: restore continuous and overlapping coarse-code tuning *(curated)* *(held)*
+- **#124**: Resolve DR-012: specify and repair unaided VCO start-up *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
 - **#125**: Remove the shared result buffer from the local simulation grid *(hermit)*
-
-## Held, no other bucket
-
-- **#56**: Champion: Merge-Risk Hold Digest *(blocked)*
-- **#122**: Repair row 5: establish rated monotonic fine-tuning intervals *(blocked by #120)*
-- **#123**: Repair row 7: qualify transient device stress across the rated range *(blocked by #120)*
-- **#124**: Resolve DR-012: specify and repair unaided VCO start-up *(operator)*
 
 ## Epics
 
@@ -81,10 +81,10 @@ _None._
 | Important | 1 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 1 |
-| Held, no other bucket | 4 |
+| Held, no other bucket | 3 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 2 |
+| Curated | 3 |
 | Architect / Hermit proposals | 1 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
