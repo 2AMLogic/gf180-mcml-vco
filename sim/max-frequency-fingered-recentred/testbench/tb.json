@@ -1,0 +1,106 @@
+{
+  "name": "max-frequency-fingered-recentred",
+  "description": "Top frequency of the re-centred fingered ring on its own extracted layout (issue #120). DUT: layout/fingered-core/vco_core_fingered.extracted.spice (klt extract --parasitics of the drawn ring) with the testbench bias mirrors. Load codes 0, 4, 8 and 16 over five set tail currents at all 135 corners. Each load-code bit is a source at 0 or at the rail on the block's bit pins. Kick, 1 G resistors, output pair (clk_0, clk_2), late-cycle counter, window and stress limits are those of max-frequency-pfet-fingers, with a 16 ns to 40 ns window.",
+  "claim": "A characterization of the extracted netlist. A corner's top is its highest sampled frequency among points that sustain the oscillation (DR-004 late-cycle counter) and pass the stress checks; a shortfall at a corner is a shortfall of these samples only, not a bound over all codes and currents. Start-up uses the kick.",
+  "netlist_provenance": "extracted",
+  "dut": [
+    "layout/fingered-core/vco_core_fingered.extracted.spice",
+    "design/netlist/vco_bias_mirrors.spice"
+  ],
+  "netlist": "tb_max_frequency_fingered_recentred.spice",
+  "nominal_supply_v": 3.3,
+  "supply_tolerance": 0.1,
+  "temperatures_c": [
+    -40,
+    25,
+    125
+  ],
+  "corners": [
+    "mos_x_res"
+  ],
+  "options": [
+    "savecurrents"
+  ],
+  "sweep": [
+    {
+      "name": "load_code",
+      "values": [
+        {
+          "label": "0",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "4",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "8",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "16",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "tail_current",
+      "values": [
+        "1625.499u",
+        "2580.318u",
+        "3250.997u",
+        "4096u",
+        "5160.637u"
+      ]
+    }
+  ],
+  "analyses": [
+    "tran 3.125p 41n 0 3.125p"
+  ],
+  "oscillator": {
+    "t_start": "16n",
+    "t_stop": "40n",
+    "cycles": 10,
+    "outputs": {
+      "clk": [
+        "clk_0",
+        "clk_2"
+      ]
+    },
+    "sustained": {
+      "min_amplitude": "1m",
+      "require_late_cycle": true
+    }
+  },
+  "stress": {
+    "devices": "layout/fingered-core/vco_core_fingered.devices.json"
+  },
+  "evidence": {
+    "record_kind": "characterization",
+    "data_provenance": "simulated in ngspice: a transient of the netlist klt extracted with parasitics from layout/fingered-core"
+  }
+}
