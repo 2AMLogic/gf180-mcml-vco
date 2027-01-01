@@ -39,14 +39,16 @@ Design stage: schematic-sim
      — describing what this repo has produced and recorded evidence for, never
      what it is aiming at. One token; not a range, not a hedge, not prose. -->
 
-**Characterized at schematic level and on the joined-loop extraction.
-The joined layout's worst sampled top is 25.24 % below the frequency
-target. The design with coarse-tuning fingers awaits extraction.** The
-upstream layout does not work as drawn. Nothing has been taped out here, and
-nothing has been measured in silicon.
+**The extracted fingered ring reaches the row 3 target and its 10% stretch
+at all 135 tested corners.** The lowest qualifying point is 2.855030887 GHz
+at 2.97 V, −40 °C, slow MOS and maximum resistors, with code 0 and
+5160.637 µA set. The operating supply
+range remains open pending tuning and rated-range stress verification.
+[Operating points and raw records](sim/top-frequency-row3/) ·
+[GDS, DRC, LVS and extraction](layout/row3-core/)
 
-What exists today is the upstream schematic, its testbench and the taped-out
-GDS, plus a SPICE netlist exported from that schematic. The upstream author's
+The upstream project supplied the schematic, testbench and taped-out GDS.
+This repository exported the schematic to SPICE. The upstream author's
 own result is a single typical-corner, schematic-level sweep, taken in Xyce.
 This repo's first simulation of the oscillator is recorded under
 [`sim/upstream-typical-point/`](sim/upstream-typical-point/README.md): the
@@ -112,13 +114,6 @@ Deliberately not being built yet:
   tuning range being shown across corners.
 - **A jitter or phase-noise claim.** No row below sets one, and none is made
   until a bench measures it.
-- **A layout of this repo's own design.** The joined copy of the upstream GDS
-  is this repository's first layout, but it is still the upstream author's
-  drawing: it ties the load resistors directly to the supply, where the
-  schematic has the coarse-tuning PMOS fingers, and its wiring and devices cost
-  a quarter of the frequency (above). The layout to draw here is that ring
-  drawn for speed, with the fingers, once the design has been re-centred on
-  what the extracted corner results show.
 - **A divider or output buffer** to bring the clock off-die. The upstream
   repository has test benches for these; they are not vendored here.
 
@@ -151,8 +146,8 @@ its Target and Stretch columns word for word and adds, for each row, the
 condition it is checked under, the evidence behind it and the decision record
 that justifies it. The operating supply range is unresolved. The joined
 extraction records frequency shortfalls for the supply-load layout. The
-fingered design's frequency and tuning qualification needs its own
-extraction, including stress, sustained oscillation and slope checks.
+fingered design has [qualified row 3 settings](sim/top-frequency-row3/) on its
+own extraction. Tuning coverage and slope checks on that layout remain open.
 
 On merge, rows 0, 2, 6 and 8 bind the device set, sampled temperature
 envelope, output interface and area-reporting method. DR-003 requires the

@@ -1,0 +1,7 @@
+ff_res_min_25c_2.97v_tail_current-5160.637u-code0
+ff_res_min_-40c_3.30v_tail_current-5160.637u-code0
+ff_res_min_25c_3.30v_tail_current-5160.637u-code0
+ff_res_min_-40c_3.63v_tail_current-2048u-code8
+ff_res_min_25c_3.63v_tail_current-2048u-code8
+ff_res_min_125c_3.63v_tail_current-5160.637u-code8
+ff_125c_3.63v_tail_current-5160.637u-code0
