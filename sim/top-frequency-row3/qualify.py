@@ -12,7 +12,7 @@ from pathlib import Path
 BENCH = Path(__file__).resolve().parent
 SIM = BENCH.parent
 sys.path.insert(0, str(SIM))
-from harness import cli, corners, oscillator, runner
+from harness import cli, corners, oscillator, report, runner
 
 # The published logs predate the transient echo. Pin each record that names
 # the transient and its point logs together with those logs.
@@ -57,6 +57,15 @@ def read_run(tb, record_id, tstop=41e-9, *, include_failed=False):
 
     Interval sweeps need failed points as explicit gaps (None). Never use
     partial measurements from their logs.
+
+    A bundle kept in the compact evidence form (``corners/<record>/points.txt``,
+    ``--evidence-form compact``) is read in place of per-point logs
+    (:func:`read_compact`). A stress summary line there, the largest value of
+    a device model and metric with one limit, stands for every device of its
+    group: each reads as that largest value, which decides its check and
+    gives the group's smallest margin. Nothing else is read per device from
+    the compact form. A metric whose devices carry more than one limit stays
+    per device in the file.
     """
     published = published_checksums()
     record = tb.experiment_dir / "records" / f"{record_id}.md"
@@ -75,6 +84,15 @@ def read_run(tb, record_id, tstop=41e-9, *, include_failed=False):
     tran = oscillator.parse_tran(tran_line, record)
     if tran.tstart != 0 or not math.isclose(tran.tstop, tstop):
         raise ValueError(f"{record}: wrong stress window")
+    compact = folder / report.COMPACT_FILENAME
+    if compact.is_file():
+        body, published_file = read_evidence(compact, published)
+        if published_record != published_file:
+            raise ValueError(f"{compact}: published checksums must cover both the record and its file")
+        readings = read_compact(tb, text, body, tran_line, include_failed, where=compact)
+        if not readings:
+            raise ValueError(f"{record}: no completed points")
+        return tran.tmax, readings
     readings = {}
     for point, status, relative in re.findall(r"^- `([^\s`]+)` (\w+): log `([^`]+)`", text, re.M):
         path = folder / f"{point}.log"
@@ -100,6 +118,55 @@ def read_run(tb, record_id, tstop=41e-9, *, include_failed=False):
     if not readings:
         raise ValueError(f"{record}: no completed points")
     return tran.tmax, readings
+
+
+def read_compact(tb, text, body, tran_line, include_failed=False, *, where="points.txt"):
+    """The points of a compact bundle, each tied to its record as a log is.
+
+    ``text`` is the record's Markdown and ``body`` its bundle's
+    ``points.txt``. The record's Raw evidence section names every point whose
+    status is not ``ok``; each other block is a completed point. A block
+    carries the deck title and the transient echo a log does, so the circuit
+    identity and the step actually run are checked the same way.
+    """
+    _, _, rest = text.partition("\n## Raw evidence\n")
+    if not _:
+        raise ValueError(f"{where}: the record has no Raw evidence section")
+    section = rest.split("\n## ", 1)[0]
+    status = {}
+    if "has status `ok`; none is listed here." not in section:
+        status = dict(re.findall(r"^- `([^\s`]+)` (\w+)", section, re.M))
+    members = {}
+    for name, (model, metric) in cli._stress_groups(tb).items():
+        members.setdefault(f"s_{model}_{metric}", []).append(name)
+    lines = body.splitlines()
+    starts = [i for i, line in enumerate(lines) if runner._COMPACT_POINT_RE.match(line)]
+    readings = {}
+    for n, start in enumerate(starts):
+        point = runner._COMPACT_POINT_RE.match(lines[start]).group(1)
+        if point in readings:
+            raise ValueError(f"{where}: ambiguous raw block for {point}")
+        if status.get(point, "ok") != "ok":
+            if include_failed:
+                readings[point] = None
+            continue
+        end = starts[n + 1] if n + 1 < len(starts) else len(lines)
+        block = lines[start:end]
+        joined = "\n".join(block) + "\n"
+        if f"Circuit: * {tb.name} @ {point} --" not in joined:
+            raise ValueError(f"{where}: circuit identity differs at {point}")
+        ran = re.findall(rf"^{runner.TRAN_ECHO}(.*)$", joined, re.M)
+        if ran != [tran_line]:
+            raise ValueError(f"{where}: {point} ran {ran}, not the maximum step of its record: {tran_line}")
+        (_, values), = runner.iter_compact_points(block)
+        for key in [key for key in values if key.startswith("s_")]:
+            for name in members.get(key, ()):
+                values[name] = values[key]
+            del values[key]
+        if set(tb.measure) != set(values) or not all(math.isfinite(v) for v in values.values()):
+            raise ValueError(f"{where}: incomplete or nonfinite measurements at {point}")
+        readings[point] = values
+    return readings
 
 
 def planned_points(tb):
