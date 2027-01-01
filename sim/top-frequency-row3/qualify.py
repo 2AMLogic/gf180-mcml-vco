@@ -52,7 +52,7 @@ def read_evidence(path, published):
     return raw.decode(), True
 
 
-def read_run(tb, record_id):
+def read_run(tb, record_id, tstop=41e-9):
     """Tie each log to its completed point, bench, PDK and actual transient step."""
     published = published_checksums()
     record = tb.experiment_dir / "records" / f"{record_id}.md"
@@ -69,7 +69,7 @@ def read_run(tb, record_id):
 
     tran_line, = re.findall(r"^  - `(tran [^`]+)`$", text, re.M)
     tran = oscillator.parse_tran(tran_line, record)
-    if tran.tstart != 0 or not math.isclose(tran.tstop, 41e-9):
+    if tran.tstart != 0 or not math.isclose(tran.tstop, tstop):
         raise ValueError(f"{record}: wrong stress window")
     readings = {}
     for point, status, relative in re.findall(r"^- `([^\s`]+)` (\w+): log `([^`]+)`", text, re.M):

@@ -3,10 +3,12 @@
 A sample is one load code at one set current and one PVT point. Its readings
 are keyed by maximum time step. The two finest steps decide it when one is
 half the other; a reading at one step only is a screen and supports nothing.
+A code measured over the longer window is judged on that window alone.
 """
 import argparse
 import csv
 import io
+import json
 import math
 import re
 import sys
@@ -22,8 +24,12 @@ from harness import cli, corners
 LIMIT_HZ = 129_000  # DR-004 step and reference limit
 FLOOR_V = 1e-3  # DR-004 late half peak-to-peak floor
 REFERENCE_HZ = 2_578_125_000
-REFERENCE_RECORDS = qualify.REFERENCE_RECORDS
-DUT_RECORDS = []
+# Each window: DUT bench, its counter reference, and their published records.
+WINDOWS = (
+    (BENCH, SIM / "reference-late-counter", [], qualify.REFERENCE_RECORDS),
+    (SIM / "tuning-slope-row5-long", SIM / "reference-late-counter-long", [],
+     ["20270101-091956-ef3471f", "20270101-092000-ef3471f"]),
+)
 TABLES = ("samples", "intervals", "codes")
 POINT = re.compile(r"^(?P<corner>[a-z_]+)_(?P<temp>-?\d+)c_(?P<vdd>\d\.\d\d)v"
                    r"_load_code-(?P<code>\d+)_tail_current-(?P<ua>[\d.]+)u$")
@@ -52,8 +58,14 @@ def deciding_pair(readings, references):
     return steps[1], steps[0]
 
 
-def judge(checks, references, readings):
-    """Classify one sample from its readings, ``{step: (record, values)}``."""
+def lowest_frequency(window, cycles):
+    """DR-004 item 4: three periods fit the final quarter and N + 1 the whole window."""
+    span = window[1] - window[0]
+    return max(3 / (span / 4), (cycles + 1) / span)
+
+
+def judge(checks, references, readings, floor_hz=0.0):
+    """Classify one sample from its readings, ``{step: (log folder, values)}``."""
     over = {step: excursions(checks, values) for step, (_, values) in readings.items()}
     states = {step: reading_state(values) for step, (_, values) in readings.items()}
     pair = deciding_pair(readings, references)
@@ -62,6 +74,8 @@ def judge(checks, references, readings):
         state = NONE
     elif any(states[step] != SUSTAINED for step in used):
         state = UNRESOLVED
+    elif any(readings[step][1]["clk_freq"] < floor_hz for step in used):
+        state = "window too short"
     elif any(over[step] for step in used):
         state = "stress excursion"
     elif not pair:
@@ -181,8 +195,8 @@ def delivered(values, role, count):
                for stage in (1, 2) for i in range(1, count + 1)) * 1e6 / 2
 
 
-def build_sample(tb, references, key, readings):
-    verdict = judge(tb.checks, references, readings)
+def build_sample(tb, references, key, readings, floor_hz):
+    verdict = judge(tb.checks, references, readings, floor_hz)
     finest = readings[min(readings)][1]
     sample = dict(verdict, set_uA=key[-1], readings=readings,
                   freq={step: values["clk_freq"] for step, (_, values) in readings.items()},
@@ -199,21 +213,22 @@ def identity(pvt, code):
     return dict(rail_V=vdd, MOS=c.section("mos"), resistor=c.section("resistor"), temp_C=temp, code=code)
 
 
-def sample_row(pvt, code, s):
-    row = dict(identity(pvt, code), loop_set_uA=s["set_uA"], takeoff_set_uA=s["set_uA"] * 0.1, state=s["state"])
+def sample_row(pvt, code, s, window):
+    row = dict(identity(pvt, code), loop_set_uA=s["set_uA"], takeoff_set_uA=s["set_uA"] * 0.1, state=s["state"],
+               window_ns=window)
     screen = max(s["readings"])
     if not s["pair"] or screen not in s["pair"]:
-        record, values = s["readings"][screen]
+        folder, values = s["readings"][screen]
         row.update(screen_ps=screen * 1e12, screen_Hz=values["clk_freq"], screen_state=s["states"][screen],
                    screen_excursions=len(s["over"][screen]),
-                   screen_log=f"corners/{record}/{point_id(pvt, code, s['set_uA'])}.log")
+                   screen_log=f"{folder}/{point_id(pvt, code, s['set_uA'])}.log")
     row.update(late_half_pp_V=s["amp"], loop_uA=s["loop_uA"], takeoff_uA=s["takeoff_uA"])
     if s["pair"]:
         for name, step in zip(("coarse", "fine"), s["pair"]):
-            record, values = s["readings"][step]
+            folder, values = s["readings"][step]
             row.update({f"{name}_ps": step * 1e12, f"{name}_Hz": values["clk_freq"],
                         f"{name}_state": s["states"][step], f"{name}_excursions": len(s["over"][step]),
-                        f"{name}_log": f"corners/{record}/{point_id(pvt, code, s['set_uA'])}.log"})
+                        f"{name}_log": f"{folder}/{point_id(pvt, code, s['set_uA'])}.log"})
         fine = s["readings"][s["pair"][1]][1]
         row.update(change_Hz=abs(row["fine_Hz"] - row["coarse_Hz"]) if s["state"] in OSCILLATING else "",
                    first_crossing_s=fine["clk_t_first"], last_crossing_s=fine["clk_t_last"])
@@ -226,10 +241,11 @@ def sample_row(pvt, code, s):
     return row
 
 
-def interval_row(pvt, code, members, joins):
+def interval_row(pvt, code, window, members, joins):
     coarse, fine = members[0]["pair"]
     freqs = [s["freq"][fine] for s in members]
     return dict(identity(pvt, code), sign="rising" if joins[0]["sign"] > 0 else "falling", samples=len(members),
+                window_ns=window,
                 set_low_uA=members[0]["set_uA"], set_high_uA=members[-1]["set_uA"],
                 loop_low_uA=members[0]["loop_uA"], loop_high_uA=members[-1]["loop_uA"],
                 f_at_low_Hz=freqs[0], f_at_high_Hz=freqs[-1], span_low_Hz=min(freqs), span_high_Hz=max(freqs),
@@ -252,32 +268,42 @@ def all_pvt():
 
 
 def reduce(tb, references, runs):
-    """``runs`` is ``[(record, step, {point: values})]``. Returns the three tables."""
-    readings = {}
-    for record, step, points in runs:
-        for name, values in points.items():
+    """Returns the three tables.
+
+    ``runs`` holds ``dict(folder, window, cycles, step, points)``, ``folder``
+    being the run's log folder under ``sim/``. ``references`` is
+    ``{window: {step: bias}}``.
+    """
+    readings, cycles = {}, {}
+    for run in runs:
+        cycles[run["window"]] = run["cycles"]
+        for name, values in run["points"].items():
             match = POINT.match(name)
             if not match:
-                raise ValueError(f"{record}: {name} is not a row 5 point")
-            key = ((match["corner"], match["temp"], match["vdd"]), int(match["code"]), float(match["ua"]))
-            if step in readings.setdefault(key, {}):
-                raise ValueError(f"{name}: duplicate measurement at {step} s")
-            readings[key][step] = (record, values)
-    by_code = {}
-    for key in sorted(readings, key=lambda k: (k[0][2], k[0][0], float(k[0][1]), k[1], k[2])):
-        by_code.setdefault(key[:2], []).append(build_sample(tb, references, key, readings[key]))
+                raise ValueError(f"{run['folder']}: {name} is not a row 5 point")
+            code = ((match["corner"], match["temp"], match["vdd"]), int(match["code"]))
+            steps = readings.setdefault(code, {}).setdefault(run["window"], {}).setdefault(float(match["ua"]), {})
+            if run["step"] in steps:
+                raise ValueError(f"{name}: duplicate measurement at {run['step']} s")
+            steps[run["step"]] = (run["folder"], values)
 
     tables = {name: [] for name in TABLES}
     for pvt in all_pvt():
         for code in range(32):
-            samples = by_code.get((pvt, code), [])
-            report = code_report(references, samples)
-            tables["samples"] += [sample_row(pvt, code, s) for s in samples]
-            tables["intervals"] += [interval_row(pvt, code, *pair) for pair in report["intervals"]]
+            # The longest window measured for the code supersedes the shorter ones.
+            windows = readings.get((pvt, code), {})
+            window = max(windows, key=lambda w: w[1] - w[0], default=None)
+            label = "" if window is None else f"{window[0] * 1e9:g}-{window[1] * 1e9:g}"
+            samples = [build_sample(tb, references[window], (pvt, code, ua), steps,
+                                    lowest_frequency(window, cycles[window]))
+                       for ua, steps in sorted(windows.get(window, {}).items())]
+            report = code_report(references.get(window, {}), samples)
+            tables["samples"] += [sample_row(pvt, code, s, label) for s in samples]
+            tables["intervals"] += [interval_row(pvt, code, label, *pair) for pair in report["intervals"]]
             currents = [s["set_uA"] for s in samples]
             tables["codes"].append(dict(
                 identity(pvt, code), result=report["kind"], intervals=len(report["intervals"]),
-                samples=len(samples), deciding_samples=sum(bool(s["pair"]) for s in samples),
+                window_ns=label, samples=len(samples), deciding_samples=sum(bool(s["pair"]) for s in samples),
                 eligible_samples=sum(s["state"] == "eligible" for s in samples),
                 set_low_uA=min(currents, default=""), set_high_uA=max(currents, default=""),
                 unjoined_deciding_brackets="; ".join(report["turns"]),
@@ -286,21 +312,34 @@ def reduce(tb, references, runs):
     return tables
 
 
-def build_tables(dut_records=None, reference_records=REFERENCE_RECORDS):
-    reference = cli.load(SIM / "reference-late-counter")
-    references = {}
-    for record in reference_records:
-        step, points = qualify.read_run(reference, record)
-        reading = points["tt_25c_3.30v"]
-        if reading["osc_sustained"] != 1:
-            raise ValueError(f"{record}: reference persistence failed")
-        references[step] = abs(reading["osc_freq"] - REFERENCE_HZ)
-    tb = cli.load(BENCH)
-    runs = []
-    for record in DUT_RECORDS if dut_records is None else dut_records:
-        step, points = qualify.read_run(tb, record)
-        runs.append((record, step, points))
-    return reduce(tb, references, runs)
+def seconds(text):
+    return float(text[:-1]) * 1e-9 if text.endswith("n") else float(text)
+
+
+def build_tables(dut_records=None, reference_records=None):
+    """Read every window's published records, or the given ones for the 16-40 ns window."""
+    references, runs = {}, []
+    for bench, reference_bench, duts, refs in WINDOWS:
+        if dut_records is not None:
+            if bench != BENCH:
+                continue
+            duts, refs = dut_records, reference_records
+        tb = cli.load(bench)
+        block = json.loads(tb.manifest_bytes)["oscillator"]
+        window = (seconds(block["t_start"]), seconds(block["t_stop"]))
+        tstop = window[1] + 1e-9
+        reference, biases = cli.load(reference_bench), references.setdefault(window, {})
+        for record in refs:
+            step, points = qualify.read_run(reference, record, tstop)
+            reading = points["tt_25c_3.30v"]
+            if reading["osc_sustained"] != 1:
+                raise ValueError(f"{record}: reference persistence failed")
+            biases[step] = abs(reading["osc_freq"] - REFERENCE_HZ)
+        for record in duts:
+            step, points = qualify.read_run(tb, record, tstop)
+            runs.append(dict(folder=f"{bench.name}/corners/{record}", window=window, cycles=block["cycles"],
+                             step=step, points=points))
+    return reduce(cli.load(BENCH), references, runs)
 
 
 def render(rows):
@@ -355,7 +394,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if bool(args.dut) != bool(args.reference):
         parser.error("--dut and --reference must be given together")
-    tables = build_tables(args.dut, args.reference or REFERENCE_RECORDS)
+    tables = build_tables(args.dut, args.reference)
     if args.place:
         print("\n".join(placement(tables)))
         return

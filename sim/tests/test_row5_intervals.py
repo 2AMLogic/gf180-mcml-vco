@@ -9,7 +9,8 @@ sys.path.insert(0, str(SIM / "tuning-slope-row5"))
 import intervals
 
 SCREEN, COARSE, FINE = 3.125e-12, 0.78125e-12, 0.390625e-12
-REFERENCES = {COARSE: 0.3, FINE: 0.0}
+SHORT, LONG = (16e-9, 40e-9), (16e-9, 80e-9)
+REFERENCES = {SHORT: {COARSE: 0.3, FINE: 0.0}, LONG: {COARSE: 0.6, FINE: 0.2}}
 GUARD = 2 * (129_000 + 0.3 + 0.05)
 MOS = ("vds", "vgs", "vgd", "vgb", "vdb", "vsb", "vdb_fwd", "vsb_fwd")
 BENCH = types.SimpleNamespace(
@@ -32,13 +33,19 @@ def pair(freq, change=10_000.0, **kwargs):
     return {COARSE: reading(freq, **kwargs), FINE: reading(freq + change, **kwargs)}
 
 
-def report(samples, code=5):
-    """Reduce ``{set uA: {step: values}}`` at tt, 25 C, 3.30 V and return that code's tables."""
-    runs = {}
+def runs_of(samples, code=5, window=SHORT):
+    """Harness runs holding ``{set uA: {step: values}}`` at tt, 25 C, 3.30 V."""
+    points = {}
     for ua, steps in samples.items():
         for step, values in steps.items():
-            runs.setdefault(step, {})[f"tt_25c_3.30v_load_code-{code}_tail_current-{ua:.7g}u"] = values
-    tables = intervals.reduce(BENCH, REFERENCES, [(f"run-{step:g}", step, points) for step, points in runs.items()])
+            points.setdefault(step, {})[f"tt_25c_3.30v_load_code-{code}_tail_current-{ua:.7g}u"] = values
+    return [dict(folder=f"bench/corners/run-{window[1]:g}-{step:g}", window=window, cycles=10, step=step, points=found)
+            for step, found in points.items()]
+
+
+def report(samples, code=5, extra=()):
+    """Reduce the samples, with any further runs, and return that code's tables."""
+    tables = intervals.reduce(BENCH, REFERENCES, runs_of(samples, code) + list(extra))
     here = ("3.30", "typical", "res_typical", "25", code)
     mine = lambda row: (row["rail_V"], row["MOS"], row["resistor"], row["temp_C"], row["code"]) == here
     return {name: [row for row in rows if mine(row)] for name, rows in tables.items()}
@@ -139,6 +146,24 @@ class IntervalTests(unittest.TestCase):
         out = report({64.0: {SCREEN: reading(1.0e9)}, 128.0: {SCREEN: reading(1.1e9)}, 256.0: {SCREEN: reading(1.0e9)}})
         self.assertEqual(out["codes"][0]["largest_step_sign_change_brackets"], "64-256 uA")
 
+    def test_a_frequency_the_window_cannot_hold_three_late_periods_of_supports_nothing(self):
+        # Three periods to the 6 ns final quarter of the 16-40 ns window: 0.5 GHz.
+        slow = {64.0: pair(0.48e9), 128.0: pair(0.49e9)}
+        out = report(slow)
+        self.assertEqual(out["intervals"], [])
+        self.assertEqual({row["state"] for row in out["samples"]}, {"window too short"})
+        self.assertEqual(out["codes"][0]["result"], "unresolved, no sample sustained at both steps")
+        self.assertEqual(len(report({64.0: pair(0.50e9), 128.0: pair(0.51e9)})["intervals"]), 1)
+
+    def test_a_code_measured_over_the_longer_window_is_judged_on_it_alone(self):
+        slow = {64.0: pair(0.48e9), 128.0: pair(0.49e9)}
+        out = report({256.0: pair(0.6e9), 512.0: pair(0.7e9)}, extra=runs_of(slow, window=LONG))
+        (interval,) = out["intervals"]
+        self.assertEqual((interval["window_ns"], interval["set_low_uA"], interval["set_high_uA"]), ("16-80", 64.0, 128.0))
+        self.assertEqual(interval["difference_guard_Hz"], 2 * (129_000 + 0.6 + 0.05))
+        self.assertEqual([row["loop_set_uA"] for row in out["samples"]], [64.0, 128.0])
+        self.assertTrue(out["samples"][0]["fine_log"].startswith("bench/corners/run-8e-08-"))
+
     def test_every_code_of_every_combination_is_accounted_for(self):
         tables = intervals.reduce(BENCH, REFERENCES, [])
         self.assertEqual(len(tables["codes"]), 135 * 32)
@@ -147,8 +172,7 @@ class IntervalTests(unittest.TestCase):
 
     def test_a_step_pair_without_a_reference_run_is_refused(self):
         with self.assertRaisesRegex(ValueError, "no reference run"):
-            intervals.reduce(BENCH, {COARSE: 0.3}, [("a", COARSE, {"tt_25c_3.30v_load_code-0_tail_current-64u": reading(1e9)}),
-                                                    ("b", FINE, {"tt_25c_3.30v_load_code-0_tail_current-64u": reading(1e9)})])
+            intervals.reduce(BENCH, {SHORT: {COARSE: 0.3}}, runs_of({64.0: pair(1e9)}))
 
     def test_the_published_tables_rebuild_from_the_recorded_runs(self):
         intervals.main(["--check"])
