@@ -42,7 +42,7 @@ Code 30 runs between 0.29 and 0.60 GHz, too slowly for three periods in the fina
 | 3.30 V | 50.79683–128 µA, 0.535258 to 0.324140 GHz, 5 samples | 128–322.5398 µA, to 0.490968 GHz, 5 samples | 322.5398–4096 µA, to 0.476897 GHz, 12 samples | — |
 | 3.63 V | 50.79683–161.2699 µA, 0.598033 to 0.362868 GHz, 6 samples | 161.2699–406.3747 µA, to 0.564532 GHz, 5 samples | 406.3747–2048 µA, to 0.548909 GHz, 8 samples | 2580.318–5160.637 µA exceed the gate-to-bulk and resistor-to-substrate ratings by up to 668.2 µV at the screen step |
 
-Code 31 turns every load finger off. Its late half peak-to-peak stays below 1 pV at all 29 set currents of the screen at each rail, and at the step pairs taken at 64, 512 and 5160.637 µA. At 3.63 V its quiescent nodes sit up to 69.6 µV above the rating at every current, with no oscillation.
+Code 31 turns every load finger off. Its late half peak-to-peak stays below 1 pV at all 29 set currents of the screen at each rail, and at the step pairs taken at 64, 512 and 5160.637 µA. At 3.63 V its quiescent nodes sit up to 69.6 µV above the rating at every current, with no oscillation. At every rail its drain and source junction readings sit up to 0.26 µV on the forward side of 0 V. The recorded check passes those readings, because [the harness](../harness/stress.py) allows 1 µV for what the solver can resolve on a junction at 0 V. The margin columns of `samples.csv` are taken against 0 V itself, so they show these readings as negative.
 
 ### Samples left unresolved at the sampled combination
 
