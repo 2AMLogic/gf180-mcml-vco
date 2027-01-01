@@ -14,15 +14,15 @@ Extracted netlist, typical MOS, typical resistors, 25 °C. Counts are load codes
 | 3.30 V | 1 / 45 | 31 (codes 0–30) | 0 | 1 (code 31) | 0 | 1408 |
 | 3.63 V | 1 / 45 | 31 (codes 0–30) | 0 | 1 (code 31) | 0 | 1408 |
 
-| VDD | Deciding samples that qualify | Intervals (rising / falling) | Largest accepted step change (kHz) | Smallest late half peak-to-peak (mV) | Smallest voltage margin, codes 0–29 | Smallest voltage margin, code 30 |
+| VDD | Deciding samples that qualify | Intervals (rising / falling) | Largest accepted step change (kHz) | Smallest late half peak-to-peak on an interval (mV) | Smallest voltage margin, codes 0–29 | Smallest voltage margin, code 30 |
 |---:|---:|---:|---:|---:|---:|---:|
-| 2.97 V | 392 | 58 (18 / 40) | 74.531 | 68.009 | 660.189 mV | 657.322 mV |
-| 3.30 V | 378 | 56 (20 / 36) | 81.340 | 55.194 | 331.329 mV | 328.150 mV |
+| 2.97 V | 395 | 58 (18 / 40) | 74.531 | 68.009 | 660.189 mV | 657.322 mV |
+| 3.30 V | 380 | 56 (20 / 36) | 81.340 | 55.194 | 331.329 mV | 328.150 mV |
 | 3.63 V | 364 | 58 (21 / 37) | 87.409 | 37.364 | 1.609 mV | 0.668 µV |
 
 The voltage margin is the smallest headroom to the 3.63 V rating over the eight absolute terminal-pair quantities and both transients of a qualifying sample. At 3.63 V the supply equals the rating. Code 30's qualifying samples there clear the gate-to-bulk and resistor-to-substrate ratings by as little as 1.190 µV and 0.668 µV (2048 µA set). Those are passes of the recorded check with no practical headroom. Row 7 is judged in #123.
 
-Across the three rails, 1,134 settings qualify. The 172 retained intervals each contain at least three samples. Their 731 adjacent differences clear the guard with matching signs at both steps. The narrowest span is 2.109 MHz at 2.97 V, code 16, 2048–3250.997 µA set.
+Across the three rails, 1,139 settings qualify. 5 of them are onset samples decided over a longer window than their neighbours, so they join no interval. The 172 retained intervals each contain at least three samples. Their 731 adjacent differences clear the guard with matching signs at both steps. The narrowest span is 2.109 MHz at 2.97 V, code 16, 2048–3250.997 µA set.
 
 The following are the lowest and highest readings on the retained intervals at each rail. Whether the intervals join into one range is row 4's question (#121).
 
@@ -43,7 +43,7 @@ The refinements add 45 intermediate settings at both steps, with the same extrac
 
 Of the 45 inserted settings, 18 reveal a resolved reversal at both steps, five leave at least one adjacent difference unresolved and 22 keep the same resolved sign on both sides. The additional list alone finds eight reversals at 2.97 V across codes 22–27, which appeared to fall throughout the original survey.
 
-The [code table](codes.csv) brackets 45, 41 and 41 sign changes at 2.97, 3.30 and 3.63 V respectively. Another 7, 8 and 2 differences are unresolved. The [decision rules](#how-an-interval-is-decided) keep the uncertain stretches out of the reported intervals.
+The [code table](codes.csv) brackets 45, 41 and 41 sign changes at 2.97, 3.30 and 3.63 V respectively. Another 7, 8 and 2 differences are unresolved. A further 3, 2 and 0 joins set a sample decided over a longer window beside one decided over a shorter window. The reducer does not compare them, and they are left open. The [decision rules](#how-an-interval-is-decided) keep the uncertain stretches out of the reported intervals.
 
 For example, on the extracted ring at 2.97 V, typical MOS and resistors, 25 °C, code 21, the original endpoints suggested a rise. The intermediate setting reveals a peak at both steps over 16–40 ns.
 
@@ -65,25 +65,52 @@ Code 30 runs between 0.29 and 0.60 GHz. Three periods below 0.5 GHz do not fit i
 | 3.30 V | 50.79683–101.5937 µA, 0.535258 to 0.373012 GHz, 4 samples | 161.2699–256 µA, 0.339146 to 0.439239 GHz, 3 samples | 406.3747–2048 µA, 0.488830 to 0.477955 GHz, 8 samples |
 | 3.63 V | 50.79683–128 µA, 0.598033 to 0.380282 GHz, 5 samples | 161.2699–322.5398 µA, 0.362868 to 0.520893 GHz, 4 samples | 512–2048 µA, 0.559918 to 0.548909 GHz, 7 samples |
 
-At 3.30 V, the 322.5398–362.0387 µA change is only 45.959 kHz at the finer step. At 3.63 V, the screen exceeds the gate-to-bulk and resistor-to-substrate ratings by up to 668.2 µV from 2580.318 to 5160.637 µA.
+At 3.30 V, the 322.5398–362.0387 µA change is only 45.959 kHz at the finer step.
+
+At 3.63 V the four settings above 2048 µA set are now measured at both deciding steps over 16–80 ns (extracted netlist, typical MOS, typical resistors, 25 °C, load code 30). Each sustains and converges, and each exceeds the gate-to-bulk and resistor-to-substrate ratings at both steps, over the whole 81 ns transient.
+
+| Loop set (µA) | Delivered loop / take-off (µA) | 0.78125 ps (Hz) | 0.390625 ps (Hz) | Change (Hz) | Late half peak-to-peak (V) | Checks over the rating, each step | Gate-to-bulk over by (µV) | Resistor-to-substrate over by (µV) |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2580.318 | 366.17 / 65.27 | 548,256,656.963 | 548,256,761.050 | 104.087 | 1.450404 | 4 of 788 | 200.266 | 187.286 |
+| 3250.997 | 366.43 / 66.60 | 547,728,961.639 | 547,729,065.710 | 104.071 | 1.493054 | 7 of 788 | 377.740 | 353.263 |
+| 4096 | 366.58 / 67.73 | 547,299,547.373 | 547,299,654.208 | 106.836 | 1.529625 | 9 of 788 | 532.940 | 498.410 |
+| 5160.637 | 366.70 / 68.69 | 546,947,816.111 | 546,947,925.552 | 109.441 | 1.561220 | 9 of 788 | 667.807 | 624.542 |
+
+The excursions grow with current, from 0.19 mV to 0.67 mV over the 3.63 V rating. The four settings are `stress excursion` rows in the sample table and are excluded from every interval. Code 30's top interval at 3.63 V ends at 2048 µA set, where the same two ratings are cleared by 1.190 µV and 0.668 µV.
 
 Code 31 turns every load finger off. Its late half peak-to-peak stays below 1 pV at all 29 set currents of the screen at each rail, and at the step pairs taken at 64, 512 and 5160.637 µA. At 3.63 V its quiescent nodes sit up to 69.6 µV above the rating at every current, with no oscillation. At every rail its drain and source junction readings sit up to 0.26 µV on the forward side of 0 V. The recorded check passes those readings, because [the harness](../harness/stress.py) allows 1 µV for what the solver can resolve on a junction at 0 V. The margin columns of `samples.csv` are taken against 0 V itself, so they show these readings as negative.
 
-### Samples left unresolved at the sampled combination
+### Onset samples repeated over longer windows
 
-Eleven screen samples show late amplitude above 1 mV without a settled late run. Each is one screen setting below the first qualifying sample of its code. The onset of oscillation remains uncertain. None lies inside a rated interval. These settings still need a longer window.
+Eleven screen samples showed late amplitude above 1 mV without a settled late run. Each is one screen setting below the first qualifying sample of its code. The ten of codes 10–29 were repeated at both deciding steps over 16–80 ns. Code 30 at 2.97 V, already screened over 16–80 ns, was repeated over 16–160 ns. The seven still without a verdict were then repeated over 16–640 ns. 9 of the eleven are now decided: 5 oscillate and 4 do not. 2 are not decided. The oscillating ones join no rated interval: each was decided over a different window from its neighbour, and the reducer does not compare readings across windows.
 
-| VDD | Code at set current (late half peak-to-peak) |
-|---:|---|
-| 2.97 V | 10 at 512 µA (12.562 mV); 18 at 406.3747 µA (4.817 mV); 25 at 256 µA (54.488 mV); 30 at 40.31747 µA (7.524 mV) |
-| 3.30 V | 12 at 512 µA (26.913 mV); 19 at 406.3747 µA (1.822 mV); 23 at 322.5398 µA (2.379 mV); 29 at 101.5937 µA (50.710 mV) |
-| 3.63 V | 13 at 512 µA (5.469 mV); 20 at 406.3747 µA (8.152 mV); 28 at 161.2699 µA (26.232 mV) |
+Extracted netlist, typical MOS, typical resistors, 25 °C. Each window cell gives the late half peak-to-peak of `clk_0 − clk_2` in that window's final quarter, at its finest completed step. The 16–40 ns cells are the 3.125 ps screen. Code 30 at 2.97 V is the exception: its 16–40 ns cell is a step pair and its 16–80 ns cell is the 3.125 ps screen. The other longer-window cells are step pairs at 0.78125 ps and 0.390625 ps, and the last column gives the two frequencies in that order.
+
+| VDD | Code | Loop set (µA) | 16–40 ns | 16–80 ns | 16–160 ns | 16–640 ns | Decided by the longest window |
+|---:|---:|---:|---|---|---|---|---|
+| 2.97 V | 10 | 512 | 12.562 mV, no settled run | 14.745 mV, no settled run | — | 18.636 mV, settled run | **Oscillates.** 3,442,539,435.8 Hz and 3,442,600,850.0 Hz, 61.414 kHz apart. Loop tails deliver 507.60 µA. |
+| 2.97 V | 18 | 406.3747 | 4.817 mV, no settled run | 2.426 mV, no settled run | — | under 0.001 mV, quiet | **No oscillation.** The start-up ring-down is below 1 mV in the final quarter at both steps. |
+| 2.97 V | 25 | 256 | 54.488 mV, no settled run | 55.332 mV, settled run | — | — | **Oscillates.** 2,170,746,705.2 Hz and 2,170,762,034.0 Hz, 15.329 kHz apart. Loop tails deliver 256.60 µA. |
+| 2.97 V | 30 | 40.31747 | 6.352 mV, settled run | 7.524 mV, no settled run | 9.225 mV, no settled run | 10.397 mV, settled run | **Oscillates.** 508,423,949.0 Hz and 508,424,146.0 Hz, 0.197 kHz apart. Loop tails deliver 41.98 µA. |
+| 3.30 V | 12 | 512 | 26.913 mV, no settled run | 35.819 mV, no settled run | — | 36.814 mV, settled run | **Oscillates.** 3,470,722,639.6 Hz and 3,470,785,497.3 Hz, 62.858 kHz apart. Loop tails deliver 510.48 µA. |
+| 3.30 V | 19 | 406.3747 | 1.822 mV, no settled run | 0.374 mV, quiet | — | — | **No oscillation.** The start-up ring-down is below 1 mV in the final quarter at both steps. |
+| 3.30 V | 23 | 322.5398 | 2.379 mV, no settled run | 0.608 mV, quiet | — | — | **No oscillation.** The start-up ring-down is below 1 mV in the final quarter at both steps. |
+| 3.30 V | 29 | 101.5937 | 50.710 mV, no settled run | 51.453 mV, settled run | — | — | **Oscillates.** 1,053,906,765.9 Hz and 1,053,908,497.9 Hz, 1.732 kHz apart. Loop tails deliver 104.58 µA. |
+| 3.63 V | 13 | 512 | 5.469 mV, no settled run | 3.218 mV, no settled run | — | 0.002 mV, quiet | **Not decided.** The 0.390625 ps transient did not complete. |
+| 3.63 V | 20 | 406.3747 | 8.152 mV, no settled run | 6.577 mV, no settled run | — | 0.549 mV, quiet | **No oscillation.** The start-up ring-down is below 1 mV in the final quarter at both steps. |
+| 3.63 V | 28 | 161.2699 | 26.232 mV, no settled run | 33.378 mV, no settled run | — | 34.148 mV, settled run | **Not decided.** The 0.390625 ps transient did not complete. |
+
+Every completed transient of these samples passes all 788 rating checks. The amplitudes show what the shorter windows could not separate: a slow start-up that settles to a small oscillation, and a start-up ring-down that takes hundreds of nanoseconds to fall below 1 mV. A quiet cell is a reading below the 1 mV floor, not a reading of zero.
+
+**A settled late run in a short window is not proof of steady state at small amplitude.** Code 30 at 2.97 V and 40.31747 µA set read a settled run over 16–40 ns at all three steps: 510,586,242.9 Hz at 0.78125 ps and 510,586,441.4 Hz at 0.390625 ps, with 6.352 mV. Over 16–80 ns and 16–160 ns it showed no settled run while the amplitude grew to 9.225 mV. Over 16–640 ns it settles at 10.397 mV and reads 508,423,949.0 Hz and 508,424,146.0 Hz, 2.162 MHz lower at each step. The short-window reading was superseded and never supported an interval.
+
+32 other settings hold a settled reading at one step in two windows, 16–40 ns and 16–80 ns. All are load code 30. The two windows agree within 5.755 kHz, at 3.30 V and 50.79683 µA set with 55.2 mV, and within 124 Hz at the others, whose amplitudes are 68 mV or more. No setting of codes 0–29 inside a rated interval has been repeated over a second window.
 
 ## Why the historical sweep found no interval, and what changed
 
 The [schematic sweep of the upstream design](../coarse-code-continuity/README.md#how-a-corner-is-read) left code 30 without a rated interval at 29 corners, all at 3.63 V. That record stands as written. Four things differ here.
 
-- **Design.** In the upstream schematic the take-off loads tie to the supply, and its outputs reached 3.6367 to 3.6451 V against the 3.63 V rating. The [row 3 ring](../../layout/row3-core/README.md) feeds each stage's wells and take-off loads through a resistor, which holds them below the supply while current flows. At the sampled combination code 30 keeps 18 qualifying samples at 3.63 V, by the microvolt margins above, and exceeds the ratings from 2580.318 µA set upward.
+- **Design.** In the upstream schematic the take-off loads tie to the supply, and its outputs reached 3.6367 to 3.6451 V against the 3.63 V rating. The [row 3 ring](../../layout/row3-core/README.md) feeds each stage's wells and take-off loads through a resistor, which holds them below the supply while current flows. At the sampled combination code 30 keeps 18 qualifying samples at 3.63 V, by the microvolt margins above, and exceeds the ratings at both steps from 2580.318 µA set upward.
 - **Counter.** The historical counter accepted a ring-down. Every reading here uses the late-period rule of [DR-004](../../spec/decision-records/DR-004-top-oscillation-frequency.md) item 4 at `main` `bcb22d59`.
 - **Window.** Three periods of the slower code 30 settings do not fit the 6 ns final quarter of the 16–40 ns window. In that window 14 of code 30's 15 sustained samples at 3.30 V read below 0.5 GHz and six more showed no settled run. Over 16–80 ns those 21 settings and the added intermediate setting sustain and converge.
 - **Sign.** The historical reducer assigned a sign at 129 kHz from one step, where readings moved by up to 1.357 MHz. Here each reading is repeated at half the step and must move by less than 129 kHz, and a difference must clear twice the per-reading guard at both steps.
@@ -96,7 +123,7 @@ The simulator is ngspice-47 with the gf180mcuD models from open_pdks `f6eeac7dad
 
 Loop set current is the current into the external diode-connected mirror, and take-off set current is one tenth of it. The bench grid has 57 set currents, six per octave from 8 µA to 5160.637 µA. The screen takes every second one. The refinements insert intermediate settings at both deciding steps. Delivered current in the tables is the window average summed over the 16 loop or two take-off tail fingers of a stage, then the mean of the two stages. Set and delivered current differ: at code 0 and 5160.637 µA set the loop tails deliver 1622.2, 1872.6 and 2121.9 µA at the three rails.
 
-The counter measures `clk_0 − clk_2` from 16 ns to 40 ns and evaluates persistence from 34 ns, in a 41 ns transient whose stress checks cover 0–41 ns. The long-window bench measures from 16 ns to 80 ns with persistence from 64 ns, in an 81 ns transient. A late run needs at least two contiguous complete periods above 1 mV half peak-to-peak, each period within one maximum time step of the last and the period amplitudes within 1 %. The last ten periods of that run, or all if fewer, give the frequency. The sample table records the first and last crossings used.
+The counter measures `clk_0 − clk_2` from 16 ns to 40 ns and evaluates persistence from 34 ns, in a 41 ns transient whose stress checks cover 0–41 ns. The long-window bench measures from 16 ns to 80 ns with persistence from 64 ns, in an 81 ns transient. Two further benches repeat single onset settings over 16–160 ns (persistence from 124 ns, 161 ns transient) and 16–640 ns (persistence from 484 ns, 641 ns transient). Each bench's stress checks cover its whole transient from 0 ns. A late run needs at least two contiguous complete periods above 1 mV half peak-to-peak, each period within one maximum time step of the last and the period amplitudes within 1 %. The last ten periods of that run, or all if fewer, give the frequency. The sample table records the first and last crossings used.
 
 The initial runs at each rail screen all 32 codes at 3.125 ps, then repeat settings that sustained inside the ratings at 0.78125 ps and at 0.390625 ps. Code 31 takes three currents at the step pair. Code 30 repeats the survey and deciding measurements on the long bench. The [replay notes](#replay) explain the historical short-window selections. All 788 rating checks of [DR-008](../../spec/decision-records/DR-008-device-stress.md) are read at every step: six terminal-pair voltages and both junction forward biases of 94 MOS devices, and the drop, substrate voltage and current of 12 resistors.
 
@@ -106,13 +133,17 @@ The initial runs at each rail screen all 32 codes at 3.125 ps, then repeat setti
 | 16–40 ns | [0.390625 ps](../reference-late-counter/records/20261231-235333-50f463b.md) | 2,578,125,000.0 Hz | 0.0 Hz at recorded precision |
 | 16–80 ns | [0.78125 ps](../reference-late-counter-long/records/20270101-091956-ef3471f.md) | 2,578,124,999.4 Hz | 0.6 Hz |
 | 16–80 ns | [0.390625 ps](../reference-late-counter-long/records/20270101-092000-ef3471f.md) | 2,578,124,999.8 Hz | 0.2 Hz |
+| 16–160 ns | [0.78125 ps](../reference-late-counter-xlong/records/20270101-160523-5edf327.md) | 2,578,124,999.0 Hz | 1.0 Hz |
+| 16–160 ns | [0.390625 ps](../reference-late-counter-xlong/records/20270101-160526-5edf327.md) | 2,578,124,999.8 Hz | 0.2 Hz |
+| 16–640 ns | [0.78125 ps](../reference-late-counter-settle/records/20270101-175410-eebb564.md) | 2,578,125,000.1 Hz | 0.1 Hz |
+| 16–640 ns | [0.390625 ps](../reference-late-counter-settle/records/20270101-175526-eebb564.md) | 2,578,125,000.2 Hz | 0.2 Hz |
 
 The bench reproduces row 3's published readings at the three settings the two share, to the last printed digit at both steps.
 
 ## How an interval is decided
 
-- **A sample qualifies** when both steps of its pair show a persistent late run, every rating check passes over both whole transients, the two frequencies differ by less than 129,000 Hz and both are at least the window's lowest frequency. That is three periods to the final quarter and eleven to the window: 0.5 GHz for 16–40 ns and 0.1875 GHz for 16–80 ns. The 3.125 ps screen has no half-step repeat and qualifies nothing.
-- **A difference is resolved** when the frequency change between two adjacent qualifying samples exceeds its guard at both steps with the same sign. Each reading reserves 129,000 Hz, the larger reference bias of its pair and 0.05 Hz of print precision, as row 3 does. A difference reserves twice that: 258,000.7 Hz for 16–40 ns and 258,001.3 Hz for 16–80 ns. The sample table gives each difference at both steps beside this guard.
+- **A sample qualifies** when both steps of its pair show a persistent late run, every rating check passes over both whole transients, the two frequencies differ by less than 129,000 Hz and both are at least the window's lowest frequency. That is three periods to the final quarter and eleven to the window: 0.5 GHz for 16–40 ns, 0.1875 GHz for 16–80 ns, 83.3 MHz for 16–160 ns and 19.2 MHz for 16–640 ns. The 3.125 ps screen has no half-step repeat and qualifies nothing.
+- **A difference is resolved** when the frequency change between two adjacent qualifying samples exceeds its guard at both steps with the same sign. Each reading reserves 129,000 Hz, the larger reference bias of its pair and 0.05 Hz of print precision, as row 3 does. A difference reserves twice that: 258,000.7 Hz for 16–40 ns, 258,001.3 Hz for 16–80 ns, 258,002.1 Hz for 16–160 ns and 258,000.5 Hz for 16–640 ns. The sample table gives each difference at both steps beside this guard.
 - **Each current uses its longest recorded window.** A retry supersedes only the same PVT, code and current. The earlier rows remain in `samples.csv`. A code can use more than one window, listed in `codes.csv`.
 - **A join needs two consecutive eligible samples** with the same window and step pair, at most two bench grid spacings apart. A screen alone, a missing repeat, a failed transient, a stress excursion or an unresolved difference interrupts the run. The reader retains a failed point as a gap and ignores its partial log values.
 - **A turn excludes both sides of its bracket.** When the sign changes at a sample, the bracket runs from the preceding current to the following one. An unresolved difference also excludes its immediate neighbors. These cuts apply after inserting any measured midpoints. The screen has its own unconfirmed brackets in `largest_step_sign_change_brackets`.
@@ -127,7 +158,9 @@ The guard is numerical. It does not quantify manufacturing or extraction-model u
 
 - 44 of the 45 process, resistor and temperature combinations at each rail: 132 of 135 PVT points, 4224 of 4320 combination codes.
 - The remaining intermediate currents, including unrefined parts of turn brackets. The bracket cuts keep those uncertain portions out of the rated spans.
-- Code 30 above 2048 µA set at 3.63 V at a step pair, where the screen shows rating excursions (see below).
+- Midpoints beside a sharp drop in the size of successive same-sign changes. The local-flattening rule flags only a change smaller than both neighbours. At 3.30 V, code 18, the finer-step change falls from +48.319 MHz over 1290.159–1625.499 µA to +2.397 MHz over 1625.499–2048 µA, and both spans sit inside a rated interval with no midpoint measured.
+- A second window for the samples of codes 0–29 inside rated intervals. Only code 30's samples are measured over two windows ([above](#onset-samples-repeated-over-longer-windows)).
+- The neighbours of the oscillating onset samples over the same long window. Until then those samples join no interval.
 
 ## Evidence form for the remaining corners
 
@@ -140,9 +173,9 @@ The form used to refuse this bench. Its reduction keeps, per device model and me
 | 3.63 V screen, [`20270101-090651-3ad5937`](records/20270101-090651-3ad5937.md) | 928 | 33 (codes 30 and 31) | 54.4 MB | 6.10 MB | 6.6 kB |
 | 3.30 V deciding, 0.390625 ps, [`20270101-091747-835049c`](records/20270101-091747-835049c.md) | 361 | 0 | 24.7 MB | 2.38 MB | 6.6 kB |
 
-The shared row 3 reader ([`qualify.read_run`](../top-frequency-row3/qualify.py)) now reads either form, and [`test_evidence_form.py`](../tests/test_evidence_form.py) reduces those two records' raw logs to the compact form in memory and checks every point: the same 33 points fail as the record's own table marks FAIL, every other point passes, and every margin column of the sample table is identical. A summary line stands for every device of its group, so the `*_excursions` count of a compact record counts the devices of each failing group rather than the devices over the limit; the verdict and the margins, which the tables decide by, do not change. The three tables below are reproduced from the raw logs, which stay the evidence of record for the sampled combination.
+The shared row 3 reader ([`qualify.read_run`](../top-frequency-row3/qualify.py)) now reads either form, and [`test_evidence_form.py`](../tests/test_evidence_form.py) reduces those two records' raw logs to the compact form in memory and checks every point: the same 33 points fail as the record's own table marks FAIL, every other point passes, and every margin column of the sample table is identical. A summary line stands for every device of its group, so the `*_excursions` count of a compact record counts the devices of each failing group rather than the devices over the limit; the verdict and the margins, which the tables decide by, do not change. The three tables of this report are reproduced from raw logs, which stay the evidence of record for the sampled combination, including the runs added since.
 
-At 11 percent of the raw size, the remaining 132 PVT points are about 1.5 GB of compact files, 12 MB per PVT point, committed as they are measured.
+At 11 percent of the raw size, the remaining 132 PVT points come to about 1.5 GB of compact files, 12 MB per PVT point. No record of this report uses the compact form yet: the check above is on reductions of recorded raw logs, not on a fleet run written in that form.
 
 ## Replay
 
@@ -177,8 +210,50 @@ for scale in 0.25 0.125; do
             --num-threads 1 --jobs 3 --timeout-s 600 --subset-reason "Row 5 midpoint refinement at tt, 25 C"
     done
 done
+small="--backend batch --wait-for-capacity 600 --num-threads 1"
+xlong=sim/tuning-slope-row5-xlong settle=sim/tuning-slope-row5-settle
+for scale in 0.25 0.125; do
+    python3 -m sim.harness.cli run $long --point-list $long/extend-tt-25c.txt --tmax-scale $scale $small \
+        --batch-workers 10 --timeout-s 900 --subset-reason "ten onset samples of codes 10-29, 16-80 ns"
+    python3 -m sim.harness.cli run $long --point-list $long/high-tt-25c-3.63v-code30.txt --tmax-scale $scale $small \
+        --batch-workers 4 --timeout-s 900 --subset-reason "code 30 above 2048 uA set at 3.63 V, 16-80 ns"
+    for window in xlong settle; do
+        python3 -m sim.harness.cli point sim/reference-late-counter-$window tt 25 3.30 --tmax-scale $scale \
+            --num-threads 1 --timeout-s 600
+    done
+    # One operating point: local, one deck at a time.
+    python3 -m sim.harness.cli run $xlong --point-list $xlong/extend-tt-25c.txt --tmax-scale $scale \
+        --backend local --jobs 1 --num-threads 1 --timeout-s 5400 --subset-reason "code 30 onset at 2.97 V, 16-160 ns"
+done
+python3 -m sim.harness.cli run $settle --point-list $settle/onset-tt-25c.txt --tmax-scale 0.25 $small \
+    --batch-workers 7 --timeout-s 3000 --subset-reason "seven onset samples, 16-640 ns"
+# 0.390625 ps as recorded: the seven-deck job completed two decks and lost five (see the fleet notes below).
+# The retry lists repeat those five at most two decks at a time.
+python3 -m sim.harness.cli run $settle --point-list $settle/onset-tt-25c.txt --tmax-scale 0.125 $small \
+    --batch-workers 7 --timeout-s 3000 --subset-reason "seven onset samples, 16-640 ns"
+for part in a b c; do
+    python3 -m sim.harness.cli run $settle --point-list $settle/retry-$part-tt-25c.txt --tmax-scale 0.125 $small \
+        --batch-workers 2 --timeout-s 3000 --subset-reason "16-640 ns repeat of decks the seven-deck job lost"
+done
 python3 $bench/intervals.py --check
 ```
+
+**Fleet notes for the runs added on 2027-01-01.** The batch fleet stood at its shared vCPU bound throughout. Submissions were refused with `batch_no_capacity` and repeated with the same arguments until one was admitted. A refused submission simulates nothing, yet the harness writes a record in which every point reads `unit absent from klt sim batch report`. Those records hold no measurement and are not kept. Eight submissions ended that way: `klt-sim-17ce7c838528` and `klt-sim-78b689f6df24` (ten onset samples, 0.78125 ps), `klt-sim-41ab13bacd9a` and `klt-sim-c86814bd44bb` (the same ten, 0.390625 ps), `klt-sim-2598d1d7e275` and `klt-sim-01ad59d0825c` (seven samples over 16–640 ns) and `klt-sim-05f34ada54a8` and `klt-sim-60e426576341` (16–640 ns repeats of codes 13 and 28 at 3.63 V). The job time below is the fleet's own elapsed time. A record's wall time also counts the wait for capacity.
+
+| Run | Record | Fleet job | Instance | Decks at once | Job time |
+|---|---|---|---|---:|---|
+| 16–80 ns, code 30 above 2048 µA set, 0.78125 ps | [`20270101-175042-ffcf1ac`](../tuning-slope-row5-long/records/20270101-175042-ffcf1ac.md) | `klt-sim-cc5fa48d82cf` | `m6i.4xlarge` | 4 | 79 s |
+| 16–80 ns, code 30 above 2048 µA set, 0.390625 ps | [`20270101-175047-ffcf1ac`](../tuning-slope-row5-long/records/20270101-175047-ffcf1ac.md) | `klt-sim-44456f70c315` | `m6i.4xlarge` | 4 | 142 s |
+| 16–80 ns, ten onset samples, 0.78125 ps | [`20270101-182308-14bcf9f`](../tuning-slope-row5-long/records/20270101-182308-14bcf9f.md) | `klt-sim-711d7cfd20dd` | `m6i.4xlarge` | 10 | 142 s |
+| 16–80 ns, ten onset samples, 0.390625 ps | [`20270101-181733-eebb564`](../tuning-slope-row5-long/records/20270101-181733-eebb564.md) | `klt-sim-90bc5751195c` | `c7i.4xlarge` | 10 | 158 s |
+| 16–640 ns, seven onset samples, 0.78125 ps | [`20270101-181157-eebb564`](../tuning-slope-row5-settle/records/20270101-181157-eebb564.md) | `klt-sim-a832009a8eb9` | `m6i.4xlarge` | 7 | 540 s |
+| 16–640 ns, seven onset samples, 0.390625 ps | [`20270101-181132-eebb564`](../tuning-slope-row5-settle/records/20270101-181132-eebb564.md) | `klt-sim-336a6a733031` | `c7i.4xlarge` | 7 | 865 s, five decks killed |
+| 16–640 ns repeat, codes 10 and 30 at 2.97 V, 0.390625 ps | [`20270101-183657-14bcf9f`](../tuning-slope-row5-settle/records/20270101-183657-14bcf9f.md) | `klt-sim-61e62f53264c` | `m6i.4xlarge` | 2 | 1067 s |
+| 16–640 ns repeat, code 18 at 2.97 V, 0.390625 ps | [`20270101-183708-14bcf9f`](../tuning-slope-row5-settle/records/20270101-183708-14bcf9f.md) | `klt-sim-8550e4ecbdec` | `m6i.4xlarge` | 1 | 1036 s |
+
+Job `klt-sim-336a6a733031` ran seven 641 ns decks at 0.390625 ps at once on a `c7i.4xlarge`, which has 32 GiB. Two completed. Five ended with `ngspice exit -9`, a kill signal whose sender the job report does not name. The same seven decks at 0.78125 ps completed together on an `m6i.4xlarge`, which has 64 GiB. Running out of memory is the likely cause and is not confirmed: the instance's memory use was not captured. The justification lines of the repeat runs say "killed for memory", and that wording is this inference. The five points were resubmitted at most two decks at a time. Three completed on 64 GiB instances, in the last two rows above, and decided their samples. The repeat of codes 13 and 28 at 3.63 V was refused for capacity each time, so those two samples stay undecided.
+
+Eight further submissions were refused or withdrawn before any point ran, and none left a measurement. Four were a six-sample 16–160 ns list that the 16–640 ns window replaced: `klt-sim-f52cc6b68da0`, `klt-sim-2e2c89aa4887`, `klt-sim-426730d70a40` and `klt-sim-d56524ac1067`. Two were the code 30 onset point over 16–160 ns, `klt-sim-79889474c8c8` and `klt-sim-4b92255faa4b`. Two were duplicates, `klt-sim-e556ea772e9c` and `klt-sim-8868c3a87279`. A third submission of the code 30 onset point, `klt-sim-8c5dd810ec18`, finished on the fleet after its client had been stopped, so it left no record. That one operating point was then run locally at both steps, one deck at a time ([`20270101-181547-eebb564`](../tuning-slope-row5-xlong/records/20270101-181547-eebb564.md), [`20270101-182149-14bcf9f`](../tuning-slope-row5-xlong/records/20270101-182149-14bcf9f.md)).
 
 **Historical short-window exception.** With the three archived screens, `--place` emits 1,051 IDs. The three committed `deciding-tt-25c-*.txt` lists contain 1,065. All 14 extra selections are code 30 at 3.30 V. They predate the check that three periods fit the last quarter of the window. Use the committed lists to reproduce those runs. The 16–80 ns results supersede those short-window settings. Use `--bench tuning-slope-row5-long` with `--place` for the long survey.
 

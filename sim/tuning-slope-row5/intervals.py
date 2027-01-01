@@ -4,7 +4,10 @@ A sample is one load code at one set current and one PVT point. Its readings
 are keyed by maximum time step. The two finest steps decide it when one is
 half the other; a reading at one step only is a screen and supports nothing.
 The longest window at each current decides that current. A join needs
-consecutive eligible samples measured over the same window.
+consecutive eligible samples measured over the same window. A point whose
+simulation failed is a gap until the same point, step and window is repeated
+and completes; two completed readings of one point, step and window are
+refused.
 """
 import argparse
 import csv
@@ -40,7 +43,17 @@ WINDOWS = (
         "20270101-093032-7f4f175",  # 0.390625 ps
         "20270101-115337-2b14725", "20270101-115624-c833594",  # code 30 turns
         "20270101-175042-ffcf1ac", "20270101-175047-ffcf1ac",  # code 30 above 2048 uA set at 3.63 V
+        "20270101-182308-14bcf9f", "20270101-181733-eebb564",  # ten onset samples of codes 10-29
     ], ["20270101-091956-ef3471f", "20270101-092000-ef3471f"]),
+    (SIM / "tuning-slope-row5-xlong", SIM / "reference-late-counter-xlong", [
+        "20270101-181547-eebb564", "20270101-182149-14bcf9f",  # code 30 onset at 2.97 V, step pair
+    ], ["20270101-160523-5edf327", "20270101-160526-5edf327"]),
+    (SIM / "tuning-slope-row5-settle", SIM / "reference-late-counter-settle", [
+        "20270101-181157-eebb564",  # seven onset samples, 0.78125 ps
+        "20270101-181132-eebb564",  # 0.390625 ps: two completed, five ended with ngspice exit -9
+        "20270101-183657-14bcf9f",  # 0.390625 ps repeat: codes 10 and 30 at 2.97 V
+        "20270101-183708-14bcf9f",  # 0.390625 ps repeat: code 18 at 2.97 V
+    ], ["20270101-175410-eebb564", "20270101-175526-eebb564"]),
 )
 TABLES = ("samples", "intervals", "codes")
 POINT = re.compile(r"^(?P<corner>[a-z_]+)_(?P<temp>-?\d+)c_(?P<vdd>\d\.\d\d)v"
@@ -326,9 +339,13 @@ def reduce(tb, references, runs):
                 raise ValueError(f"{run['folder']}: {name} is not a row 5 point")
             code = ((match["corner"], match["temp"], match["vdd"]), int(match["code"]))
             steps = readings.setdefault(code, {}).setdefault(float(match["ua"]), {}).setdefault(run["window"], {})
-            if run["step"] in steps:
+            earlier = steps.get(run["step"])
+            if earlier is not None and earlier[1] is not None and values is not None:
                 raise ValueError(f"{name}: duplicate measurement at {run['step']} s")
-            steps[run["step"]] = (run["folder"], values)
+            # A failed attempt holds no reading. A completed repeat of the same point at the same
+            # step and window stands in its place; the failed log stays in its own record.
+            if earlier is None or values is not None:
+                steps[run["step"]] = (run["folder"], values)
 
     tables = {name: [] for name in TABLES}
     for pvt in all_pvt():

@@ -54,6 +54,9 @@ def report(samples, code=5, extra=()):
     return {name: [row for row in rows if mine(row)] for name, rows in tables.items()}
 
 
+ONSET_PENDING = "failed measurement"  # the 0.390625 ps transient of the pair did not complete
+
+
 class IntervalTests(unittest.TestCase):
     def test_two_converged_samples_with_a_resolved_difference_make_an_interval(self):
         out = report({64.0: pair(1.000e9), 128.0: pair(1.010e9)})
@@ -306,6 +309,109 @@ class IntervalTests(unittest.TestCase):
                 shared += 1
                 self.assertEqual((mine[key]["coarse_Hz"], mine[key]["fine_Hz"]), (row3["coarse_Hz"], row3["fine_Hz"]))
         self.assertEqual(shared, 3)
+
+    def published(self, name):
+        with (intervals.BENCH / f"{name}.csv").open(newline="") as stream:
+            return list(csv.DictReader(stream))
+
+    def test_the_longest_of_three_windows_decides_a_current_and_the_others_stay_recorded(self):
+        xlong, settle = (16e-9, 160e-9), (16e-9, 640e-9)
+        references = {**REFERENCES, xlong: {COARSE: 1.0, FINE: 0.2}, settle: {COARSE: 0.1, FINE: 0.2}}
+        def late(amp):
+            return {COARSE: reading(None, amp=amp), FINE: reading(None, amp=amp)}
+
+        runs = (runs_of({64.0: {SCREEN: reading(None, amp=0.008)}, 128.0: pair(1.1e9), 256.0: pair(1.2e9)})
+                + runs_of({64.0: late(0.004)}, window=LONG)
+                + runs_of({64.0: late(0.002)}, window=xlong)
+                + runs_of({64.0: late(0.0004)}, window=settle))
+        tables = intervals.reduce(BENCH, references, runs)
+        rows = [r for r in tables["samples"] if r["rail_V"] == "3.30" and r["code"] == 5 and r["loop_set_uA"] == 64]
+        self.assertEqual({r["window_ns"]: r["state"] for r in rows},
+                         {"16-640": "no observed oscillation", "16-160": "superseded by the longer window",
+                          "16-80": "superseded by the longer window", "16-40": "superseded by the longer window"})
+        # The quiet 16-640 ns reading is a gap: the two short-window neighbours still join.
+        spans = [r for r in tables["intervals"] if r["rail_V"] == "3.30" and r["code"] == 5]
+        self.assertEqual([(r["set_low_uA"], r["set_high_uA"], r["window_ns"]) for r in spans], [(128, 256, "16-40")])
+
+    def test_a_completed_repeat_stands_in_for_a_failed_point_and_two_readings_still_collide(self):
+        def run(folder, step, values):
+            return dict(folder=folder, window=SHORT, cycles=10, step=step,
+                        points={"tt_25c_3.30v_load_code-5_tail_current-64u": values})
+
+        first = runs_of({64.0: {COARSE: reading(1e9)}, 128.0: pair(1.1e9)})
+        failed, repeat = run("bench/corners/killed", FINE, None), run("bench/corners/repeat", FINE, reading(1e9 + 1e4))
+        here = lambda tables, name: [r for r in tables[name] if r["rail_V"] == "3.30" and r["code"] == 5]
+        gap = intervals.reduce(BENCH, REFERENCES, first + [failed])
+        self.assertEqual(here(gap, "samples")[0]["state"], "failed measurement")
+        self.assertEqual(here(gap, "intervals"), [])
+        for order in ([failed, repeat], [repeat, failed]):
+            tables = intervals.reduce(BENCH, REFERENCES, first + order)
+            sample = here(tables, "samples")[0]
+            self.assertEqual((sample["state"], sample["fine_Hz"]), ("eligible", 1e9 + 1e4))
+            self.assertTrue(sample["fine_log"].startswith("bench/corners/repeat/"))
+            self.assertEqual([(r["set_low_uA"], r["set_high_uA"]) for r in here(tables, "intervals")], [(64, 128)])
+        with self.assertRaisesRegex(ValueError, "duplicate measurement"):
+            intervals.reduce(BENCH, REFERENCES, first + [repeat, run("bench/corners/again", FINE, reading(1e9))])
+
+    def test_each_longer_window_reserves_its_own_reference_bias(self):
+        for bench, reference, _, records in intervals.WINDOWS:
+            with self.subTest(bench=bench.name):
+                self.assertEqual(len(records), 2)
+                self.assertTrue((reference / "records" / f"{records[0]}.md").is_file())
+        self.assertEqual([bench.name for bench, *_ in intervals.WINDOWS],
+                         ["tuning-slope-row5", "tuning-slope-row5-long", "tuning-slope-row5-xlong",
+                          "tuning-slope-row5-settle"])
+        self.assertAlmostEqual(intervals.lowest_frequency((16e-9, 160e-9), 10), 3 / 36e-9)
+        self.assertAlmostEqual(intervals.lowest_frequency((16e-9, 640e-9), 10), 3 / 156e-9)
+
+    def test_code_30_above_2048_uA_at_3_63_V_is_measured_at_both_steps_and_excluded(self):
+        high = [r for r in self.published("samples") if r["rail_V"] == "3.63" and r["code"] == "30"
+                and r["window_ns"] == "16-80" and float(r["loop_set_uA"]) > 2048]
+        self.assertEqual([float(r["loop_set_uA"]) for r in high], [2580.318, 3250.997, 4096, 5160.637])
+        for row in high:
+            with self.subTest(set_uA=row["loop_set_uA"]):
+                self.assertEqual(row["state"], "stress excursion")
+                self.assertEqual((float(row["coarse_ps"]), float(row["fine_ps"])), (0.78125, 0.390625))
+                self.assertEqual((row["coarse_state"], row["fine_state"]), ("sustained", "sustained"))
+                self.assertGreater(int(row["coarse_excursions"]), 0)
+                self.assertGreater(int(row["fine_excursions"]), 0)
+                self.assertLess(float(row["change_Hz"]), intervals.LIMIT_HZ)
+                self.assertLess(float(row["vgb_margin_V"]), 0)
+                self.assertLess(float(row["vsub_margin_V"]), 0)
+                self.assertEqual(row["next_sign"], "")
+        rated = [r for r in self.published("intervals") if r["rail_V"] == "3.63" and r["code"] == "30"]
+        self.assertEqual(max(float(r["set_high_uA"]) for r in rated), 2048)
+
+    def test_each_onset_sample_is_decided_by_its_longest_window_and_joins_no_interval(self):
+        # (rail, code, set uA) -> (deciding window, verdict); ONSET_PENDING marks the unfinished step pairs.
+        onset = {
+            ("2.97", 10, 512): ("16-640", "eligible"), ("2.97", 18, 406.3747): ("16-640", "no observed oscillation"),
+            ("2.97", 25, 256): ("16-80", "eligible"), ("2.97", 30, 40.31747): ("16-640", "eligible"),
+            ("3.30", 12, 512): ("16-640", "eligible"), ("3.30", 19, 406.3747): ("16-80", "no observed oscillation"),
+            ("3.30", 23, 322.5398): ("16-80", "no observed oscillation"), ("3.30", 29, 101.5937): ("16-80", "eligible"),
+            ("3.63", 13, 512): ("16-640", ONSET_PENDING), ("3.63", 20, 406.3747): ("16-640", "no observed oscillation"),
+            ("3.63", 28, 161.2699): ("16-640", ONSET_PENDING),
+        }
+        samples = self.published("samples")
+        spans = self.published("intervals")
+        for (rail, code, current), (window, verdict) in onset.items():
+            with self.subTest(rail=rail, code=code, set_uA=current):
+                rows = [r for r in samples if r["rail_V"] == rail and int(r["code"]) == code
+                        and float(r["loop_set_uA"]) == current]
+                states = {r["window_ns"]: r["state"] for r in rows}
+                self.assertEqual(states.pop(window), verdict)
+                self.assertTrue(states)
+                self.assertEqual(set(states.values()), {"superseded by the longer window"})
+                decided = next(r for r in rows if r["window_ns"] == window)
+                self.assertEqual(decided["next_sign"], "")
+                if verdict == "eligible":
+                    self.assertEqual((float(decided["coarse_ps"]), float(decided["fine_ps"])), (0.78125, 0.390625))
+                    self.assertEqual((int(decided["coarse_excursions"]), int(decided["fine_excursions"])), (0, 0))
+                    self.assertLess(float(decided["change_Hz"]), intervals.LIMIT_HZ)
+                    self.assertGreater(float(decided["late_half_pp_V"]), 0.001)
+                # No rated interval reaches down to an onset sample: each starts at a higher current.
+                low = min(float(r["set_low_uA"]) for r in spans if r["rail_V"] == rail and int(r["code"]) == code)
+                self.assertGreater(low, current)
 
 
 if __name__ == "__main__":
