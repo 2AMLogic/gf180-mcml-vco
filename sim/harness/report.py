@@ -224,7 +224,9 @@ def compact_header(record_id: str, stress_models: list[str]) -> list[str]:
         "# measurement line (m_<name> = <value>), every .meas result and every Note, Warning and Error",
         "# line is kept.",
         "# The stress block's per-device lines are replaced by the largest value per device model and",
-        "# metric with the device that printed it: s_<model>_<metric> = <value> <device>"
+        "# metric with the device that printed it: s_<model>_<metric> = <value> <device>. Where one model",
+        "# and metric carry more than one limit (a resistor's ires at two drawn widths) those lines stay",
+        "# per device. The smallest margin of a group is its limit less its largest value."
         + (f" (models: {', '.join(stress_models)})." if stress_models else " (none here)."),
         "# A point whose measurements are incomplete keeps all of its lines. The ratings these",
         "# lines are checked against are in the record (records/<record id>.md, \"Device ratings and",
@@ -1339,7 +1341,8 @@ def _compact_evidence_lines(record: dict) -> list[str]:
         "solution table and the `Reference value` lines. The stress block's per-device lines are "
         "replaced by the largest value per device model and metric with the device that printed "
         "it (`s_<model>_<metric> = <value> <device>`), which is what every stress check, a `max` "
-        "check with one limit per group, is decided by; a point whose measurements are incomplete keeps all of its lines. "
+        "check with one limit per group, is decided by; where one model and metric carry more than "
+        "one limit, those lines stay per device. A point whose measurements are incomplete keeps all of its lines. "
         "The file's header says the same. A point's full output is regenerated from the committed "
         "frozen inputs by `harness.runner.compose_deck`, and `harness.cli compare` reads this "
         "form as it reads raw logs."),

@@ -225,9 +225,11 @@ class CompactGroupsTests(unittest.TestCase):
         # A measurement without a check is reduced like the rest.
         self.assertIn("xm1_vds", stress.compact_groups(self.DEVICES, {}))
 
-    def test_devices_of_one_model_with_different_limits_are_refused(self):
+    def test_devices_of_one_model_with_different_limits_stay_per_device(self):
         # ires scales with the device's own width: two widths of one model are
-        # two limits, which a per-model maximum cannot verify.
+        # two limits, and a per-model maximum could not tell which held. Their
+        # lines are not in the map, so the compact form keeps each of them;
+        # the rest of the same devices is reduced as before.
         devices = (
             stress.StressDevice("rn", "ppolyf_u_1k", "r", ("a", "b", "0"), width_um=1.0,
                                 current_vector="@r.rn[i]"),
@@ -238,9 +240,16 @@ class CompactGroupsTests(unittest.TestCase):
         for device in devices:
             checks.update(device.checks())
         self.assertNotEqual(checks["rn_ires"]["max"], checks["rw_ires"]["max"])
-        with self.assertRaisesRegex(ValueError, "rn_ires and rw_ires .* different max limits"):
-            stress.compact_groups(devices, checks)
-        # The same width is one limit and is accepted.
+        groups = stress.compact_groups(devices, checks)
+        self.assertEqual(set(groups), {"rn_vres", "rn_vsub", "rw_vres", "rw_vsub"})
+        self.assertEqual(len({key for key in groups.values()}), 2)
+        # A block reduced by that map keeps both currents and still groups the rest.
+        log = "\n".join(f"m_{name} = 1.0" for name in checks) + "\n"
+        kept = runner.compact_block("p", log, groups)
+        self.assertIn("m_rn_ires = 1.0\nm_rw_ires = 1.0\n", kept)
+        self.assertIn("s_ppolyf_u_1k_vres = 1.0 rn\n", kept)
+        self.assertNotIn("m_rn_vres", kept)
+        # The same width is one limit and is reduced like any other group.
         same = dict(checks, rw_ires=dict(checks["rn_ires"]))
         self.assertIn("rw_ires", stress.compact_groups(devices, same))
 
@@ -347,7 +356,8 @@ class BundleTests(unittest.TestCase):
         self.assertEqual(path, self.bundle / report.COMPACT_FILENAME)
         text = path.read_text()
         self.assertTrue(text.startswith(f"# Compact evidence of record {RECORD_ID}, sim-harness-core v"))
-        self.assertIn("s_<model>_<metric> = <value> <device> (models: nfet_03v3, pfet_03v3, ppolyf_u_1k).", text)
+        self.assertIn("s_<model>_<metric> = <value> <device>. Where one model", text)
+        self.assertIn("(models: nfet_03v3, pfet_03v3, ppolyf_u_1k).", text)
         self.assertEqual(text.count("\n## "), 3)
         self.assertIn("## tt_25c_3.30v\nNote: No compatibility mode selected!\n", text)
         self.assertEqual(text.count("s_nfet_03v3_vds = 2.3824528260e+00 xm2\n"), 1)
@@ -470,6 +480,102 @@ class CompareAcrossFormsTests(ExperimentFixture):
         self.assertNotIn("only_second", comparison["summary"])
 
 
+class Row5BenchCompactTests(unittest.TestCase):
+    """The row 5 bench (issue #122), whose device table the form used to
+    refuse: its resistors of one model carry three current limits. Through
+    the form, the 3.63 V screen -- 895 points inside the ratings and 33
+    outside, codes 30 and 31 -- reads with every verdict and every margin its
+    raw logs give, and the three row 5 tables do not change."""
+
+    SCREEN = "20270101-090651-3ad5937"  # 3.63 V, 3.125 ps, 33 FAIL in its table
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(SIM_DIR / "top-frequency-row3"))
+        sys.path.insert(0, str(SIM_DIR / "tuning-slope-row5"))
+        import qualify  # noqa: PLC0415
+        import intervals  # noqa: PLC0415
+        cls.qualify, cls.intervals = qualify, intervals
+        cls.tb = cli.load(str(SIM_DIR / "tuning-slope-row5"))
+        cls.groups = cli._stress_groups(cls.tb)
+
+    def compact_body(self, record_id, raw):
+        folder = self.tb.experiment_dir / "corners" / record_id
+        logs = sorted(folder.glob("*.log"))
+        body = "".join(runner.compact_block(path.stem, path.read_text(), self.groups,
+                                            reduce_stress=raw.get(path.stem) is not None) for path in logs)
+        return body, sum(path.stat().st_size for path in logs)
+
+    def test_the_resistor_currents_stay_per_device_and_everything_else_is_grouped(self):
+        kept = set(self.tb.checks) - set(self.groups)
+        self.assertEqual(len(kept), 12)
+        self.assertTrue(all(name.endswith("_ires") for name in kept), kept)
+        self.assertEqual(len(self.groups), 788 - 12)
+        self.assertEqual({key for key in self.groups.values()},
+                         {(model, metric) for model in ("nfet_03v3", "pfet_03v3")
+                          for metric in ("vds", "vgs", "vgd", "vgb", "vdb", "vsb", "vdb_fwd", "vsb_fwd")}
+                         | {("ppolyf_u_1k", "vres"), ("ppolyf_u_1k", "vsub")})
+        # A block keeps each resistor's own current beside the grouped lines.
+        log = next((self.tb.experiment_dir / "corners" / self.SCREEN).glob("*_load_code-0_*.log"))
+        block = runner.compact_block(log.stem, log.read_text(), self.groups)
+        for device in self.tb.evidence.stress_devices:
+            if device["kind"] == "resistor":
+                self.assertRegex(block, rf"(?m)^m_{device['name']}_ires = \S+e-\d+\n", device["name"])
+        self.assertNotRegex(block, r"(?m)^m_xm\d+_vds = ")
+        self.assertIn("s_nfet_03v3_vds = ", block)
+
+    def test_a_point_reduces_to_about_a_tenth_of_its_log(self):
+        folder = self.tb.experiment_dir / "corners" / self.SCREEN
+        logs = [path for path in sorted(folder.glob("*.log")) if "_load_code-30_" in path.name][:6]
+        raw = compact = 0
+        for path in logs:
+            text = path.read_text()
+            raw += len(text)
+            compact += len(runner.compact_block(path.stem, text, self.groups))
+        self.assertEqual(len(logs), 6)
+        self.assertLess(compact / raw, 0.12)
+        self.assertLess(compact / len(logs), 7000)
+
+    def test_the_compact_reader_reproduces_every_verdict_and_margin_of_the_raw_logs(self):
+        record = (self.tb.experiment_dir / "records" / f"{self.SCREEN}.md").read_text()
+        tran_line, = re.findall(r"^  - `(tran [^`]+)`$", record, re.M)
+        _, raw = self.qualify.read_run(self.tb, self.SCREEN, 41e-9, include_failed=True)
+        body, _ = self.compact_body(self.SCREEN, raw)
+        compact = self.qualify.read_compact(self.tb, record, body, tran_line, include_failed=True)
+        self.assertEqual(set(compact), set(raw))
+        devices = self.tb.evidence.stress_devices
+        failing = set()
+        for point, values in raw.items():
+            other = compact[point]
+            over = self.intervals.excursions(self.tb.checks, values)
+            self.assertEqual(bool(over), bool(self.intervals.excursions(self.tb.checks, other)), point)
+            self.assertEqual(self.qualify.margins(devices, [values]),
+                             self.qualify.margins(devices, [other]), point)
+            plain = {name: value for name, value in values.items() if name not in self.groups}
+            self.assertEqual(plain, {name: other[name] for name in plain}, point)
+            if over:
+                failing.add(point)
+        table = set(re.findall(r"^  \| `([^\s`]+)` \|.*\| FAIL - ", record, re.M))
+        self.assertEqual(failing, table)
+        self.assertEqual(len(failing), 33)
+        self.assertEqual({re.search(r"load_code-(\d+)", point).group(1) for point in failing}, {"30", "31"})
+        # A block of a point the record lists as failed is a gap, never a reading.
+        # This record is in the full form; give it the section a compact one has.
+        head, sep, rest = record.partition("\n## Raw evidence\n")
+        section, sep2, tail = rest.partition("\n## ")
+        listed = (head + sep + "Per-point compact records (evidence form `compact`).\n"
+                  "1 of 928 points have a status other than `ok`; each one's diagnostics are in its block:\n"
+                  "- `tt_25c_3.63v_load_code-0_tail_current-8u` failed - ngspice exit 1\n" + sep2 + tail)
+        self.assertNotIn("ok: log", listed.partition("\n## Raw evidence\n")[2].partition("\n## ")[0])
+        self.assertIsNone(self.qualify.read_compact(
+            self.tb, listed, body, tran_line, include_failed=True)["tt_25c_3.63v_load_code-0_tail_current-8u"])
+        self.assertNotIn("tt_25c_3.63v_load_code-0_tail_current-8u",
+                         self.qualify.read_compact(self.tb, listed, body, tran_line))
+        # The transient actually run is read from the block, as from a log.
+        with self.assertRaisesRegex(ValueError, "ran \\['tran 3.125p 41n 0 3.125p'\\]"):
+            self.qualify.read_compact(self.tb, record, body, tran_line.replace("3.125p 41n", "3.125p 81n"))
+
+
 class FlagTests(unittest.TestCase):
     def subcommand(self, name):
         actions = cli.build_parser()._actions
@@ -559,6 +665,32 @@ class CompactRunIntegrationTests(unittest.TestCase):
                 self.assertIn("2 point(s) matched by artifact id", out)
                 self.assertIn("| `osc_freq` | 2 |", out)
                 self.assertIn("| `osc_vdiff_amp` | 2 |", out)
+                # The row 3 reader, which the row 5 reducer shares, reads the
+                # compact bundle and the full one to the same measurements.
+                sys.path.insert(0, str(SIM_DIR / "top-frequency-row3"))
+                import qualify  # noqa: PLC0415
+                tb = cli.load(str(tb_dir))
+                full_id, compact_id = Path(full).stem, Path(compact).stem
+                self.assertFalse((tb.experiment_dir / "corners" / full_id / report.COMPACT_FILENAME).exists())
+                self.assertTrue((tb.experiment_dir / "corners" / compact_id / report.COMPACT_FILENAME).is_file())
+                step, from_logs = qualify.read_run(tb, full_id, 40e-9)
+                self.assertEqual(step, 5e-12)
+                same_step, from_compact = qualify.read_run(tb, compact_id, 40e-9)
+                self.assertEqual(same_step, step)
+                self.assertEqual(set(from_compact), set(from_logs))
+                groups = cli._stress_groups(tb)
+                for point, values in from_logs.items():
+                    other = from_compact[point]
+                    self.assertEqual({k: v for k, v in values.items() if k not in groups},
+                                     {k: other[k] for k in values if k not in groups}, point)
+                    self.assertEqual([n for n, c in tb.checks.items() if values[n] > c["max"]],
+                                     [n for n, c in tb.checks.items() if other[n] > c["max"]], point)
+                # r1 spans the differential pair and r2 half of it: under the
+                # compact form r2's drop reads as the group's largest, r1's.
+                self.assertAlmostEqual(from_logs["tt_25c_3.30v_f_sweep-2g"]["r2_vres"], 0.2, places=3)
+                self.assertEqual(from_compact["tt_25c_3.30v_f_sweep-2g"]["r2_vres"],
+                                 from_compact["tt_25c_3.30v_f_sweep-2g"]["r1_vres"])
+                self.assertEqual(set(from_logs["tt_25c_3.30v_f_sweep-2g"]), set(tb.measure))
         finally:
             shutil.rmtree(hold)
 
