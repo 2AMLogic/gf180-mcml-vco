@@ -1,0 +1,637 @@
+"""Rebuild the row 4 tuning-continuity report from the row 5 lock intervals.
+
+Row 4 (DR-005) asks two things of the lock-interval frequency spans of one
+PVT point. Merged, they must form one component that starts at the corner's
+top frequency and contains 2,578,125,000 Hz. And each numerically adjacent
+pair of load codes with lock intervals must share a frequency, even where a
+third code bridges the two. The stretch asks the same component to contain
+1,250,000,000 Hz.
+
+This reducer takes no measurement of its own. It reads the row 5 records
+through the row 5 reducer, with any refinement runs listed here, and the row 3
+corner table. A span endpoint is the unrounded finer-step reading of an
+interval's end sample and reserves that reading's numerical guard. Two
+endpoints compare as resolved only when they differ by more than the sum of
+their guards; anything closer is reported as unresolved and joins nothing.
+"""
+import argparse
+import csv
+import io
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SIM = HERE.parent
+ROW5 = SIM / "tuning-slope-row5"
+ROW3 = SIM / "top-frequency-row3"
+
+NOMINAL_HZ = 2_578_125_000.0  # DR-005 item 3
+STRETCH_HZ = 1_250_000_000.0  # DR-005 item 4
+LIMIT_HZ = 129_000  # DR-004 step and reference limit
+PRINT_HZ = 0.05  # half the last printed digit of the reference reading
+RAILS = ("2.97", "3.30", "3.63")
+KEY = ("rail_V", "MOS", "resistor", "temp_C")
+RATED, QUIET, UNMEASURED = "sustained oscillation, rated interval", "no observed oscillation", "not measured"
+SHARED, APART, UNRESOLVED = "shared", "apart", "unresolved"
+TABLES = ("corners", "components", "pairs", "codes", "intervals", "refinements")
+# Row 5 bench runs taken for a row 4 comparison, by the bench that recorded
+# them. They are read with the row 5 records and judged by the row 5 rules.
+REFINEMENTS = {
+    "tuning-slope-row5": [
+        "20270101-223521-dc94a7c",  # refine-tt-25c.txt at 0.78125 ps
+        "20270101-223547-dc94a7c",  # refine-tt-25c.txt at 0.390625 ps
+    ],
+}
+
+
+def compare(high, low):
+    """Whether the endpoint ``high`` lies above the endpoint ``low``.
+
+    Each is ``(Hz, guard)``. Returns the margin, the reserved guard and
+    ``shared`` (above by more than the guard), ``apart`` (below by more than
+    the guard) or ``unresolved``.
+    """
+    margin, guard = high[0] - low[0], high[1] + low[1]
+    return margin, guard, SHARED if margin > guard else APART if margin < -guard else UNRESOLVED
+
+
+def contains(low, high, target):
+    """Whether ``[low, high]`` holds ``target`` once both endpoints give up their guard."""
+    if low[0] + low[1] < target < high[0] - high[1]:
+        return "yes"
+    return "no" if target < low[0] - low[1] or target > high[0] + high[1] else UNRESOLVED
+
+
+def within(value, low, high):
+    """Whether the reading ``value`` lies on ``[low, high]``. The top end itself counts."""
+    if value[0] > high[0]:
+        return "no" if compare(value, high)[2] == SHARED else UNRESOLVED
+    return {SHARED: "yes", APART: "no"}.get(compare(value, low)[2], UNRESOLVED)
+
+
+def span_of(row):
+    """One lock interval as a frequency span. Its ends are its end samples."""
+    falling = row["sign"] == "falling"
+    low_ua, high_ua = (row["set_high_uA"], row["set_low_uA"]) if falling else (row["set_low_uA"], row["set_high_uA"])
+    guard = row["difference_guard_Hz"] / 2  # one reading's share of the row 5 difference guard
+    return dict(code=row["code"], sign=row["sign"], window_ns=row["window_ns"], samples=row["samples"],
+                set_low_uA=row["set_low_uA"], set_high_uA=row["set_high_uA"],
+                lo=(row["span_low_Hz"], guard), hi=(row["span_high_Hz"], guard), lo_uA=low_ua, hi_uA=high_ua)
+
+
+def merge(spans):
+    """Components of the merged spans, highest first.
+
+    A span joins the component below it only on a resolved shared frequency
+    with the member that reaches highest. Each component but the lowest
+    records how it is separated from the next one down: ``apart`` or
+    ``unresolved``.
+    """
+    components = []
+    for span in sorted(spans, key=lambda s: (s["lo"][0], s["hi"][0], s["code"])):
+        if components:
+            current = components[-1]
+            _, _, verdict = compare(current["top"]["hi"], span["lo"])
+            if verdict == SHARED:
+                current["members"].append(span)
+                if span["hi"][0] > current["top"]["hi"][0]:
+                    current["top"] = span
+                continue
+        components.append(dict(members=[span], top=span, bottom=span))
+    components.reverse()
+    for upper, lower in zip(components, components[1:]):
+        margin, guard, verdict = compare(lower["top"]["hi"], upper["bottom"]["lo"])
+        upper["below"] = dict(verdict=verdict, gap_Hz=-margin, guard_Hz=guard)
+    return components
+
+
+def pair_result(first, second):
+    """The shared frequencies of two codes' spans, or how far apart they lie.
+
+    Every span of one code is compared with every span of the other. The
+    widest resolved shared stretch is reported. Failing that, the closest
+    approach: unresolved if any comparison is inside its guard, else apart.
+    """
+    best = None
+    for a in first:
+        for b in second:
+            low = max(a["lo"], b["lo"])
+            high = min(a["hi"], b["hi"])
+            margin, guard, verdict = compare(high, low)
+            rank = (verdict == SHARED, verdict == UNRESOLVED, margin)
+            if best is None or rank > best["rank"]:
+                upper, lower = (a, b) if a["hi"][0] >= b["hi"][0] else (b, a)
+                best = dict(rank=rank, verdict=verdict, margin=margin, guard=guard, low=low, high=high,
+                            a=a, b=b, upper=upper, lower=lower)
+    return best
+
+
+def describe(span):
+    return f"{span['set_low_uA']:.7g}-{span['set_high_uA']:.7g} uA {span['sign']}"
+
+
+def reading_guard(row):
+    """What one qualifying reading reserves, as the row 5 difference guard does for each of its two."""
+    return LIMIT_HZ + row["reference_bias_Hz"] + PRINT_HZ
+
+
+def reach(samples):
+    """Per code, the lowest and highest qualifying reading, inside an interval or not."""
+    found = {}
+    for row in samples:
+        if row["state"] != "eligible":
+            continue
+        entry = (row["fine_Hz"], reading_guard(row), row["loop_set_uA"], row["window_ns"])
+        low, high = found.get(row["code"], (entry, entry))
+        found[row["code"]] = (min(low, entry), max(high, entry))
+    return found
+
+
+def inside(samples, low, high):
+    """Qualifying samples strictly between two endpoints, as ``{code: count}``."""
+    counts = {}
+    for row in samples:
+        if row["state"] == "eligible":
+            guard = reading_guard(row)
+            if low[0] + low[1] + guard < row["fine_Hz"] < high[0] - high[1] - guard:
+                counts[row["code"]] = counts.get(row["code"], 0) + 1
+    return counts
+
+
+def codes_text(codes):
+    return " ".join(str(code) for code in sorted(codes))
+
+
+def corner_report(key, codes, intervals, samples, row3):
+    """One PVT point: its component rows, its pair rows, its code rows and its corner row.
+
+    ``codes`` are the 32 row 5 code rows, ``intervals`` and ``samples`` the
+    row 5 interval and sample rows of the point, ``row3`` its row of the row 3
+    corner table or None.
+    """
+    identity = dict(zip(KEY, key))
+    results = {row["code"]: row["result"] for row in codes}
+    if all(result == UNMEASURED for result in results.values()):
+        return [], [], [], dict(identity, result=UNMEASURED, stretch=UNMEASURED)
+    spans = [span_of(row) for row in intervals]
+    by_code = {}
+    for span in spans:
+        by_code.setdefault(span["code"], []).append(span)
+    open_codes = sorted(code for code, result in results.items() if result not in (RATED, QUIET))
+    reached = reach(samples)
+    components = merge(spans)
+    member_of = {id(span): index for index, component in enumerate(components) for span in component["members"]}
+
+    component_rows = []
+    for index, component in enumerate(components):
+        top, bottom = component["top"], component["bottom"]
+        row = dict(identity, component=index + 1, high_Hz=top["hi"][0], high_code=top["code"], high_set_uA=top["hi_uA"],
+                   low_Hz=bottom["lo"][0], low_code=bottom["code"], low_set_uA=bottom["lo_uA"],
+                   codes=codes_text({span["code"] for span in component["members"]}),
+                   intervals=len(component["members"]),
+                   holds_nominal=contains(bottom["lo"], top["hi"], NOMINAL_HZ),
+                   holds_stretch=contains(bottom["lo"], top["hi"], STRETCH_HZ))
+        below = component.get("below")
+        if below:
+            lower = components[index + 1]["top"]
+            held = inside(samples, lower["hi"], bottom["lo"])
+            row.update(below=below["verdict"], gap_below_Hz=below["gap_Hz"], gap_guard_Hz=below["guard_Hz"],
+                       qualifying_samples_in_gap=sum(held.values()), codes_in_gap=codes_text(held))
+        component_rows.append(row)
+
+    code_rows = []
+    for code in range(32):
+        mine = sorted(by_code.get(code, []), key=lambda span: span["set_low_uA"])
+        row = dict(identity, code=code, load_fingers_on=31 - code, row5_result=results[code], intervals=len(mine),
+                   spans="; ".join(f"{describe(span)} {span['lo'][0]:.1f}-{span['hi'][0]:.1f} Hz" for span in mine),
+                   components=codes_text({member_of[id(span)] + 1 for span in mine}))
+        if code in reached:
+            low, high = reached[code]
+            row.update(lowest_qualifying_Hz=low[0], lowest_set_uA=low[2], highest_qualifying_Hz=high[0],
+                       highest_set_uA=high[2], highest_over_lowest=high[0] / low[0])
+        code_rows.append(row)
+
+    pair_rows, tally = [], dict.fromkeys((SHARED, APART, UNRESOLVED, "open", "no span"), 0)
+    apart, unresolved = [], []
+    for code in range(31):
+        row = dict(identity, code=code, next_code=code + 1)
+        first, second = by_code.get(code), by_code.get(code + 1)
+        if not first or not second:
+            missing = [c for c in (code, code + 1) if not by_code.get(c)]
+            is_open = any(results[c] != QUIET for c in missing)
+            row.update(result="open" if is_open else "no span",
+                       reason="; ".join(f"code {c}: {results[c]}" for c in missing))
+            tally[row["result"]] += 1
+            pair_rows.append(row)
+            continue
+        best = pair_result(first, second)
+        row.update(result=best["verdict"], margin_Hz=best["margin"], guard_Hz=best["guard"],
+                   code_interval=describe(best["a"]), next_code_interval=describe(best["b"]))
+        if best["verdict"] == SHARED:
+            row.update(shared_low_Hz=best["low"][0], shared_high_Hz=best["high"][0])
+        else:
+            # The closest approach: the gap runs up from the lower span's top to the upper span's bottom.
+            upper, lower = best["upper"], best["lower"]
+            row.update(gap_low_Hz=lower["hi"][0], gap_low_code=lower["code"], gap_low_set_uA=lower["hi_uA"],
+                       gap_high_Hz=upper["lo"][0], gap_high_code=upper["code"], gap_high_set_uA=upper["lo_uA"])
+            same = member_of[id(upper)] == member_of[id(lower)]
+            # A single span of another code that holds the whole gap, both ends resolved.
+            bridge = {span["code"] for span in components[member_of[id(upper)]]["members"]
+                      if span["code"] not in (code, code + 1)
+                      and compare(lower["hi"], span["lo"])[2] == SHARED
+                      and compare(span["hi"], upper["lo"])[2] == SHARED} if same else set()
+            row.update(bridged="yes" if same else "no", bridging_codes=codes_text(bridge))
+            # Every qualifying reading of each code, inside an interval or withheld from one.
+            if upper["code"] in reached and lower["code"] in reached:
+                floor, ceiling = reached[upper["code"]][0], reached[lower["code"]][1]
+                margin, _, verdict = compare(ceiling[:2], floor[:2])
+                row.update(upper_code_lowest_qualifying_Hz=floor[0], upper_code_lowest_set_uA=floor[2],
+                           lower_code_highest_qualifying_Hz=ceiling[0], lower_code_highest_set_uA=ceiling[2],
+                           qualifying_readings_gap_Hz=-margin,
+                           qualifying_readings={SHARED: "overlap outside the lock intervals",
+                                                APART: "apart"}.get(verdict, UNRESOLVED))
+            (apart if best["verdict"] == APART else unresolved).append(f"{code}-{code + 1}")
+        tally[best["verdict"]] += 1
+        pair_rows.append(row)
+
+    # The corner's highest qualifying reading: row 3's witness or a row 5 sample.
+    top_candidates = [(high[0], high[1], f"row 5 sample, code {code}, {high[2]:.7g} uA")
+                      for code, (_, high) in reached.items()]
+    row3_ok = bool(row3) and row3["result"] == "qualified"
+    if row3_ok:
+        top_candidates.append((row3["fine_Hz"], row3["uncertainty_Hz"],
+                               f"row 3 table, code {row3['code']}, {row3['loop_set_uA']:.7g} uA"))
+    corner = dict(identity, codes_with_intervals=len(by_code),
+                  codes_without_oscillation=sum(result == QUIET for result in results.values()),
+                  codes_open=codes_text(open_codes), intervals=len(spans), components=len(components),
+                  resolved_breaks=sum(c.get("below", {}).get("verdict") == APART for c in components),
+                  unresolved_breaks=sum(c.get("below", {}).get("verdict") == UNRESOLVED for c in components))
+    fails, opens = [], []
+    if open_codes:
+        opens.append(f"codes without a row 5 verdict or rated interval: {codes_text(open_codes)}")
+    if not row3_ok:
+        opens.append("no qualified row 3 top")
+    holds = {"nominal": UNRESOLVED, "stretch": UNRESOLVED}
+    if components:
+        top = components[0]
+        high, low = top["top"], top["bottom"]
+        highest = max(top_candidates, default=(*high["hi"], "lock interval end"))
+        top_reached = within(highest[:2], low["lo"], high["hi"])
+        holds = {"nominal": contains(low["lo"], high["hi"], NOMINAL_HZ),
+                 "stretch": contains(low["lo"], high["hi"], STRETCH_HZ)}
+        corner.update(top_high_Hz=high["hi"][0], top_high_code=high["code"], top_high_set_uA=high["hi_uA"],
+                      top_low_Hz=low["lo"][0], top_low_code=low["code"], top_low_set_uA=low["lo_uA"],
+                      top_low_guard_Hz=low["lo"][1], highest_qualifying_Hz=highest[0], highest_qualifying_at=highest[2],
+                      reaches_highest_qualifying=top_reached)
+        if row3_ok:
+            corner.update(row3_top_Hz=row3["fine_Hz"], row3_code=row3["code"], row3_set_uA=row3["loop_set_uA"],
+                          row3_top_inside=within((row3["fine_Hz"], row3["uncertainty_Hz"]), low["lo"], high["hi"]))
+        corner.update(holds_nominal=holds["nominal"], holds_stretch=holds["stretch"])
+        # A code still open could bridge a break or move an end, so these stay open with it.
+        union = [(f"the merged spans break into {len(components)} components",
+                  APART if corner["resolved_breaks"] else UNRESOLVED if corner["unresolved_breaks"] else None),
+                 ("the top component stops below the highest qualifying reading",
+                  {"yes": None, "no": APART}.get(top_reached, UNRESOLVED)),
+                 ("the top component does not hold 2,578,125,000 Hz",
+                  {"yes": None, "no": APART}.get(holds["nominal"], UNRESOLVED))]
+        for text, verdict in union:
+            if verdict == APART and not open_codes:
+                fails.append(text)
+            elif verdict:
+                opens.append(f"{text} (not resolved)")
+    elif not open_codes:
+        fails.append("no code has a lock interval")
+    if apart:
+        fails.append("adjacent codes share no frequency: " + ", ".join(apart))
+    if unresolved:
+        opens.append("adjacent codes within the guard: " + ", ".join(unresolved))
+    if tally["open"]:
+        opens.append(f"{tally['open']} adjacent pairs wait on a code")
+    corner.update(pairs_shared=tally[SHARED], pairs_apart=tally[APART], pairs_unresolved=tally[UNRESOLVED],
+                  pairs_open=tally["open"], pairs_without_span=tally["no span"], pairs_apart_list=" ".join(apart),
+                  result="not met" if fails else UNRESOLVED if opens else "met")
+    if corner["result"] == "not met" or holds["stretch"] == "no" and not open_codes:
+        corner["stretch"] = "not met"
+    else:
+        corner["stretch"] = "met" if corner["result"] == "met" and holds["stretch"] == "yes" else UNRESOLVED
+    corner["misses"] = "; ".join(fails + opens)
+    return component_rows, pair_rows, code_rows, corner
+
+
+def key_of(row):
+    return tuple(str(row[name]) for name in KEY)
+
+
+def reduce(lock, row3_rows, published=(), refinement_records=()):
+    """The tables of this report, from the row 5 tables and the row 3 corner table.
+
+    ``published`` are the rows of the row 5 interval table as committed. An
+    interval found there unchanged is marked as such; any other comes from a
+    refinement run listed in this reducer. A sample with a log in one of
+    ``refinement_records`` is listed whole in the refinement table.
+    """
+    def group(rows):
+        found = {}
+        for row in rows:
+            found.setdefault(key_of(row), []).append(row)
+        return found
+
+    known = {tuple(render_cell(row[name]) for name in INTERVAL_IDENTITY) for row in published}
+    codes, intervals, samples = group(lock["codes"]), group(lock["intervals"]), group(lock["samples"])
+    current = {key: [row for row in rows if row["state"] != "superseded by the longer window"]
+               for key, rows in samples.items()}
+    row3 = {key_of(row): row for row in row3_rows}
+    tables = {name: [] for name in TABLES}
+    for key in sorted(codes, key=lambda k: (k[0], k[1], k[2], float(k[3]))):
+        components, pairs, code_rows, corner = corner_report(key, codes[key], intervals.get(key, []),
+                                                             current.get(key, []), row3.get(key))
+        tables["components"] += components
+        tables["pairs"] += pairs
+        tables["codes"] += code_rows
+        tables["corners"].append(corner)
+        for row in intervals.get(key, []):
+            same = tuple(render_cell(row[name]) for name in INTERVAL_IDENTITY) in known
+            tables["intervals"].append(dict({name: row[name] for name in INTERVAL_COLUMNS},
+                                            source="row 5 interval table" if same else "row 4 refinement"))
+        for row in samples.get(key, []):
+            logs = [str(row.get(name, "")) for name in ("coarse_log", "fine_log", "screen_log")]
+            if any(f"/corners/{record}/" in log for record in refinement_records for log in logs):
+                tables["refinements"].append(dict(row))
+    return tables
+
+
+INTERVAL_COLUMNS = (*KEY, "code", "sign", "samples", "window_ns", "set_low_uA", "set_high_uA", "loop_low_uA",
+                    "loop_high_uA", "f_at_low_Hz", "f_at_high_Hz", "span_low_Hz", "span_high_Hz", "coarse_ps",
+                    "fine_ps", "largest_step_change_Hz", "smallest_difference_Hz", "difference_guard_Hz",
+                    "smallest_late_half_pp_V")
+INTERVAL_IDENTITY = (*KEY, "code", "sign", "samples", "window_ns", "set_low_uA", "set_high_uA", "span_low_Hz",
+                     "span_high_Hz")
+
+
+def render_cell(value):
+    return value if isinstance(value, str) else repr(value) if isinstance(value, float) else str(value)
+
+
+def read_csv(path, numeric):
+    """Rows of a committed table, with the named columns as numbers where filled."""
+    rows = []
+    with open(path, newline="") as handle:
+        for row in csv.DictReader(handle):
+            for name, kind in numeric.items():
+                if row.get(name, "") != "":
+                    row[name] = kind(row[name])
+            rows.append(row)
+    return rows
+
+
+def read_row3(path=ROW3 / "corners.csv"):
+    rows = read_csv(path, dict(code=int, loop_set_uA=float, fine_Hz=float, uncertainty_Hz=float))
+    for row in rows:  # the row 5 tables write 25 where this one writes 25.0
+        row["temp_C"] = f"{float(row['temp_C']):g}"
+    return rows
+
+
+def lock_tables():
+    """The row 5 tables, rebuilt from the row 5 records and the refinement runs listed here."""
+    sys.path.insert(0, str(ROW5))
+    import intervals
+    windows = tuple((bench, reference, duts + [r for r in REFINEMENTS.get(bench.name, []) if r not in duts], refs)
+                    for bench, reference, duts, refs in intervals.WINDOWS)
+    return intervals.build_tables(windows=windows)
+
+
+def published_lock_tables():
+    """The row 5 tables as committed: its published records alone, without the runs listed here."""
+    spans = dict(code=int, samples=int, set_low_uA=float, set_high_uA=float, span_low_Hz=float, span_high_Hz=float,
+                 difference_guard_Hz=float)
+    readings = dict(code=int, loop_set_uA=float, fine_Hz=float, reference_bias_Hz=float)
+    return dict(codes=read_csv(ROW5 / "codes.csv", dict(code=int)), intervals=read_csv(ROW5 / "intervals.csv", spans),
+                samples=read_csv(ROW5 / "samples.csv", readings))
+
+
+def refinement_records():
+    return [record for records in REFINEMENTS.values() for record in records]
+
+
+def build():
+    """This report's tables, and the same reduction of the row 5 tables as committed."""
+    baseline, row3 = published_lock_tables(), read_row3()
+    return (reduce(lock_tables(), row3, baseline["intervals"], refinement_records()),
+            reduce(baseline, row3, baseline["intervals"]))
+
+
+def render(rows):
+    stream = io.StringIO()
+    columns = dict.fromkeys(key for row in rows for key in row)
+    writer = csv.DictWriter(stream, fieldnames=columns, lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(rows)
+    return stream.getvalue()
+
+
+def summary(tables):
+    """Per rail: how the 45 combinations stand against the target and the stretch."""
+    lines = []
+    for rail in RAILS:
+        rows = [row for row in tables["corners"] if row["rail_V"] == rail]
+        count = lambda name, value: sum(row[name] == value for row in rows)
+        measured = len(rows) - count("result", UNMEASURED)
+        lines.append(f"{rail} V: {measured}/45 combinations measured; target met {count('result', 'met')}, "
+                     f"not met {count('result', 'not met')}, unresolved {count('result', UNRESOLVED)}; "
+                     f"stretch met {count('stretch', 'met')}; "
+                     f"qualification {'met' if count('result', 'met') == 45 else 'OPEN'}")
+    return lines
+
+
+def ghz(value):
+    return f"{value / 1e9:.6f}"
+
+
+def mhz(value):
+    return f"{value / 1e6:.3f}"
+
+
+MOS_NAMES = {"typical": "typical", "ff": "fast", "ss": "slow", "fs": "fast-N slow-P", "sf": "slow-N fast-P"}
+RES_NAMES = {"res_typical": "typical", "res_ff": "minimum", "res_ss": "maximum"}
+
+
+def where(row):
+    return f"| {row['rail_V']} V | {MOS_NAMES[row['MOS']]} | {RES_NAMES[row['resistor']]} | {row['temp_C']} |"
+
+
+def table(header, rows):
+    return "\n".join([header, "|" + "---|" * (header.count("|") - 1), *rows])
+
+
+PLACE = "| VDD | MOS | Resistors | Temperature (°C) |"
+
+
+def blocks(tables, baseline):
+    """The report's generated tables, by marker name.
+
+    ``baseline`` is the same reduction of the row 5 tables as committed, for
+    the table that shows what the refinement runs changed.
+    """
+    out = {}
+    rows = []
+    for rail in RAILS:
+        here = [row for row in tables["corners"] if row["rail_V"] == rail]
+        count = lambda name, value: sum(row[name] == value for row in here)
+        rows.append(f"| {rail} V | {len(here) - count('result', UNMEASURED)} / 45 | {count('result', 'met')} | "
+                    f"{count('result', 'not met')} | {count('result', UNRESOLVED)} | {count('result', UNMEASURED)} | "
+                    f"{count('stretch', 'met')} | {'met' if count('result', 'met') == 45 else '**open**'} |")
+    out["summary"] = table("| VDD | Combinations measured / required | Target met | Target not met | Unresolved | "
+                           "Not measured | Stretch met | Row 4 at this rail |", rows)
+
+    measured = [row for row in tables["corners"] if row["result"] != UNMEASURED]
+    rows = []
+    for row in measured:
+        if "top_high_Hz" not in row:
+            rows.append(f"{where(row)} {row['result']} | 0 | — | — | — | — | — | — | {row['misses']} |")
+            continue
+        rows.append(
+            f"{where(row)} **{row['result']}** | {row['components']} | {ghz(row['top_low_Hz'])} to "
+            f"{ghz(row['top_high_Hz'])} | {row['reaches_highest_qualifying']} | {row['holds_nominal']} | "
+            f"code {row['top_low_code']} at {row['top_low_set_uA']:.7g} µA | {row['holds_stretch']} | "
+            f"{row['pairs_shared']} / {row['pairs_apart']} / {row['pairs_unresolved']} | "
+            f"{row['pairs_apart_list'].replace(' ', ', ').replace('-', '–') or '—'} |")
+    out["corners"] = table(f"{PLACE} Target | Components | Top component (GHz) | Starts at the highest qualifying "
+                           "reading | Holds 2.578125 GHz | Lower end set by | Holds 1.25 GHz | Adjacent pairs shared / "
+                           "apart / unresolved | Pairs apart |", rows)
+
+    rows = []
+    for row in tables["components"]:
+        gap = "—"
+        if row.get("below"):
+            gap = f"{mhz(row['gap_below_Hz'])} ({row['below']})"
+        held = "—" if not row.get("below") else (
+            f"{row['qualifying_samples_in_gap']} (codes {row['codes_in_gap'].replace(' ', ', ')})"
+            if row["qualifying_samples_in_gap"] else "none")
+        rows.append(f"{where(row)} {row['component']} | {ghz(row['low_Hz'])} (code {row['low_code']}, "
+                    f"{row['low_set_uA']:.7g} µA) | {ghz(row['high_Hz'])} (code {row['high_code']}, "
+                    f"{row['high_set_uA']:.7g} µA) | {row['intervals']} | {gap} | {held} |")
+    out["components"] = table(f"{PLACE} Component | Lower end (GHz) | Upper end (GHz) | Lock intervals | "
+                              "Gap below (MHz) | Qualifying samples inside that gap |", rows)
+
+    rows = []
+    for row in tables["pairs"]:
+        if row["result"] in (SHARED, "no span"):
+            continue
+        if row["result"] == "open":
+            rows.append(f"{where(row)} {row['code']}–{row['next_code']} | open | — | — | — | {row['reason']} |")
+            continue
+        reading = "—"
+        if "qualifying_readings" in row:
+            reading = (f"{row['qualifying_readings']}: {ghz(row['lower_code_highest_qualifying_Hz'])} GHz at "
+                       f"{row['lower_code_highest_set_uA']:.7g} µA against {ghz(row['upper_code_lowest_qualifying_Hz'])} "
+                       f"GHz at {row['upper_code_lowest_set_uA']:.7g} µA")
+        rows.append(
+            f"{where(row)} {row['code']}–{row['next_code']} | {row['result']} | {mhz(-row['margin_Hz'])} | "
+            f"{ghz(row['gap_low_Hz'])} (code {row['gap_low_code']}, {row['gap_low_set_uA']:.7g} µA) to "
+            f"{ghz(row['gap_high_Hz'])} (code {row['gap_high_code']}, {row['gap_high_set_uA']:.7g} µA) | "
+            f"{'yes' + (': code ' + row['bridging_codes'].replace(' ', ', ') if row['bridging_codes'] else '') if row['bridged'] == 'yes' else 'no'} | "
+            f"{reading} |")
+    out["misses"] = table(f"{PLACE} Codes | Result | Gap (MHz) | Gap between lock intervals (GHz) | Bridged by "
+                          "other codes | Every qualifying reading of the two codes |",
+                          rows or [f"| — | — | — | — | — | — | — | — | — | none |"])
+
+    rows = []
+    cells = {(row["rail_V"], row["code"]): row for row in tables["pairs"]
+             if (row["MOS"], row["resistor"], row["temp_C"]) == ("typical", "res_typical", "25")}
+    for code in range(31):
+        line = f"| {code}–{code + 1} |"
+        for rail in RAILS:
+            row = cells.get((rail, code))
+            if row is None:
+                line += " not measured |"
+            elif row["result"] == SHARED:
+                line += (f" {ghz(row['shared_low_Hz'])} to {ghz(row['shared_high_Hz'])} "
+                         f"({mhz(row['margin_Hz'])} MHz) |")
+            elif row["result"] in (APART, UNRESOLVED):
+                line += (f" **{row['result']}**: {ghz(row['gap_low_Hz'])} to {ghz(row['gap_high_Hz'])} "
+                         f"({mhz(-row['margin_Hz'])} MHz) |")
+            else:
+                line += f" {row['result']}: {row['reason']} |"
+        rows.append(line)
+    out["pairs-typical-25c"] = table("| Codes | 2.97 V: shared frequencies (GHz) | 3.30 V: shared frequencies (GHz) | "
+                                     "3.63 V: shared frequencies (GHz) |", rows)
+
+    # How far one code tunes against how far the next code steps, where the bank is coarsest.
+    rows = []
+    cells = {(row["rail_V"], row["code"]): row for row in tables["codes"]
+             if (row["MOS"], row["resistor"], row["temp_C"]) == ("typical", "res_typical", "25")}
+    for code in range(22, 31):
+        line = f"| {code} | {31 - code} | {(31 - code) / (30 - code):.3f} |" if code < 30 else f"| {code} | 1 | — |"
+        for rail in RAILS:
+            row = cells.get((rail, code))
+            if row is None or "lowest_qualifying_Hz" not in row:
+                line += " — |"
+            else:
+                line += (f" {ghz(row['lowest_qualifying_Hz'])} to {ghz(row['highest_qualifying_Hz'])} "
+                         f"({row['highest_over_lowest']:.3f}) |")
+        rows.append(line)
+    out["reach-typical-25c"] = table("| Code | Unit fingers on | Fingers on over the next code's | 2.97 V: lowest to "
+                                     "highest qualifying reading (GHz), and their ratio | 3.30 V | 3.63 V |", rows)
+
+    # What the runs listed in this reducer changed, against the row 5 tables as committed.
+    before = {key_of(row): row for row in baseline["corners"]}
+    rows = []
+    for row in measured:
+        old = before[key_of(row)]
+        change = lambda name, show=str: (show(row[name]) if old.get(name) == row.get(name)
+                                         else f"{show(old[name])} → {show(row[name])}")
+        rows.append(f"{where(row)} {change('components')} | {change('top_low_Hz', ghz)} | {change('holds_stretch')} | "
+                    f"{change('pairs_apart')} | {change('pairs_apart_list', lambda t: t.replace('-', '–') or '—')} |")
+    out["refinement"] = table(f"{PLACE} Components | Lower end of the top component (GHz) | Holds 1.25 GHz | "
+                              "Adjacent pairs apart | Pairs apart |", rows)
+
+    rows = []
+    for row in tables["refinements"]:
+        readings = "— | — | — |"
+        if row["state"] == "eligible":
+            readings = f"{row['coarse_Hz']:,.1f} | {row['fine_Hz']:,.1f} | {row['change_Hz'] / 1e3:.3f} |"
+        onward = row.get("next_sign") or "—"
+        if row.get("next_withheld"):
+            onward += f", withheld: {row['next_withheld']}"
+        rows.append(f"| {row['rail_V']} V | {row['code']} | {row['loop_set_uA']:.7g} | {row['loop_uA']:.2f} | "
+                    f"{row['state']} | {readings} {row['late_half_pp_V'] * 1e3:.3f} | "
+                    f"{row['coarse_excursions']} and {row['fine_excursions']} | {onward} |")
+    out["refinement-samples"] = table(
+        "| VDD | Code | Loop set (µA) | Loop delivered (µA) | Verdict by the row 5 rules | 0.78125 ps (Hz) | "
+        "0.390625 ps (Hz) | Change (kHz) | Late half peak-to-peak (mV) | Checks over a rating, each step | "
+        "Change to the next sample up |", rows or ["| — | — | — | — | none listed | — | — | — | — | — | — |"])
+    return out
+
+
+def fill(text, tables, baseline):
+    """Replace each generated table of the report, between its markers."""
+    for name, body in blocks(tables, baseline).items():
+        start, end = f"<!-- row4:{name} -->", f"<!-- /row4:{name} -->"
+        if start not in text or end not in text:
+            raise ValueError(f"the report has no {start} block")
+        head, rest = text.split(start, 1)
+        text = f"{head}{start}\n{body}\n{end}{rest.split(end, 1)[1]}"
+    return text
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="verify the committed tables and the report's tables")
+    parser.add_argument("--write", action="store_true", help="rewrite the committed tables and the report's tables")
+    args = parser.parse_args(argv)
+    tables, baseline = build()
+    rendered = {f"{name}.csv": render(tables[name]) for name in TABLES}
+    rendered["README.md"] = fill((HERE / "README.md").read_text(), tables, baseline)
+    if args.write:
+        for name, text in rendered.items():
+            (HERE / name).write_text(text)
+    elif args.check:
+        stale = [name for name, text in rendered.items()
+                 if not (HERE / name).is_file() or (HERE / name).read_text() != text]
+        if stale:
+            raise SystemExit("stale: " + ", ".join(stale))
+    print("\n".join(summary(tables)))
+
+
+if __name__ == "__main__":
+    main()

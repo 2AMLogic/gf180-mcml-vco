@@ -1,0 +1,240 @@
+# Extracted row 4 tuning continuity
+
+**Row 4 stays open at all three rails, and it is not met at the one combination measured.** One of the 45 DR-003 combinations has row 5 lock intervals at each rail: typical MOS, typical resistors, 25 °C. There the merged lock-interval spans hold 2.578125 GHz at every rail. But load codes 29 and 30 at 2.97 V and 3.30 V, and load codes 28, 29 and 30 at 3.63 V, share no frequency with the code below them and stand apart from the rest. The other 44 combinations per rail are not measured. Nothing here is a result for another corner. [DR-005](../../spec/decision-records/DR-005-tuning-continuity.md) · [Row 5 lock intervals](../tuning-slope-row5/) · [Row 3 operating points](../top-frequency-row3/) · [Drawn layout, GDS, LVS, DRC and extraction](../../layout/row3-core/)
+
+This report takes no bench of its own. It merges the lock intervals that row 5 decides and compares adjacent codes. Seven more samples were taken on the row 5 bench where a row 4 comparison turned on an untested current, and they are judged by the row 5 rules.
+
+| Table | Rows | Holds |
+|---|---|---|
+| [`corners.csv`](corners.csv) | 135, one per PVT point | The verdict, the top component and its two ends, the two frequency checks, the pair counts and every miss |
+| [`components.csv`](components.csv) | one per component of a measured point | Both ends with their code and set current, and the gap to the next component down |
+| [`pairs.csv`](pairs.csv) | 31 per measured point | The shared frequencies of each adjacent pair, or its gap, whether other codes bridge it, and the two codes' qualifying readings |
+| [`codes.csv`](codes.csv) | 32 per measured point | Each code's row 5 verdict, its lock intervals with current ends, sign and span, and its lowest and highest qualifying reading |
+| [`intervals.csv`](intervals.csv) | one per lock interval merged | The interval, and whether it stands in the row 5 table or comes from a refinement run listed here |
+| [`refinements.csv`](refinements.csv) | one per sample taken for this report | The whole row 5 sample row: both steps, delivered currents, amplitude, crossings, stress margins and logs |
+
+## Result by rail
+
+Extracted netlist, measured on `clk_0 − clk_2`. Counts are PVT combinations.
+
+<!-- row4:summary -->
+| VDD | Combinations measured / required | Target met | Target not met | Unresolved | Not measured | Stretch met | Row 4 at this rail |
+|---|---|---|---|---|---|---|---|
+| 2.97 V | 1 / 45 | 0 | 1 | 0 | 44 | 0 | **open** |
+| 3.30 V | 1 / 45 | 0 | 1 | 0 | 44 | 0 | **open** |
+| 3.63 V | 1 / 45 | 0 | 1 | 0 | 44 | 0 | **open** |
+<!-- /row4:summary -->
+
+<!-- row4:corners -->
+| VDD | MOS | Resistors | Temperature (°C) | Target | Components | Top component (GHz) | Starts at the highest qualifying reading | Holds 2.578125 GHz | Lower end set by | Holds 1.25 GHz | Adjacent pairs shared / apart / unresolved | Pairs apart |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2.97 V | typical | typical | 25 | **not met** | 3 | 0.951813 to 3.688978 | yes | yes | code 28 at 5160.637 µA | yes | 28 / 2 / 0 | 28–29, 29–30 |
+| 3.30 V | typical | typical | 25 | **not met** | 3 | 1.103672 to 3.835919 | yes | yes | code 28 at 406.3747 µA | yes | 28 / 2 / 0 | 28–29, 29–30 |
+| 3.63 V | typical | typical | 25 | **not met** | 4 | 1.566643 to 4.006589 | yes | yes | code 27 at 5160.637 µA | no | 27 / 3 / 0 | 27–28, 28–29, 29–30 |
+<!-- /row4:corners -->
+
+The top component is the merged span that holds the highest lock-interval frequency. "Starts at the highest qualifying reading" compares its upper end with every sustained, rated reading at that point, from the row 5 samples and the row 3 corner table. "Lower end set by" names the code and set current of the lowest reading on it. The 1.25 GHz column is the stretch, reported from the top component alone. It is a separate result and does not make a corner pass.
+
+The 2.97 V and 3.30 V top components hold 1.25 GHz. The 3.63 V one stops at 1.566643 GHz, at load code 27 and 5160.637 µA set. No rail meets the stretch, because no rail meets the target.
+
+## The merged spans
+
+Components are numbered from the top. Each end is the unrounded 0.390625 ps reading of one lock interval's end sample.
+
+<!-- row4:components -->
+| VDD | MOS | Resistors | Temperature (°C) | Component | Lower end (GHz) | Upper end (GHz) | Lock intervals | Gap below (MHz) | Qualifying samples inside that gap |
+|---|---|---|---|---|---|---|---|---|---|
+| 2.97 V | typical | typical | 25 | 1 | 0.951813 (code 28, 5160.637 µA) | 3.688978 (code 0, 645.0796 µA) | 53 | 20.329 (apart) | 1 (codes 28) |
+| 2.97 V | typical | typical | 25 | 2 | 0.682518 (code 29, 203.1873 µA) | 0.931483 (code 29, 101.5937 µA) | 2 | 217.150 (apart) | 3 (codes 29, 30) |
+| 2.97 V | typical | typical | 25 | 3 | 0.300869 (code 30, 101.5937 µA) | 0.465368 (code 30, 50.79683 µA) | 3 | — | — |
+| 3.30 V | typical | typical | 25 | 1 | 1.103672 (code 28, 406.3747 µA) | 3.835919 (code 0, 5160.637 µA) | 51 | 123.182 (apart) | 2 (codes 28, 29) |
+| 3.30 V | typical | typical | 25 | 2 | 0.731881 (code 29, 256 µA) | 0.980490 (code 29, 128 µA) | 2 | 196.623 (apart) | 1 (codes 29) |
+| 3.30 V | typical | typical | 25 | 3 | 0.339146 (code 30, 161.2699 µA) | 0.535258 (code 30, 50.79683 µA) | 3 | — | — |
+| 3.63 V | typical | typical | 25 | 1 | 1.566643 (code 27, 5160.637 µA) | 4.006589 (code 0, 5160.637 µA) | 51 | 68.831 (apart) | none |
+| 3.63 V | typical | typical | 25 | 2 | 1.254833 (code 28, 5160.637 µA) | 1.497812 (code 28, 203.1873 µA) | 2 | 167.543 (apart) | 2 (codes 28) |
+| 3.63 V | typical | typical | 25 | 3 | 0.859212 (code 29, 256 µA) | 1.087290 (code 29, 128 µA) | 2 | 261.179 (apart) | 2 (codes 29) |
+| 3.63 V | typical | typical | 25 | 4 | 0.362868 (code 30, 161.2699 µA) | 0.598033 (code 30, 50.79683 µA) | 3 | — | — |
+<!-- /row4:components -->
+
+Every gap in this table is resolved: it is wider than the guards of its two ends. The last column counts qualifying samples that lie inside the gap and are withheld from every lock interval. They show that a code passes through those frequencies. They do not join anything: row 5 withholds them because the slope changes sign beside them or they were decided over another window.
+
+## Adjacent codes
+
+Each cell is the widest stretch of frequencies that code N and code N+1 both reach on a lock interval, possibly at different tail currents. Extracted netlist, typical MOS, typical resistors, 25 °C.
+
+<!-- row4:pairs-typical-25c -->
+| Codes | 2.97 V: shared frequencies (GHz) | 3.30 V: shared frequencies (GHz) | 3.63 V: shared frequencies (GHz) |
+|---|---|---|---|
+| 0–1 | 3.580612 to 3.666535 (85.922 MHz) | 3.690690 to 3.770536 (79.847 MHz) | 3.826175 to 3.986341 (160.166 MHz) |
+| 1–2 | 3.557183 to 3.642678 (85.495 MHz) | 3.668807 to 3.748273 (79.466 MHz) | 3.808221 to 3.964933 (156.712 MHz) |
+| 2–3 | 3.532390 to 3.617342 (84.951 MHz) | 3.645722 to 3.724510 (78.787 MHz) | 3.789338 to 3.941943 (152.605 MHz) |
+| 3–4 | 3.506157 to 3.588100 (81.943 MHz) | 3.621198 to 3.697409 (76.211 MHz) | 3.769183 to 3.915999 (146.816 MHz) |
+| 4–5 | 3.476060 to 3.559160 (83.101 MHz) | 3.593360 to 3.670225 (76.865 MHz) | 3.746551 to 3.889585 (143.034 MHz) |
+| 5–6 | 3.446364 to 3.528188 (81.823 MHz) | 3.565579 to 3.670225 (104.646 MHz) | 3.723672 to 3.861439 (137.766 MHz) |
+| 6–7 | 3.414742 to 3.441705 (26.962 MHz) | 3.575328 to 3.648654 (73.326 MHz) | 3.699430 to 3.830921 (131.491 MHz) |
+| 7–8 | 3.383983 to 3.401614 (17.631 MHz) | 3.575328 to 3.611616 (36.289 MHz) | 3.673326 to 3.796259 (122.933 MHz) |
+| 8–9 | 3.347230 to 3.361060 (13.830 MHz) | 3.470674 to 3.573790 (103.116 MHz) | 3.569590 to 3.760486 (190.896 MHz) |
+| 9–10 | 3.310471 to 3.317355 (6.884 MHz) | 3.436504 to 3.533029 (96.525 MHz) | 3.536967 to 3.721979 (185.012 MHz) |
+| 10–11 | 3.271005 to 3.317355 (46.350 MHz) | 3.399963 to 3.488469 (88.506 MHz) | 3.502183 to 3.679699 (177.516 MHz) |
+| 11–12 | 3.262700 to 3.349951 (87.251 MHz) | 3.360480 to 3.437015 (76.535 MHz) | 3.464453 to 3.631222 (166.768 MHz) |
+| 12–13 | 3.209401 to 3.298969 (89.568 MHz) | 3.315081 to 3.422663 (107.582 MHz) | 3.421528 to 3.580331 (158.804 MHz) |
+| 13–14 | 3.155559 to 3.243004 (87.444 MHz) | 3.268686 to 3.369911 (101.225 MHz) | 3.377201 to 3.524810 (147.609 MHz) |
+| 14–15 | 3.096971 to 3.181413 (84.442 MHz) | 3.218474 to 3.311522 (93.048 MHz) | 3.329388 to 3.462800 (133.412 MHz) |
+| 15–16 | 3.032956 to 3.107859 (74.903 MHz) | 3.163388 to 3.242535 (79.147 MHz) | 3.276799 to 3.390902 (114.103 MHz) |
+| 16–17 | 2.957379 to 3.031662 (74.283 MHz) | 3.099313 to 3.170055 (70.742 MHz) | 3.216281 to 3.313543 (97.261 MHz) |
+| 17–18 | 2.879499 to 2.946612 (67.112 MHz) | 3.032301 to 3.089292 (56.990 MHz) | 3.152502 to 3.227583 (75.082 MHz) |
+| 18–19 | 2.793325 to 2.935917 (142.592 MHz) | 2.951791 to 2.998121 (46.330 MHz) | 3.077795 to 3.129277 (51.481 MHz) |
+| 19–20 | 2.697170 to 2.823629 (126.459 MHz) | 2.860815 to 2.968091 (107.276 MHz) | 2.990322 to 3.012815 (22.492 MHz) |
+| 20–21 | 2.581529 to 2.703361 (121.832 MHz) | 2.752281 to 2.852969 (100.688 MHz) | 2.887132 to 2.975459 (88.327 MHz) |
+| 21–22 | 2.458832 to 2.564443 (105.611 MHz) | 2.635880 to 2.719950 (84.071 MHz) | 2.775198 to 2.846927 (71.729 MHz) |
+| 22–23 | 2.319813 to 2.498665 (178.852 MHz) | 2.503685 to 2.563640 (59.955 MHz) | 2.648367 to 2.694603 (46.235 MHz) |
+| 23–24 | 2.160692 to 2.297254 (136.562 MHz) | 2.350418 to 2.458412 (107.994 MHz) | 2.500342 to 2.590576 (90.234 MHz) |
+| 24–25 | 1.878315 to 1.968806 (90.491 MHz) | 2.134630 to 2.175197 (40.567 MHz) | 2.361558 to 2.373537 (11.979 MHz) |
+| 25–26 | 1.790819 to 1.897981 (107.162 MHz) | 1.991668 to 2.062918 (71.250 MHz) | 2.149513 to 2.199311 (49.798 MHz) |
+| 26–27 | 1.534411 to 1.661039 (126.628 MHz) | 1.729443 to 1.821443 (92.000 MHz) | 1.863779 to 1.908424 (44.645 MHz) |
+| 27–28 | 1.198590 to 1.256147 (57.557 MHz) | 1.387025 to 1.446316 (59.291 MHz) | **apart**: 1.497812 to 1.566643 (68.831 MHz) |
+| 28–29 | **apart**: 0.931483 to 0.951813 (20.329 MHz) | **apart**: 0.980490 to 1.103672 (123.182 MHz) | **apart**: 1.087290 to 1.254833 (167.543 MHz) |
+| 29–30 | **apart**: 0.465368 to 0.682518 (217.150 MHz) | **apart**: 0.535258 to 0.731881 (196.623 MHz) | **apart**: 0.598033 to 0.859212 (261.179 MHz) |
+| 30–31 | no span: code 31: no observed oscillation | no span: code 31: no observed oscillation | no span: code 31: no observed oscillation |
+<!-- /row4:pairs-typical-25c -->
+
+The pairs that share no frequency, at every measured point:
+
+<!-- row4:misses -->
+| VDD | MOS | Resistors | Temperature (°C) | Codes | Result | Gap (MHz) | Gap between lock intervals (GHz) | Bridged by other codes | Every qualifying reading of the two codes |
+|---|---|---|---|---|---|---|---|---|---|
+| 2.97 V | typical | typical | 25 | 28–29 | apart | 20.329 | 0.931483 (code 29, 101.5937 µA) to 0.951813 (code 28, 5160.637 µA) | no | apart: 0.931483 GHz at 101.5937 µA against 0.945607 GHz at 406.3747 µA |
+| 2.97 V | typical | typical | 25 | 29–30 | apart | 217.150 | 0.465368 (code 30, 50.79683 µA) to 0.682518 (code 29, 203.1873 µA) | no | apart: 0.508424 GHz at 40.31747 µA against 0.612453 GHz at 256 µA |
+| 3.30 V | typical | typical | 25 | 28–29 | apart | 123.182 | 0.980490 (code 29, 128 µA) to 1.103672 (code 28, 406.3747 µA) | no | apart: 1.053908 GHz at 101.5937 µA against 1.092035 GHz at 512 µA |
+| 3.30 V | typical | typical | 25 | 29–30 | apart | 196.623 | 0.535258 (code 30, 50.79683 µA) to 0.731881 (code 29, 256 µA) | no | apart: 0.535258 GHz at 50.79683 µA against 0.709009 GHz at 322.5398 µA |
+| 3.63 V | typical | typical | 25 | 27–28 | apart | 68.831 | 1.497812 (code 28, 203.1873 µA) to 1.566643 (code 27, 5160.637 µA) | no | apart: 1.497812 GHz at 203.1873 µA against 1.566643 GHz at 5160.637 µA |
+| 3.63 V | typical | typical | 25 | 28–29 | apart | 167.543 | 1.087290 (code 29, 128 µA) to 1.254833 (code 28, 5160.637 µA) | no | apart: 1.087290 GHz at 128 µA against 1.209635 GHz at 512 µA |
+| 3.63 V | typical | typical | 25 | 29–30 | apart | 261.179 | 0.598033 (code 30, 50.79683 µA) to 0.859212 (code 29, 256 µA) | no | apart: 0.598033 GHz at 50.79683 µA against 0.790480 GHz at 322.5398 µA |
+<!-- /row4:misses -->
+
+No other code bridges any of them, so each is also a break in the merged spans. The last column sets the highest qualifying reading of the slower code against the lowest of the faster one, counting samples that no lock interval holds. Every pair is still apart on those readings: no sampled current that sustains and qualifies brings the two codes together.
+
+The narrowest miss is codes 28 and 29 at 2.97 V: 20.329 MHz between lock intervals and 14.124 MHz between qualifying readings. One current between them was tried and is not decided ([below](#withheld-brackets-closed-where-the-code-reaches-the-frequency)).
+
+## Why the spans break
+
+At load codes 26 to 30, a code's frequency against tail current has one shape at each rail in the [row 5 sample table](../tuning-slope-row5/samples.csv). From the first current that sustains, the frequency falls to a minimum, rises to a local maximum and then falls slowly to the highest current. Row 5 keeps the stretches where the slope has one resolved sign and withholds a bracket around each turn. That leaves each of these codes two or three lock intervals, and two kinds of break between them.
+
+### Withheld brackets: closed where the code reaches the frequency
+
+In the row 5 table as published, five breaks lay beside a grid current that had not been sampled: inside a turn bracket two grid spacings wide, or between a code's first qualifying sample and the last quiet one. Two of the five were also apart pairs. Seven intermediate currents of the grid were run at both deciding steps ([list](refine-tt-25c.txt)). Extracted netlist, typical MOS, typical resistors, 25 °C, 16–40 ns window.
+
+<!-- row4:refinement-samples -->
+| VDD | Code | Loop set (µA) | Loop delivered (µA) | Verdict by the row 5 rules | 0.78125 ps (Hz) | 0.390625 ps (Hz) | Change (kHz) | Late half peak-to-peak (mV) | Checks over a rating, each step | Change to the next sample up |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 2.97 V | 28 | 362.0387 | 359.32 | eligible | 964,465,654.2 | 964,466,354.2 | 0.700 | 531.917 | 0 and 0 | falling, withheld: turn bracket |
+| 2.97 V | 28 | 724.0773 | 611.13 | eligible | 982,172,597.6 | 982,173,531.9 | 0.934 | 1003.297 | 0 and 0 | falling |
+| 2.97 V | 29 | 90.50967 | 92.53 | unresolved persistence | — | — | — | 28.186 | 0 and 0 | — |
+| 3.30 V | 27 | 574.7006 | 568.73 | eligible | 1,436,695,309.4 | 1,436,698,730.8 | 3.421 | 702.952 | 0 and 0 | falling, withheld: turn bracket |
+| 3.30 V | 28 | 143.6751 | 146.76 | no observed oscillation | — | — | — | 0.406 | 0 and 0 | — |
+| 3.63 V | 27 | 228.0701 | 232.27 | eligible | 1,908,414,027.2 | 1,908,424,271.4 | 10.244 | 113.090 | 0 and 0 | falling |
+| 3.63 V | 27 | 574.7006 | 572.23 | eligible | 1,595,126,912.8 | 1,595,131,766.7 | 4.854 | 655.276 | 0 and 0 | falling, withheld: turn bracket |
+<!-- /row4:refinement-samples -->
+
+Five qualify and extend a lock interval. Two do not. Load code 29 at 2.97 V and 90.50967 µA set shows 28.186 mV in the final quarter with no settled late run at either step, so it is neither an oscillation nor a quiet point over this window. Load code 28 at 3.30 V and 143.6751 µA set is quiet at 0.406 mV over this window, so on this evidence that code's lock interval does not reach below 161.2699 µA. All 14 transients pass the 788 rating checks.
+
+The same reduction with and without the seven samples:
+
+<!-- row4:refinement -->
+| VDD | MOS | Resistors | Temperature (°C) | Components | Lower end of the top component (GHz) | Holds 1.25 GHz | Adjacent pairs apart | Pairs apart |
+|---|---|---|---|---|---|---|---|---|
+| 2.97 V | typical | typical | 25 | 4 → 3 | 1.014159 → 0.951813 | yes | 2 | 28–29 29–30 |
+| 3.30 V | typical | typical | 25 | 4 → 3 | 1.465012 → 1.103672 | no → yes | 2 | 28–29 29–30 |
+| 3.63 V | typical | typical | 25 | 6 → 4 | 1.863779 → 1.566643 | no | 4 → 3 | 26–27 27–28 28–29 29–30 → 27–28 28–29 29–30 |
+<!-- /row4:refinement -->
+
+Four of the five breaks closed. Four lock intervals changed and 168 stand as row 5 published them ([`intervals.csv`](intervals.csv), column `source`). At 2.97 V load code 28's two intervals now share 0.964466 to 0.982174 GHz. At 3.30 V load code 27 reaches down to 1.436699 GHz at 574.7006 µA set, below load code 28's highest 1.453975 GHz at 161.2699 µA, so the top component runs on to 1.103672 GHz and holds 1.25 GHz. At 3.63 V load code 27 reaches up to 1.908424 GHz at 228.0701 µA set, above load code 26's lowest 1.863779 GHz at 5160.637 µA, so codes 26 and 27 share 44.645 MHz, and its two intervals meet.
+
+The row 5 interval table does not list these two runs. Until it does, this report's interval table is the superset, and the `source` column marks the four rows that differ.
+
+### The step between the highest codes: not closed
+
+The load bank is binary weighted, so load code N leaves 31 − N unit fingers on (each 0.7 µm wide and 0.28 µm long, in series with the 1.15 kΩ loop load). The step from one code to the next grows as fewer fingers stay on: code 26 to 27 drops a fifth of the fingers, code 29 to 30 half of them. Tail current moves one code by a bounded ratio. Where the step outgrows that ratio, the two codes cannot meet.
+
+Every qualifying reading of each code, inside a lock interval or not. Extracted netlist, typical MOS, typical resistors, 25 °C.
+
+<!-- row4:reach-typical-25c -->
+| Code | Unit fingers on | Fingers on over the next code's | 2.97 V: lowest to highest qualifying reading (GHz), and their ratio | 3.30 V | 3.63 V |
+|---|---|---|---|---|---|
+| 22 | 9 | 1.125 | 2.252441 to 2.564443 (1.139) | 2.495506 to 2.719950 (1.090) | 2.638728 to 2.846927 (1.079) |
+| 23 | 8 | 1.143 | 2.078625 to 2.498665 (1.202) | 2.338699 to 2.563640 (1.096) | 2.491260 to 2.694603 (1.082) |
+| 24 | 7 | 1.167 | 1.878315 to 2.297254 (1.223) | 2.134630 to 2.458412 (1.152) | 2.319376 to 2.590576 (1.117) |
+| 25 | 6 | 1.200 | 1.662528 to 2.170762 (1.306) | 1.906260 to 2.237020 (1.174) | 2.113874 to 2.373537 (1.123) |
+| 26 | 5 | 1.250 | 1.436753 to 1.897981 (1.321) | 1.657490 to 2.062918 (1.245) | 1.863779 to 2.199311 (1.180) |
+| 27 | 4 | 1.333 | 1.198590 to 1.661039 (1.386) | 1.387025 to 1.821443 (1.313) | 1.566643 to 1.908424 (1.218) |
+| 28 | 3 | 1.500 | 0.945607 to 1.301251 (1.376) | 1.092035 to 1.453975 (1.331) | 1.209635 to 1.497812 (1.238) |
+| 29 | 2 | 2.000 | 0.612453 to 0.931483 (1.521) | 0.709009 to 1.053908 (1.486) | 0.790480 to 1.087290 (1.375) |
+| 30 | 1 | — | 0.287219 to 0.508424 (1.770) | 0.324140 to 0.535258 (1.651) | 0.360972 to 0.598033 (1.657) |
+<!-- /row4:reach-typical-25c -->
+
+The ratio in each cell bounds what tail current can do for that code at these samples, turn brackets included. It shrinks as the supply rises, and the pairs fail in that order: codes 29–30 and 28–29 at every rail, 27–28 at 3.63 V only. All remaining misses are among load codes 27 to 30. Load codes 0 to 27 form one component at each rail, and all 27 of their adjacent pairs share a frequency.
+
+On the qualifying readings, five of the seven misses are 38.127 to 192.447 MHz wide: codes 29–30 at each rail, and 28–29 at 3.30 V and 3.63 V. That is the circuit at this combination, not the sampling. The other two turn on a code's onset, where the late amplitude is about 30 mV and the 16–40 ns window does not settle it. Codes 28–29 at 2.97 V are 14.124 MHz apart, with load code 29's 90.50967 µA sample undecided at 28.186 mV. Codes 27–28 at 3.63 V are 68.831 MHz apart, with load code 28's row 5 onset sample at 161.2699 µA read at one step only, at 34.148 mV. Neither supports an interval. A code that oscillates cannot be left out of the row.
+
+### Against the historical sweep
+
+The [historical schematic sweep](../coarse-code-continuity/README.md#result-one-line-per-corner) ran the upstream sizing with the provisional counter. At this combination its merged spans topped out at 2.0408, 2.3152 and 2.5623 GHz at the three rails, below 2.578125 GHz at each, with one gap, none and three. Across its 135 corners the union was gapped at 98 and missed 2.578125 GHz at 97. Of the 16 corners that passed both, seven had load codes 23 and 24 apart.
+
+On the extracted row 3 ring at this combination the top component holds 2.578125 GHz at each rail, from 3.688978, 3.835919 and 4.006589 GHz down. Load codes 23 and 24 share 136.562, 107.994 and 90.234 MHz. The misses have moved to load codes 27 to 30. Nothing here compares the other 132 corners, and the historical figures were never qualified results.
+
+## What is not repaired
+
+The breaks that a current sample could close are closed. The step between the highest codes is not, and this report changes no circuit. Closing it means changing the load bank, which is a new layout and extraction. Rows 3 and 5 are recorded on the present extraction and would have to be taken again on a new one. That choice is not made here.
+
+The recorded samples say this much about it. At this combination the step from five fingers to four (load codes 26–27) shares a frequency at every rail, by 44.645 MHz at 3.63 V. The step from four to three (27–28) shares 57.557 MHz at 2.97 V and 59.291 MHz at 3.30 V and misses by 68.831 MHz at 3.63 V. The step from three to two (28–29) misses at every rail. These are one combination's figures. The fast and slow combinations are not sampled, and a bank is not sized from one point.
+
+## How a corner is decided
+
+- **Spans come from row 5.** A span is one lock interval: connected samples, each sustained at 0.78125 ps and at 0.390625 ps with the two readings less than 129 kHz apart, each inside every rating over both whole transients, with one resolved slope sign between neighbours ([row 5 rules](../tuning-slope-row5/README.md#how-an-interval-is-decided)). Nothing is joined across a failed, unrated or unresolved current.
+- **An endpoint keeps its guard.** Each end is an unrounded finer-step reading and reserves 129,000 Hz, the larger reference bias of its step pair and 0.05 Hz of print precision: 129,000.35 Hz over 16–40 ns and 129,000.65 Hz over 16–80 ns. Two ends are compared only beyond the sum of their guards. Closer than that is `unresolved`, and an unresolved comparison joins nothing and fails nothing.
+- **Components.** Spans merge only on a resolved shared frequency. A point meets the union check with exactly one component.
+- **Top.** The top component's upper end is compared with the highest sustained, rated reading at the point, from every qualifying row 5 sample and the row 3 corner table. A qualifying reading above the top component means the union does not start at the corner's top.
+- **2.578125 GHz and 1.25 GHz.** Each must lie inside the top component by more than the end's guard. Inside a guard is `unresolved`.
+- **Adjacent pairs.** Codes N and N+1 are compared whenever both have a lock interval, every interval of one against every interval of the other. The widest resolved shared stretch is reported with its two ends. Otherwise the closest approach is reported as a gap, with whether other codes bridge it. A bridged pair still fails.
+- **Codes without a span.** A code with no observed oscillation contributes nothing and is not a gap. A code that oscillates without a lock interval, is unresolved or is not measured leaves its pairs `open`, and leaves the union checks unresolved, since it could still bridge a break.
+- **Verdict.** `met` needs one component that starts at the highest qualifying reading and holds 2.578125 GHz, every required pair shared, a qualified row 3 top and a row 5 verdict for all 32 codes. Any resolved miss is `not met`. Anything else is `unresolved`. A rail is qualified only with 45 of 45 `met`.
+
+The guard is numerical. It does not cover manufacturing or extraction-model uncertainty.
+
+## Evidence
+
+The simulator is ngspice-47 with the gf180mcuD models from open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`. The DUT is the row 3 extraction, SHA-256 `035712de280cca3a340d74d58cfa7ae5446ffca12a35b0416e12a15fd0ca7081`, of GDS `6fdf663c6e7e01ff5c34357b836c3aa868a8bb8144ac93a210805a66e2c80e9a`, which implements [`vco_core_pfet_fingers_row3.spice`](../../design/netlist/vco_core_pfet_fingers_row3.spice) (SHA-256 `7b14f1be5110487afdbec309eb777844bf26624faa0c5773cb899984ee74ccf1`). The bench is the [row 5 bench](../tuning-slope-row5/testbench/tb.json), manifest SHA-256 `e0371e41b6f30d31f3e913213517145056d30a6ad95077be1c249cb8faf28a05`: the counter measures `clk_0 − clk_2` from 16 ns to 40 ns with persistence from 34 ns, in a 41 ns transient whose stress checks cover 0–41 ns. The row 5 report gives the counter rule, the reference-source bias at each step and the 788 rating checks.
+
+The spans are those of the row 5 records listed in [its reducer](../tuning-slope-row5/intervals.py), with two more runs of the same bench:
+
+| Record | Maximum step | Points | Fleet job |
+|---|---|---|---|
+| [`20270101-223521-dc94a7c`](../tuning-slope-row5/records/20270101-223521-dc94a7c.md) | 0.78125 ps | 7 of 7 completed | `klt-sim-18b746f5b51c`, launched after one capacity refusal |
+| [`20270101-223547-dc94a7c`](../tuning-slope-row5/records/20270101-223547-dc94a7c.md) | 0.390625 ps | 7 of 7 completed | `klt-sim-976fc4319677`, launched after two capacity refusals |
+
+Both records were taken at commit `dc94a7c` with this reducer still uncommitted in the working tree, so they are marked dirty. Each freezes and hashes its bench manifest, bench fragment, extraction, bias mirrors and device table, and those hashes are the ones above.
+
+## Not measured
+
+- 44 of the 45 process, resistor and temperature combinations at each rail: 132 of 135 PVT points. Row 5 has no lock intervals there, so row 4 has nothing to merge.
+- Load code 29 at 2.97 V between 90.50967 and 101.5937 µA set, over a window long enough to settle it. Its 90.50967 µA sample is not decided over 16–40 ns. Row 5 compares no readings across windows, so a longer window there would need its neighbours repeated too.
+- The two row 5 onset samples still without a 0.390625 ps transient over 16–640 ns: load codes 13 and 28 at 3.63 V. Load code 28's at 161.2699 µA set read 1.585481 GHz at 0.78125 ps, above load code 27's lowest 1.566643 GHz. It supports no interval.
+- Currents between grid points. The bench grid is six per octave, and a turn bracket cannot be narrower than two of its spacings.
+- Any change to the load bank, at schematic level or extracted.
+- A second window for the samples of load codes 0 to 29 inside lock intervals, as the row 5 report lists.
+
+## Replay
+
+From the repository root, with the pinned toolchain. Each run appends its own record and prints `wrote .../records/<record-id>.md`.
+
+```sh
+bench=sim/tuning-slope-row5 row4=sim/tuning-continuity-row4
+for scale in 0.25 0.125; do
+    python3 -m sim.harness.cli run $bench --point-list $row4/refine-tt-25c.txt --tmax-scale $scale \
+        --backend batch --wait-for-capacity 600 --num-threads 1 --batch-workers 7 --timeout-s 900 \
+        --subset-reason "Row 4 deciding endpoints at typical MOS and resistors, 25 C"
+done
+python3 $row4/continuity.py --check
+```
+
+`--check` rebuilds the six tables and the generated tables of this report from the row 5 records, the two runs above and the row 3 corner table, and fails if any committed file differs. `--write` rewrites them. To add runs, list their record IDs in `REFINEMENTS` in [`continuity.py`](continuity.py). When the row 5 reducer lists the same records itself, they are read once.

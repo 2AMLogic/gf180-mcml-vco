@@ -81,6 +81,19 @@ corners, code 30 has zero or one sample that passes both the counting
 and stress checks. Row 4 also checks each adjacent pair, even where
 the overall span is continuous.
 
+On the extracted fingered ring, row 4 has been read at the one combination
+row 5 has sampled at each rail: typical MOS, typical resistors, 25 °C
+([`sim/tuning-continuity-row4/`](sim/tuning-continuity-row4/README.md)). The
+merged lock-interval spans hold 2.578125 GHz at 2.97, 3.30 and 3.63 V. They
+run from 3.688978 GHz (load code 0, 645.0796 µA set) down to 0.951813 GHz
+(load code 28, 5160.637 µA set) at 2.97 V, from 3.835919 GHz (load code 0,
+5160.637 µA set) down to 1.103672 GHz (load code 28, 406.3747 µA set) at
+3.30 V, and from 4.006589 GHz (load code 0, 5160.637 µA set) down to
+1.566643 GHz (load code 27, 5160.637 µA set) at 3.63 V. The row is not met
+there. Load codes 28 and 29, and 29 and 30, share no frequency at any rail,
+and load codes 27 and 28 share none at 3.63 V. The other 132 corners have no
+lock intervals yet, so row 4 stays open at every rail.
+
 The GDS itself has now been read through `klt`
 ([`layout/upstream-extraction/`](layout/upstream-extraction/README.md),
 [`sim/max-frequency-extracted/`](sim/max-frequency-extracted/README.md)). It is
