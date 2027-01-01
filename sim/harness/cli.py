@@ -447,6 +447,20 @@ def _toolchain_preflight(
     return ngspice, toolchain_mod.summary(drifts, pins, allowed=allow_drift)
 
 
+def select_artifact_ids(points: list[PvtPoint], path: Path) -> list[PvtPoint]:
+    """Select exact grid members, retaining the manifest order and point parameters."""
+    ids = path.read_text().splitlines()
+    if not ids or any(not name for name in ids):
+        raise ValueError(f"{path}: expected one nonblank point ID on each line")
+    selected = set(ids)
+    if len(selected) != len(ids):
+        raise ValueError(f"{path}: duplicate point ID")
+    unknown = selected.difference(point.corner_id for point in points)
+    if unknown:
+        raise ValueError(f"{path}: point outside the selected grid: {min(unknown)}")
+    return [point for point in points if point.corner_id in selected]
+
+
 def cmd_run(args: argparse.Namespace) -> int:
     try:
         tb = load(args.experiment, tmax_scale=args.tmax_scale)
@@ -492,6 +506,12 @@ def cmd_run(args: argparse.Namespace) -> int:
     except DuplicateArtifactError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    if getattr(args, "point_list", None) is not None:
+        try:
+            points = select_artifact_ids(points, args.point_list)
+        except (OSError, ValueError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
     if not args.no_write and not _subset_reason_ok(tb, points, getattr(args, "subset_reason", "")):
         return 2
     args.supersedes = (args.supersedes or "").strip()
@@ -981,6 +1001,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--corners", default=None,
                        help="comma-separated corner or corner-set names; overrides the "
                             "manifest's 'corners' (default: the manifest's selection)")
+    p_run.add_argument("--point-list", type=Path,
+                       help="file listing exact point IDs from this grid, one per line; "
+                            "use to replay chosen operating settings at each PVT corner")
     p_run.add_argument("--subset-reason", default="",
                        help="why this recorded run covers only part of the mandated PVT "
                             "matrix; required (nonblank) for a recorded subset, recorded "

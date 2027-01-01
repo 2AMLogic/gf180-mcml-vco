@@ -1,0 +1,17 @@
+* Bench for the extracted re-centred fingered ring (sim/top-frequency-row3, issue #120).
+* A sim/harness netlist FRAGMENT. The extracted DUT declares the design parameters
+* the two testbench bias mirrors read.
+vdd vdd 0 dc 'vdd_val'
+vsub vsubs 0 0
+vb0 b0 0 dc 'vco_load_pfet_bit_0*vdd_val'
+vb1 b1 0 dc 'vco_load_pfet_bit_1*vdd_val'
+vb2 b2 0 dc 'vco_load_pfet_bit_2*vdd_val'
+vb3 b3 0 dc 'vco_load_pfet_bit_3*vdd_val'
+vb4 b4 0 dc 'vco_load_pfet_bit_4*vdd_val'
+XB tail_bias takeoff_tail_bias vco_bias_mirrors ibias={tail_current}
+I2 stage2_out_n stage2_out_p PULSE(0 5u 1n 20p 20p 80p 0 1)
+R1 stage1_out_p 0 1G
+R2 stage1_out_n 0 1G
+R3 stage2_out_p 0 1G
+R4 stage2_out_n 0 1G
+XVCO vdd 0 b0 b1 b2 b3 b4 clk_0 clk_1 clk_2 clk_3 stage1_out_n stage1_out_p stage2_out_n stage2_out_p tail_bias takeoff_tail_bias vco_core_ring_pfet_fingers_recentred

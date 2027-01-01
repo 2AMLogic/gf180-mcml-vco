@@ -1,0 +1,206 @@
+{
+  "name": "top-frequency-row3",
+  "description": "Extracted row 3 witness search across the 135 DR-003 combinations. The two-stage ring has separate resistive feeds for its PMOS wells and sources.",
+  "claim": "Sampled row 3 operating points. A setting requires a sustained, stress-qualified step pair and reference check before it can demonstrate attainment.",
+  "netlist_provenance": "extracted",
+  "dut": [
+    "layout/row3-core/vco_core_fingered.extracted.spice",
+    "design/netlist/vco_bias_mirrors.spice"
+  ],
+  "netlist": "tb_top_frequency.spice",
+  "nominal_supply_v": 3.3,
+  "supply_tolerance": 0.1,
+  "temperatures_c": [
+    -40,
+    25,
+    125
+  ],
+  "corners": [
+    "mos_x_res"
+  ],
+  "options": [
+    "savecurrents"
+  ],
+  "sweep": [
+    {
+      "name": "tail_current",
+      "values": [
+        {
+          "label": "5160.637u-code0",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 0,
+            "tail_current": "5160.637u"
+          }
+        },
+        {
+          "label": "5160.637u-code8",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 0,
+            "tail_current": "5160.637u"
+          }
+        },
+        {
+          "label": "5160.637u-code12",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 0,
+            "tail_current": "5160.637u"
+          }
+        },
+        {
+          "label": "4096u-code4",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 0,
+            "tail_current": "4096u"
+          }
+        },
+        {
+          "label": "2560u-code0",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 0,
+            "tail_current": "2560u"
+          }
+        },
+        {
+          "label": "2048u-code8",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 0,
+            "tail_current": "2048u"
+          }
+        },
+        {
+          "label": "1536u-code4",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 0,
+            "tail_current": "1536u"
+          }
+        },
+        {
+          "label": "1280u-code8",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 0,
+            "tail_current": "1280u"
+          }
+        },
+        {
+          "label": "1024u-code0",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 0,
+            "tail_current": "1024u"
+          }
+        },
+        {
+          "label": "1024u-code8",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 0,
+            "tail_current": "1024u"
+          }
+        }
+      ]
+    }
+  ],
+  "analyses": [
+    "set numdgt=17",
+    "tran 3.125p 41n 0 3.125p"
+  ],
+  "oscillator": {
+    "t_start": "16n",
+    "t_stop": "40n",
+    "cycles": 10,
+    "outputs": {
+      "clk": [
+        "clk_0",
+        "clk_2"
+      ]
+    },
+    "sustained": {
+      "min_amplitude": "1m",
+      "require_late_cycle": true
+    },
+    "window": {
+      "loop_tail_1_finger_1": "avg @m.xvco.xm3.m0[id]",
+      "loop_tail_1_finger_2": "avg @m.xvco.xm4.m0[id]",
+      "loop_tail_1_finger_3": "avg @m.xvco.xm5.m0[id]",
+      "loop_tail_1_finger_4": "avg @m.xvco.xm6.m0[id]",
+      "loop_tail_1_finger_5": "avg @m.xvco.xm7.m0[id]",
+      "loop_tail_1_finger_6": "avg @m.xvco.xm8.m0[id]",
+      "loop_tail_1_finger_7": "avg @m.xvco.xm9.m0[id]",
+      "loop_tail_1_finger_8": "avg @m.xvco.xm10.m0[id]",
+      "loop_tail_1_finger_9": "avg @m.xvco.xm11.m0[id]",
+      "loop_tail_1_finger_10": "avg @m.xvco.xm12.m0[id]",
+      "loop_tail_1_finger_11": "avg @m.xvco.xm13.m0[id]",
+      "loop_tail_1_finger_12": "avg @m.xvco.xm14.m0[id]",
+      "loop_tail_1_finger_13": "avg @m.xvco.xm15.m0[id]",
+      "loop_tail_1_finger_14": "avg @m.xvco.xm16.m0[id]",
+      "loop_tail_1_finger_15": "avg @m.xvco.xm17.m0[id]",
+      "loop_tail_1_finger_16": "avg @m.xvco.xm18.m0[id]",
+      "loop_tail_2_finger_1": "avg @m.xvco.xm39.m0[id]",
+      "loop_tail_2_finger_2": "avg @m.xvco.xm40.m0[id]",
+      "loop_tail_2_finger_3": "avg @m.xvco.xm41.m0[id]",
+      "loop_tail_2_finger_4": "avg @m.xvco.xm42.m0[id]",
+      "loop_tail_2_finger_5": "avg @m.xvco.xm43.m0[id]",
+      "loop_tail_2_finger_6": "avg @m.xvco.xm44.m0[id]",
+      "loop_tail_2_finger_7": "avg @m.xvco.xm45.m0[id]",
+      "loop_tail_2_finger_8": "avg @m.xvco.xm46.m0[id]",
+      "loop_tail_2_finger_9": "avg @m.xvco.xm47.m0[id]",
+      "loop_tail_2_finger_10": "avg @m.xvco.xm48.m0[id]",
+      "loop_tail_2_finger_11": "avg @m.xvco.xm49.m0[id]",
+      "loop_tail_2_finger_12": "avg @m.xvco.xm50.m0[id]",
+      "loop_tail_2_finger_13": "avg @m.xvco.xm51.m0[id]",
+      "loop_tail_2_finger_14": "avg @m.xvco.xm52.m0[id]",
+      "loop_tail_2_finger_15": "avg @m.xvco.xm53.m0[id]",
+      "loop_tail_2_finger_16": "avg @m.xvco.xm54.m0[id]",
+      "takeoff_tail_1_finger_1": "avg @m.xvco.xm1.m0[id]",
+      "takeoff_tail_1_finger_2": "avg @m.xvco.xm2.m0[id]",
+      "takeoff_tail_2_finger_1": "avg @m.xvco.xm55.m0[id]",
+      "takeoff_tail_2_finger_2": "avg @m.xvco.xm56.m0[id]"
+    }
+  },
+  "stress": {
+    "mos_coverage": "all_terminal_pairs",
+    "devices": "layout/row3-core/vco_core_fingered.devices.json"
+  },
+  "evidence": {
+    "record_kind": "characterization",
+    "data_provenance": "ngspice transient of layout/row3-core extracted with parasitics at the pinned klt revision"
+  }
+}

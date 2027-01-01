@@ -188,7 +188,11 @@ stderr and exits 1. A recorded run still writes its error record first.
     that DUT names it, as the `dut` key names the netlist. `stress.derive`
     adds the whole-transient per-device measurements, the PDK rating checks
     and the evidence fields, validating a table file's entries exactly as
-    inline ones; the file is the hook's input file. See `stress.py`.
+    inline ones. The harness freezes that file with the run. For a full DR-008
+    check, set `"mos_coverage": "all_terminal_pairs"` inside `stress`. This
+    includes absolute gate/bulk and source/bulk voltages and signed source/body
+    forward bias, in addition to the original four absolute voltages and signed
+    drain/body check. Archived manifests replay their original coverage.
   - `sweep` — a non-empty array of `{"name": <identifier>, "values": [...]}`
     axes of design-parameter levels, each crossed with every PVT point of the
     run into one simulation per combination. A level is a string (it labels

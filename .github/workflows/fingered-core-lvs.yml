@@ -41,6 +41,8 @@ jobs:
           gds=vco_core_ring_pfet_fingers_recentred.gds
           python3 layout/draw_fingered_core.py --out "$RUNNER_TEMP/fingered-core"
           cmp "layout/fingered-core/$gds" "$RUNNER_TEMP/fingered-core/$gds"
+          python3 layout/row3_core.py --draw-only --out "$RUNNER_TEMP/row3-core"
+          cmp "layout/row3-core/$gds" "$RUNNER_TEMP/row3-core/$gds"
 
       - name: Cache the gf180mcuD install
         id: pdk
