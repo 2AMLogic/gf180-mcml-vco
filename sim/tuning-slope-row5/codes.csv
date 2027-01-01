@@ -4285,7 +4285,7 @@ rail_V,MOS,resistor,temp_C,code,result,intervals,window_ns,samples,deciding_samp
 3.63,typical,res_typical,25,27,"sustained oscillation, rated interval",2,16-40,29,14,14,8.0,5160.637,512-812.7493 uA (sign change); 812.7493-1290.159 uA (sign change),3.125,512-812.7493 uA; 812.7493-1290.159 uA
 3.63,typical,res_typical,25,28,"sustained oscillation, rated interval",2,16-40,30,16,16,8.0,5160.637,406.3747-645.0796 uA (sign change); 645.0796-1024 uA (sign change),3.125,406.3747-645.0796 uA; 645.0796-1024 uA
 3.63,typical,res_typical,25,29,"sustained oscillation, rated interval",2,16-40,29,17,17,8.0,5160.637,256-406.3747 uA (sign change); 512-812.7493 uA (sign change),3.125,256-406.3747 uA; 512-812.7493 uA
-3.63,typical,res_typical,25,30,"sustained oscillation, rated interval",3,16-80,30,18,18,8.0,5160.637,128-161.2699 uA (sign change); 322.5398-512 uA (sign change),3.125,128-203.1873 uA; 322.5398-512 uA
+3.63,typical,res_typical,25,30,"sustained oscillation, rated interval",3,16-80,30,22,18,8.0,5160.637,128-161.2699 uA (sign change); 322.5398-512 uA (sign change),3.125,128-203.1873 uA; 322.5398-512 uA
 3.63,typical,res_typical,25,31,no observed oscillation,0,16-40,29,3,0,8.0,5160.637,,3.125,
 3.63,typical,res_typical,125,0,not measured,0,,0,0,0,,,,,
 3.63,typical,res_typical,125,1,not measured,0,,0,0,0,,,,,
