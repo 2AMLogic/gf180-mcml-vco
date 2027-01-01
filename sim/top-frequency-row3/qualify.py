@@ -164,7 +164,7 @@ def read_compact(tb, text, body, tran_line, include_failed=False, *, where="poin
                 values[name] = values[key]
             del values[key]
         if set(tb.measure) != set(values) or not all(math.isfinite(v) for v in values.values()):
-            raise ValueError(f"{compact}: incomplete or nonfinite measurements at {point}")
+            raise ValueError(f"{where}: incomplete or nonfinite measurements at {point}")
         readings[point] = values
     return readings
 

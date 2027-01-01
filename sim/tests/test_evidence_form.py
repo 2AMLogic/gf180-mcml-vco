@@ -574,6 +574,13 @@ class Row5BenchCompactTests(unittest.TestCase):
         # The transient actually run is read from the block, as from a log.
         with self.assertRaisesRegex(ValueError, "ran \\['tran 3.125p 41n 0 3.125p'\\]"):
             self.qualify.read_compact(self.tb, record, body, tran_line.replace("3.125p 41n", "3.125p 81n"))
+        # A block that lost a measurement, or a resistor's own current, is refused by name.
+        for missing in ("m_clk_freq = ", "m_xm97_ires = "):
+            with self.subTest(missing=missing):
+                cut = re.sub(rf"(?m)^{re.escape(missing)}.*\n", "", body, count=1)
+                self.assertNotEqual(cut, body)
+                with self.assertRaisesRegex(ValueError, "points.txt: incomplete or nonfinite measurements at tt_25c"):
+                    self.qualify.read_compact(self.tb, record, cut, tran_line)
 
 
 class FlagTests(unittest.TestCase):
