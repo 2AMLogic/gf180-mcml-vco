@@ -1,4 +1,5 @@
 """Row 5 lock intervals need connected, converged samples with one resolved sign."""
+import csv
 import sys
 import types
 import unittest
@@ -73,7 +74,7 @@ class IntervalTests(unittest.TestCase):
     def test_a_difference_inside_the_guard_is_unresolved(self):
         out = report({64.0: pair(1.0e9), 128.0: pair(1.0e9 + GUARD - 1)})
         self.assertEqual(out["intervals"], [])
-        self.assertEqual(out["codes"][0]["unjoined_deciding_brackets"], "64-128 uA (unresolved difference)")
+        self.assertEqual(out["codes"][0]["brackets_between_intervals"], "64-128 uA (unresolved difference)")
         self.assertEqual(out["samples"][0]["next_sign"], "unresolved difference")
 
     def test_a_difference_just_outside_the_guard_at_both_steps_is_resolved(self):
@@ -122,7 +123,7 @@ class IntervalTests(unittest.TestCase):
                       256.0: pair(1.02e9), 512.0: pair(1.00e9)})
         self.assertEqual([(i["sign"], i["set_low_uA"], i["set_high_uA"]) for i in out["intervals"]],
                          [("rising", 32.0, 128.0), ("falling", 128.0, 512.0)])
-        self.assertEqual(out["codes"][0]["unjoined_deciding_brackets"], "64-256 uA (sign change)")
+        self.assertEqual(out["codes"][0]["brackets_between_intervals"], "64-256 uA (sign change)")
 
     def test_an_ineligible_sample_is_a_gap_and_a_lone_sample_beyond_it_is_not_an_interval(self):
         quiet = {COARSE: reading(None, amp=0.0), FINE: reading(None, amp=0.0)}
@@ -140,7 +141,7 @@ class IntervalTests(unittest.TestCase):
                             (reading(1.2e9), "reversal between")):
             out = between(middle)
             self.assertEqual(out["intervals"], [])
-            self.assertEqual(out["codes"][0]["unjoined_deciding_brackets"], f"64-128 uA ({why})")
+            self.assertEqual(out["codes"][0]["brackets_between_intervals"], f"64-128 uA ({why})")
 
     def test_screen_sign_changes_are_bracketed_as_unconfirmed(self):
         out = report({64.0: {SCREEN: reading(1.0e9)}, 128.0: {SCREEN: reading(1.1e9)}, 256.0: {SCREEN: reading(1.0e9)}})
@@ -161,8 +162,11 @@ class IntervalTests(unittest.TestCase):
         (interval,) = out["intervals"]
         self.assertEqual((interval["window_ns"], interval["set_low_uA"], interval["set_high_uA"]), ("16-80", 64.0, 128.0))
         self.assertEqual(interval["difference_guard_Hz"], 2 * (129_000 + 0.6 + 0.05))
-        self.assertEqual([row["loop_set_uA"] for row in out["samples"]], [64.0, 128.0])
         self.assertTrue(out["samples"][0]["fine_log"].startswith("bench/corners/run-8e-08-"))
+        self.assertEqual([(row["loop_set_uA"], row["window_ns"], row["state"]) for row in out["samples"]],
+                         [(64.0, "16-80", "eligible"), (128.0, "16-80", "eligible"),
+                          (256.0, "16-40", "superseded by the longer window"),
+                          (512.0, "16-40", "superseded by the longer window")])
 
     def test_every_code_of_every_combination_is_accounted_for(self):
         tables = intervals.reduce(BENCH, REFERENCES, [])
@@ -176,6 +180,22 @@ class IntervalTests(unittest.TestCase):
 
     def test_the_published_tables_rebuild_from_the_recorded_runs(self):
         intervals.main(["--check"])
+
+    def test_the_bench_reproduces_the_row_3_readings_at_the_settings_they_share(self):
+        def rows(path):
+            with open(path, newline="") as stream:
+                return list(csv.DictReader(stream))
+
+        mine = {(r["rail_V"], r["MOS"], r["resistor"], float(r["temp_C"]), r["code"], float(r["loop_set_uA"])): r
+                for r in rows(intervals.BENCH / "samples.csv") if r["window_ns"] == "16-40" and r["fine_Hz"]}
+        shared = 0
+        for row3 in rows(SIM / "top-frequency-row3" / "corners.csv"):
+            key = (row3["rail_V"], row3["MOS"], row3["resistor"], float(row3["temp_C"]), row3["code"],
+                   float(row3["loop_set_uA"]))
+            if key in mine and mine[key]["fine_ps"] == row3["fine_ps"]:
+                shared += 1
+                self.assertEqual((mine[key]["coarse_Hz"], mine[key]["fine_Hz"]), (row3["coarse_Hz"], row3["fine_Hz"]))
+        self.assertEqual(shared, 3)
 
 
 if __name__ == "__main__":

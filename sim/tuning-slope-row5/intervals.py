@@ -26,9 +26,16 @@ FLOOR_V = 1e-3  # DR-004 late half peak-to-peak floor
 REFERENCE_HZ = 2_578_125_000
 # Each window: DUT bench, its counter reference, and their published records.
 WINDOWS = (
-    (BENCH, SIM / "reference-late-counter", [], qualify.REFERENCE_RECORDS),
-    (SIM / "tuning-slope-row5-long", SIM / "reference-late-counter-long", [],
-     ["20270101-091956-ef3471f", "20270101-092000-ef3471f"]),
+    (BENCH, SIM / "reference-late-counter", [
+        "20270101-090646-3ad5937", "20270101-090247-3ad5937", "20270101-090651-3ad5937",  # 3.125 ps screens
+        "20270101-092514-6246908", "20270101-091742-835049c", "20270101-092520-6246908",  # 0.78125 ps
+        "20270101-092516-6246908", "20270101-091747-835049c", "20270101-092521-6246908",  # 0.390625 ps
+    ], qualify.REFERENCE_RECORDS[:2]),
+    (SIM / "tuning-slope-row5-long", SIM / "reference-late-counter-long", [
+        "20270101-091955-ef3471f",  # 3.125 ps screen
+        "20270101-093030-7f4f175",  # 0.78125 ps
+        "20270101-093032-7f4f175",  # 0.390625 ps
+    ], ["20270101-091956-ef3471f", "20270101-092000-ef3471f"]),
 )
 TABLES = ("samples", "intervals", "codes")
 POINT = re.compile(r"^(?P<corner>[a-z_]+)_(?P<temp>-?\d+)c_(?P<vdd>\d\.\d\d)v"
@@ -203,6 +210,8 @@ def build_sample(tb, references, key, readings, floor_hz):
                   amp=finest["clk_vdiff_amp"], loop_uA=delivered(finest, "loop", 16),
                   takeoff_uA=delivered(finest, "takeoff", 2))
     used = verdict["pair"] or (max(readings),)
+    if verdict["pair"]:
+        sample["bias"] = max(references[step] for step in verdict["pair"])
     sample["margins"] = qualify.margins(tb.evidence.stress_devices, [readings[step][1] for step in used])
     return sample
 
@@ -231,7 +240,7 @@ def sample_row(pvt, code, s, window):
                         f"{name}_log": f"{folder}/{point_id(pvt, code, s['set_uA'])}.log"})
         fine = s["readings"][s["pair"][1]][1]
         row.update(change_Hz=abs(row["fine_Hz"] - row["coarse_Hz"]) if s["state"] in OSCILLATING else "",
-                   first_crossing_s=fine["clk_t_first"], last_crossing_s=fine["clk_t_last"])
+                   reference_bias_Hz=s["bias"], first_crossing_s=fine["clk_t_first"], last_crossing_s=fine["clk_t_last"])
         join = s.get("next")
         if join and "fine_Hz" in join:
             row.update(next_coarse_diff_Hz=join["coarse_Hz"], next_fine_diff_Hz=join["fine_Hz"],
@@ -267,6 +276,10 @@ def all_pvt():
                   key=lambda pvt: (pvt[2], pvt[0], float(pvt[1])))
 
 
+def window_label(window):
+    return "" if window is None else f"{window[0] * 1e9:g}-{window[1] * 1e9:g}"
+
+
 def reduce(tb, references, runs):
     """Returns the three tables.
 
@@ -293,12 +306,15 @@ def reduce(tb, references, runs):
             # The longest window measured for the code supersedes the shorter ones.
             windows = readings.get((pvt, code), {})
             window = max(windows, key=lambda w: w[1] - w[0], default=None)
-            label = "" if window is None else f"{window[0] * 1e9:g}-{window[1] * 1e9:g}"
-            samples = [build_sample(tb, references[window], (pvt, code, ua), steps,
-                                    lowest_frequency(window, cycles[window]))
-                       for ua, steps in sorted(windows.get(window, {}).items())]
+            built = {w: [build_sample(tb, references[w], (pvt, code, ua), steps, lowest_frequency(w, cycles[w]))
+                         for ua, steps in sorted(windows[w].items())] for w in windows}
+            samples, label = built.get(window, []), window_label(window)
             report = code_report(references.get(window, {}), samples)
             tables["samples"] += [sample_row(pvt, code, s, label) for s in samples]
+            for other in sorted(set(windows) - {window}):
+                for s in built[other]:
+                    s["state"] = "superseded by the longer window"
+                    tables["samples"].append(sample_row(pvt, code, s, window_label(other)))
             tables["intervals"] += [interval_row(pvt, code, label, *pair) for pair in report["intervals"]]
             currents = [s["set_uA"] for s in samples]
             tables["codes"].append(dict(
@@ -306,7 +322,7 @@ def reduce(tb, references, runs):
                 window_ns=label, samples=len(samples), deciding_samples=sum(bool(s["pair"]) for s in samples),
                 eligible_samples=sum(s["state"] == "eligible" for s in samples),
                 set_low_uA=min(currents, default=""), set_high_uA=max(currents, default=""),
-                unjoined_deciding_brackets="; ".join(report["turns"]),
+                brackets_between_intervals="; ".join(report["turns"]),
                 largest_step_ps=report["screen_ps"] or "",
                 largest_step_sign_change_brackets="; ".join(report["screen_turns"])))
     return tables
