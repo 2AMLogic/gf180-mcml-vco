@@ -150,6 +150,7 @@ from .report import (
 )
 from .runner import (
     COMPACT_FORM,
+    DEFAULT_TIMEOUT_S,
     EVIDENCE_FORMS,
     FULL_FORM,
     BatchRunError,
@@ -611,7 +612,7 @@ def _simulate_and_record(
         print(f"klt sim client log: {client_log_path(workdir)}", flush=True)
         try:
             results = run_grid_batch(
-                tb, pdk, points, workdir, log_dir=raw_dir,
+                tb, pdk, points, workdir, log_dir=raw_dir, timeout_s=args.timeout_s,
                 num_threads=args.num_threads,
                 capacity_wait_s=getattr(args, "wait_for_capacity", 600),
                 max_workers=getattr(args, "batch_workers", 4),
@@ -625,7 +626,8 @@ def _simulate_and_record(
             return None if record_id is not None else 1
     else:
         results = run_grid(
-            tb, pdk, points, workdir, jobs=args.jobs, log_dir=raw_dir, num_threads=args.num_threads
+            tb, pdk, points, workdir, jobs=args.jobs, log_dir=raw_dir,
+            num_threads=args.num_threads, timeout_s=args.timeout_s
         )
 
     if record_id is None:
@@ -905,6 +907,8 @@ def _add_run_flags(parser: argparse.ArgumentParser) -> None:
     """The flags ``run`` and ``corner`` share: how to execute and record."""
     parser.add_argument("--jobs", type=_int_at_least(1), default=1)
     parser.add_argument("--num-threads", type=_int_at_least(0), default=0)
+    parser.add_argument("--timeout-s", type=_int_at_least(1), default=DEFAULT_TIMEOUT_S,
+                        help="wall-clock limit per ngspice point in seconds (default: %(default)s)")
     parser.add_argument("--backend", choices=("local", "batch"), default="local",
                         help="execution backend: local ngspice (default) or klt sim batch fleet")
     parser.add_argument("--wait-for-capacity", type=_int_at_least(0), default=600,
