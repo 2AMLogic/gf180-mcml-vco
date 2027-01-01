@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 9,
-  "summary": "T1 item 9 (Testbenches shipped): 128/128 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 9 (Testbenches shipped): 150/150 attestation checks passed (klt signoff --attest)",
   "source": "signoff/item9-inventory.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 128,
-    "passed_count": 128,
+    "check_count": 150,
+    "passed_count": 150,
     "checks": [
       {
         "check": "present",
@@ -127,6 +127,20 @@
       {
         "check": "present",
         "role": "testbench",
+        "path": "sim/reference-late-counter-settle/testbench/tb.json",
+        "passed": true,
+        "content_hash": "sha256:ca58474e18c4c474f2cb4f065d82f2da1dc9e1b4cb4472bc692e5f769a61ad5b"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/reference-late-counter-xlong/testbench/tb.json",
+        "passed": true,
+        "content_hash": "sha256:0c699d63f3d21da9f1c3397ed656bbd6745877800f61e99240d55b59459286dc"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
         "path": "sim/reference-late-counter/testbench/tb.json",
         "passed": true,
         "content_hash": "sha256:45521e7859e882ae1b130858d63fc53759ec31b44db45b3e6bbb7f66c72f4e67"
@@ -165,6 +179,20 @@
         "path": "sim/tuning-slope-row5-long/testbench/tb.json",
         "passed": true,
         "content_hash": "sha256:08c485d9112b5ef040a04fb0fac5d21206fa9a5c2bf993c845c74df41360ffb9"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/tuning-slope-row5-settle/testbench/tb.json",
+        "passed": true,
+        "content_hash": "sha256:80cdcc8592be023154f13d5945702acd4486f8bbac6e034c4228cb442c7e54d9"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/tuning-slope-row5-xlong/testbench/tb.json",
+        "passed": true,
+        "content_hash": "sha256:e60a776613401f83717a7a9780bb5a5e399052d8bb185e81756958a094c8d043"
       },
       {
         "check": "present",
@@ -447,6 +475,38 @@
       {
         "check": "present",
         "role": "testbench_dependency",
+        "testbench": "sim/reference-late-counter-settle/testbench/tb.json",
+        "path": "signoff/check_bench.py",
+        "passed": true,
+        "content_hash": "sha256:04fd412cac7daf0a9893dd91dea01d71e369ba2f7895d85de63985ab6419f4f5"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/reference-late-counter-settle/testbench/tb.json",
+        "path": "sim/reference-late-counter-settle/testbench/tb_reference_oscillator.spice",
+        "passed": true,
+        "content_hash": "sha256:9fdfabf8ca8dcb4c1aa3fe5f1d9b7817fb61a565494e541bd5846a7aefb1478a"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/reference-late-counter-xlong/testbench/tb.json",
+        "path": "signoff/check_bench.py",
+        "passed": true,
+        "content_hash": "sha256:04fd412cac7daf0a9893dd91dea01d71e369ba2f7895d85de63985ab6419f4f5"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/reference-late-counter-xlong/testbench/tb.json",
+        "path": "sim/reference-late-counter-xlong/testbench/tb_reference_oscillator.spice",
+        "passed": true,
+        "content_hash": "sha256:9fdfabf8ca8dcb4c1aa3fe5f1d9b7817fb61a565494e541bd5846a7aefb1478a"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
         "testbench": "sim/reference-late-counter/testbench/tb.json",
         "path": "signoff/check_bench.py",
         "passed": true,
@@ -563,6 +623,54 @@
         "path": "sim/tuning-slope-row5-long/testbench/tb_tuning_slope.spice",
         "passed": true,
         "content_hash": "sha256:fca15071740ef3cb1b084b84907e6040418b12bd0fb77098cecffd78db2e47d6"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tuning-slope-row5-settle/testbench/tb.json",
+        "path": "signoff/check_bench.py",
+        "passed": true,
+        "content_hash": "sha256:04fd412cac7daf0a9893dd91dea01d71e369ba2f7895d85de63985ab6419f4f5"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tuning-slope-row5-settle/testbench/tb.json",
+        "path": "sim/tuning-slope-row5-settle/onset-tt-25c.txt",
+        "passed": true,
+        "content_hash": "sha256:6361c0a7ee9aba24e967d13b23f02442bd76627b05a909560e17be3bd4ffa71a"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tuning-slope-row5-settle/testbench/tb.json",
+        "path": "sim/tuning-slope-row5-settle/testbench/tb_tuning_slope.spice",
+        "passed": true,
+        "content_hash": "sha256:4751946423a6537b2571d827cac2a2da76d6b1c363125f655a2753ca8001c76f"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tuning-slope-row5-xlong/testbench/tb.json",
+        "path": "signoff/check_bench.py",
+        "passed": true,
+        "content_hash": "sha256:04fd412cac7daf0a9893dd91dea01d71e369ba2f7895d85de63985ab6419f4f5"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tuning-slope-row5-xlong/testbench/tb.json",
+        "path": "sim/tuning-slope-row5-xlong/extend-tt-25c.txt",
+        "passed": true,
+        "content_hash": "sha256:7f15b4c6f20baa7166b71810b56a5b0efd7e2c850be72cdf89b2ebc5962b535f"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/tuning-slope-row5-xlong/testbench/tb.json",
+        "path": "sim/tuning-slope-row5-xlong/testbench/tb_tuning_slope.spice",
+        "passed": true,
+        "content_hash": "sha256:2461ea54f112a919f99fa6d0f575e94134b7e89f413794693301491c5a6bf4b8"
       },
       {
         "check": "present",
@@ -1077,6 +1185,54 @@
       {
         "check": "command",
         "role": "cold_start",
+        "testbench": "sim/reference-late-counter-settle/testbench/tb.json",
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "reference-late-counter-settle"
+        ],
+        "cwd": "sim",
+        "exit_status": 0,
+        "passed": true,
+        "reproduces": "validates",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "point",
+          "reference-late-counter-settle",
+          "tt",
+          "25",
+          "3.3"
+        ]
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
+        "testbench": "sim/reference-late-counter-xlong/testbench/tb.json",
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "reference-late-counter-xlong"
+        ],
+        "cwd": "sim",
+        "exit_status": 0,
+        "passed": true,
+        "reproduces": "validates",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "point",
+          "reference-late-counter-xlong",
+          "tt",
+          "25",
+          "3.3"
+        ]
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
         "testbench": "sim/reference-late-counter/testbench/tb.json",
         "argv": [
           "python3",
@@ -1245,6 +1401,78 @@
           "1200",
           "--subset-reason",
           "load code 30 at tt, typical resistors, 25 C and the three rails over the 16-80 ns window"
+        ]
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
+        "testbench": "sim/tuning-slope-row5-settle/testbench/tb.json",
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "tuning-slope-row5-settle"
+        ],
+        "cwd": "sim",
+        "exit_status": 0,
+        "passed": true,
+        "reproduces": "validates",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "run",
+          "tuning-slope-row5-settle",
+          "--point-list",
+          "tuning-slope-row5-settle/onset-tt-25c.txt",
+          "--tmax-scale",
+          "0.25",
+          "--backend",
+          "batch",
+          "--wait-for-capacity",
+          "600",
+          "--num-threads",
+          "1",
+          "--batch-workers",
+          "7",
+          "--timeout-s",
+          "3000",
+          "--subset-reason",
+          "the seven onset samples at tt, typical resistors, 25 C and the three rails over the 16-640 ns window"
+        ]
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
+        "testbench": "sim/tuning-slope-row5-xlong/testbench/tb.json",
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "tuning-slope-row5-xlong"
+        ],
+        "cwd": "sim",
+        "exit_status": 0,
+        "passed": true,
+        "reproduces": "validates",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "run",
+          "tuning-slope-row5-xlong",
+          "--point-list",
+          "tuning-slope-row5-xlong/extend-tt-25c.txt",
+          "--tmax-scale",
+          "0.125",
+          "--backend",
+          "local",
+          "--jobs",
+          "1",
+          "--num-threads",
+          "1",
+          "--timeout-s",
+          "5400",
+          "--subset-reason",
+          "load code 30 at tt, typical resistors, 25 C, 2.97 V and 40.31747 uA set over the 16-160 ns window"
         ]
       },
       {
@@ -1428,6 +1656,20 @@
       {
         "check": "dependency_binding",
         "role": "testbench",
+        "testbench": "sim/reference-late-counter-settle/testbench/tb.json",
+        "declared": 2,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/reference-late-counter-xlong/testbench/tb.json",
+        "declared": 2,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
         "testbench": "sim/reference-late-counter/testbench/tb.json",
         "declared": 2,
         "passed": true
@@ -1464,6 +1706,20 @@
         "check": "dependency_binding",
         "role": "testbench",
         "testbench": "sim/tuning-slope-row5-long/testbench/tb.json",
+        "declared": 3,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/tuning-slope-row5-settle/testbench/tb.json",
+        "declared": 3,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/tuning-slope-row5-xlong/testbench/tb.json",
         "declared": 3,
         "passed": true
       },
@@ -1538,7 +1794,7 @@
         "path": "signoff/item9-inventory.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:4dacd5f632516643a14fbb288bbbc2fd02636653d3f017161e983fd5b7ff934a"
+      "content_hash": "sha256:773ae78dcfc0ec96732cc9c598d6052579d6c84383f7f945faa9611b80568f7a"
     }
   }
 }
