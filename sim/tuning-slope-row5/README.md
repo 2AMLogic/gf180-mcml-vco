@@ -100,7 +100,7 @@ The guard is numerical. It does not quantify manufacturing or extraction-model u
 - A longer window for the eleven unresolved low-current samples.
 - Code 30 above 2048 µA set at 3.63 V at a step pair. The screen shows rating excursions there.
 
-The compact evidence form of the harness refuses this device table, because resistors of one model carry different current limits. Each recorded transient therefore keeps a 59 kB raw log, 315 MB for these 5,121. At that rate the remaining 132 PVT points need about 13 GB.
+The compact evidence form of the harness refuses this device table, because resistors of one model carry different current limits. Each recorded transient therefore keeps a raw log of 62 kB on average, 319 MB for these 5,121. At that rate the remaining 132 PVT points need about 14 GB.
 
 ## Replay
 
