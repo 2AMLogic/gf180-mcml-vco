@@ -12,6 +12,7 @@ None yet.
 
 ### 2026-12-31
 
+- **PR #127**: Re-centre and lay out the fingered ring; record extracted top-frequency results (row 3 still unmet)
 - **PR #108**: Ratify four target-specification rows and qualify the oscillator counter
 - **Issue #2** (closed): Ratify the target spec
 
