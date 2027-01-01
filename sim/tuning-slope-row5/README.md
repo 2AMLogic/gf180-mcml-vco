@@ -127,10 +127,22 @@ The guard is numerical. It does not quantify manufacturing or extraction-model u
 
 - 44 of the 45 process, resistor and temperature combinations at each rail: 132 of 135 PVT points, 4224 of 4320 combination codes.
 - The remaining intermediate currents, including unrefined parts of turn brackets. The bracket cuts keep those uncertain portions out of the rated spans.
-- A longer window for the eleven unresolved low-current samples.
-- Code 30 above 2048 µA set at 3.63 V at a step pair. The screen shows rating excursions there.
+- Code 30 above 2048 µA set at 3.63 V at a step pair, where the screen shows rating excursions (see below).
 
-The compact evidence form of the harness refuses this device table, because resistors of one model carry different current limits. The raw logs average 62 kB each, totaling 325 MB for the 5,209 DUT logs and two new long-window reference logs. At that rate the remaining 132 PVT points need about 14 GB.
+## Evidence form for the remaining corners
+
+The raw logs of the sampled combination average 62 kB each, 325 MB for 5,209 DUT logs. At that rate the remaining 132 PVT points need about 14 GB. The remaining corners are recorded in the harness's `compact` evidence form (`--evidence-form compact`, [harness README](../harness/README.md#evidence-forms)): one file per record, `corners/<record-id>/points.txt`, with a block per point.
+
+The form used to refuse this bench. Its reduction keeps, per device model and metric, the largest value and the device that printed it, and refused any group whose devices had different limits: the twelve `ppolyf_u_1k` resistors share a model but carry three current limits, 12, 1.8 and 1 mA, each the HRES.11 rating scaled by the device's own drawn width ([`xm93`, `xm97`](../../layout/row3-core/vco_core_fingered.devices.json)). Such a group now stays out of the map, so each resistor's `ires` line is kept per device; every other stress line is reduced. A point's block holds 18 summary lines, 12 per-device currents and the 41 non-stress measurements, 6.6 kB against 62 kB.
+
+| Record | Points | Outside the ratings | Raw logs | Compact | Per point |
+|---|---:|---:|---:|---:|---:|
+| 3.63 V screen, [`20270101-090651-3ad5937`](records/20270101-090651-3ad5937.md) | 928 | 33 (codes 30 and 31) | 54.4 MB | 6.10 MB | 6.6 kB |
+| 3.30 V deciding, 0.390625 ps, [`20270101-091747-835049c`](records/20270101-091747-835049c.md) | 361 | 0 | 24.7 MB | 2.38 MB | 6.6 kB |
+
+The shared row 3 reader ([`qualify.read_run`](../top-frequency-row3/qualify.py)) now reads either form, and [`test_evidence_form.py`](../tests/test_evidence_form.py) reduces those two records' raw logs to the compact form in memory and checks every point: the same 33 points fail as the record's own table marks FAIL, every other point passes, and every margin column of the sample table is identical. A summary line stands for every device of its group, so the `*_excursions` count of a compact record counts the devices of each failing group rather than the devices over the limit; the verdict and the margins, which the tables decide by, do not change. The three tables below are reproduced from the raw logs, which stay the evidence of record for the sampled combination.
+
+At 11 percent of the raw size, the remaining 132 PVT points are about 1.5 GB of compact files, 12 MB per PVT point, committed as they are measured.
 
 ## Replay
 
