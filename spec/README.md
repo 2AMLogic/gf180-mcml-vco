@@ -57,6 +57,7 @@ records cite it as `DR-NNN`, never by its title.
 | [DR-010](decision-records/DR-010-no-jitter-or-phase-noise-row.md) | No period-jitter or phase-noise row | none |
 | [DR-011](decision-records/DR-011-evidence-read-into-the-rows.md) | Evidence of record and qualification checks | 0–8 |
 | [DR-012](decision-records/DR-012-start-up-row-owed.md) | A start-up row is owed | none |
+| [DR-013](decision-records/DR-013-temperature-and-stress-evidence.md) | Device temperature ratings and stress at the extracted row 3 settings | 2, 7 |
 
 ## Evidence
 
