@@ -52,8 +52,12 @@ def read_evidence(path, published):
     return raw.decode(), True
 
 
-def read_run(tb, record_id):
-    """Tie each log to its completed point, bench, PDK and actual transient step."""
+def read_run(tb, record_id, tstop=41e-9, *, include_failed=False):
+    """Tie each log to its point, bench, PDK and actual transient step.
+
+    Interval sweeps need failed points as explicit gaps (None). Never use
+    partial measurements from their logs.
+    """
     published = published_checksums()
     record = tb.experiment_dir / "records" / f"{record_id}.md"
     text, published_record = read_evidence(record, published)
@@ -69,7 +73,7 @@ def read_run(tb, record_id):
 
     tran_line, = re.findall(r"^  - `(tran [^`]+)`$", text, re.M)
     tran = oscillator.parse_tran(tran_line, record)
-    if tran.tstart != 0 or not math.isclose(tran.tstop, 41e-9):
+    if tran.tstart != 0 or not math.isclose(tran.tstop, tstop):
         raise ValueError(f"{record}: wrong stress window")
     readings = {}
     for point, status, relative in re.findall(r"^- `([^\s`]+)` (\w+): log `([^`]+)`", text, re.M):
@@ -77,6 +81,8 @@ def read_run(tb, record_id):
         if path != tb.experiment_dir / relative or point in readings:
             raise ValueError(f"{record}: ambiguous raw log for {point}")
         if status != "ok":
+            if include_failed:
+                readings[point] = None
             continue
         log, published_log = read_evidence(path, published)
         if published_record != published_log:
