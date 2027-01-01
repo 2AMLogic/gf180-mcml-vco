@@ -79,7 +79,7 @@ EXTRA_KEYS = (MANIFEST_KEY,)
 #: Valid node name in a terminal list: ground ``"0"`` or an ngspice node name.
 _NODE_RE = re.compile(r"^(?:0|[A-Za-z_][A-Za-z0-9_.]*)$")
 
-#: What a drain-bulk forward-bias check can resolve, in volts: ngspice's own
+#: What a body-junction forward-bias check can resolve, in volts: ngspice's own
 #: voltage tolerance (``vntol``, 1e-6 V). The rating is unchanged -- a core
 #: junction is not forward biased, i.e. ``Vdb_fwd <= 0 V`` -- but a transient
 #: that starts from an unpowered circuit (issue #10: a supply ramping from
@@ -280,6 +280,7 @@ class StressDevice:
         rating = self.rating
         if rating.kind in ("nmos", "pmos"):
             d, g, s, b = self.terminals
+
             def forward(node: str) -> str:
                 return _signed_diff_max(b, node) if rating.kind == "nmos" else _signed_diff_max(node, b)
 

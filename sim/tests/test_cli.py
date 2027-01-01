@@ -76,7 +76,7 @@ class ParserTests(unittest.TestCase):
             with self.subTest(command=command):
                 names = {opt for action in self.subcommand(command)._actions
                          for opt in action.option_strings}
-                self.assertTrue({"--jobs", "--num-threads", "--workdir", "--supersedes", "--claim",
+                self.assertTrue({"--jobs", "--timeout-s", "--num-threads", "--workdir", "--supersedes", "--claim",
                                  "--no-write", "--allow-toolchain-drift"} <= names)
 
     def test_only_run_selects_corners_itself(self):

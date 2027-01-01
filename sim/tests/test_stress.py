@@ -441,6 +441,25 @@ class StressEvidenceAndRenderingTests(ExperimentFixture):
         self.assertIn("3.75", md)
         self.assertIn("FAIL", md)
 
+    def test_body_excursions_are_visible_in_point_and_device_verdicts(self):
+        manifest = stress_manifest()
+        manifest["stress"]["mos_coverage"] = "all_terminal_pairs"
+        tb = self.load(manifest)
+        point = corners.PvtPoint(corners.CORNERS["ff_res_min"], -40.0, 3.63)
+        values = dict.fromkeys(tb.measure, 0.0)
+        values.update(x1_xm9_vgb=3.63005, x1_xm9_vsb_fwd=0.002)
+        result = runner.PointResult(point=point, status="ok", measurements=values)
+        rec = report.build_record(tb, self.pdk, [point], [result], "ngspice-47 : test", self.root,
+                                  RECORD_ID, "2026-01-01T00:00:00+00:00", 1.0, subset_reason="body coverage")
+        self.assertEqual(rec["status"], "fail")
+        md = report.render_markdown(rec)
+        device_row = next(line for line in md.splitlines() if line.startswith("| `x1_xm9` |"))
+        self.assertIn("3.63005", device_row)
+        self.assertIn("FAIL (V, fwd)", device_row)
+        point_row = next(line for line in md.splitlines() if line.lstrip().startswith("| `ff_res_min_-40c"))
+        self.assertIn("x1_xm9_vgb", point_row)
+        self.assertIn("x1_xm9_vsb_fwd", point_row)
+
     def test_stress_record_citation_renders_on_evidence(self):
         ext = evidence.OscillatorExtensions(
             stress_record="sim/device-stress-pfet-fingers/records/20260101-000000-abcdef0.md",

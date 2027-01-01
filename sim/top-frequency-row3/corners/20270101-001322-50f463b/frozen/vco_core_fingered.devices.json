@@ -1,0 +1,1180 @@
+[
+ {
+  "name": "xm1",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_20__t3",
+   "xvco.takeoff_tail_bias__t0",
+   "xvco.vss__t0",
+   "xvco.vss__t48"
+  ]
+ },
+ {
+  "name": "xm2",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.vss__t1",
+   "xvco.takeoff_tail_bias__t1",
+   "xvco.net_20__t2",
+   "xvco.vss__t50"
+  ]
+ },
+ {
+  "name": "xm3",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_21__t17",
+   "xvco.tail_bias__t0",
+   "xvco.vss__t2",
+   "xvco.vss__t52"
+  ]
+ },
+ {
+  "name": "xm4",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.vss__t26",
+   "xvco.tail_bias__t1",
+   "xvco.net_21__t16",
+   "xvco.vss__t54"
+  ]
+ },
+ {
+  "name": "xm5",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_21__t8",
+   "xvco.tail_bias__t13",
+   "xvco.vss__t25",
+   "xvco.vss__t55"
+  ]
+ },
+ {
+  "name": "xm6",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.vss__t13",
+   "xvco.tail_bias__t15",
+   "xvco.net_21__t18",
+   "xvco.vss__t56"
+  ]
+ },
+ {
+  "name": "xm7",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_21__t9",
+   "xvco.tail_bias__t16",
+   "xvco.vss__t28",
+   "xvco.vss__t57"
+  ]
+ },
+ {
+  "name": "xm8",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.vss__t14",
+   "xvco.tail_bias__t17",
+   "xvco.net_21__t19",
+   "xvco.vss__t58"
+  ]
+ },
+ {
+  "name": "xm9",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_21__t10",
+   "xvco.tail_bias__t18",
+   "xvco.vss__t29",
+   "xvco.vss__t59"
+  ]
+ },
+ {
+  "name": "xm10",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.vss__t15",
+   "xvco.tail_bias__t19",
+   "xvco.net_21__t20",
+   "xvco.vss__t60"
+  ]
+ },
+ {
+  "name": "xm11",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_21__t11",
+   "xvco.tail_bias__t20",
+   "xvco.vss__t30",
+   "xvco.vss__t61"
+  ]
+ },
+ {
+  "name": "xm12",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.vss__t20",
+   "xvco.tail_bias__t30",
+   "xvco.net_21__t23",
+   "xvco.vss__t62"
+  ]
+ },
+ {
+  "name": "xm13",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_21__t12",
+   "xvco.tail_bias__t22",
+   "xvco.vss__t31",
+   "xvco.vss__t63"
+  ]
+ },
+ {
+  "name": "xm14",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.vss__t17",
+   "xvco.tail_bias__t23",
+   "xvco.net_21__t21",
+   "xvco.vss__t64"
+  ]
+ },
+ {
+  "name": "xm15",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_21__t13",
+   "xvco.tail_bias__t24",
+   "xvco.vss__t32",
+   "xvco.vss__t65"
+  ]
+ },
+ {
+  "name": "xm16",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.vss__t18",
+   "xvco.tail_bias__t25",
+   "xvco.net_21__t22",
+   "xvco.vss__t66"
+  ]
+ },
+ {
+  "name": "xm17",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_21__t14",
+   "xvco.tail_bias__t26",
+   "xvco.vss__t33",
+   "xvco.vss__t67"
+  ]
+ },
+ {
+  "name": "xm18",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.vss__t3",
+   "xvco.tail_bias__t2",
+   "xvco.net_21__t15",
+   "xvco.vss__t82"
+  ]
+ },
+ {
+  "name": "xm19",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.clk_2__t1",
+   "xvco.stage1_out_p__t0",
+   "xvco.net_20__t0",
+   "xvco.vss__t84"
+  ]
+ },
+ {
+  "name": "xm20",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.clk_0__t0",
+   "xvco.stage1_out_n__t5",
+   "xvco.net_20__t1",
+   "xvco.vss__t85"
+  ]
+ },
+ {
+  "name": "xm21",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.stage1_out_n__t9",
+   "xvco.stage2_out_n__t0",
+   "xvco.net_21__t0",
+   "xvco.vss__t88"
+  ]
+ },
+ {
+  "name": "xm22",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_21__t1",
+   "xvco.stage2_out_n__t1",
+   "xvco.stage1_out_n__t8",
+   "xvco.vss__t92"
+  ]
+ },
+ {
+  "name": "xm23",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.stage1_out_n__t7",
+   "xvco.stage1_out_p__t1",
+   "xvco.net_21__t2",
+   "xvco.vss__t96"
+  ]
+ },
+ {
+  "name": "xm24",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_21__t3",
+   "xvco.stage1_out_p__t2",
+   "xvco.stage1_out_n__t6",
+   "xvco.vss__t100"
+  ]
+ },
+ {
+  "name": "xm25",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.stage1_out_p__t6",
+   "xvco.stage1_out_n__t3",
+   "xvco.net_21__t5",
+   "xvco.vss__t97"
+  ]
+ },
+ {
+  "name": "xm26",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_21__t4",
+   "xvco.stage1_out_n__t2",
+   "xvco.stage1_out_p__t7",
+   "xvco.vss__t101"
+  ]
+ },
+ {
+  "name": "xm27",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.stage1_out_p__t8",
+   "xvco.stage2_out_p__t3",
+   "xvco.net_21__t7",
+   "xvco.vss__t89"
+  ]
+ },
+ {
+  "name": "xm28",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_21__t6",
+   "xvco.stage2_out_p__t0",
+   "xvco.stage1_out_p__t9",
+   "xvco.vss__t93"
+  ]
+ },
+ {
+  "name": "xm29",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.stage2_out_n__t8",
+   "xvco.stage1_out_p__t4",
+   "xvco.net_22__t7",
+   "xvco.vss__t90"
+  ]
+ },
+ {
+  "name": "xm30",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_22__t4",
+   "xvco.stage1_out_p__t3",
+   "xvco.stage2_out_n__t9",
+   "xvco.vss__t94"
+  ]
+ },
+ {
+  "name": "xm31",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.stage2_out_n__t6",
+   "xvco.stage2_out_p__t2",
+   "xvco.net_22__t3",
+   "xvco.vss__t98"
+  ]
+ },
+ {
+  "name": "xm32",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_22__t1",
+   "xvco.stage2_out_p__t1",
+   "xvco.stage2_out_n__t7",
+   "xvco.vss__t102"
+  ]
+ },
+ {
+  "name": "xm33",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.stage2_out_p__t6",
+   "xvco.stage2_out_n__t3",
+   "xvco.net_22__t2",
+   "xvco.vss__t99"
+  ]
+ },
+ {
+  "name": "xm34",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_22__t0",
+   "xvco.stage2_out_n__t2",
+   "xvco.stage2_out_p__t7",
+   "xvco.vss__t103"
+  ]
+ },
+ {
+  "name": "xm35",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.stage2_out_p__t8",
+   "xvco.stage1_out_n__t4",
+   "xvco.net_22__t6",
+   "xvco.vss__t91"
+  ]
+ },
+ {
+  "name": "xm36",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_22__t5",
+   "xvco.stage1_out_n__t1",
+   "xvco.stage2_out_p__t9",
+   "xvco.vss__t95"
+  ]
+ },
+ {
+  "name": "xm37",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.clk_1__t0",
+   "xvco.stage2_out_n__t5",
+   "xvco.net_24__t0",
+   "xvco.vss__t86"
+  ]
+ },
+ {
+  "name": "xm38",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.clk_3__t0",
+   "xvco.stage2_out_p__t4",
+   "xvco.net_24__t1",
+   "xvco.vss__t87"
+  ]
+ },
+ {
+  "name": "xm39",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_22__t16",
+   "xvco.tail_bias__t31",
+   "xvco.vss__t5",
+   "xvco.vss__t53"
+  ]
+ },
+ {
+  "name": "xm40",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.vss__t12",
+   "xvco.tail_bias__t12",
+   "xvco.net_22__t21",
+   "xvco.vss__t68"
+  ]
+ },
+ {
+  "name": "xm41",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_22__t12",
+   "xvco.tail_bias__t11",
+   "xvco.vss__t24",
+   "xvco.vss__t69"
+  ]
+ },
+ {
+  "name": "xm42",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.vss__t11",
+   "xvco.tail_bias__t10",
+   "xvco.net_22__t20",
+   "xvco.vss__t70"
+  ]
+ },
+ {
+  "name": "xm43",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_22__t11",
+   "xvco.tail_bias__t9",
+   "xvco.vss__t23",
+   "xvco.vss__t71"
+  ]
+ },
+ {
+  "name": "xm44",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.vss__t10",
+   "xvco.tail_bias__t8",
+   "xvco.net_22__t19",
+   "xvco.vss__t72"
+  ]
+ },
+ {
+  "name": "xm45",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_22__t10",
+   "xvco.tail_bias__t7",
+   "xvco.vss__t22",
+   "xvco.vss__t73"
+  ]
+ },
+ {
+  "name": "xm46",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.vss__t9",
+   "xvco.tail_bias__t6",
+   "xvco.net_22__t18",
+   "xvco.vss__t74"
+  ]
+ },
+ {
+  "name": "xm47",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_22__t9",
+   "xvco.tail_bias__t5",
+   "xvco.vss__t21",
+   "xvco.vss__t75"
+  ]
+ },
+ {
+  "name": "xm48",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.vss__t8",
+   "xvco.tail_bias__t4",
+   "xvco.net_22__t17",
+   "xvco.vss__t76"
+  ]
+ },
+ {
+  "name": "xm49",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_22__t13",
+   "xvco.tail_bias__t14",
+   "xvco.vss__t27",
+   "xvco.vss__t77"
+  ]
+ },
+ {
+  "name": "xm50",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.vss__t16",
+   "xvco.tail_bias__t21",
+   "xvco.net_22__t22",
+   "xvco.vss__t78"
+  ]
+ },
+ {
+  "name": "xm51",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_22__t15",
+   "xvco.tail_bias__t29",
+   "xvco.vss__t35",
+   "xvco.vss__t79"
+  ]
+ },
+ {
+  "name": "xm52",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.vss__t19",
+   "xvco.tail_bias__t28",
+   "xvco.net_22__t23",
+   "xvco.vss__t80"
+  ]
+ },
+ {
+  "name": "xm53",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_22__t14",
+   "xvco.tail_bias__t27",
+   "xvco.vss__t34",
+   "xvco.vss__t81"
+  ]
+ },
+ {
+  "name": "xm54",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.vss__t4",
+   "xvco.tail_bias__t3",
+   "xvco.net_22__t8",
+   "xvco.vss__t83"
+  ]
+ },
+ {
+  "name": "xm55",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_24__t2",
+   "xvco.takeoff_tail_bias__t3",
+   "xvco.vss__t7",
+   "xvco.vss__t49"
+  ]
+ },
+ {
+  "name": "xm56",
+  "model": "nfet_03v3",
+  "role": "nfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.vss__t6",
+   "xvco.takeoff_tail_bias__t2",
+   "xvco.net_24__t3",
+   "xvco.vss__t51"
+  ]
+ },
+ {
+  "name": "xm57",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_27__t0",
+   "xvco.b0__t0",
+   "xvco.load_a__t1",
+   "xvco.well_a__t0"
+  ]
+ },
+ {
+  "name": "xm58",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_28__t3",
+   "xvco.b0__t1",
+   "xvco.load_a__t14",
+   "xvco.well_a__t19"
+  ]
+ },
+ {
+  "name": "xm59",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_29__t3",
+   "xvco.b0__t3",
+   "xvco.load_b__t13",
+   "xvco.well_b__t19"
+  ]
+ },
+ {
+  "name": "xm60",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_23__t3",
+   "xvco.b0__t2",
+   "xvco.load_b__t12",
+   "xvco.well_b__t18"
+  ]
+ },
+ {
+  "name": "xm61",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_27__t1",
+   "xvco.b1__t0",
+   "xvco.load_a__t2",
+   "xvco.well_a__t1"
+  ]
+ },
+ {
+  "name": "xm62",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_28__t2",
+   "xvco.b1__t3",
+   "xvco.load_a__t13",
+   "xvco.well_a__t18"
+  ]
+ },
+ {
+  "name": "xm63",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_29__t2",
+   "xvco.b1__t2",
+   "xvco.load_b__t11",
+   "xvco.well_b__t17"
+  ]
+ },
+ {
+  "name": "xm64",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_23__t2",
+   "xvco.b1__t1",
+   "xvco.load_b__t10",
+   "xvco.well_b__t16"
+  ]
+ },
+ {
+  "name": "xm65",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_27__t2",
+   "xvco.b2__t0",
+   "xvco.load_a__t3",
+   "xvco.well_a__t2"
+  ]
+ },
+ {
+  "name": "xm66",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_27__t6",
+   "xvco.b3__t0",
+   "xvco.load_a__t4",
+   "xvco.well_a__t3"
+  ]
+ },
+ {
+  "name": "xm67",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.load_a__t5",
+   "xvco.b3__t1",
+   "xvco.net_27__t5",
+   "xvco.well_a__t4"
+  ]
+ },
+ {
+  "name": "xm68",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_27__t7",
+   "xvco.b4__t15",
+   "xvco.load_a__t11",
+   "xvco.well_a__t16"
+  ]
+ },
+ {
+  "name": "xm69",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.load_a__t18",
+   "xvco.b4__t0",
+   "xvco.net_27__t8",
+   "xvco.well_a__t5"
+  ]
+ },
+ {
+  "name": "xm70",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_27__t4",
+   "xvco.b4__t5",
+   "xvco.load_a__t17",
+   "xvco.well_a__t10"
+  ]
+ },
+ {
+  "name": "xm71",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.load_a__t6",
+   "xvco.b4__t8",
+   "xvco.net_27__t9",
+   "xvco.well_a__t11"
+  ]
+ },
+ {
+  "name": "xm72",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_28__t1",
+   "xvco.b2__t2",
+   "xvco.load_a__t12",
+   "xvco.well_a__t17"
+  ]
+ },
+ {
+  "name": "xm73",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_28__t7",
+   "xvco.b3__t6",
+   "xvco.load_a__t10",
+   "xvco.well_a__t15"
+  ]
+ },
+ {
+  "name": "xm74",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.load_a__t7",
+   "xvco.b3__t2",
+   "xvco.net_28__t8",
+   "xvco.well_a__t12"
+  ]
+ },
+ {
+  "name": "xm75",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_28__t6",
+   "xvco.b4__t13",
+   "xvco.load_a__t9",
+   "xvco.well_a__t14"
+  ]
+ },
+ {
+  "name": "xm76",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.load_a__t15",
+   "xvco.b4__t2",
+   "xvco.net_28__t5",
+   "xvco.well_a__t9"
+  ]
+ },
+ {
+  "name": "xm77",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_28__t4",
+   "xvco.b4__t1",
+   "xvco.load_a__t16",
+   "xvco.well_a__t8"
+  ]
+ },
+ {
+  "name": "xm78",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.load_a__t8",
+   "xvco.b4__t10",
+   "xvco.net_28__t9",
+   "xvco.well_a__t13"
+  ]
+ },
+ {
+  "name": "xm79",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_29__t1",
+   "xvco.b2__t1",
+   "xvco.load_b__t8",
+   "xvco.well_b__t14"
+  ]
+ },
+ {
+  "name": "xm80",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_29__t7",
+   "xvco.b3__t7",
+   "xvco.load_b__t7",
+   "xvco.well_b__t13"
+  ]
+ },
+ {
+  "name": "xm81",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.load_b__t3",
+   "xvco.b3__t4",
+   "xvco.net_29__t9",
+   "xvco.well_b__t9"
+  ]
+ },
+ {
+  "name": "xm82",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_29__t6",
+   "xvco.b4__t14",
+   "xvco.load_b__t6",
+   "xvco.well_b__t12"
+  ]
+ },
+ {
+  "name": "xm83",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.load_b__t15",
+   "xvco.b4__t4",
+   "xvco.net_29__t5",
+   "xvco.well_b__t3"
+  ]
+ },
+ {
+  "name": "xm84",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_29__t4",
+   "xvco.b4__t3",
+   "xvco.load_b__t17",
+   "xvco.well_b__t2"
+  ]
+ },
+ {
+  "name": "xm85",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.load_b__t2",
+   "xvco.b4__t11",
+   "xvco.net_29__t8",
+   "xvco.well_b__t8"
+  ]
+ },
+ {
+  "name": "xm86",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_23__t1",
+   "xvco.b2__t3",
+   "xvco.load_b__t9",
+   "xvco.well_b__t15"
+  ]
+ },
+ {
+  "name": "xm87",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_23__t7",
+   "xvco.b3__t5",
+   "xvco.load_b__t5",
+   "xvco.well_b__t11"
+  ]
+ },
+ {
+  "name": "xm88",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.load_b__t1",
+   "xvco.b3__t3",
+   "xvco.net_23__t9",
+   "xvco.well_b__t7"
+  ]
+ },
+ {
+  "name": "xm89",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_23__t6",
+   "xvco.b4__t12",
+   "xvco.load_b__t4",
+   "xvco.well_b__t10"
+  ]
+ },
+ {
+  "name": "xm90",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.load_b__t16",
+   "xvco.b4__t6",
+   "xvco.net_23__t5",
+   "xvco.well_b__t4"
+  ]
+ },
+ {
+  "name": "xm91",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_23__t4",
+   "xvco.b4__t7",
+   "xvco.load_b__t18",
+   "xvco.well_b__t5"
+  ]
+ },
+ {
+  "name": "xm92",
+  "model": "pfet_03v3",
+  "role": "pfet_03v3 of the extracted fingered ring",
+  "terminals": [
+   "xvco.load_b__t0",
+   "xvco.b4__t9",
+   "xvco.net_23__t8",
+   "xvco.well_b__t6"
+  ]
+ },
+ {
+  "name": "xm93",
+  "model": "ppolyf_u_1k",
+  "role": "ppolyf_u_1k of the extracted fingered ring",
+  "terminals": [
+   "xvco.vdd__t3",
+   "xvco.load_a__t0",
+   "xvco.vss__t36"
+  ],
+  "width_um": 12.0,
+  "current_vector": "@r.xvco.xm93.rt1[i]"
+ },
+ {
+  "name": "xm94",
+  "model": "ppolyf_u_1k",
+  "role": "ppolyf_u_1k of the extracted fingered ring",
+  "terminals": [
+   "xvco.vdd__t2",
+   "xvco.well_a__t20",
+   "xvco.vss__t37"
+  ],
+  "width_um": 12.0,
+  "current_vector": "@r.xvco.xm94.rt1[i]"
+ },
+ {
+  "name": "xm95",
+  "model": "ppolyf_u_1k",
+  "role": "ppolyf_u_1k of the extracted fingered ring",
+  "terminals": [
+   "xvco.vdd__t0",
+   "xvco.well_b__t20",
+   "xvco.vss__t38"
+  ],
+  "width_um": 12.0,
+  "current_vector": "@r.xvco.xm95.rt1[i]"
+ },
+ {
+  "name": "xm96",
+  "model": "ppolyf_u_1k",
+  "role": "ppolyf_u_1k of the extracted fingered ring",
+  "terminals": [
+   "xvco.vdd__t1",
+   "xvco.load_b__t14",
+   "xvco.vss__t39"
+  ],
+  "width_um": 12.0,
+  "current_vector": "@r.xvco.xm96.rt1[i]"
+ },
+ {
+  "name": "xm97",
+  "model": "ppolyf_u_1k",
+  "role": "ppolyf_u_1k of the extracted fingered ring",
+  "terminals": [
+   "xvco.clk_2__t0",
+   "xvco.well_a__t6",
+   "xvco.vss__t40"
+  ],
+  "width_um": 1.0,
+  "current_vector": "@r.xvco.xm97.rt1[i]"
+ },
+ {
+  "name": "xm98",
+  "model": "ppolyf_u_1k",
+  "role": "ppolyf_u_1k of the extracted fingered ring",
+  "terminals": [
+   "xvco.clk_0__t1",
+   "xvco.well_a__t7",
+   "xvco.vss__t41"
+  ],
+  "width_um": 1.0,
+  "current_vector": "@r.xvco.xm98.rt1[i]"
+ },
+ {
+  "name": "xm99",
+  "model": "ppolyf_u_1k",
+  "role": "ppolyf_u_1k of the extracted fingered ring",
+  "terminals": [
+   "xvco.stage1_out_n__t0",
+   "xvco.net_27__t3",
+   "xvco.vss__t44"
+  ],
+  "width_um": 1.8,
+  "current_vector": "@r.xvco.xm99.rt1[i]"
+ },
+ {
+  "name": "xm100",
+  "model": "ppolyf_u_1k",
+  "role": "ppolyf_u_1k of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_28__t0",
+   "xvco.stage1_out_p__t5",
+   "xvco.vss__t45"
+  ],
+  "width_um": 1.8,
+  "current_vector": "@r.xvco.xm100.rt1[i]"
+ },
+ {
+  "name": "xm101",
+  "model": "ppolyf_u_1k",
+  "role": "ppolyf_u_1k of the extracted fingered ring",
+  "terminals": [
+   "xvco.stage2_out_n__t4",
+   "xvco.net_29__t0",
+   "xvco.vss__t46"
+  ],
+  "width_um": 1.8,
+  "current_vector": "@r.xvco.xm101.rt1[i]"
+ },
+ {
+  "name": "xm102",
+  "model": "ppolyf_u_1k",
+  "role": "ppolyf_u_1k of the extracted fingered ring",
+  "terminals": [
+   "xvco.net_23__t0",
+   "xvco.stage2_out_p__t5",
+   "xvco.vss__t47"
+  ],
+  "width_um": 1.8,
+  "current_vector": "@r.xvco.xm102.rt1[i]"
+ },
+ {
+  "name": "xm103",
+  "model": "ppolyf_u_1k",
+  "role": "ppolyf_u_1k of the extracted fingered ring",
+  "terminals": [
+   "xvco.clk_1__t1",
+   "xvco.well_b__t0",
+   "xvco.vss__t42"
+  ],
+  "width_um": 1.0,
+  "current_vector": "@r.xvco.xm103.rt1[i]"
+ },
+ {
+  "name": "xm104",
+  "model": "ppolyf_u_1k",
+  "role": "ppolyf_u_1k of the extracted fingered ring",
+  "terminals": [
+   "xvco.clk_3__t1",
+   "xvco.well_b__t1",
+   "xvco.vss__t43"
+  ],
+  "width_um": 1.0,
+  "current_vector": "@r.xvco.xm104.rt1[i]"
+ },
+ {
+  "name": "xm_tail",
+  "model": "nfet_03v3",
+  "role": "testbench loop tail bias mirror (diode)",
+  "terminals": [
+   "tail_bias",
+   "tail_bias",
+   "0",
+   "0"
+  ]
+ },
+ {
+  "name": "xm_takeoff_tail",
+  "model": "nfet_03v3",
+  "role": "testbench take-off tail bias mirror (diode)",
+  "terminals": [
+   "takeoff_tail_bias",
+   "takeoff_tail_bias",
+   "0",
+   "0"
+  ]
+ }
+]

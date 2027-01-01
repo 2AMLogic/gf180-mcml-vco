@@ -331,10 +331,12 @@ class PassThroughTests(ExperimentFixture):
                 code = cli.main([
                     "run", str(self.tb_dir), "--corners", "tt", "--no-write", "--backend", "batch",
                     "--units-per-job", "800", "--max-in-flight", "3", "--capacity-retries", "2",
+                    "--timeout-s", "900",
                     "--retry-interrupted", "1",
                     "--workdir", str(self.root / "scratch"),
                 ])
         self.assertEqual(code, 0)
+        self.assertEqual(batch.call_args.kwargs["timeout_s"], 900)
         self.assertEqual(batch.call_args.kwargs["units_per_job"], 800)
         self.assertEqual(batch.call_args.kwargs["max_in_flight"], 3)
         self.assertEqual(batch.call_args.kwargs["capacity_retries"], 2)

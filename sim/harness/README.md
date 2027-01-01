@@ -463,6 +463,16 @@ fix) without a manual merge. Extending through the documented extension
 points — subclassing, registration functions, injected callables — keeps
 that path open.
 
+## Replaying selected operating points
+
+A `run --point-list FILE` reads one complete artifact ID per line from the
+bench's declared grid, including swept settings. The record keeps each
+selected ID and its physical parameters. The usual subset justification is
+required if any mandated PVT tuples are missing. For long extracted
+transients, `--timeout-s N` sets the local or batch runner's wall-clock
+limit per point (default 300 seconds). The [row 3 bench](../top-frequency-row3/)
+includes a complete example.
+
 ## Migration: per-point artifact filenames (product#218)
 
 Per-point deck/log names are `<process>_<temp>c_<supply>v.{spice,log}`. The
