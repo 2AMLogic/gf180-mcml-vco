@@ -4,6 +4,7 @@ import sys
 import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SIM = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SIM / "tuning-slope-row5"))
@@ -15,6 +16,7 @@ REFERENCES = {SHORT: {COARSE: 0.3, FINE: 0.0}, LONG: {COARSE: 0.6, FINE: 0.2}}
 GUARD = 2 * (129_000 + 0.3 + 0.05)
 MOS = ("vds", "vgs", "vgd", "vgb", "vdb", "vsb", "vdb_fwd", "vsb_fwd")
 BENCH = types.SimpleNamespace(
+    sweep=[types.SimpleNamespace(name="tail_current", labels=["32u", "64u", "128u", "256u", "512u", "1024u", "2048u"])],
     checks={"xm1_vds": {"max": 3.63}},
     evidence=types.SimpleNamespace(stress_devices=[
         {"kind": "mos", "name": "xm1", "voltage_max_v": 3.63, "vdb_fwd_max_v": 1e-6}]))
@@ -118,11 +120,11 @@ class IntervalTests(unittest.TestCase):
         self.assertEqual(out["codes"][0]["result"], "unresolved, single step only")
         self.assertEqual(out["samples"][0]["screen_Hz"], 1.0e9)
 
-    def test_a_turn_splits_the_samples_into_two_intervals_and_is_bracketed(self):
+    def test_a_turn_bracket_is_excluded_from_both_intervals(self):
         out = report({32.0: pair(1.00e9), 64.0: pair(1.02e9), 128.0: pair(1.04e9),
                       256.0: pair(1.02e9), 512.0: pair(1.00e9)})
         self.assertEqual([(i["sign"], i["set_low_uA"], i["set_high_uA"]) for i in out["intervals"]],
-                         [("rising", 32.0, 128.0), ("falling", 128.0, 512.0)])
+                         [("rising", 32.0, 64.0), ("falling", 256.0, 512.0)])
         self.assertEqual(out["codes"][0]["brackets_between_intervals"], "64-256 uA (sign change)")
 
     def test_an_ineligible_sample_is_a_gap_and_a_lone_sample_beyond_it_is_not_an_interval(self):
@@ -130,18 +132,84 @@ class IntervalTests(unittest.TestCase):
         out = report({32.0: pair(1.00e9), 64.0: pair(1.02e9), 128.0: quiet, 256.0: pair(1.06e9)})
         self.assertEqual([(i["set_low_uA"], i["set_high_uA"]) for i in out["intervals"]], [(32.0, 64.0)])
 
-    def test_screen_samples_between_deciding_currents_must_be_sustained_and_ordered(self):
-        def between(middle):
-            low, high = pair(1.00e9), pair(1.10e9)
-            low[SCREEN], high[SCREEN] = reading(1.001e9), reading(1.101e9)
-            return report({64.0: low, 90.50967: {SCREEN: middle}, 128.0: high})
+    def test_no_incomplete_or_failed_point_can_bridge_a_gap(self):
+        # With no middle reading, the other four settings would form one
+        # rising interval. Even an ordered, stress-clean screen breaks it.
+        samples = {ua: {**pair(hz), SCREEN: reading(hz)} for ua, hz in
+                   [(32, 1e9), (64, 1.01e9), (256, 1.03e9), (512, 1.04e9)]}
+        self.assertEqual(len(report(samples)["intervals"]), 1)
+        middle = reading(1.02e9)
+        for steps, state in [
+            ({SCREEN: middle}, "sustained"),
+            ({COARSE: middle}, "incomplete step pair"),
+            ({FINE: middle}, "incomplete step pair"),
+            ({SCREEN: middle, COARSE: middle}, "incomplete step pair"),
+            ({SCREEN: middle, FINE: reading(1.02e9, vds=3.64)}, "stress excursion"),
+            ({SCREEN: middle, COARSE: None}, "failed measurement"),
+            ({COARSE: middle, FINE: None}, "failed measurement"),
+            ({FINE: None}, "failed measurement"),
+        ]:
+            with self.subTest(steps=list(steps), state=state):
+                out = report({**samples, 128: steps})
+                self.assertEqual([(r["set_low_uA"], r["set_high_uA"]) for r in out["intervals"]],
+                                 [(32, 64), (256, 512)])
+                self.assertNotIn("next_sign", out["samples"][1])
+                self.assertEqual(out["samples"][2]["state"], state)
+                if state == "stress excursion":
+                    self.assertLess(out["samples"][2]["vds_margin_V"], 0)
+                    self.assertEqual(out["samples"][2]["unpaired_1_excursions"], 1)
 
-        self.assertEqual(len(between(reading(1.05e9))["intervals"]), 1)
-        for middle, why in ((reading(None, amp=0.0), "gap between"), (reading(1.05e9, vds=3.64), "gap between"),
-                            (reading(1.2e9), "reversal between")):
-            out = between(middle)
-            self.assertEqual(out["intervals"], [])
-            self.assertEqual(out["codes"][0]["brackets_between_intervals"], f"64-128 uA ({why})")
+    def test_failed_run_keeps_every_attempted_setting_without_reading_partial_logs(self):
+        bench, _, records, _ = intervals.WINDOWS[1]
+        record = (bench / "records" / f"{records[0]}.md").read_text()
+        failed = record.replace("` ok: log", "` error: log")
+        with mock.patch.object(intervals.qualify, "read_evidence", return_value=(failed, False)):
+            tables = intervals.build_tables([records[0]], [], bench.name)
+        self.assertGreater(len(tables["samples"]), 0)
+        self.assertEqual(len(tables["samples"]), failed.count("` error: log"))
+        for row in tables["samples"]:
+            self.assertEqual(row["state"], "failed measurement")
+            self.assertTrue(row["screen_log"].endswith(".log"))
+            self.assertNotIn("late_half_pp_V", row)
+        self.assertEqual({r["result"] for r in tables["codes"] if r["samples"]}, {"unresolved, failed measurement"})
+
+    def test_unmeasured_grid_gap_cannot_join_two_runs(self):
+        out = report({32: pair(1e9), 64: pair(1.01e9), 512: pair(1.02e9), 1024: pair(1.03e9)})
+        self.assertEqual(len(out["intervals"]), 2)
+        self.assertIn("gap in current grid", out["codes"][0]["brackets_between_intervals"])
+
+    def test_refining_a_two_sample_span_can_reveal_a_turn_or_an_unresolved_difference(self):
+        ends = {64: pair(1e9), 256: pair(1.001e9)}
+        deferred = report(ends)
+        self.assertEqual(deferred["intervals"], [])
+        self.assertEqual(deferred["samples"][0]["next_withheld"], "refine two-sample span")
+        turn = report({**ends, 128: pair(1.01e9)})
+        self.assertEqual(turn["intervals"], [])
+        self.assertEqual([r["next_sign"] for r in turn["samples"][:-1]], ["rising", "falling"])
+        self.assertEqual(turn["codes"][0]["brackets_between_intervals"], "64-256 uA (sign change)")
+        flat = report({64: pair(1e9), 128: pair(1e9 - 120000), 256: pair(1e9 - 339000)})
+        self.assertEqual(flat["intervals"], [])
+        self.assertEqual([r["next_sign"] for r in flat["samples"][:-1]], ["unresolved difference"] * 2)
+        self.assertEqual(report({**ends, 128: pair(1.0005e9)})["intervals"][0]["samples"], 3)
+
+    def test_unrefined_flat_stretch_is_withheld_even_inside_a_longer_run(self):
+        out = report({32: pair(1e9), 64: pair(1.01e9), 256: pair(1.0104e9), 512: pair(1.03e9)})
+        self.assertEqual(len(out["intervals"]), 2)
+        self.assertEqual(out["samples"][1]["next_withheld"], "refine flat span")
+
+    def test_coarse_same_sign_dip_needs_refinement_before_publication(self):
+        survey = {32: pair(1e9), 128: pair(1.02e9), 512: pair(1.025e9), 2048: pair(1.04e9)}
+        out = report(survey)
+        self.assertEqual(out["intervals"], [])
+        self.assertEqual(out["samples"][1]["next_withheld"], "refine local flattening")
+        refined = report({**survey, 256: pair(1.022e9)})
+        self.assertEqual(refined["intervals"][0]["samples"], 5)
+
+    def test_a_barely_resolved_half_beside_an_unresolved_half_is_withheld(self):
+        out = report({64: pair(1e9), 128: pair(1e9 + 260670), 256: pair(1e9 + 464100)})
+        self.assertEqual(out["intervals"], [])
+        self.assertEqual(out["samples"][0]["next_withheld"], "beside unresolved difference")
+        self.assertEqual(out["samples"][1]["next_sign"], "unresolved difference")
 
     def test_screen_sign_changes_are_bracketed_as_unconfirmed(self):
         out = report({64.0: {SCREEN: reading(1.0e9)}, 128.0: {SCREEN: reading(1.1e9)}, 256.0: {SCREEN: reading(1.0e9)}})
@@ -156,17 +224,36 @@ class IntervalTests(unittest.TestCase):
         self.assertEqual(out["codes"][0]["result"], "unresolved, no sample sustained at both steps")
         self.assertEqual(len(report({64.0: pair(0.50e9), 128.0: pair(0.51e9)})["intervals"]), 1)
 
-    def test_a_code_measured_over_the_longer_window_is_judged_on_it_alone(self):
+    def test_longer_window_supersedes_only_the_same_current(self):
         slow = {64.0: pair(0.48e9), 128.0: pair(0.49e9)}
-        out = report({256.0: pair(0.6e9), 512.0: pair(0.7e9)}, extra=runs_of(slow, window=LONG))
-        (interval,) = out["intervals"]
-        self.assertEqual((interval["window_ns"], interval["set_low_uA"], interval["set_high_uA"]), ("16-80", 64.0, 128.0))
-        self.assertEqual(interval["difference_guard_Hz"], 2 * (129_000 + 0.6 + 0.05))
+        out = report({64: pair(0.6e9), 128: pair(0.7e9), 256: pair(0.8e9), 512: pair(0.9e9)},
+                     extra=runs_of(slow, window=LONG))
+        self.assertEqual([(i["window_ns"], i["set_low_uA"], i["set_high_uA"]) for i in out["intervals"]],
+                         [("16-80", 64, 128), ("16-40", 256, 512)])
+        self.assertEqual(out["intervals"][0]["difference_guard_Hz"], 2 * (129_000 + 0.6 + 0.05))
+        self.assertEqual(out["intervals"][1]["difference_guard_Hz"], GUARD)
+        self.assertEqual(out["codes"][0]["eligible_samples"], 4)
+        self.assertEqual(out["codes"][0]["window_ns"], "16-40; 16-80")
         self.assertTrue(out["samples"][0]["fine_log"].startswith("bench/corners/run-8e-08-"))
-        self.assertEqual([(row["loop_set_uA"], row["window_ns"], row["state"]) for row in out["samples"]],
-                         [(64.0, "16-80", "eligible"), (128.0, "16-80", "eligible"),
-                          (256.0, "16-40", "superseded by the longer window"),
-                          (512.0, "16-40", "superseded by the longer window")])
+        self.assertEqual([(row["loop_set_uA"], row["window_ns"], row["state"]) for row in out["samples"][4:]],
+                         [(64, "16-40", "superseded by the longer window"),
+                          (128, "16-40", "superseded by the longer window")])
+
+    def test_quiet_long_window_retry_preserves_sustained_short_window_neighbors(self):
+        short = {32: {SCREEN: reading(None, amp=0.0018)}, 64: pair(1e9), 128: pair(1.02e9)}
+        out = report(short, code=19, extra=runs_of({32: {SCREEN: reading(None, amp=0.0003773)}}, 19, LONG))
+        code, = out["codes"]
+        self.assertEqual(code["result"], "sustained oscillation, rated interval")
+        self.assertEqual((code["samples"], code["eligible_samples"]), (3, 2))
+        self.assertEqual(out["intervals"][0]["window_ns"], "16-40")
+        self.assertEqual(out["samples"][0]["state"], "no observed oscillation")
+
+    def test_a_longer_retry_in_the_middle_splits_the_short_window_run(self):
+        short = {32: pair(1e9), 64: pair(1.01e9), 128: pair(1.02e9), 256: pair(1.03e9), 512: pair(1.04e9)}
+        for retry in (pair(1.02e9), {SCREEN: reading(None, amp=0.0)}):
+            out = report(short, extra=runs_of({128: retry}, window=LONG))
+            self.assertEqual([(i["set_low_uA"], i["set_high_uA"]) for i in out["intervals"]],
+                             [(32, 64), (256, 512)])
 
     def test_every_code_of_every_combination_is_accounted_for(self):
         tables = intervals.reduce(BENCH, REFERENCES, [])
@@ -180,6 +267,29 @@ class IntervalTests(unittest.TestCase):
 
     def test_the_published_tables_rebuild_from_the_recorded_runs(self):
         intervals.main(["--check"])
+
+    def test_measured_turns_and_flat_differences_do_not_reach_row_4(self):
+        with (intervals.BENCH / "samples.csv").open(newline="") as stream:
+            samples = list(csv.DictReader(stream))
+        with (intervals.BENCH / "intervals.csv").open(newline="") as stream:
+            spans = list(csv.DictReader(stream))
+        for rail, code, low, middle, high, signs in [
+            ("2.97", "21", 1024, 1149.401, 1290.159, ["rising", "falling"]),
+            ("2.97", "22", 812.7493, 912.2803, 1024, ["falling", "rising"]),
+            ("2.97", "22", 1024, 1149.401, 1290.159, ["rising", "falling"]),
+            ("3.63", "9", 1024, 1149.401, 1290.159, ["falling", "rising"]),
+            ("2.97", "30", 256, 287.3503, 322.5398, ["rising", "falling"]),
+            ("3.30", "19", 4096, 4597.605, 5160.637, ["unresolved difference"] * 2),
+        ]:
+            with self.subTest(rail=rail, code=code, middle=middle):
+                rows = [r for r in samples if r["rail_V"] == rail and r["code"] == code
+                        and r["state"] == "eligible" and low <= float(r["loop_set_uA"]) <= high]
+                self.assertEqual([float(r["loop_set_uA"]) for r in rows], [low, middle, high])
+                self.assertEqual([r["next_sign"] for r in rows[:2]], signs)
+                rated = [r for r in spans if r["rail_V"] == rail and r["code"] == code]
+                self.assertTrue(rated)
+                for span in rated:
+                    self.assertTrue(float(span["set_high_uA"]) <= low or float(span["set_low_uA"]) >= high)
 
     def test_the_bench_reproduces_the_row_3_readings_at_the_settings_they_share(self):
         def rows(path):

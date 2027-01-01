@@ -52,8 +52,12 @@ def read_evidence(path, published):
     return raw.decode(), True
 
 
-def read_run(tb, record_id, tstop=41e-9):
-    """Tie each log to its completed point, bench, PDK and actual transient step."""
+def read_run(tb, record_id, tstop=41e-9, *, include_failed=False):
+    """Tie each log to its point, bench, PDK and actual transient step.
+
+    Interval sweeps need failed points as explicit gaps (None). Never use
+    partial measurements from their logs.
+    """
     published = published_checksums()
     record = tb.experiment_dir / "records" / f"{record_id}.md"
     text, published_record = read_evidence(record, published)
@@ -77,6 +81,8 @@ def read_run(tb, record_id, tstop=41e-9):
         if path != tb.experiment_dir / relative or point in readings:
             raise ValueError(f"{record}: ambiguous raw log for {point}")
         if status != "ok":
+            if include_failed:
+                readings[point] = None
             continue
         log, published_log = read_evidence(path, published)
         if published_record != published_log:
