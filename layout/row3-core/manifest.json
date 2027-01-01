@@ -1,0 +1,47 @@
+{
+  "tag": "20270101T000608Z-046ba74",
+  "exit_codes": {
+    "drc": 0,
+    "extract": 0,
+    "pex": 0,
+    "lvs": 0
+  },
+  "provenance": {
+    "klt_version": "0.9.2",
+    "klt_git_commit": "046ba74652fc096bd97071fc3237f7159dd40183",
+    "klt_git_tag": "v0.9.2",
+    "klt_dirty": false,
+    "klayout_version": "0.30.12",
+    "required_commands": [
+      "drc",
+      "extract",
+      "lvs"
+    ]
+  },
+  "sizes_um": {
+    "fwd_w": 10.0,
+    "feedback_w": 6.0,
+    "load_w": 1.8,
+    "load_l": 2.07,
+    "takeoff_load_w": 1.0,
+    "takeoff_load_l": 11.5,
+    "pfet_w": 0.7,
+    "pfet_l": 0.28,
+    "feed_w": 12.0,
+    "feed_l": 1.0
+  },
+  "sha256": {
+    "20270101T000608Z-046ba74.vco_core_ring_pfet_fingers_recentred.drc.json": "a0a69d0c0b9ce63dc3229a2be7f6c334b2e698cdbb2514db2242b66218cea2ce",
+    "20270101T000608Z-046ba74.vco_core_ring_pfet_fingers_recentred.extract.json": "870f07b83503efbd05e78b0e4a34733671b190cb2a1a81e910ab632b03360755",
+    "20270101T000608Z-046ba74.vco_core_ring_pfet_fingers_recentred.extract.spice": "352112c35bd033c3f2bf2fec5b5443b30edc91a97cbce2e7de5e3b94cbf6fc06",
+    "20270101T000608Z-046ba74.vco_core_ring_pfet_fingers_recentred.lvs.json": "281f27cf5d73b7d41a95774f1e435ea8229fe270d6b99e3f17b3ec376b991a99",
+    "20270101T000608Z-046ba74.vco_core_ring_pfet_fingers_recentred.pex.json": "ec1d98f393825dd744e678695bf9ce83e1ff26a2a3908a67290d3ce84a31dbec",
+    "20270101T000608Z-046ba74.vco_core_ring_pfet_fingers_recentred.pex.spice": "3f50182a5a88a81638f4421d04289f62f3c85e8d919776917b964afd8a67eafc",
+    "lvs-reference.spice": "5480d895c29177fcc197052cd0969bd38463a781107f0d254d7170cd58c2849d",
+    "lvs-request.json": "20de0f4e441f6aceda2f713f66f6645c8d7892e5190b3f94888bf0d45a5b0525",
+    "vco_core_fingered.devices.json": "b5fda18d901c5775351617f76cd1bbc5f3da9b524ea97ba57ca74a96f00775f0",
+    "vco_core_fingered.extracted.names.json": "1fe2309f1912f078dcdccb9899d73eca07dc2d2651c1c47b9d2e329b59edccf8",
+    "vco_core_fingered.extracted.spice": "035712de280cca3a340d74d58cfa7ae5446ffca12a35b0416e12a15fd0ca7081",
+    "vco_core_ring_pfet_fingers_recentred.gds": "6fdf663c6e7e01ff5c34357b836c3aa868a8bb8144ac93a210805a66e2c80e9a"
+  }
+}

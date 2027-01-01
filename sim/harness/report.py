@@ -995,13 +995,17 @@ def _stress_devices(record: dict) -> list[dict]:
     return list((record.get("evidence") or {}).get("stress_devices") or [])
 
 
+_MOS_VOLTAGES = ("vds", "vgs", "vgd", "vdb", "vgb", "vsb")
+_MOS_JUNCTIONS = ("vdb_fwd", "vsb_fwd")
+
+
 def _stress_measurement_names(devices: list[dict]) -> set[str]:
     names: set[str] = set()
     for dev in devices:
         prefix = dev["name"]
         if dev["kind"] in ("nmos", "pmos"):
             names.update(
-                f"{prefix}_{suffix}" for suffix in ("vds", "vgs", "vgd", "vdb", "vdb_fwd")
+                f"{prefix}_{suffix}" for suffix in (*_MOS_VOLTAGES, *_MOS_JUNCTIONS)
             )
         else:
             names.update((f"{prefix}_vres", f"{prefix}_vsub"))
@@ -1063,51 +1067,37 @@ def _stress_per_device_lines(record: dict, devices: list[dict]) -> list[str]:
         return best_val, best_at
 
     if mos_devs:
-        lines += [
-            "",
-            "### MOSFETs (`nfet_03v3`, `pfet_03v3`)",
-            "",
-            (
-                "| Device | Model | Role | Worst \\|Vds\\| (V) | Worst \\|Vgs\\| (V) | "
-                "Worst \\|Vgd\\| (V) | Worst \\|Vdb\\| (V) | Worst Vdb_fwd (V) | Rating (V) | "
-                "V Margin (V) | Worst at | Verdict |"
-            ),
-            "|---|---|---|---|---|---|---|---|---|---|---|---|",
-        ]
+        voltages = [m for m in _MOS_VOLTAGES if f"{mos_devs[0]['name']}_{m}" in record["measure"]]
+        junctions = [m for m in _MOS_JUNCTIONS if f"{mos_devs[0]['name']}_{m}" in record["measure"]]
+        labels = [f"Worst \\|{m.capitalize()}\\| (V)" for m in voltages]
+        labels += [f"Worst {m.capitalize()} (V)" for m in junctions]
+        header = ["Device", "Model", "Role", *labels, "Rating (V)", "V Margin (V)", "Worst at", "Verdict"]
+        lines += ["", "### MOSFETs (`nfet_03v3`, `pfet_03v3`)", "",
+                  "| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
         for dev in mos_devs:
             name = dev["name"]
             vmax = dev["voltage_max_v"]
-            fwd_max = dev.get("vdb_fwd_max_v", 0.0) + dev.get("vdb_fwd_tolerance_v", 0.0)
-            vds, at_ds = _worst(f"{name}_vds")
-            vgs, at_gs = _worst(f"{name}_vgs")
-            vgd, at_gd = _worst(f"{name}_vgd")
-            vdb, at_db = _worst(f"{name}_vdb")
-            fwd, at_fwd = _worst(f"{name}_vdb_fwd")
-            v_entries = [(v, at) for v, at in ((vds, at_ds), (vgs, at_gs), (vgd, at_gd), (vdb, at_db)) if v is not None]
-            if not v_entries:
-                lines.append(
-                    f"| `{name}` | `{dev['model']}` | {dev['role']} | n/a | n/a | n/a | n/a | n/a | "
-                    f"<= {vmax:g} | n/a | n/a | ERROR |"
-                )
-                continue
-            peak_v, peak_at = max(v_entries, key=lambda x: x[0])
-            margin = vmax - peak_v
-            failed_v = peak_v > vmax
-            failed_fwd = fwd is not None and fwd > fwd_max
-            if failed_v and failed_fwd:
-                verdict = "FAIL (V, fwd)"
-            elif failed_v:
-                verdict = "FAIL (V)"
-            elif failed_fwd:
-                verdict = "FAIL (fwd)"
-                peak_at = at_fwd
+            fwd_max = dev["vdb_fwd_max_v"] + dev.get("vdb_fwd_tolerance_v", 0.0)
+            volts = [_worst(f"{name}_{m}") for m in voltages]
+            forward = [_worst(f"{name}_{m}") for m in junctions]
+            readings = [*volts, *forward]
+            cells = [f"`{name}`", f"`{dev['model']}`", dev["role"], *[_fmt(v) for v, _ in readings],
+                     f"<= {vmax:g}"]
+            if not volts or not forward or any(v is None for v, _ in readings):
+                cells += ["n/a", "n/a", "ERROR"]
             else:
-                verdict = "PASS"
-            lines.append(
-                f"| `{name}` | `{dev['model']}` | {dev['role']} "
-                f"| {_fmt(vds)} | {_fmt(vgs)} | {_fmt(vgd)} | {_fmt(vdb)} | {_fmt(fwd)} "
-                f"| <= {vmax:g} | {margin:.4f} | `{peak_at}` | {verdict} |"
-            )
+                peak_v, peak_at = max(volts, key=lambda reading: reading[0])
+                peak_fwd, fwd_at = max(forward, key=lambda reading: reading[0])
+                failures = []
+                if peak_v > vmax:
+                    failures.append("V")
+                if peak_fwd > fwd_max:
+                    failures.append("fwd")
+                    if peak_v <= vmax:
+                        peak_at = fwd_at
+                verdict = f"FAIL ({', '.join(failures)})" if failures else "PASS"
+                cells += [f"{vmax - peak_v:.4f}", f"`{peak_at}`", verdict]
+            lines.append("| " + " | ".join(cells) + " |")
 
     if res_devs:
         has_i = any("current_max_a" in d for d in res_devs)
@@ -1268,13 +1258,13 @@ def _corner_table_lines(record: dict) -> list[str]:
 
     rollups: list[tuple[str, list[str], float]] = []
     if mos_names:
-        rollups += [
-            ("max \\|Vds\\| (V)", [f"{n}_vds" for n in mos_names], 1.0),
-            ("max \\|Vgs\\| (V)", [f"{n}_vgs" for n in mos_names], 1.0),
-            ("max \\|Vgd\\| (V)", [f"{n}_vgd" for n in mos_names], 1.0),
-            ("max \\|Vdb\\| (V)", [f"{n}_vdb" for n in mos_names], 1.0),
-            ("max Vdb_fwd (V)", [f"{n}_vdb_fwd" for n in mos_names], 1.0),
-        ]
+        for metric in (*_MOS_VOLTAGES, *_MOS_JUNCTIONS):
+            keys = [f"{n}_{metric}" for n in mos_names if f"{n}_{metric}" in record["measure"]]
+            if keys:
+                label = metric.capitalize()
+                if metric in _MOS_VOLTAGES:
+                    label = f"\\|{label}\\|"
+                rollups.append((f"max {label} (V)", keys, 1.0))
     if res_names:
         rollups.append(("max \\|Vres\\| (V)", [f"{n}_vres" for n in res_names], 1.0))
     if res_i_names:

@@ -63,6 +63,9 @@ def absolute_path(path: Path | str) -> Path:
     return Path(os.path.abspath(os.fspath(path)))
 
 
+#: Opens the log line in which a composed deck states each transient it ran.
+TRAN_ECHO = "harness_tran: "
+
 #: The swept parameter that seeds a local-mismatch run (issue #63). ngspice
 #: takes its random seed from ``.option seed=``, which accepts a literal and
 #: not a ``.param``, so the harness writes the option line itself.
@@ -201,7 +204,11 @@ def compose_deck(
     ]
     if num_threads:
         lines.append(f"set num_threads={num_threads}")
-    lines += [f"  {analysis}" for analysis in tb.analyses]
+    for analysis in tb.analyses:
+        lines.append(f"  {analysis}")
+        if analysis.startswith("tran "):
+            # Put the executed transient, with its maximum step, in the raw log.
+            lines.append(f"  echo {TRAN_ECHO}{analysis}")
     for name, expr in tb.measure.items():
         lines.append(f"  let m_{name} = {expr}")
     for name in tb.measure:

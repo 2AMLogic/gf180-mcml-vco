@@ -117,27 +117,28 @@ class Drawing:
             self.bot_pins.append((net, cx, -0.34))
         return total
 
-    def resistor(self, x0: float, width: float, length: float, a: str, b: str) -> float:
+    def resistor(self, x0: float, width: float, length: float, a: str, b: str, y: float = 0.0) -> float:
         """ppolyf_u_1k lying along x; x0 is its leftmost mark.  Returns the occupied width."""
         o = x0 + 1.04  # start of the resistive body
-        self.box("poly", o - 0.64, 0, o + length + 0.64, width)
-        self.box("res_mk", o, 0, o + length, width)
-        self.box("sab", o - 0.1, -0.28, o + length + 0.1, width + 0.28)
-        self.box("resistor", o - 1.04, -0.4, o + length + 1.04, width + 0.4)
-        self.box("pplus", o - 0.82, -0.18, o, width + 0.18)
-        self.box("pplus", o + length, -0.18, o + length + 0.82, width + 0.18)
+        top = y + width
+        self.box("poly", o - 0.64, y, o + length + 0.64, top)
+        self.box("res_mk", o, y, o + length, top)
+        self.box("sab", o - 0.1, y - 0.28, o + length + 0.1, top + 0.28)
+        self.box("resistor", o - 1.04, y - 0.4, o + length + 1.04, top + 0.4)
+        self.box("pplus", o - 0.82, y - 0.18, o, top + 0.18)
+        self.box("pplus", o + length, y - 0.18, o + length + 0.82, top + 0.18)
         for net, x in ((a, o - 0.46), (b, o + length + 0.46)):
-            self.contacts(x, 0, width)
-            self.box("m1", x - STRAP / 2, 0.01, x + STRAP / 2, width - 0.01)
-            self.top_pins.append((net, x, 0.01))
+            self.contacts(x, y, top)
+            self.box("m1", x - STRAP / 2, y + 0.01, x + STRAP / 2, top - 0.01)
+            self.top_pins.append((net, x, y + 0.01))
         return length + 2.08
 
-    def ntap(self, x0: float, height: float) -> float:
+    def ntap(self, x0: float, height: float, net: str) -> float:
         self.box("comp", x0, 0, x0 + 0.5, height)
         self.box("nplus", x0 - 0.16, -0.16, x0 + 0.66, height + 0.16)
         self.contacts(x0 + 0.25, 0, height)
         self.box("m1", x0 + 0.25 - STRAP / 2, 0.02, x0 + 0.25 + STRAP / 2, height - 0.02)
-        self.top_pins.append(("VDD", x0 + 0.25, 0.02))
+        self.top_pins.append((net, x0 + 0.25, 0.02))
         return 0.5
 
 
@@ -163,10 +164,10 @@ def pfet_array(drain: str):
     return ("mos", "p", SIZES["pfet_w"], SIZES["pfet_l"], sd, [f"b{k}" for k in order])
 
 
-def stage_devices(tag: str, out_p: str, out_n: str, in_p: str, in_n: str, clk_p: str, clk_n: str):
-    fwd = SIZES["fwd_w"]
-    pf = fwd * 2 / 3
-    tail = fwd * (1 + 2 / 3) * 5
+def stage_devices(tag: str, out_p: str, out_n: str, in_p: str, in_n: str, clk_p: str, clk_n: str, sizes=SIZES):
+    fwd = sizes["fwd_w"]
+    pf = sizes.get("feedback_w", fwd * 2 / 3)
+    tail = (fwd + pf) * 5
     n1, n2, n3, n4 = (f"n{i}{tag}" for i in (1, 2, 3, 4))
     l = 0.28
     core = [
@@ -179,14 +180,14 @@ def stage_devices(tag: str, out_p: str, out_n: str, in_p: str, in_n: str, clk_p:
     ]
     parts = {
         "core": core,
-        "load_n": ("res", SIZES["load_w"], SIZES["load_l"], out_n, n3),
-        "load_p": ("res", SIZES["load_w"], SIZES["load_l"], n4, out_p),
+        "load_n": ("res", sizes["load_w"], sizes["load_l"], out_n, n3),
+        "load_p": ("res", sizes["load_w"], sizes["load_l"], n4, out_p),
         "takeoff_n": mos_item("n", fwd * 0.1, l, clk_n, out_p, n2),
         "takeoff_p": mos_item("n", fwd * 0.1, l, clk_p, out_n, n2),
         "tail": mos_item("n", tail, 1.0, n1, "tail_bias", "VSS"),
         "takeoff_tail": mos_item("n", tail * 0.1, 1.0, n2, "takeoff_tail_bias", "VSS"),
-        "r3": ("res", SIZES["takeoff_load_w"], SIZES["takeoff_load_l"], clk_n, "VDD"),
-        "r4": ("res", SIZES["takeoff_load_w"], SIZES["takeoff_load_l"], clk_p, "VDD"),
+        "r3": ("res", sizes["takeoff_load_w"], sizes["takeoff_load_l"], clk_n, "VDD"),
+        "r4": ("res", sizes["takeoff_load_w"], sizes["takeoff_load_l"], clk_p, "VDD"),
         "pfet_n": pfet_array(n3),
         "pfet_p": pfet_array(n4),
     }
@@ -212,16 +213,19 @@ def row_height(items) -> float:
     Both lie along x, so the vertical extent is the width: index 2 of a
     ``("mos", kind, width, ...)`` item and index 1 of a ``("res", width, length, ...)`` one.
     """
-    widths = [i[2] if i[0] == "mos" else i[1] for i in items if i[0] in ("mos", "res")]
+    widths = [i[2] for i in items if i[0] == "mos"]
+    widths.extend(i[1] + (i[5] if len(i) > 5 else 0) for i in items if i[0] == "res")
+    widths.extend(array[2] for i in items if i[0] == "pwell" for array in i[1])
     return max(*widths, SIZES["pfet_w"])
 
 
-def draw() -> Drawing:
+def draw(items=None, top_tracks=None, internal_labels=()) -> Drawing:
+    items = row_items() if items is None else items
     d = Drawing()
     x = 0.0
     jumps: list[tuple[str, float]] = []
     previous = None
-    for item in row_items():
+    for item in items:
         kind = item[0]
         if previous is not None:
             x += SPACE if not (kind == "jump" and previous == "jump") else 0.0
@@ -236,17 +240,18 @@ def draw() -> Drawing:
         else:  # a PMOS group in one n-well, with an n-tap at both ends
             x += 0.6
             start = x
-            height = SIZES["pfet_w"]
-            x += d.ntap(x, max(height, 0.5)) + 0.9
+            height = max(array[2] for array in item[1])
+            well_net = item[2] if len(item) > 2 else "VDD"
+            x += d.ntap(x, max(height, 0.5), well_net) + 0.9
             for array in item[1]:
                 x += d.mos(x, *array[1:]) + 0.9
-            x += d.ntap(x, max(height, 0.5))
+            x += d.ntap(x, max(height, 0.5), well_net)
             d.box("nwell", start - 0.6, -0.9, x + 0.6, max(height, 0.5) + 0.9)
             x += 0.9
         previous = kind
     row_right = x
 
-    height = row_height(row_items())
+    height = row_height(items)
 
     def tracks(names, start, direction):
         out = {}
@@ -257,7 +262,7 @@ def draw() -> Drawing:
             y += direction * (width + TRACK_GAP)
         return out, y
 
-    top, _ = tracks(TOP_TRACKS, height + 0.8, 1)
+    top, _ = tracks(TOP_TRACKS if top_tracks is None else top_tracks, height + 0.8, 1)
     bot, bot_end = tracks(BOT_TRACKS, -1.4, -1)
 
     spans: dict[tuple[str, str], list[float]] = {}
@@ -304,7 +309,7 @@ def draw() -> Drawing:
             x0, x1 = 0.0, row_right
         x1 = max(x1, x0 + 0.5)
         d.box("m2", x0, y - width / 2, x1, y + width / 2)
-        if net in PINS:
+        if net in PINS or net in internal_labels:
             d.text("m2lbl", label(net), x0 + 0.19, y)
     return d
 

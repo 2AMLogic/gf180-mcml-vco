@@ -48,6 +48,10 @@ resized for speed (issue #120). The export and `upstream/` are unchanged.
 `python3 design/recentre_netlist.py --check` compares the committed files.
 Its layout is [`layout/fingered-core/`](../layout/fingered-core/README.md).
 
+The row 3 derivative separates the PMOS source and well supplies and resizes
+the forward pair, feedback pair and poly loads. The corresponding schematic
+and GDS can be regenerated with the [row 3 layout instructions](../layout/row3-core/).
+
 ## What a netlist contains
 
 Each file holds only the circuit:

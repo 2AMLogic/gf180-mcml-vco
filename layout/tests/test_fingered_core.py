@@ -32,6 +32,29 @@ class FingeredCoreTests(unittest.TestCase):
         committed = (LAYOUT / "fingered-core" / "lvs-reference.spice").read_text()
         self.assertEqual(verify.reference(self.netlist), committed)
 
+    def test_row3_pex_uses_the_schematic_checked_by_lvs(self):
+        import row3_netlist
+
+        out = LAYOUT / "row3-core"
+        self.assertEqual(row3_netlist.build(), row3_netlist.NETLIST.read_text())
+        self.assertEqual(verify.reference(row3_netlist.build()), (out / "lvs-reference.spice").read_text())
+        manifest = json.loads((out / "manifest.json").read_text())
+        prefix = f"{manifest['tag']}.{verify.TOP}"
+        gds_hash = manifest["sha256"][f"{verify.TOP}.gds"]
+        for kind in ("drc", "lvs", "extract", "pex"):
+            report = json.loads((out / f"{prefix}.{kind}.json").read_text())
+            self.assertEqual(report["provenance"]["input"]["content_hash"], "sha256:" + gds_hash)
+        lvs = json.loads((out / f"{prefix}.lvs.json").read_text())
+        self.assertEqual(lvs["status"], "match")
+        self.assertEqual(lvs["body_verification"]["status"], "verified")
+        # Regenerate the simulation DUT and the table from the archived extraction.
+        with tempfile.TemporaryDirectory() as tmp:
+            reports = {kind: (out / f"{prefix}.{kind}").relative_to(verify.eu.REPO_ROOT)
+                       for kind in ("extract.json", "extract.spice", "pex.spice")}
+            verify.write_bench_files(Path(tmp), reports, row3_netlist.NETLIST)
+            for name in (verify.DUT, "vco_core_fingered.devices.json", "vco_core_fingered.extracted.names.json"):
+                self.assertEqual((Path(tmp) / name).read_bytes(), (out / name).read_bytes())
+
     def test_a_schematic_change_reaches_the_reference(self):
         changes = [
             ("XM1 out_n in_p ", "XM1 out_n in_n "),
@@ -103,7 +126,7 @@ class FingeredCoreTests(unittest.TestCase):
         self.assertEqual(verify.reference(changed), verify.reference(self.netlist))
 
     def test_every_manifest_entry_resolves_and_matches(self):
-        for out in (verify.OUT, verify.OUT / "rev1", verify.OUT / "rev2-initial", verify.OUT / "rev2-lvs-pins"):
+        for out in (verify.OUT, verify.OUT / "rev1", verify.OUT / "rev2-initial", verify.OUT / "rev2-lvs-pins", LAYOUT / "row3-core"):
             with self.subTest(out=out.name):
                 manifest = json.loads((out / "manifest.json").read_text())
                 files = verify.run_files(out, manifest["tag"])

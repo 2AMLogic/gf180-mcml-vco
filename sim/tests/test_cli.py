@@ -52,6 +52,20 @@ REFERENCE = str(SIM_DIR / "reference-oscillator")
 PROBE = str(SIM_DIR / "corner-probe")
 
 
+class PointListTests(unittest.TestCase):
+    def test_selects_only_grid_members_and_rejects_ambiguous_plans(self):
+        points = [corners.PvtPoint(corners.CORNERS["tt"], 25, v) for v in (2.97, 3.3, 3.63)]
+        with tempfile.TemporaryDirectory() as tmp:
+            plan = Path(tmp) / "points.txt"
+            plan.write_text(f"{points[2].corner_id}\n{points[0].corner_id}\n")
+            self.assertEqual(cli.select_artifact_ids(points, plan), [points[0], points[2]])
+            for text in ("", "unknown\n", f"{points[0].corner_id}\n\n",
+                         (points[0].corner_id + "\n") * 2):
+                plan.write_text(text)
+                with self.subTest(text=text), self.assertRaises(ValueError):
+                    cli.select_artifact_ids(points, plan)
+
+
 class ParserTests(unittest.TestCase):
     def subcommand(self, name: str) -> argparse.ArgumentParser:
         actions = cli.build_parser()._actions
@@ -62,7 +76,7 @@ class ParserTests(unittest.TestCase):
             with self.subTest(command=command):
                 names = {opt for action in self.subcommand(command)._actions
                          for opt in action.option_strings}
-                self.assertTrue({"--jobs", "--num-threads", "--workdir", "--supersedes", "--claim",
+                self.assertTrue({"--jobs", "--timeout-s", "--num-threads", "--workdir", "--supersedes", "--claim",
                                  "--no-write", "--allow-toolchain-drift"} <= names)
 
     def test_only_run_selects_corners_itself(self):

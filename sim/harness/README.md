@@ -188,7 +188,11 @@ stderr and exits 1. A recorded run still writes its error record first.
     that DUT names it, as the `dut` key names the netlist. `stress.derive`
     adds the whole-transient per-device measurements, the PDK rating checks
     and the evidence fields, validating a table file's entries exactly as
-    inline ones; the file is the hook's input file. See `stress.py`.
+    inline ones. The harness freezes that file with the run. For a full DR-008
+    check, set `"mos_coverage": "all_terminal_pairs"` inside `stress`. This
+    includes absolute gate/bulk and source/bulk voltages and signed source/body
+    forward bias, in addition to the original four absolute voltages and signed
+    drain/body check. Archived manifests replay their original coverage.
   - `sweep` — a non-empty array of `{"name": <identifier>, "values": [...]}`
     axes of design-parameter levels, each crossed with every PVT point of the
     run into one simulation per combination. A level is a string (it labels
@@ -458,6 +462,16 @@ future core fix (a corrected `sabotage()` self-test, a `toolchain.py` bug
 fix) without a manual merge. Extending through the documented extension
 points — subclassing, registration functions, injected callables — keeps
 that path open.
+
+## Replaying selected operating points
+
+A `run --point-list FILE` reads one complete artifact ID per line from the
+bench's declared grid, including swept settings. The record keeps each
+selected ID and its physical parameters. The usual subset justification is
+required if any mandated PVT tuples are missing. For long extracted
+transients, `--timeout-s N` sets the local or batch runner's wall-clock
+limit per point (default 300 seconds). The [row 3 bench](../top-frequency-row3/)
+includes a complete example.
 
 ## Migration: per-point artifact filenames (product#218)
 

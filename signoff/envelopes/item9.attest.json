@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 9,
-  "summary": "T1 item 9 (Testbenches shipped): 100/100 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 9 (Testbenches shipped): 111/111 attestation checks passed (klt signoff --attest)",
   "source": "signoff/item9-inventory.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 100,
-    "passed_count": 100,
+    "check_count": 111,
+    "passed_count": 111,
     "checks": [
       {
         "check": "present",
@@ -137,6 +137,20 @@
         "path": "sim/startup-no-kick/testbench/tb.json",
         "passed": true,
         "content_hash": "sha256:e86f2ce1dd475300c26e52af61bd52b70f79a6ac5e4c146665e20589a995aa74"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/top-frequency-rev2/testbench/tb.json",
+        "passed": true,
+        "content_hash": "sha256:cb661af98166b1436ff7ad4e23883b869ed0d71be9b636cfdaa5c9e0cd6ce40c"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/top-frequency-row3/testbench/tb.json",
+        "passed": true,
+        "content_hash": "sha256:11c69fce25732eef59c0fb0b97e00ce9ceabe3423e83a7c0c8aff9c9fe4d4d60"
       },
       {
         "check": "present",
@@ -448,6 +462,46 @@
         "path": "sim/startup-no-kick/testbench/tb_startup_no_kick.spice",
         "passed": true,
         "content_hash": "sha256:263895d1c93095b72c2b74d792eab2a9a1c51af818f397841808c641f175632b"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/top-frequency-rev2/testbench/tb.json",
+        "path": "signoff/check_bench.py",
+        "passed": true,
+        "content_hash": "sha256:04fd412cac7daf0a9893dd91dea01d71e369ba2f7895d85de63985ab6419f4f5"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/top-frequency-rev2/testbench/tb.json",
+        "path": "sim/top-frequency-rev2/testbench/tb_top_frequency.spice",
+        "passed": true,
+        "content_hash": "sha256:f4ec466c12ce75edaf8ced4367887df39e6764cae638e26b256497275ba910d8"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/top-frequency-row3/testbench/tb.json",
+        "path": "signoff/check_bench.py",
+        "passed": true,
+        "content_hash": "sha256:04fd412cac7daf0a9893dd91dea01d71e369ba2f7895d85de63985ab6419f4f5"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/top-frequency-row3/testbench/tb.json",
+        "path": "sim/top-frequency-row3/settings.txt",
+        "passed": true,
+        "content_hash": "sha256:4f568f0bbdbc7c1ce264dc91a55bac5d62d643a53282277a91a521bb9727efbc"
+      },
+      {
+        "check": "present",
+        "role": "testbench_dependency",
+        "testbench": "sim/top-frequency-row3/testbench/tb.json",
+        "path": "sim/top-frequency-row3/testbench/tb_top_frequency.spice",
+        "passed": true,
+        "content_hash": "sha256:79edbdf63e345b336a70ee9cee029e2bc661669963f0d1eb9a5e1aa1fe6c6fff"
       },
       {
         "check": "present",
@@ -992,6 +1046,64 @@
       {
         "check": "command",
         "role": "cold_start",
+        "testbench": "sim/top-frequency-rev2/testbench/tb.json",
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "top-frequency-rev2"
+        ],
+        "cwd": "sim",
+        "exit_status": 0,
+        "passed": true,
+        "reproduces": "validates",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "run",
+          "top-frequency-rev2",
+          "--jobs",
+          "4",
+          "--num-threads",
+          "1",
+          "--evidence-form",
+          "compact"
+        ]
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
+        "testbench": "sim/top-frequency-row3/testbench/tb.json",
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "top-frequency-row3"
+        ],
+        "cwd": "sim",
+        "exit_status": 0,
+        "passed": true,
+        "reproduces": "validates",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "run",
+          "top-frequency-row3",
+          "--point-list",
+          "top-frequency-row3/settings.txt",
+          "--tmax-scale",
+          "0.125",
+          "--jobs",
+          "7",
+          "--num-threads",
+          "1",
+          "--timeout-s",
+          "900"
+        ]
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
         "testbench": "sim/upstream-typical-point/testbench/tb.json",
         "argv": [
           "python3",
@@ -1145,6 +1257,20 @@
       {
         "check": "dependency_binding",
         "role": "testbench",
+        "testbench": "sim/top-frequency-rev2/testbench/tb.json",
+        "declared": 2,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/top-frequency-row3/testbench/tb.json",
+        "declared": 3,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
         "testbench": "sim/upstream-typical-point/testbench/tb.json",
         "declared": 2,
         "passed": true
@@ -1206,7 +1332,7 @@
         "path": "signoff/item9-inventory.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:2e92c9ef826ad3d303b5b15a3d6d7e6e03c19f0cd79508bd8a9c9048f9b1c9b9"
+      "content_hash": "sha256:12a0c19c69c8a4d191db78418fa2899ad19d1d9aa1c6f98fde25cdbbf4387e8b"
     }
   }
 }

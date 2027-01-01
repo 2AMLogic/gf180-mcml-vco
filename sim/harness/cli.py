@@ -150,6 +150,7 @@ from .report import (
 )
 from .runner import (
     COMPACT_FORM,
+    DEFAULT_TIMEOUT_S,
     EVIDENCE_FORMS,
     FULL_FORM,
     BatchRunError,
@@ -447,6 +448,20 @@ def _toolchain_preflight(
     return ngspice, toolchain_mod.summary(drifts, pins, allowed=allow_drift)
 
 
+def select_artifact_ids(points: list[PvtPoint], path: Path) -> list[PvtPoint]:
+    """Select exact grid members, retaining the manifest order and point parameters."""
+    ids = path.read_text().splitlines()
+    if not ids or any(not name for name in ids):
+        raise ValueError(f"{path}: expected one nonblank point ID on each line")
+    selected = set(ids)
+    if len(selected) != len(ids):
+        raise ValueError(f"{path}: duplicate point ID")
+    unknown = selected.difference(point.corner_id for point in points)
+    if unknown:
+        raise ValueError(f"{path}: point outside the selected grid: {min(unknown)}")
+    return [point for point in points if point.corner_id in selected]
+
+
 def cmd_run(args: argparse.Namespace) -> int:
     try:
         tb = load(args.experiment, tmax_scale=args.tmax_scale)
@@ -492,6 +507,12 @@ def cmd_run(args: argparse.Namespace) -> int:
     except DuplicateArtifactError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    if getattr(args, "point_list", None) is not None:
+        try:
+            points = select_artifact_ids(points, args.point_list)
+        except (OSError, ValueError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
     if not args.no_write and not _subset_reason_ok(tb, points, getattr(args, "subset_reason", "")):
         return 2
     args.supersedes = (args.supersedes or "").strip()
@@ -591,7 +612,7 @@ def _simulate_and_record(
         print(f"klt sim client log: {client_log_path(workdir)}", flush=True)
         try:
             results = run_grid_batch(
-                tb, pdk, points, workdir, log_dir=raw_dir,
+                tb, pdk, points, workdir, log_dir=raw_dir, timeout_s=args.timeout_s,
                 num_threads=args.num_threads,
                 capacity_wait_s=getattr(args, "wait_for_capacity", 600),
                 max_workers=getattr(args, "batch_workers", 4),
@@ -605,7 +626,8 @@ def _simulate_and_record(
             return None if record_id is not None else 1
     else:
         results = run_grid(
-            tb, pdk, points, workdir, jobs=args.jobs, log_dir=raw_dir, num_threads=args.num_threads
+            tb, pdk, points, workdir, jobs=args.jobs, log_dir=raw_dir,
+            num_threads=args.num_threads, timeout_s=args.timeout_s
         )
 
     if record_id is None:
@@ -885,6 +907,8 @@ def _add_run_flags(parser: argparse.ArgumentParser) -> None:
     """The flags ``run`` and ``corner`` share: how to execute and record."""
     parser.add_argument("--jobs", type=_int_at_least(1), default=1)
     parser.add_argument("--num-threads", type=_int_at_least(0), default=0)
+    parser.add_argument("--timeout-s", type=_int_at_least(1), default=DEFAULT_TIMEOUT_S,
+                        help="wall-clock limit per ngspice point in seconds (default: %(default)s)")
     parser.add_argument("--backend", choices=("local", "batch"), default="local",
                         help="execution backend: local ngspice (default) or klt sim batch fleet")
     parser.add_argument("--wait-for-capacity", type=_int_at_least(0), default=600,
@@ -981,6 +1005,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--corners", default=None,
                        help="comma-separated corner or corner-set names; overrides the "
                             "manifest's 'corners' (default: the manifest's selection)")
+    p_run.add_argument("--point-list", type=Path,
+                       help="file listing exact point IDs from this grid, one per line; "
+                            "use to replay chosen operating settings at each PVT corner")
     p_run.add_argument("--subset-reason", default="",
                        help="why this recorded run covers only part of the mandated PVT "
                             "matrix; required (nonblank) for a recorded subset, recorded "

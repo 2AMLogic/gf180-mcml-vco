@@ -1,0 +1,318 @@
+* extracted by klt extract --deck gf180mcu
+
+* cell vco_core_ring_pfet_fingers_recentred
+* pin VDD
+* pin VSS
+* pin b0
+* pin b1
+* pin b2
+* pin b3
+* pin b4
+* pin clk_0
+* pin clk_1
+* pin clk_2
+* pin clk_3
+* pin stage1_out_n
+* pin stage1_out_p
+* pin stage2_out_n
+* pin stage2_out_p
+* pin tail_bias
+* pin takeoff_tail_bias
+.SUBCKT vco_core_ring_pfet_fingers_recentred VDD VSS b0 b1 b2 b3 b4 clk_0 clk_1
++ clk_2 clk_3 stage1_out_n stage1_out_p stage2_out_n stage2_out_p tail_bias
++ takeoff_tail_bias
+* device instance $1 r0 *1 71.16,2 nfet
+X$1 \$20 takeoff_tail_bias VSS VSS nfet_03v3 L=1U W=4U AS=1.76P AD=1.04P
++ PS=8.88U PD=4.52U
+* device instance $2 r0 *1 72.68,2 nfet
+X$2 VSS takeoff_tail_bias \$20 VSS nfet_03v3 L=1U W=4U AS=1.04P AD=1.76P
++ PS=4.52U PD=8.88U
+* device instance $3 r0 *1 75.86,2.5 nfet
+X$3 \$21 tail_bias VSS VSS nfet_03v3 L=1U W=5U AS=2.2P AD=1.3P PS=10.88U
++ PD=5.52U
+* device instance $4 r0 *1 77.38,2.5 nfet
+X$4 VSS tail_bias \$21 VSS nfet_03v3 L=1U W=5U AS=1.3P AD=1.3P PS=5.52U PD=5.52U
+* device instance $5 r0 *1 78.9,2.5 nfet
+X$5 \$21 tail_bias VSS VSS nfet_03v3 L=1U W=5U AS=1.3P AD=1.3P PS=5.52U PD=5.52U
+* device instance $6 r0 *1 80.42,2.5 nfet
+X$6 VSS tail_bias \$21 VSS nfet_03v3 L=1U W=5U AS=1.3P AD=1.3P PS=5.52U PD=5.52U
+* device instance $7 r0 *1 81.94,2.5 nfet
+X$7 \$21 tail_bias VSS VSS nfet_03v3 L=1U W=5U AS=1.3P AD=1.3P PS=5.52U PD=5.52U
+* device instance $8 r0 *1 83.46,2.5 nfet
+X$8 VSS tail_bias \$21 VSS nfet_03v3 L=1U W=5U AS=1.3P AD=1.3P PS=5.52U PD=5.52U
+* device instance $9 r0 *1 84.98,2.5 nfet
+X$9 \$21 tail_bias VSS VSS nfet_03v3 L=1U W=5U AS=1.3P AD=1.3P PS=5.52U PD=5.52U
+* device instance $10 r0 *1 86.5,2.5 nfet
+X$10 VSS tail_bias \$21 VSS nfet_03v3 L=1U W=5U AS=1.3P AD=1.3P PS=5.52U
++ PD=5.52U
+* device instance $11 r0 *1 88.02,2.5 nfet
+X$11 \$21 tail_bias VSS VSS nfet_03v3 L=1U W=5U AS=1.3P AD=1.3P PS=5.52U
++ PD=5.52U
+* device instance $12 r0 *1 89.54,2.5 nfet
+X$12 VSS tail_bias \$21 VSS nfet_03v3 L=1U W=5U AS=1.3P AD=1.3P PS=5.52U
++ PD=5.52U
+* device instance $13 r0 *1 91.06,2.5 nfet
+X$13 \$21 tail_bias VSS VSS nfet_03v3 L=1U W=5U AS=1.3P AD=1.3P PS=5.52U
++ PD=5.52U
+* device instance $14 r0 *1 92.58,2.5 nfet
+X$14 VSS tail_bias \$21 VSS nfet_03v3 L=1U W=5U AS=1.3P AD=1.3P PS=5.52U
++ PD=5.52U
+* device instance $15 r0 *1 94.1,2.5 nfet
+X$15 \$21 tail_bias VSS VSS nfet_03v3 L=1U W=5U AS=1.3P AD=1.3P PS=5.52U
++ PD=5.52U
+* device instance $16 r0 *1 95.62,2.5 nfet
+X$16 VSS tail_bias \$21 VSS nfet_03v3 L=1U W=5U AS=1.3P AD=1.3P PS=5.52U
++ PD=5.52U
+* device instance $17 r0 *1 97.14,2.5 nfet
+X$17 \$21 tail_bias VSS VSS nfet_03v3 L=1U W=5U AS=1.3P AD=1.3P PS=5.52U
++ PD=5.52U
+* device instance $18 r0 *1 98.66,2.5 nfet
+X$18 VSS tail_bias \$21 VSS nfet_03v3 L=1U W=5U AS=1.3P AD=2.2P PS=5.52U
++ PD=10.88U
+* device instance $19 r0 *1 101.48,0.5 nfet
+X$19 clk_2 stage1_out_p \$20 VSS nfet_03v3 L=0.28U W=1U AS=0.44P AD=0.44P
++ PS=2.88U PD=2.88U
+* device instance $20 r0 *1 103.94,0.5 nfet
+X$20 clk_0 stage1_out_n \$20 VSS nfet_03v3 L=0.28U W=1U AS=0.44P AD=0.44P
++ PS=2.88U PD=2.88U
+* device instance $21 r0 *1 111.85,2.5 nfet
+X$21 stage1_out_n stage2_out_n \$21 VSS nfet_03v3 L=0.28U W=5U AS=2.2P AD=1.3P
++ PS=10.88U PD=5.52U
+* device instance $22 r0 *1 112.65,2.5 nfet
+X$22 \$21 stage2_out_n stage1_out_n VSS nfet_03v3 L=0.28U W=5U AS=1.3P AD=2.2P
++ PS=5.52U PD=10.88U
+* device instance $23 r0 *1 115.11,1.5 nfet
+X$23 stage1_out_n stage1_out_p \$21 VSS nfet_03v3 L=0.28U W=3U AS=1.32P
++ AD=0.78P PS=6.88U PD=3.52U
+* device instance $24 r0 *1 115.91,1.5 nfet
+X$24 \$21 stage1_out_p stage1_out_n VSS nfet_03v3 L=0.28U W=3U AS=0.78P
++ AD=1.32P PS=3.52U PD=6.88U
+* device instance $25 r0 *1 121.27,1.5 nfet
+X$25 stage1_out_p stage1_out_n \$21 VSS nfet_03v3 L=0.28U W=3U AS=1.32P
++ AD=0.78P PS=6.88U PD=3.52U
+* device instance $26 r0 *1 122.07,1.5 nfet
+X$26 \$21 stage1_out_n stage1_out_p VSS nfet_03v3 L=0.28U W=3U AS=0.78P
++ AD=1.32P PS=3.52U PD=6.88U
+* device instance $27 r0 *1 124.53,2.5 nfet
+X$27 stage1_out_p stage2_out_p \$21 VSS nfet_03v3 L=0.28U W=5U AS=2.2P AD=1.3P
++ PS=10.88U PD=5.52U
+* device instance $28 r0 *1 125.33,2.5 nfet
+X$28 \$21 stage2_out_p stage1_out_p VSS nfet_03v3 L=0.28U W=5U AS=1.3P AD=2.2P
++ PS=5.52U PD=10.88U
+* device instance $29 r0 *1 140.79,2.5 nfet
+X$29 stage2_out_n stage1_out_p \$22 VSS nfet_03v3 L=0.28U W=5U AS=2.2P AD=1.3P
++ PS=10.88U PD=5.52U
+* device instance $30 r0 *1 141.59,2.5 nfet
+X$30 \$22 stage1_out_p stage2_out_n VSS nfet_03v3 L=0.28U W=5U AS=1.3P AD=2.2P
++ PS=5.52U PD=10.88U
+* device instance $31 r0 *1 144.05,1.5 nfet
+X$31 stage2_out_n stage2_out_p \$22 VSS nfet_03v3 L=0.28U W=3U AS=1.32P
++ AD=0.78P PS=6.88U PD=3.52U
+* device instance $32 r0 *1 144.85,1.5 nfet
+X$32 \$22 stage2_out_p stage2_out_n VSS nfet_03v3 L=0.28U W=3U AS=0.78P
++ AD=1.32P PS=3.52U PD=6.88U
+* device instance $33 r0 *1 150.21,1.5 nfet
+X$33 stage2_out_p stage2_out_n \$22 VSS nfet_03v3 L=0.28U W=3U AS=1.32P
++ AD=0.78P PS=6.88U PD=3.52U
+* device instance $34 r0 *1 151.01,1.5 nfet
+X$34 \$22 stage2_out_n stage2_out_p VSS nfet_03v3 L=0.28U W=3U AS=0.78P
++ AD=1.32P PS=3.52U PD=6.88U
+* device instance $35 r0 *1 153.47,2.5 nfet
+X$35 stage2_out_p stage1_out_n \$22 VSS nfet_03v3 L=0.28U W=5U AS=2.2P AD=1.3P
++ PS=10.88U PD=5.52U
+* device instance $36 r0 *1 154.27,2.5 nfet
+X$36 \$22 stage1_out_n stage2_out_p VSS nfet_03v3 L=0.28U W=5U AS=1.3P AD=2.2P
++ PS=5.52U PD=10.88U
+* device instance $37 r0 *1 162.18,0.5 nfet
+X$37 clk_1 stage2_out_n \$24 VSS nfet_03v3 L=0.28U W=1U AS=0.44P AD=0.44P
++ PS=2.88U PD=2.88U
+* device instance $38 r0 *1 164.64,0.5 nfet
+X$38 clk_3 stage2_out_p \$24 VSS nfet_03v3 L=0.28U W=1U AS=0.44P AD=0.44P
++ PS=2.88U PD=2.88U
+* device instance $39 r0 *1 167.46,2.5 nfet
+X$39 \$22 tail_bias VSS VSS nfet_03v3 L=1U W=5U AS=2.2P AD=1.3P PS=10.88U
++ PD=5.52U
+* device instance $40 r0 *1 168.98,2.5 nfet
+X$40 VSS tail_bias \$22 VSS nfet_03v3 L=1U W=5U AS=1.3P AD=1.3P PS=5.52U
++ PD=5.52U
+* device instance $41 r0 *1 170.5,2.5 nfet
+X$41 \$22 tail_bias VSS VSS nfet_03v3 L=1U W=5U AS=1.3P AD=1.3P PS=5.52U
++ PD=5.52U
+* device instance $42 r0 *1 172.02,2.5 nfet
+X$42 VSS tail_bias \$22 VSS nfet_03v3 L=1U W=5U AS=1.3P AD=1.3P PS=5.52U
++ PD=5.52U
+* device instance $43 r0 *1 173.54,2.5 nfet
+X$43 \$22 tail_bias VSS VSS nfet_03v3 L=1U W=5U AS=1.3P AD=1.3P PS=5.52U
++ PD=5.52U
+* device instance $44 r0 *1 175.06,2.5 nfet
+X$44 VSS tail_bias \$22 VSS nfet_03v3 L=1U W=5U AS=1.3P AD=1.3P PS=5.52U
++ PD=5.52U
+* device instance $45 r0 *1 176.58,2.5 nfet
+X$45 \$22 tail_bias VSS VSS nfet_03v3 L=1U W=5U AS=1.3P AD=1.3P PS=5.52U
++ PD=5.52U
+* device instance $46 r0 *1 178.1,2.5 nfet
+X$46 VSS tail_bias \$22 VSS nfet_03v3 L=1U W=5U AS=1.3P AD=1.3P PS=5.52U
++ PD=5.52U
+* device instance $47 r0 *1 179.62,2.5 nfet
+X$47 \$22 tail_bias VSS VSS nfet_03v3 L=1U W=5U AS=1.3P AD=1.3P PS=5.52U
++ PD=5.52U
+* device instance $48 r0 *1 181.14,2.5 nfet
+X$48 VSS tail_bias \$22 VSS nfet_03v3 L=1U W=5U AS=1.3P AD=1.3P PS=5.52U
++ PD=5.52U
+* device instance $49 r0 *1 182.66,2.5 nfet
+X$49 \$22 tail_bias VSS VSS nfet_03v3 L=1U W=5U AS=1.3P AD=1.3P PS=5.52U
++ PD=5.52U
+* device instance $50 r0 *1 184.18,2.5 nfet
+X$50 VSS tail_bias \$22 VSS nfet_03v3 L=1U W=5U AS=1.3P AD=1.3P PS=5.52U
++ PD=5.52U
+* device instance $51 r0 *1 185.7,2.5 nfet
+X$51 \$22 tail_bias VSS VSS nfet_03v3 L=1U W=5U AS=1.3P AD=1.3P PS=5.52U
++ PD=5.52U
+* device instance $52 r0 *1 187.22,2.5 nfet
+X$52 VSS tail_bias \$22 VSS nfet_03v3 L=1U W=5U AS=1.3P AD=1.3P PS=5.52U
++ PD=5.52U
+* device instance $53 r0 *1 188.74,2.5 nfet
+X$53 \$22 tail_bias VSS VSS nfet_03v3 L=1U W=5U AS=1.3P AD=1.3P PS=5.52U
++ PD=5.52U
+* device instance $54 r0 *1 190.26,2.5 nfet
+X$54 VSS tail_bias \$22 VSS nfet_03v3 L=1U W=5U AS=1.3P AD=2.2P PS=5.52U
++ PD=10.88U
+* device instance $55 r0 *1 193.44,2 nfet
+X$55 \$24 takeoff_tail_bias VSS VSS nfet_03v3 L=1U W=4U AS=1.76P AD=1.04P
++ PS=8.88U PD=4.52U
+* device instance $56 r0 *1 194.96,2 nfet
+X$56 VSS takeoff_tail_bias \$24 VSS nfet_03v3 L=1U W=4U AS=1.04P AD=1.76P
++ PS=4.52U PD=8.88U
+* device instance $57 r0 *1 2.58,0.35 pfet
+X$57 \$27 b0 load_a well_a pfet_03v3 L=0.28U W=0.7U AS=0.308P AD=0.308P
++ PS=2.28U PD=2.28U
+* device instance $58 r0 *1 16.08,0.35 pfet
+X$58 \$28 b0 load_a well_a pfet_03v3 L=0.28U W=0.7U AS=0.308P AD=0.308P
++ PS=2.28U PD=2.28U
+* device instance $59 r0 *1 238.3,0.35 pfet
+X$59 \$29 b0 load_b well_b pfet_03v3 L=0.28U W=0.7U AS=0.308P AD=0.308P
++ PS=2.28U PD=2.28U
+* device instance $60 r0 *1 251.8,0.35 pfet
+X$60 \$23 b0 load_b well_b pfet_03v3 L=0.28U W=0.7U AS=0.308P AD=0.308P
++ PS=2.28U PD=2.28U
+* device instance $61 r0 *1 4.64,0.7 pfet
+X$61 \$27 b1 load_a well_a pfet_03v3 L=0.28U W=1.4U AS=0.616P AD=0.616P
++ PS=3.68U PD=3.68U
+* device instance $62 r0 *1 18.14,0.7 pfet
+X$62 \$28 b1 load_a well_a pfet_03v3 L=0.28U W=1.4U AS=0.616P AD=0.616P
++ PS=3.68U PD=3.68U
+* device instance $63 r0 *1 240.36,0.7 pfet
+X$63 \$29 b1 load_b well_b pfet_03v3 L=0.28U W=1.4U AS=0.616P AD=0.616P
++ PS=3.68U PD=3.68U
+* device instance $64 r0 *1 253.86,0.7 pfet
+X$64 \$23 b1 load_b well_b pfet_03v3 L=0.28U W=1.4U AS=0.616P AD=0.616P
++ PS=3.68U PD=3.68U
+* device instance $65 r0 *1 6.7,1.4 pfet
+X$65 \$27 b2 load_a well_a pfet_03v3 L=0.28U W=2.8U AS=1.232P AD=1.232P
++ PS=6.48U PD=6.48U
+* device instance $66 r0 *1 8.76,1.4 pfet
+X$66 \$27 b3 load_a well_a pfet_03v3 L=0.28U W=2.8U AS=1.232P AD=0.728P
++ PS=6.48U PD=3.32U
+* device instance $67 r0 *1 9.56,1.4 pfet
+X$67 load_a b3 \$27 well_a pfet_03v3 L=0.28U W=2.8U AS=0.728P AD=1.232P
++ PS=3.32U PD=6.48U
+* device instance $68 r0 *1 11.62,1.4 pfet
+X$68 \$27 b4 load_a well_a pfet_03v3 L=0.28U W=2.8U AS=1.232P AD=0.728P
++ PS=6.48U PD=3.32U
+* device instance $69 r0 *1 12.42,1.4 pfet
+X$69 load_a b4 \$27 well_a pfet_03v3 L=0.28U W=2.8U AS=0.728P AD=0.728P
++ PS=3.32U PD=3.32U
+* device instance $70 r0 *1 13.22,1.4 pfet
+X$70 \$27 b4 load_a well_a pfet_03v3 L=0.28U W=2.8U AS=0.728P AD=0.728P
++ PS=3.32U PD=3.32U
+* device instance $71 r0 *1 14.02,1.4 pfet
+X$71 load_a b4 \$27 well_a pfet_03v3 L=0.28U W=2.8U AS=0.728P AD=1.232P
++ PS=3.32U PD=6.48U
+* device instance $72 r0 *1 20.2,1.4 pfet
+X$72 \$28 b2 load_a well_a pfet_03v3 L=0.28U W=2.8U AS=1.232P AD=1.232P
++ PS=6.48U PD=6.48U
+* device instance $73 r0 *1 22.26,1.4 pfet
+X$73 \$28 b3 load_a well_a pfet_03v3 L=0.28U W=2.8U AS=1.232P AD=0.728P
++ PS=6.48U PD=3.32U
+* device instance $74 r0 *1 23.06,1.4 pfet
+X$74 load_a b3 \$28 well_a pfet_03v3 L=0.28U W=2.8U AS=0.728P AD=1.232P
++ PS=3.32U PD=6.48U
+* device instance $75 r0 *1 25.12,1.4 pfet
+X$75 \$28 b4 load_a well_a pfet_03v3 L=0.28U W=2.8U AS=1.232P AD=0.728P
++ PS=6.48U PD=3.32U
+* device instance $76 r0 *1 25.92,1.4 pfet
+X$76 load_a b4 \$28 well_a pfet_03v3 L=0.28U W=2.8U AS=0.728P AD=0.728P
++ PS=3.32U PD=3.32U
+* device instance $77 r0 *1 26.72,1.4 pfet
+X$77 \$28 b4 load_a well_a pfet_03v3 L=0.28U W=2.8U AS=0.728P AD=0.728P
++ PS=3.32U PD=3.32U
+* device instance $78 r0 *1 27.52,1.4 pfet
+X$78 load_a b4 \$28 well_a pfet_03v3 L=0.28U W=2.8U AS=0.728P AD=1.232P
++ PS=3.32U PD=6.48U
+* device instance $79 r0 *1 242.42,1.4 pfet
+X$79 \$29 b2 load_b well_b pfet_03v3 L=0.28U W=2.8U AS=1.232P AD=1.232P
++ PS=6.48U PD=6.48U
+* device instance $80 r0 *1 244.48,1.4 pfet
+X$80 \$29 b3 load_b well_b pfet_03v3 L=0.28U W=2.8U AS=1.232P AD=0.728P
++ PS=6.48U PD=3.32U
+* device instance $81 r0 *1 245.28,1.4 pfet
+X$81 load_b b3 \$29 well_b pfet_03v3 L=0.28U W=2.8U AS=0.728P AD=1.232P
++ PS=3.32U PD=6.48U
+* device instance $82 r0 *1 247.34,1.4 pfet
+X$82 \$29 b4 load_b well_b pfet_03v3 L=0.28U W=2.8U AS=1.232P AD=0.728P
++ PS=6.48U PD=3.32U
+* device instance $83 r0 *1 248.14,1.4 pfet
+X$83 load_b b4 \$29 well_b pfet_03v3 L=0.28U W=2.8U AS=0.728P AD=0.728P
++ PS=3.32U PD=3.32U
+* device instance $84 r0 *1 248.94,1.4 pfet
+X$84 \$29 b4 load_b well_b pfet_03v3 L=0.28U W=2.8U AS=0.728P AD=0.728P
++ PS=3.32U PD=3.32U
+* device instance $85 r0 *1 249.74,1.4 pfet
+X$85 load_b b4 \$29 well_b pfet_03v3 L=0.28U W=2.8U AS=0.728P AD=1.232P
++ PS=3.32U PD=6.48U
+* device instance $86 r0 *1 255.92,1.4 pfet
+X$86 \$23 b2 load_b well_b pfet_03v3 L=0.28U W=2.8U AS=1.232P AD=1.232P
++ PS=6.48U PD=6.48U
+* device instance $87 r0 *1 257.98,1.4 pfet
+X$87 \$23 b3 load_b well_b pfet_03v3 L=0.28U W=2.8U AS=1.232P AD=0.728P
++ PS=6.48U PD=3.32U
+* device instance $88 r0 *1 258.78,1.4 pfet
+X$88 load_b b3 \$23 well_b pfet_03v3 L=0.28U W=2.8U AS=0.728P AD=1.232P
++ PS=3.32U PD=6.48U
+* device instance $89 r0 *1 260.84,1.4 pfet
+X$89 \$23 b4 load_b well_b pfet_03v3 L=0.28U W=2.8U AS=1.232P AD=0.728P
++ PS=6.48U PD=3.32U
+* device instance $90 r0 *1 261.64,1.4 pfet
+X$90 load_b b4 \$23 well_b pfet_03v3 L=0.28U W=2.8U AS=0.728P AD=0.728P
++ PS=3.32U PD=3.32U
+* device instance $91 r0 *1 262.44,1.4 pfet
+X$91 \$23 b4 load_b well_b pfet_03v3 L=0.28U W=2.8U AS=0.728P AD=0.728P
++ PS=3.32U PD=3.32U
+* device instance $92 r0 *1 263.24,1.4 pfet
+X$92 load_b b4 \$23 well_b pfet_03v3 L=0.28U W=2.8U AS=0.728P AD=1.232P
++ PS=3.32U PD=6.48U
+* device instance $93 r0 *1 33.24,-1 ppolyf_u_1k
+X$93 VDD load_a VSS ppolyf_u_1k r_length=1U r_width=12U
+* device instance $94 r0 *1 37.62,-1 ppolyf_u_1k
+X$94 VDD well_a VSS ppolyf_u_1k r_length=1U r_width=12U
+* device instance $95 r0 *1 228.5,-1 ppolyf_u_1k
+X$95 VDD well_b VSS ppolyf_u_1k r_length=1U r_width=12U
+* device instance $96 r0 *1 232.88,-1 ppolyf_u_1k
+X$96 VDD load_b VSS ppolyf_u_1k r_length=1U r_width=12U
+* device instance $97 r0 *1 47.25,0.5 ppolyf_u_1k
+X$97 clk_2 well_a VSS ppolyf_u_1k r_length=11.5U r_width=1U
+* device instance $98 r0 *1 62.13,0.5 ppolyf_u_1k
+X$98 clk_0 well_a VSS ppolyf_u_1k r_length=11.5U r_width=1U
+* device instance $99 r0 *1 107.895,0.9 ppolyf_u_1k
+X$99 stage1_out_n \$27 VSS ppolyf_u_1k r_length=2.07U r_width=1.8U
+* device instance $100 r0 *1 129.285,0.9 ppolyf_u_1k
+X$100 \$28 stage1_out_p VSS ppolyf_u_1k r_length=2.07U r_width=1.8U
+* device instance $101 r0 *1 136.835,0.9 ppolyf_u_1k
+X$101 stage2_out_n \$29 VSS ppolyf_u_1k r_length=2.07U r_width=1.8U
+* device instance $102 r0 *1 158.225,0.9 ppolyf_u_1k
+X$102 \$23 stage2_out_p VSS ppolyf_u_1k r_length=2.07U r_width=1.8U
+* device instance $103 r0 *1 203.99,0.5 ppolyf_u_1k
+X$103 clk_1 well_b VSS ppolyf_u_1k r_length=11.5U r_width=1U
+* device instance $104 r0 *1 218.87,0.5 ppolyf_u_1k
+X$104 clk_3 well_b VSS ppolyf_u_1k r_length=11.5U r_width=1U
+.ENDS vco_core_ring_pfet_fingers_recentred

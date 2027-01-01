@@ -139,6 +139,29 @@ class StressDeriveTests(ExperimentFixture):
         self.assertEqual(tb.evidence.stress_device_count, 4)
         self.assertEqual(len(tb.evidence.stress_devices), 4)
 
+    def test_both_body_junctions_and_gate_to_bulk_are_checked_on_extracted_nodes(self):
+        for model, a, b in (("nfet_03v3", "body", "source"), ("pfet_03v3", "source", "body")):
+            with self.subTest(model=model):
+                dev = stress.StressDevice("xm1", model, "extracted", ("drain", "gate", "source", "body"),
+                                          all_terminal_pairs=True)
+                self.assertEqual(dev.measurements()["xm1_vgb"], "vecmax(abs(v(gate) - v(body)))")
+                self.assertEqual(dev.measurements()["xm1_vsb"], "vecmax(abs(v(source) - v(body)))")
+                self.assertEqual(dev.measurements()["xm1_vsb_fwd"], f"vecmax(v({a}) - v({b}))")
+                self.assertEqual(dev.checks()["xm1_vgb"]["max"], 3.63)
+                self.assertEqual(dev.checks()["xm1_vsb"]["max"], 3.63)
+                self.assertEqual(dev.checks()["xm1_vsb_fwd"]["max"], stress.FORWARD_BIAS_TOLERANCE_V)
+
+    def test_manifest_requests_complete_mos_coverage_explicitly(self):
+        data = stress_manifest()
+        data["stress"]["mos_coverage"] = "all_terminal_pairs"
+        tb = self.load(data)
+        self.assertEqual(tb.measure["xm_tail_vsb_fwd"], "0")
+        self.assertEqual(tb.measure["x1_xm1_vgb"], "vecmax(abs(v(xvco.stage2_out_n)))")
+        self.assertEqual(tb.checks["x1_xm9_vsb_fwd"]["max"], stress.FORWARD_BIAS_TOLERANCE_V)
+        data["stress"]["mos_coverage"] = "all_terminals"
+        with self.assertRaisesRegex(stress.StressManifestError, "mos_coverage"):
+            self.load(data)
+
     def test_composes_cleanly_with_oscillator_block_in_same_manifest(self):
         data = stress_manifest(
             oscillator={
@@ -418,6 +441,25 @@ class StressEvidenceAndRenderingTests(ExperimentFixture):
         self.assertIn("3.75", md)
         self.assertIn("FAIL", md)
 
+    def test_body_excursions_are_visible_in_point_and_device_verdicts(self):
+        manifest = stress_manifest()
+        manifest["stress"]["mos_coverage"] = "all_terminal_pairs"
+        tb = self.load(manifest)
+        point = corners.PvtPoint(corners.CORNERS["ff_res_min"], -40.0, 3.63)
+        values = dict.fromkeys(tb.measure, 0.0)
+        values.update(x1_xm9_vgb=3.63005, x1_xm9_vsb_fwd=0.002)
+        result = runner.PointResult(point=point, status="ok", measurements=values)
+        rec = report.build_record(tb, self.pdk, [point], [result], "ngspice-47 : test", self.root,
+                                  RECORD_ID, "2026-01-01T00:00:00+00:00", 1.0, subset_reason="body coverage")
+        self.assertEqual(rec["status"], "fail")
+        md = report.render_markdown(rec)
+        device_row = next(line for line in md.splitlines() if line.startswith("| `x1_xm9` |"))
+        self.assertIn("3.63005", device_row)
+        self.assertIn("FAIL (V, fwd)", device_row)
+        point_row = next(line for line in md.splitlines() if line.lstrip().startswith("| `ff_res_min_-40c"))
+        self.assertIn("x1_xm9_vgb", point_row)
+        self.assertIn("x1_xm9_vsb_fwd", point_row)
+
     def test_stress_record_citation_renders_on_evidence(self):
         ext = evidence.OscillatorExtensions(
             stress_record="sim/device-stress-pfet-fingers/records/20260101-000000-abcdef0.md",
@@ -482,6 +524,8 @@ class CommittedBenchCoverageTests(unittest.TestCase):
     #: --stress-block`` writes it); the schematic benches name a table file
     #: beside their netlist.
     EXPECTED = {
+        "top-frequency-rev2": ("layout/fingered-core/vco_core_fingered.extracted.spice", 172),
+        "top-frequency-row3": ("layout/row3-core/vco_core_fingered.extracted.spice", 106),
         "device-stress-pfet-fingers": ("design/netlist/vco_core_pfet_fingers.spice", 46),
         "upstream-typical-point": ("design/netlist/vco_core_pfet_fingers.spice", 46),
         "startup-no-kick": ("design/netlist/vco_core_pfet_fingers.spice", 46),
@@ -503,6 +547,7 @@ class CommittedBenchCoverageTests(unittest.TestCase):
     #: A flat, extracted DUT with the bias mirrors outside it: its ports are
     #: the bench's nodes, and its table is a file beside the layout.
     EXTRACTED_EXTERNAL_MIRRORS = (
+        "top-frequency-row3", "top-frequency-rev2",
         "max-frequency-fingered-recentred", "max-frequency-fingered-recentred-fine",
         "max-frequency-fingered-recentred-high-codes")
     #: The benches on a flat, extracted DUT: its devices sit directly in the
@@ -534,7 +579,7 @@ class CommittedBenchCoverageTests(unittest.TestCase):
                 if slug in self.EXTRACTED_EXTERNAL_MIRRORS:
                     self.assertEqual(
                         [tb.repo_rel(source.path) for source in tb.inputs],
-                        ["layout/fingered-core/vco_core_fingered.devices.json"],
+                        [str(Path(dut).with_name("vco_core_fingered.devices.json"))],
                     )
                     self.assertEqual(monitored, self._ported_devices(tb), f"device coverage mismatch in {slug}")
                     continue

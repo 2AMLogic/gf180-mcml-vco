@@ -549,6 +549,67 @@
       }
     },
     {
+      "path": "sim/top-frequency-rev2/testbench/tb.json",
+      "depends_on": [
+        "sim/top-frequency-rev2/testbench/tb_top_frequency.spice",
+        "signoff/check_bench.py"
+      ],
+      "cold_start": {
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "top-frequency-rev2"
+        ],
+        "cwd": "sim",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "run",
+          "top-frequency-rev2",
+          "--jobs",
+          "4",
+          "--num-threads",
+          "1",
+          "--evidence-form",
+          "compact"
+        ]
+      }
+    },
+    {
+      "path": "sim/top-frequency-row3/testbench/tb.json",
+      "depends_on": [
+        "sim/top-frequency-row3/testbench/tb_top_frequency.spice",
+        "signoff/check_bench.py",
+        "sim/top-frequency-row3/settings.txt"
+      ],
+      "cold_start": {
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "top-frequency-row3"
+        ],
+        "cwd": "sim",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "run",
+          "top-frequency-row3",
+          "--point-list",
+          "top-frequency-row3/settings.txt",
+          "--tmax-scale",
+          "0.125",
+          "--jobs",
+          "7",
+          "--num-threads",
+          "1",
+          "--timeout-s",
+          "900"
+        ]
+      }
+    },
+    {
       "path": "sim/upstream-typical-point/testbench/tb.json",
       "depends_on": [
         "sim/upstream-typical-point/testbench/tb_vco_core_pfet_fingers.spice",

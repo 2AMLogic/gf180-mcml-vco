@@ -2,7 +2,7 @@
 per device over the whole transient, including start-up and the kick pulse.
 
 BLOCK-SPECIFIC (gf180-mcml-vco, issue #9, DR-008). Every node of the oscillator
-must stay inside its device's rated Vds, Vgs, Vgd, Vdb (both polarities) and
+must stay inside its device's rated MOS terminal-pair voltages and both body junctions and
 resistor voltage / current density limits over the entire transient, start-up
 and the kick included. A frequency reached by exceeding a rating is a failing
 result.
@@ -14,6 +14,7 @@ and section it comes from. A bench declares its monitored devices once in its
 
     "analyses": ["tran 2.5p 30n 0 2.5p"],
     "stress": {
+      "mos_coverage": "all_terminal_pairs",
       "devices": [
         {
           "name": "x1_xm1",
@@ -78,7 +79,7 @@ EXTRA_KEYS = (MANIFEST_KEY,)
 #: Valid node name in a terminal list: ground ``"0"`` or an ngspice node name.
 _NODE_RE = re.compile(r"^(?:0|[A-Za-z_][A-Za-z0-9_.]*)$")
 
-#: What a drain-bulk forward-bias check can resolve, in volts: ngspice's own
+#: What a body-junction forward-bias check can resolve, in volts: ngspice's own
 #: voltage tolerance (``vntol``, 1e-6 V). The rating is unchanged -- a core
 #: junction is not forward biased, i.e. ``Vdb_fwd <= 0 V`` -- but a transient
 #: that starts from an unpowered circuit (issue #10: a supply ramping from
@@ -125,7 +126,7 @@ PDK_RATINGS: dict[str, DeviceRating] = {
     "nfet_03v3": DeviceRating(
         model="nfet_03v3",
         kind="nmos",
-        summary="3.3 V thin-oxide LV NMOS: |Vds|, |Vgs|, |Vgd|, |Vdb| <= 3.63 V; Vdb_fwd (Vb - Vd) <= 0 V",
+        summary="3.3 V thin-oxide LV NMOS: |Vds|, |Vgs|, |Vgd|, |Vgb|, |Vdb|, |Vsb| <= 3.63 V; Vb - Vd and Vb - Vs <= 0 V",
         voltage_max_v=3.63,
         vdb_fwd_max_v=0.0,
         breakdown_note=(
@@ -162,7 +163,7 @@ PDK_RATINGS: dict[str, DeviceRating] = {
     "pfet_03v3": DeviceRating(
         model="pfet_03v3",
         kind="pmos",
-        summary="3.3 V thin-oxide LV PMOS: |Vds|, |Vgs|, |Vgd|, |Vdb| <= 3.63 V; Vdb_fwd (Vd - Vb) <= 0 V",
+        summary="3.3 V thin-oxide LV PMOS: |Vds|, |Vgs|, |Vgd|, |Vgb|, |Vdb|, |Vsb| <= 3.63 V; Vd - Vb and Vs - Vb <= 0 V",
         voltage_max_v=3.63,
         vdb_fwd_max_v=0.0,
         breakdown_note=(
@@ -268,6 +269,7 @@ class StressDevice:
     terminals: tuple[str, ...]
     width_um: float | None = None
     current_vector: str = ""
+    all_terminal_pairs: bool = False
 
     @property
     def rating(self) -> DeviceRating:
@@ -278,14 +280,24 @@ class StressDevice:
         rating = self.rating
         if rating.kind in ("nmos", "pmos"):
             d, g, s, b = self.terminals
-            fwd = _signed_diff_max(b, d) if rating.kind == "nmos" else _signed_diff_max(d, b)
-            return {
+
+            def forward(node: str) -> str:
+                return _signed_diff_max(b, node) if rating.kind == "nmos" else _signed_diff_max(node, b)
+
+            out = {
                 f"{self.name}_vds": _abs_diff_max(d, s),
                 f"{self.name}_vgs": _abs_diff_max(g, s),
                 f"{self.name}_vgd": _abs_diff_max(g, d),
                 f"{self.name}_vdb": _abs_diff_max(d, b),
-                f"{self.name}_vdb_fwd": fwd,
+                f"{self.name}_vdb_fwd": forward(d),
             }
+            if self.all_terminal_pairs:
+                out.update({
+                    f"{self.name}_vgb": _abs_diff_max(g, b),
+                    f"{self.name}_vsb": _abs_diff_max(s, b),
+                    f"{self.name}_vsb_fwd": forward(s),
+                })
+            return out
         # Resistor (3-terminal: n1, n2, sub)
         n1, n2, sub = self.terminals
         e1 = _abs_diff_max(n1, sub)
@@ -312,31 +324,27 @@ class StressDevice:
         vmax = rating.voltage_max_v
         if rating.kind in ("nmos", "pmos"):
             assert rating.vdb_fwd_max_v is not None
-            return {
-                f"{self.name}_vds": {
+            limits = {}
+            voltages = [("ds", "14.1.2 / 14.1.4.1"), ("gs", "14.1.4.2"),
+                        ("gd", "14.1.4.2"), ("db", "14.1.2")]
+            junctions = [("db", "drain")]
+            if self.all_terminal_pairs:
+                voltages.extend([("gb", "14.1.4.2"), ("sb", "14.1.2")])
+                junctions.append(("sb", "source"))
+            for metric, section in voltages:
+                limits[f"{self.name}_v{metric}"] = {
                     "max": vmax,
-                    "description": f"{self.name} ({self.model}) |Vds| <= {vmax} V (DRM 14.1.2 / 14.1.4.1)",
-                },
-                f"{self.name}_vgs": {
-                    "max": vmax,
-                    "description": f"{self.name} ({self.model}) |Vgs| <= {vmax} V (DRM 14.1.4.2)",
-                },
-                f"{self.name}_vgd": {
-                    "max": vmax,
-                    "description": f"{self.name} ({self.model}) |Vgd| <= {vmax} V (DRM 14.1.4.2)",
-                },
-                f"{self.name}_vdb": {
-                    "max": vmax,
-                    "description": f"{self.name} ({self.model}) |Vdb| <= {vmax} V (DRM 14.1.2)",
-                },
-                f"{self.name}_vdb_fwd": {
+                    "description": f"{self.name} ({self.model}) |V{metric}| <= {vmax} V (DRM {section})",
+                }
+            for metric, terminal in junctions:
+                limits[f"{self.name}_v{metric}_fwd"] = {
                     "max": rating.vdb_fwd_max_v + FORWARD_BIAS_TOLERANCE_V,
                     "description": (
-                        f"{self.name} ({self.model}) drain-bulk forward bias <= "
+                        f"{self.name} ({self.model}) {terminal}-bulk forward bias <= "
                         f"{rating.vdb_fwd_max_v} V (DRM 14.3 / 14.3.3)"
                     ),
-                },
-            }
+                }
+            return limits
         out: dict[str, dict] = {
             f"{self.name}_vres": {
                 "max": vmax,
@@ -479,11 +487,16 @@ def parse_stress(manifest: dict, path: Path) -> StressSpec:
         raise StressManifestError(
             f"{path}: '{MANIFEST_KEY}' must be a JSON object, got {type(raw).__name__}"
         )
-    unknown = sorted(set(raw) - {"devices"})
+    unknown = sorted(set(raw) - {"devices", "mos_coverage"})
     if unknown:
         raise StressManifestError(
-            f"{path}: unknown key(s) in '{MANIFEST_KEY}': {', '.join(unknown)}; known: devices"
+            f"{path}: unknown key(s) in '{MANIFEST_KEY}': {', '.join(unknown)}; known: devices, mos_coverage"
         )
+    # Manifests archived before full body coverage must still replay the
+    # measurements their records actually contain.
+    if "mos_coverage" in raw and raw["mos_coverage"] != "all_terminal_pairs":
+        raise StressManifestError(f"{path}: stress.mos_coverage must be 'all_terminal_pairs'")
+    full_coverage = "mos_coverage" in raw
     raw_devices = raw.get("devices")
     inputs: tuple[InputFile, ...] = ()
     if isinstance(raw_devices, str):
@@ -584,6 +597,7 @@ def parse_stress(manifest: dict, path: Path) -> StressSpec:
                 terminals=tuple(terminals),
                 width_um=width_um,
                 current_vector=current_vector.strip(),
+                all_terminal_pairs=full_coverage,
             )
         )
 
