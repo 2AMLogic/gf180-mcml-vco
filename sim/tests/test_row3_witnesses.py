@@ -16,11 +16,21 @@ import qualify
 
 
 @contextlib.contextmanager
-def copy_run(bench, source_id, record_id=None):
-    """Make a writable copy of one real bundle under its published or a fresh ID."""
+def copy_run(bench, source_id, record_id=None, via_symlink=False):
+    """Make a writable copy of one real bundle under its published or a fresh ID.
+
+    ``via_symlink`` reaches that copy through a symlinked directory, the way a
+    symlinked ``TMPDIR`` or checkout does, so the published-evidence guard is
+    exercised on every host rather than only where this one spells its
+    temporary directory through a link.
+    """
     record_id = record_id or source_id
     with tempfile.TemporaryDirectory() as tmp:
         sim = Path(tmp)
+        if via_symlink:
+            (sim / "real").mkdir()
+            (sim / "reached").symlink_to(sim / "real", target_is_directory=True)
+            sim = sim / "reached"
         copy = sim / bench.name
         shutil.copyfile(SIM / "toolchain.json", sim / "toolchain.json")
         shutil.copytree(bench / "testbench", copy / "testbench")
@@ -75,6 +85,27 @@ class WitnessTests(unittest.TestCase):
                     path.write_bytes(replacement)
                     with self.assertRaisesRegex(ValueError, "published checksum"):
                         qualify.read_run(tb, slot)
+
+    def test_published_evidence_is_found_through_a_symlinked_tree(self):
+        # The lookup must key on the file read, not on the path the caller
+        # spelled. When it keyed on a lexically normalised path, a symlinked
+        # TMPDIR or checkout dropped every published log out of the manifest
+        # and the guard reported "ran [], not the maximum step" instead.
+        bench, slot = SIM / "reference-late-counter", qualify.REFERENCE_RECORDS[0]
+        with copy_run(bench, slot, via_symlink=True) as (tb, record, folder):
+            self.assertNotEqual(Path(qualify.SIM).resolve(), Path(qualify.SIM))
+            self.assertNotEqual(tb.experiment_dir, qualify.SIM / bench.name)
+            # Reached through the link, the archived pair still reads as published.
+            step, points = qualify.read_run(tb, slot)
+            self.assertAlmostEqual(step / 1e-12, 0.78125)
+            self.assertIn("tt_25c_3.30v", points)
+            for target in (folder / "tt_25c_3.30v.log", record):
+                with self.subTest(target=target.name):
+                    raw = target.read_bytes()
+                    target.write_bytes(raw + b"\n")
+                    with self.assertRaisesRegex(ValueError, "published checksum"):
+                        qualify.read_run(tb, slot)
+                    target.write_bytes(raw)
 
     def test_fresh_log_requires_one_echo_of_the_exact_recorded_transient(self):
         bench = SIM / "reference-late-counter"

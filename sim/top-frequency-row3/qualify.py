@@ -5,6 +5,7 @@ import hashlib
 import io
 import json
 import math
+import os
 import re
 import sys
 from pathlib import Path
@@ -29,13 +30,26 @@ DUT_RECORDS = [
 ]
 
 
+def evidence_key(path):
+    """Identity of a file on disk, independent of the path used to reach it.
+
+    The published manifest is keyed by this, and so is every lookup against
+    it. ``absolute_path`` only normalises lexically, so a tree reached through
+    a symlink (a symlinked ``TMPDIR``, a symlinked checkout) produced keys that
+    no lookup could match and silently dropped the evidence out of the
+    published set. Resolving both sides makes the guard depend on which file is
+    read, not on how the caller spelled it.
+    """
+    return Path(os.path.realpath(runner.absolute_path(path)))
+
+
 def read_evidence(path, published):
     """Read the file once, checking its original bytes at a published path."""
-    path = runner.absolute_path(path)
-    if path not in published:
-        return path.read_text(), False
-    raw = path.read_bytes()
-    if hashlib.sha256(raw).hexdigest() != published[path]:
+    key = evidence_key(path)
+    if key not in published:
+        return key.read_text(), False
+    raw = key.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != published[key]:
         raise ValueError(f"{path}: differs from its published checksum")
     return raw.decode(), True
 
@@ -43,7 +57,7 @@ def read_evidence(path, published):
 def read_run(tb, record_id):
     """Tie each log to its completed point, bench, PDK and actual transient step."""
     entries = (line.split("  ", 1) for line in PUBLISHED_RUNS.read_text().splitlines())
-    published = {SIM / name: digest for digest, name in entries}
+    published = {evidence_key(SIM / name): digest for digest, name in entries}
     record = tb.experiment_dir / "records" / f"{record_id}.md"
     text, published_record = read_evidence(record, published)
     pdk = json.loads((SIM / "toolchain.json").read_text())["pdk_version"]
