@@ -148,6 +148,8 @@ that justifies it. The operating supply range is unresolved. The joined
 extraction records frequency shortfalls for the supply-load layout. The
 fingered design has [qualified row 3 settings](sim/top-frequency-row3/) on its
 own extraction. Tuning coverage and slope checks on that layout remain open.
+[Slope samples](sim/tuning-slope-row5/) cover one of the 45 process, resistor
+and temperature combinations at each rail.
 
 On merge, rows 0, 2, 6 and 8 bind the device set, sampled temperature
 envelope, output interface and area-reporting method. DR-003 requires the

@@ -467,6 +467,31 @@
       }
     },
     {
+      "path": "sim/reference-late-counter-long/testbench/tb.json",
+      "depends_on": [
+        "sim/reference-late-counter-long/testbench/tb_reference_oscillator.spice",
+        "signoff/check_bench.py"
+      ],
+      "cold_start": {
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "reference-late-counter-long"
+        ],
+        "cwd": "sim",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "point",
+          "reference-late-counter-long",
+          "tt",
+          "25",
+          "3.3"
+        ]
+      }
+    },
+    {
       "path": "sim/reference-late-counter/testbench/tb.json",
       "depends_on": [
         "sim/reference-late-counter/testbench/tb_reference_oscillator.spice",
@@ -606,6 +631,86 @@
           "1",
           "--timeout-s",
           "900"
+        ]
+      }
+    },
+    {
+      "path": "sim/tuning-slope-row5-long/testbench/tb.json",
+      "depends_on": [
+        "sim/tuning-slope-row5-long/testbench/tb_tuning_slope.spice",
+        "signoff/check_bench.py",
+        "sim/tuning-slope-row5-long/deciding-tt-25c-code30.txt"
+      ],
+      "cold_start": {
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "tuning-slope-row5-long"
+        ],
+        "cwd": "sim",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "run",
+          "tuning-slope-row5-long",
+          "--point-list",
+          "tuning-slope-row5-long/deciding-tt-25c-code30.txt",
+          "--tmax-scale",
+          "0.125",
+          "--backend",
+          "batch",
+          "--wait-for-capacity",
+          "600",
+          "--num-threads",
+          "1",
+          "--batch-workers",
+          "16",
+          "--timeout-s",
+          "1200",
+          "--subset-reason",
+          "load code 30 at tt, typical resistors, 25 C and the three rails over the 16-80 ns window"
+        ]
+      }
+    },
+    {
+      "path": "sim/tuning-slope-row5/testbench/tb.json",
+      "depends_on": [
+        "sim/tuning-slope-row5/testbench/tb_tuning_slope.spice",
+        "signoff/check_bench.py",
+        "sim/tuning-slope-row5/deciding-tt-25c-3.30v.txt"
+      ],
+      "cold_start": {
+        "argv": [
+          "python3",
+          "../signoff/check_bench.py",
+          "tuning-slope-row5"
+        ],
+        "cwd": "sim",
+        "documented_argv": [
+          "python3",
+          "-m",
+          "harness.cli",
+          "run",
+          "tuning-slope-row5",
+          "--point-list",
+          "tuning-slope-row5/deciding-tt-25c-3.30v.txt",
+          "--tmax-scale",
+          "0.125",
+          "--backend",
+          "batch",
+          "--wait-for-capacity",
+          "600",
+          "--num-threads",
+          "1",
+          "--batch-workers",
+          "16",
+          "--units-per-job",
+          "176",
+          "--timeout-s",
+          "900",
+          "--subset-reason",
+          "the screen's sustained samples at tt, typical resistors, 25 C, 3.30 V"
         ]
       }
     },
