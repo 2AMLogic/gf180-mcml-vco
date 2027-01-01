@@ -90,9 +90,11 @@ run from 3.688978 GHz (load code 0, 645.0796 µA set) down to 0.951813 GHz
 5160.637 µA set) down to 1.103672 GHz (load code 28, 406.3747 µA set) at
 3.30 V, and from 4.006589 GHz (load code 0, 5160.637 µA set) down to
 1.566643 GHz (load code 27, 5160.637 µA set) at 3.63 V. The row is not met
-there. Load codes 28 and 29, and 29 and 30, share no frequency at any rail,
-and load codes 27 and 28 share none at 3.63 V. The other 132 corners have no
-lock intervals yet, so row 4 stays open at every rail.
+there. The lock intervals of codes 29 and 30 are apart at all three rails,
+and those of 28 and 29 are apart at 3.30 V and 3.63 V. Undecided onset
+samples leave 28–29 at 2.97 V and 27–28 at 3.63 V unresolved.
+The other 132 corners have no lock intervals yet,
+so row 4 stays open at every rail.
 
 The GDS itself has now been read through `klt`
 ([`layout/upstream-extraction/`](layout/upstream-extraction/README.md),

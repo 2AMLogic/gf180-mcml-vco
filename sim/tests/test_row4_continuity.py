@@ -112,6 +112,16 @@ class UnionTests(unittest.TestCase):
         self.assertEqual((corner["holds_nominal"], corner["result"]), ("no", "not met"))
         self.assertIn("2,578,125,000 Hz", corner["misses"])
 
+    def test_targets_below_an_unresolved_break_are_not_independent_misses(self):
+        onset = sample(1, -1.0, 32.0, "unresolved persistence")
+        upper = interval(0, 2.8e9, 3.3e9)
+        _, _, corner = report([upper, interval(1, 1.0e9, 2.7e9)], [onset])
+        self.assertEqual((corner["holds_nominal"], corner["holds_stretch"]), ("no", "no"))
+        self.assertEqual((corner["result"], corner["stretch"]), ("unresolved", "unresolved"))
+        # Even closing the break would leave both targets below every span.
+        _, _, corner = report([upper, interval(1, 2.6e9, 2.7e9)], [onset])
+        self.assertEqual((corner["result"], corner["stretch"]), ("not met", "not met"))
+
     def test_a_nominal_frequency_inside_the_lower_guard_is_unresolved(self):
         _, _, corner = report([interval(0, NOMINAL - GUARD / 2, 3.3e9)])
         self.assertEqual((corner["holds_nominal"], corner["result"]), ("unresolved", "unresolved"))
@@ -184,6 +194,52 @@ class PairTests(unittest.TestCase):
         self.assertEqual((pairs[2]["result"], pairs[2]["reason"]), ("no span", "code 3: no observed oscillation"))
         self.assertEqual((corner["pairs_shared"], corner["pairs_without_span"], corner["pairs_open"]), (2, 29, 0))
         self.assertEqual(corner["result"], "met")
+
+    def test_an_undecided_onset_leaves_the_pair_and_break_unresolved_without_extending_the_span(self):
+        rows = [*LADDER, interval(3, 1.0e9, 1.9e9)]
+        onset = sample(3, -1.0, 32.0, "unresolved persistence")
+        components, pairs, corner = report(rows, [onset])
+        self.assertEqual((pairs[2]["result"], pairs[2]["margin_Hz"]), ("unresolved", -0.1e9))
+        self.assertIn("unresolved persistence", pairs[2]["reason"])
+        self.assertEqual((components[0]["below"], components[1]["high_Hz"]), ("unresolved", 1.9e9))
+        self.assertEqual((corner["resolved_breaks"], corner["unresolved_breaks"]), (0, 1))
+        self.assertEqual((corner["result"], corner["pairs_apart_list"], corner["pairs_unresolved"]),
+                         ("unresolved", "", 1))
+        self.assertNotIn("within the guard", corner["misses"])
+
+        # This onset could raise code 3's high end, not lower its low end towards code 4.
+        components, pairs, corner = report([*rows, interval(4, 0.5e9, 0.9e9)], [onset])
+        self.assertEqual([row.get("below") for row in components], ["unresolved", "apart", None])
+        self.assertEqual((pairs[3]["result"], corner["pairs_apart_list"], corner["result"]),
+                         ("apart", "3-4", "not met"))
+
+    def test_an_undecided_neighbour_at_the_upper_spans_low_end_respects_the_slope(self):
+        for sign, ua in (("rising", 32.0), ("falling", 256.0)):
+            with self.subTest(sign=sign):
+                rows = [interval(0, 2.5e9, 3.3e9, sign), interval(1, 1.8e9, 2.4e9)]
+                failed = sample(0, -1.0, ua, "failed measurement")
+                components, pairs, corner = report(rows, [failed])
+                self.assertEqual((components[0]["below"], pairs[0]["result"], corner["result"]),
+                                 ("unresolved", "unresolved", "unresolved"))
+                # An actual overlap still decides the pair.
+                _, pairs, corner = report([rows[0], interval(1, 1.8e9, 2.6e9)], [failed])
+                self.assertEqual((pairs[0]["result"], corner["result"]), ("shared", "met"))
+
+    def test_quiet_and_unrated_samples_block_an_undecided_current_farther_out(self):
+        rows = [*LADDER, interval(3, 1.0e9, 1.9e9)]
+        for state in (continuity.QUIET, "stress excursion"):
+            with self.subTest(state=state):
+                samples = [sample(3, 2.1e9, 32.0, state), sample(3, -1.0, 16.0, "unresolved persistence")]
+                components, pairs, corner = report(rows, samples)
+                self.assertEqual((components[0]["below"], pairs[2]["result"], corner["result"]),
+                                 ("apart", "apart", "not met"))
+
+    def test_a_superseded_onset_does_not_reopen_a_decided_gap(self):
+        rows = [*LADDER, interval(3, 1.0e9, 1.9e9)]
+        samples = [dict(sample(3, -1.0, 32.0, continuity.QUIET), window_ns="16-640"),
+                   sample(3, -1.0, 32.0, "superseded by the longer window")]
+        components, pairs, _ = report(rows, samples)
+        self.assertEqual((components[0]["below"], pairs[2]["result"]), ("apart", "apart"))
 
     def test_a_code_that_oscillates_without_an_interval_leaves_its_pairs_and_the_corner_open(self):
         waiting = "sustained oscillation, NO rated interval"
@@ -282,10 +338,11 @@ class PublishedTests(unittest.TestCase):
             with open(continuity.HERE / f"{name}.csv", newline="") as handle:
                 return list(csv.DictReader(handle))
         cls.corners, cls.pairs, cls.intervals = read("corners"), read("pairs"), read("intervals")
-        cls.refinements = read("refinements")
+        cls.refinements, cls.components = read("refinements"), read("components")
         sampled = lambda row: (row["MOS"], row["resistor"], row["temp_C"]) == ("typical", "res_typical", "25")
         cls.sampled = {name: [row for row in rows if sampled(row)]
-                       for name, rows in (("corners", cls.corners), ("pairs", cls.pairs), ("intervals", cls.intervals))}
+                       for name, rows in (("corners", cls.corners), ("pairs", cls.pairs),
+                                          ("intervals", cls.intervals), ("components", cls.components))}
 
     def test_the_published_tables_and_report_rebuild_from_the_recorded_runs(self):
         continuity.main(["--check"])
@@ -311,9 +368,22 @@ class PublishedTests(unittest.TestCase):
                          [("3", "yes", "yes"), ("3", "yes", "yes"), ("4", "yes", "no")])
         self.assertEqual({row["reaches_highest_qualifying"] for row in rows}, {"yes"})
         self.assertEqual({row["row3_top_inside"] for row in rows}, {"yes"})
-        self.assertEqual([row["pairs_apart_list"] for row in rows],
-                         ["28-29 29-30", "28-29 29-30", "27-28 28-29 29-30"])
+        self.assertEqual([row["pairs_apart_list"] for row in rows], ["29-30", "28-29 29-30", "28-29 29-30"])
         self.assertEqual([f"{float(row['top_low_Hz']) / 1e9:.6f}" for row in rows], ["0.951813", "1.103672", "1.566643"])
+
+    def test_only_the_two_undecided_onsets_leave_a_pair_and_its_break_unresolved(self):
+        expected = {("2.97", "28"): "90.50967", ("3.63", "27"): "161.2699"}
+        pairs = {(r["rail_V"], r["code"]): r for r in self.sampled["pairs"] if r["result"] == "unresolved"}
+        breaks = {(r["rail_V"], r["low_code"]): r for r in self.sampled["components"] if r["below"] == "unresolved"}
+        self.assertEqual(pairs.keys(), expected.keys())
+        self.assertEqual(breaks.keys(), expected.keys())
+        for key, ua in expected.items():
+            self.assertIn(ua, pairs[key]["reason"])
+            self.assertEqual(breaks[key]["below_reason"], pairs[key]["reason"])
+            self.assertEqual(float(breaks[key]["gap_below_Hz"]), -float(pairs[key]["margin_Hz"]))
+        for row, counts in zip(self.sampled["corners"], [("1", "1"), ("2", "0"), ("2", "1")]):
+            self.assertEqual((row["pairs_apart"], row["pairs_unresolved"]), counts)
+            self.assertEqual((row["resolved_breaks"], row["unresolved_breaks"]), counts)
 
     def test_every_miss_at_the_sampled_combination_is_among_the_highest_codes_and_unbridged(self):
         for row in self.sampled["pairs"]:
@@ -323,7 +393,7 @@ class PublishedTests(unittest.TestCase):
                     self.assertGreater(float(row["margin_Hz"]), float(row["guard_Hz"]))
                 if row["result"] == "apart":
                     self.assertEqual((row["bridged"], row["qualifying_readings"]), ("no", "apart"))
-                    self.assertGreater(float(row["qualifying_readings_gap_Hz"]), 14e6)
+                    self.assertGreater(float(row["qualifying_readings_gap_Hz"]), 38e6)
         self.assertEqual({row["reason"] for row in self.sampled["pairs"] if row["result"] == "no span"},
                          {"code 31: no observed oscillation"})
 
