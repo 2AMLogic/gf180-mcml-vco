@@ -14,9 +14,9 @@ SIM = BENCH.parent
 sys.path.insert(0, str(SIM))
 from harness import cli, corners, oscillator, runner
 
-# ngspice takes at least stop/tmax time points, plus a few at breakpoints. A
-# halved or doubled maximum step lies far outside this band.
-MAX_ROW_EXCESS = 1.05
+# The published logs predate the harness echoing its transient into the output,
+# so only their exact bytes tie them to the step their record states.
+PUBLISHED_LOGS = BENCH / "published-logs.sha256"
 TARGET_HZ = 2_579_414_062.5
 STRETCH_HZ = 2_837_355_468.75
 REFERENCE_HZ = 2_578_125_000
@@ -47,6 +47,7 @@ def read_run(tb, record_id):
     tran = oscillator.parse_tran(tran_line, record)
     if tran.tstart != 0 or not math.isclose(tran.tstop, 41e-9):
         raise ValueError(f"{record}: wrong stress window")
+    published = dict(line.split("  ", 1)[::-1] for line in PUBLISHED_LOGS.read_text().splitlines())
     readings = {}
     for point, status, relative in re.findall(r"^- `([^\s`]+)` (\w+): log `([^`]+)`", text, re.M):
         path = folder / f"{point}.log"
@@ -57,12 +58,15 @@ def read_run(tb, record_id):
         log = path.read_text()
         if f"Circuit: * {tb.name} @ {point} --" not in log:
             raise ValueError(f"{path}: circuit identity differs")
-        # The deck header is the same at every step; the point count is not.
-        rows = re.findall(r"^No\. of Data Rows : (\d+)$", log, re.M)
-        least = tran.tstop / tran.tmax
-        if len(rows) != 1 or not least <= int(rows[0]) <= MAX_ROW_EXCESS * least:
-            raise ValueError(f"{path}: output rows {rows} do not match the {tran.tmax:g} s "
-                             f"maximum step in {record}")
+        # The circuit header is the same at every step. A new log names the
+        # transient its deck ran; a published one must be the archived bytes.
+        ran = re.findall(rf"^{runner.TRAN_ECHO}(.*)$", log, re.M)
+        if ran:
+            if ran != [tran_line]:
+                raise ValueError(f"{path}: ran {ran}, not the maximum step in {record}: {tran_line}")
+        elif published.get(path.relative_to(SIM).as_posix()) != hashlib.sha256(log.encode()).hexdigest():
+            raise ValueError(f"{path}: cannot tell which maximum step it ran: no {runner.TRAN_ECHO!r} "
+                             f"line and not the published log")
         values = runner.parse_measurements(log)
         if set(tb.measure) != set(values) or not all(math.isfinite(v) for v in values.values()):
             raise ValueError(f"{path}: incomplete or nonfinite measurements")

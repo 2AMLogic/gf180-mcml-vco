@@ -40,6 +40,33 @@ class WitnessTests(unittest.TestCase):
                         with self.assertRaisesRegex(ValueError, "maximum step"):
                             qualify.read_run(tb, slot)
 
+    def test_a_nearby_step_cannot_pass_for_the_recorded_one(self):
+        # A 0.750 ps log has only 4% more rows than a 0.78125 ps one.
+        tb = qualify.cli.load(qualify.BENCH)
+        record, point = qualify.DUT_RECORDS[0], "ff_res_min_25c_2.97v_tail_current-5160.637u-code0"
+        target = tb.experiment_dir / "corners" / record / f"{point}.log"
+        tran = next(line for line in (tb.experiment_dir / "records" / f"{record}.md").read_text().splitlines()
+                    if line.startswith("  - `tran ")).split("`")[1]
+        real_read = Path.read_text
+        published = real_read(target)
+        nearby = tran.rsplit(" ", 1)[0] + " 750f"
+        self.assertNotEqual(nearby, tran)
+
+        def read_with(log):
+            def replaced(path, *args, **kwargs):
+                return log if path == target else real_read(path, *args, **kwargs)
+
+            with mock.patch.object(Path, "read_text", replaced):
+                return qualify.read_run(tb, record)
+
+        echo = qualify.runner.TRAN_ECHO
+        read_with(f"{echo}{tran}\n{published}")
+        with self.assertRaisesRegex(ValueError, "maximum step"):
+            read_with(f"{echo}{nearby}\n{published}")
+        # Without the echo, any change to a published log is refused.
+        with self.assertRaisesRegex(ValueError, "maximum step"):
+            read_with(published + "\n")
+
     def test_replay_verdict_follows_the_record_ids_it_is_given(self):
         def replay(dut):
             argv = ["--dut", *dut, "--reference", *qualify.REFERENCE_RECORDS]

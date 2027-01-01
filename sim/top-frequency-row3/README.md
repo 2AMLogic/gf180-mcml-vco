@@ -62,4 +62,4 @@ done
 python3 "$bench/qualify.py" --dut "${dut[@]}" --reference "${reference[@]}" > replay-corners.csv
 ```
 
-`python3 "$bench/qualify.py" --check` is separate: it rebuilds the published table from the archived records and verifies `corners.csv`. Both modes reject a log whose output row count does not match its record's maximum time step.
+`python3 "$bench/qualify.py" --check` is separate: it rebuilds the published table from the archived records and verifies `corners.csv`. Both modes tie every log to the maximum time step in its record. The harness now echoes each executed transient into the simulator output (`harness_tran: tran ...`), and the reducer requires that line to equal the record's. The published logs predate the echo, so the reducer instead requires their exact archived bytes, listed in [published-logs.sha256](published-logs.sha256). That list shows the logs are unchanged since publication; it cannot by itself show which step produced them.
