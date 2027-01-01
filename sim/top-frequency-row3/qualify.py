@@ -14,9 +14,9 @@ SIM = BENCH.parent
 sys.path.insert(0, str(SIM))
 from harness import cli, corners, oscillator, runner
 
-# The published logs predate the harness echoing its transient into the output,
-# so only their exact bytes tie them to the step their record states.
-PUBLISHED_LOGS = BENCH / "published-logs.sha256"
+# The published logs predate the transient echo. Pin each record that names
+# the transient and its point logs together with those logs.
+PUBLISHED_RUNS = BENCH / "published-runs.sha256"
 TARGET_HZ = 2_579_414_062.5
 STRETCH_HZ = 2_837_355_468.75
 REFERENCE_HZ = 2_578_125_000
@@ -29,10 +29,23 @@ DUT_RECORDS = [
 ]
 
 
+def read_evidence(path, published):
+    """Read the file once, checking its original bytes at a published path."""
+    path = runner.absolute_path(path)
+    if path not in published:
+        return path.read_text(), False
+    raw = path.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != published[path]:
+        raise ValueError(f"{path}: differs from its published checksum")
+    return raw.decode(), True
+
+
 def read_run(tb, record_id):
     """Tie each log to its completed point, bench, PDK and actual transient step."""
+    entries = (line.split("  ", 1) for line in PUBLISHED_RUNS.read_text().splitlines())
+    published = {SIM / name: digest for digest, name in entries}
     record = tb.experiment_dir / "records" / f"{record_id}.md"
-    text = record.read_text()
+    text, published_record = read_evidence(record, published)
     pdk = json.loads((SIM / "toolchain.json").read_text())["pdk_version"]
     if (f"gf180mcuD ({pdk}," not in text or "- ngspice: ngspice-47 " not in text
             or "- Toolchain pins: **satisfied**" not in text):
@@ -47,7 +60,6 @@ def read_run(tb, record_id):
     tran = oscillator.parse_tran(tran_line, record)
     if tran.tstart != 0 or not math.isclose(tran.tstop, 41e-9):
         raise ValueError(f"{record}: wrong stress window")
-    published = dict(line.split("  ", 1)[::-1] for line in PUBLISHED_LOGS.read_text().splitlines())
     readings = {}
     for point, status, relative in re.findall(r"^- `([^\s`]+)` (\w+): log `([^`]+)`", text, re.M):
         path = folder / f"{point}.log"
@@ -55,18 +67,15 @@ def read_run(tb, record_id):
             raise ValueError(f"{record}: ambiguous raw log for {point}")
         if status != "ok":
             continue
-        log = path.read_text()
+        log, published_log = read_evidence(path, published)
+        if published_record != published_log:
+            raise ValueError(f"{path}: published checksums must cover both the record and its log")
         if f"Circuit: * {tb.name} @ {point} --" not in log:
             raise ValueError(f"{path}: circuit identity differs")
-        # The circuit header is the same at every step. A new log names the
-        # transient its deck ran; a published one must be the archived bytes.
-        ran = re.findall(rf"^{runner.TRAN_ECHO}(.*)$", log, re.M)
-        if ran:
+        if not published_log:
+            ran = re.findall(rf"^{runner.TRAN_ECHO}(.*)$", log, re.M)
             if ran != [tran_line]:
                 raise ValueError(f"{path}: ran {ran}, not the maximum step in {record}: {tran_line}")
-        elif published.get(path.relative_to(SIM).as_posix()) != hashlib.sha256(log.encode()).hexdigest():
-            raise ValueError(f"{path}: cannot tell which maximum step it ran: no {runner.TRAN_ECHO!r} "
-                             f"line and not the published log")
         values = runner.parse_measurements(log)
         if set(tb.measure) != set(values) or not all(math.isfinite(v) for v in values.values()):
             raise ValueError(f"{path}: incomplete or nonfinite measurements")

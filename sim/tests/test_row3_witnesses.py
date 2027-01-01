@@ -2,8 +2,10 @@
 import contextlib
 import io
 import json
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -13,59 +15,84 @@ sys.path.insert(0, str(SIM / "top-frequency-row3"))
 import qualify
 
 
+@contextlib.contextmanager
+def copy_run(bench, source_id, record_id=None):
+    """Make a writable copy of one real bundle under its published or a fresh ID."""
+    record_id = record_id or source_id
+    with tempfile.TemporaryDirectory() as tmp:
+        sim = Path(tmp)
+        copy = sim / bench.name
+        shutil.copyfile(SIM / "toolchain.json", sim / "toolchain.json")
+        shutil.copytree(bench / "testbench", copy / "testbench")
+        folder = copy / "corners" / record_id
+        shutil.copytree(bench / "corners" / source_id, folder)
+        record = copy / "records" / f"{record_id}.md"
+        record.parent.mkdir()
+        original = (bench / "records" / f"{source_id}.md").read_bytes()
+        record.write_bytes(original.replace(source_id.encode(), record_id.encode()))
+        with mock.patch.object(qualify, "SIM", sim):
+            yield qualify.cli.load(copy), record, folder
+
+
 class WitnessTests(unittest.TestCase):
     def test_published_table_rebuilds_with_one_qualified_setting_per_corner(self):
         subprocess.run([sys.executable, str(qualify.BENCH / "qualify.py"), "--check"], check=True)
 
     def test_a_log_from_another_step_of_the_same_setting_is_rejected(self):
-        # Same point, same circuit header: only the solver output tells them apart.
-        real_read = Path.read_text
         cases = (
-            (qualify.SIM / "reference-late-counter", "tt_25c_3.30v",
+            (SIM / "reference-late-counter", "tt_25c_3.30v",
              qualify.REFERENCE_RECORDS[1], qualify.REFERENCE_RECORDS[2]),
             (qualify.BENCH, "ff_res_min_25c_2.97v_tail_current-5160.637u-code0",
              qualify.DUT_RECORDS[0], qualify.DUT_RECORDS[1]),
         )
         for bench, point, coarse, fine in cases:
-            tb = qualify.cli.load(bench)
-            for source, slot in ((coarse, fine), (fine, coarse)):
-                with self.subTest(bench=bench.name, source=source, slot=slot):
-                    donor, target = (tb.experiment_dir / "corners" / r / f"{point}.log"
-                                     for r in (source, slot))
+            for donor, slot in ((coarse, fine), (fine, coarse)):
+                with self.subTest(bench=bench.name, slot=slot), copy_run(bench, slot) as (tb, _, folder):
+                    log = f"{point}.log"
+                    shutil.copyfile(bench / "corners" / donor / log, folder / log)
+                    with self.assertRaisesRegex(ValueError, "published checksum"):
+                        qualify.read_run(tb, slot)
 
-                    def swapped(path, *args, **kwargs):
-                        return real_read(donor if path == target else path, *args, **kwargs)
+    def test_published_step_cannot_be_relabelled(self):
+        for bench, slot in ((SIM / "reference-late-counter", qualify.REFERENCE_RECORDS[1]),
+                            (qualify.BENCH, qualify.DUT_RECORDS[1])):
+            with self.subTest(bench=bench.name), copy_run(bench, slot) as (tb, record, _):
+                original = b"  - `tran 3.125p 41n 0 390.625f`"
+                data = record.read_bytes()
+                self.assertEqual(data.count(original), 1)
+                record.write_bytes(data.replace(original, b"  - `tran 3.125p 41n 0 195.3125f`"))
+                with self.assertRaisesRegex(ValueError, "published checksum"):
+                    qualify.read_run(tb, slot)
 
-                    with mock.patch.object(Path, "read_text", swapped):
-                        with self.assertRaisesRegex(ValueError, "maximum step"):
-                            qualify.read_run(tb, slot)
+    def test_published_log_requires_its_exact_bytes_even_with_a_matching_echo(self):
+        bench, slot = SIM / "reference-late-counter", qualify.REFERENCE_RECORDS[0]
+        with copy_run(bench, slot) as (tb, _, folder):
+            path = folder / "tt_25c_3.30v.log"
+            raw = path.read_bytes()
+            echo = f"{qualify.runner.TRAN_ECHO}tran 3.125p 41n 0 781.25f\n".encode()
+            for change, replacement in (("matching echo", echo + raw), ("CRLF", raw.replace(b"\n", b"\r\n"))):
+                with self.subTest(change=change):
+                    path.write_bytes(replacement)
+                    with self.assertRaisesRegex(ValueError, "published checksum"):
+                        qualify.read_run(tb, slot)
 
-    def test_a_nearby_step_cannot_pass_for_the_recorded_one(self):
-        # A 0.750 ps log has only 4% more rows than a 0.78125 ps one.
-        tb = qualify.cli.load(qualify.BENCH)
-        record, point = qualify.DUT_RECORDS[0], "ff_res_min_25c_2.97v_tail_current-5160.637u-code0"
-        target = tb.experiment_dir / "corners" / record / f"{point}.log"
-        tran = next(line for line in (tb.experiment_dir / "records" / f"{record}.md").read_text().splitlines()
-                    if line.startswith("  - `tran ")).split("`")[1]
-        real_read = Path.read_text
-        published = real_read(target)
-        nearby = tran.rsplit(" ", 1)[0] + " 750f"
-        self.assertNotEqual(nearby, tran)
-
-        def read_with(log):
-            def replaced(path, *args, **kwargs):
-                return log if path == target else real_read(path, *args, **kwargs)
-
-            with mock.patch.object(Path, "read_text", replaced):
-                return qualify.read_run(tb, record)
-
-        echo = qualify.runner.TRAN_ECHO
-        read_with(f"{echo}{tran}\n{published}")
-        with self.assertRaisesRegex(ValueError, "maximum step"):
-            read_with(f"{echo}{nearby}\n{published}")
-        # Without the echo, any change to a published log is refused.
-        with self.assertRaisesRegex(ValueError, "maximum step"):
-            read_with(published + "\n")
+    def test_fresh_log_requires_one_echo_of_the_exact_recorded_transient(self):
+        bench = SIM / "reference-late-counter"
+        fresh = "20270101-010000-replay"
+        with copy_run(bench, qualify.REFERENCE_RECORDS[0], fresh) as (tb, _, folder):
+            path = folder / "tt_25c_3.30v.log"
+            raw = path.read_bytes()
+            echo = f"{qualify.runner.TRAN_ECHO}tran 3.125p 41n 0 781.25f\n".encode()
+            path.write_bytes(echo + raw)
+            step, points = qualify.read_run(tb, fresh)
+            self.assertAlmostEqual(step / 1e-12, 0.78125)
+            self.assertIn("tt_25c_3.30v", points)
+            # A 0.750 ps run can be within 5% of the correct row count.
+            for prefix in (b"", echo.replace(b"781.25f", b"750f"), echo + echo):
+                with self.subTest(prefix=prefix):
+                    path.write_bytes(prefix + raw)
+                    with self.assertRaisesRegex(ValueError, "maximum step"):
+                        qualify.read_run(tb, fresh)
 
     def test_replay_verdict_follows_the_record_ids_it_is_given(self):
         def replay(dut):
