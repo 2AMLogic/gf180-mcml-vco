@@ -529,6 +529,7 @@ class CommittedBenchCoverageTests(unittest.TestCase):
         "tuning-slope-row5": ("layout/row3-core/vco_core_fingered.extracted.spice", 106),
         "tuning-slope-row5-long": ("layout/row3-core/vco_core_fingered.extracted.spice", 106),
         "tuning-slope-row5-xlong": ("layout/row3-core/vco_core_fingered.extracted.spice", 106),
+        "tuning-slope-row5-settle": ("layout/row3-core/vco_core_fingered.extracted.spice", 106),
         "device-stress-pfet-fingers": ("design/netlist/vco_core_pfet_fingers.spice", 46),
         "upstream-typical-point": ("design/netlist/vco_core_pfet_fingers.spice", 46),
         "startup-no-kick": ("design/netlist/vco_core_pfet_fingers.spice", 46),
@@ -551,6 +552,7 @@ class CommittedBenchCoverageTests(unittest.TestCase):
     #: the bench's nodes, and its table is a file beside the layout.
     EXTRACTED_EXTERNAL_MIRRORS = (
         "top-frequency-row3", "tuning-slope-row5", "tuning-slope-row5-long", "tuning-slope-row5-xlong",
+        "tuning-slope-row5-settle",
         "top-frequency-rev2",
         "max-frequency-fingered-recentred", "max-frequency-fingered-recentred-fine",
         "max-frequency-fingered-recentred-high-codes")
