@@ -316,12 +316,12 @@ def seconds(text):
     return float(text[:-1]) * 1e-9 if text.endswith("n") else float(text)
 
 
-def build_tables(dut_records=None, reference_records=None):
-    """Read every window's published records, or the given ones for the 16-40 ns window."""
+def build_tables(dut_records=None, reference_records=None, window_bench=BENCH.name):
+    """Read every window's published records, or the given ones for one window's bench."""
     references, runs = {}, []
     for bench, reference_bench, duts, refs in WINDOWS:
         if dut_records is not None:
-            if bench != BENCH:
+            if bench.name != window_bench:
                 continue
             duts, refs = dut_records, reference_records
         tb = cli.load(bench)
@@ -391,10 +391,12 @@ def main(argv=None):
                         help="print the point IDs the deciding step pairs take, from the screen records in --dut")
     parser.add_argument("--dut", nargs="+", metavar="RECORD", help="judge these DUT record IDs instead")
     parser.add_argument("--reference", nargs="+", metavar="RECORD", help="reference record IDs for --dut")
+    parser.add_argument("--bench", default=BENCH.name, choices=[bench.name for bench, *_ in WINDOWS],
+                        help="the window's bench that --dut and --reference were recorded on")
     args = parser.parse_args(argv)
     if bool(args.dut) != bool(args.reference):
         parser.error("--dut and --reference must be given together")
-    tables = build_tables(args.dut, args.reference)
+    tables = build_tables(args.dut, args.reference, args.bench)
     if args.place:
         print("\n".join(placement(tables)))
         return
