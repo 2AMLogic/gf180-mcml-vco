@@ -1,9 +1,12 @@
 """The row 3 decision must survive re-reading the archived evidence."""
+import contextlib
+import io
 import json
 import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SIM = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SIM / "top-frequency-row3"))
@@ -13,6 +16,41 @@ import qualify
 class WitnessTests(unittest.TestCase):
     def test_published_table_rebuilds_with_one_qualified_setting_per_corner(self):
         subprocess.run([sys.executable, str(qualify.BENCH / "qualify.py"), "--check"], check=True)
+
+    def test_a_log_from_another_step_of_the_same_setting_is_rejected(self):
+        # Same point, same circuit header: only the solver output tells them apart.
+        real_read = Path.read_text
+        cases = (
+            (qualify.SIM / "reference-late-counter", "tt_25c_3.30v",
+             qualify.REFERENCE_RECORDS[1], qualify.REFERENCE_RECORDS[2]),
+            (qualify.BENCH, "ff_res_min_25c_2.97v_tail_current-5160.637u-code0",
+             qualify.DUT_RECORDS[0], qualify.DUT_RECORDS[1]),
+        )
+        for bench, point, coarse, fine in cases:
+            tb = qualify.cli.load(bench)
+            for source, slot in ((coarse, fine), (fine, coarse)):
+                with self.subTest(bench=bench.name, source=source, slot=slot):
+                    donor, target = (tb.experiment_dir / "corners" / r / f"{point}.log"
+                                     for r in (source, slot))
+
+                    def swapped(path, *args, **kwargs):
+                        return real_read(donor if path == target else path, *args, **kwargs)
+
+                    with mock.patch.object(Path, "read_text", swapped):
+                        with self.assertRaisesRegex(ValueError, "maximum step"):
+                            qualify.read_run(tb, slot)
+
+    def test_replay_verdict_follows_the_record_ids_it_is_given(self):
+        def replay(dut):
+            argv = ["--dut", *dut, "--reference", *qualify.REFERENCE_RECORDS]
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+                qualify.main(argv)
+            return err.getvalue()
+
+        self.assertIn("135/135 corners qualified", replay(qualify.DUT_RECORDS))
+        # Without the refinement run, the seven fast-MOS pairs have not converged.
+        with self.assertRaisesRegex(SystemExit, "128/135 corners qualified"):
+            replay(qualify.DUT_RECORDS[:2])
 
     def test_uncertainty_and_convergence_use_unrounded_frequencies(self):
         bound = qualify.TARGET_HZ

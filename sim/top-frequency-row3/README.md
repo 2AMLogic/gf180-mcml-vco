@@ -40,17 +40,26 @@ The [revision 2 survey](../top-frequency-rev2/) motivated separate resistive fee
 
 ## Replay
 
-From the repository root, run the following with the pinned toolchain. The time limit is wall time per point. Each run creates its own append-only bundle. The reduction script names the published record IDs explicitly.
+From the repository root, run the following with the pinned toolchain. The time limit is wall time per point. Each run creates its own append-only bundle and prints `wrote .../records/<record-id>.md`. Pass the new IDs to the reducer: `--dut` takes the three DUT runs and `--reference` the three reference runs. It exits nonzero if any of the 135 corners is not qualified, including lost persistence or a pair that misses convergence. A fresh run may need a different refinement list from `refine-ff.txt`; the reducer names those corners.
 
 ```sh
 bench=sim/top-frequency-row3
-python3 -m sim.harness.cli run "$bench" --point-list "$bench/settings.txt" --tmax-scale 0.25 --jobs 6 --num-threads 1
-python3 -m sim.harness.cli run "$bench" --point-list "$bench/settings.txt" --tmax-scale 0.125 --jobs 7 --num-threads 1 --timeout-s 900
-python3 -m sim.harness.cli run "$bench" --point-list "$bench/refine-ff.txt" --tmax-scale 0.0625 --jobs 3 --num-threads 1 --timeout-s 900 \
-    --subset-reason "Refine fast-MOS settings whose 0.78125/0.390625 ps readings differ by at least 129 kHz."
+record_of() {  # run one command, echo its output, keep the record ID it wrote
+    local out
+    out=$("$@") || true  # a failing run still writes a record; the reducer judges it
+    printf '%s\n' "$out" >&2
+    printf '%s\n' "$out" | sed -n 's|^wrote .*/records/\(.*\)\.md$|\1|p'
+}
+dut=() reference=()
+dut+=("$(record_of python3 -m sim.harness.cli run "$bench" --point-list "$bench/settings.txt" --tmax-scale 0.25 --jobs 6 --num-threads 1)")
+dut+=("$(record_of python3 -m sim.harness.cli run "$bench" --point-list "$bench/settings.txt" --tmax-scale 0.125 --jobs 7 --num-threads 1 --timeout-s 900)")
+dut+=("$(record_of python3 -m sim.harness.cli run "$bench" --point-list "$bench/refine-ff.txt" --tmax-scale 0.0625 --jobs 3 --num-threads 1 --timeout-s 900 \
+    --subset-reason "Refine fast-MOS settings whose 0.78125/0.390625 ps readings differ by at least 129 kHz.")")
 python3 -m sim.harness.cli point "$bench" sf_res_min 125 2.97 --jobs 6 --num-threads 1
 for scale in 0.25 0.125 0.0625; do
-    python3 -m sim.harness.cli point sim/reference-late-counter tt 25 3.30 --tmax-scale "$scale" --num-threads 1
+    reference+=("$(record_of python3 -m sim.harness.cli point sim/reference-late-counter tt 25 3.30 --tmax-scale "$scale" --num-threads 1)")
 done
-python3 "$bench/qualify.py" --check
+python3 "$bench/qualify.py" --dut "${dut[@]}" --reference "${reference[@]}" > replay-corners.csv
 ```
+
+`python3 "$bench/qualify.py" --check` is separate: it rebuilds the published table from the archived records and verifies `corners.csv`. Both modes reject a log whose output row count does not match its record's maximum time step.

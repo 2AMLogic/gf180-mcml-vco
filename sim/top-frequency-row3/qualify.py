@@ -14,6 +14,9 @@ SIM = BENCH.parent
 sys.path.insert(0, str(SIM))
 from harness import cli, corners, oscillator, runner
 
+# ngspice takes at least stop/tmax time points, plus a few at breakpoints. A
+# halved or doubled maximum step lies far outside this band.
+MAX_ROW_EXCESS = 1.05
 TARGET_HZ = 2_579_414_062.5
 STRETCH_HZ = 2_837_355_468.75
 REFERENCE_HZ = 2_578_125_000
@@ -54,6 +57,12 @@ def read_run(tb, record_id):
         log = path.read_text()
         if f"Circuit: * {tb.name} @ {point} --" not in log:
             raise ValueError(f"{path}: circuit identity differs")
+        # The deck header is the same at every step; the point count is not.
+        rows = re.findall(r"^No\. of Data Rows : (\d+)$", log, re.M)
+        least = tran.tstop / tran.tmax
+        if len(rows) != 1 or not least <= int(rows[0]) <= MAX_ROW_EXCESS * least:
+            raise ValueError(f"{path}: output rows {rows} do not match the {tran.tmax:g} s "
+                             f"maximum step in {record}")
         values = runner.parse_measurements(log)
         if set(tb.measure) != set(values) or not all(math.isfinite(v) for v in values.values()):
             raise ValueError(f"{path}: incomplete or nonfinite measurements")
@@ -123,6 +132,9 @@ def compare(tb, point, samples, references):
     (coarse_step, coarse_id, a), (fine_step, fine_id, b) = samples[-2:]
     if coarse_step != 2 * fine_step:
         raise ValueError(f"{point.corner_id}: steps are not a halving pair")
+    missing = [step for step in (coarse_step, fine_step) if step not in references]
+    if missing:
+        raise ValueError(f"{point.corner_id}: no reference run at {missing[0]:g} s")
     bias = max(references[step] for step in (coarse_step, fine_step))
     if bias >= LIMIT_HZ:
         raise ValueError(f"{point.corner_id}: reference bias exceeds the allowance")
@@ -158,11 +170,13 @@ def compare(tb, point, samples, references):
     return row
 
 
-def build_table():
+def build_table(dut_records=DUT_RECORDS, reference_records=REFERENCE_RECORDS):
     reference = cli.load(SIM / "reference-late-counter")
     references = {}
-    for record in REFERENCE_RECORDS:
+    for record in reference_records:
         step, points = read_run(reference, record)
+        if step in references:
+            raise ValueError(f"{record}: duplicate reference at {step} s")
         reading = points["tt_25c_3.30v"]
         if reading["osc_sustained"] != 1:
             raise ValueError(f"{record}: reference persistence failed")
@@ -172,7 +186,7 @@ def build_table():
     if json.loads(tb.manifest_bytes)["stress"].get("mos_coverage") != "all_terminal_pairs":
         raise ValueError("full MOS body coverage is required")
     samples = {}
-    for record in DUT_RECORDS:
+    for record in dut_records:
         step, points = read_run(tb, record)
         for name, values in points.items():
             per_step = samples.setdefault(name, {})
@@ -191,14 +205,36 @@ def render(rows):
     return stream.getvalue()
 
 
-if __name__ == "__main__":
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="verify the committed table and all 135 witnesses")
-    args = parser.parse_args()
-    rows = build_table()
+    parser.add_argument("--dut", nargs="+", metavar="RECORD",
+                        help="judge these DUT record IDs in place of the published ones")
+    parser.add_argument("--reference", nargs="+", metavar="RECORD",
+                        help="reference record IDs from the same replay as --dut")
+    args = parser.parse_args(argv)
+    if bool(args.dut) != bool(args.reference):
+        parser.error("--dut and --reference must be given together")
+    if args.dut and args.check:
+        parser.error("--check verifies the published records; omit it with --dut")
+    rows = build_table(args.dut or DUT_RECORDS, args.reference or REFERENCE_RECORDS)
     table = render(rows)
+    unresolved = [row for row in rows if row["result"] != "qualified"]
     if args.check:
-        if (BENCH / "corners.csv").read_text() != table or any(r["result"] != "qualified" for r in rows):
+        if (BENCH / "corners.csv").read_text() != table or unresolved:
             sys.exit("row 3 table is stale or has unresolved corners")
-    else:
-        sys.stdout.write(table)
+        return
+    sys.stdout.write(table)
+    if args.dut:
+        for row in unresolved:
+            print(f"{row['rail_V']} V, {row['MOS']}/{row['resistor']}, {row['temp_C']} C: "
+                  f"{row['result']}", file=sys.stderr)
+        summary = (f"{len(rows) - len(unresolved)}/{len(rows)} corners qualified, "
+                   f"{sum(bool(row.get('stretch')) for row in rows)} at stretch")
+        if unresolved:
+            sys.exit(summary)
+        print(summary, file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()
