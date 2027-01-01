@@ -15,6 +15,15 @@ sys.path.insert(0, str(SIM / "top-frequency-row3"))
 import qualify
 
 
+# Each pair lists the earlier manifest entry first.
+STEP_PAIRS = (
+    (SIM / "reference-late-counter", "tt_25c_3.30v.log",
+     qualify.REFERENCE_RECORDS[1], qualify.REFERENCE_RECORDS[2]),
+    (qualify.BENCH, "ff_res_min_25c_2.97v_tail_current-5160.637u-code0.log",
+     qualify.DUT_RECORDS[0], qualify.DUT_RECORDS[1]),
+)
+
+
 @contextlib.contextmanager
 def copy_run(bench, source_id, record_id=None, via_symlink=False):
     """Make a writable copy of one real bundle under its published or a fresh ID.
@@ -49,19 +58,24 @@ class WitnessTests(unittest.TestCase):
         subprocess.run([sys.executable, str(qualify.BENCH / "qualify.py"), "--check"], check=True)
 
     def test_a_log_from_another_step_of_the_same_setting_is_rejected(self):
-        cases = (
-            (SIM / "reference-late-counter", "tt_25c_3.30v",
-             qualify.REFERENCE_RECORDS[1], qualify.REFERENCE_RECORDS[2]),
-            (qualify.BENCH, "ff_res_min_25c_2.97v_tail_current-5160.637u-code0",
-             qualify.DUT_RECORDS[0], qualify.DUT_RECORDS[1]),
-        )
-        for bench, point, coarse, fine in cases:
+        for bench, log, coarse, fine in STEP_PAIRS:
             for donor, slot in ((coarse, fine), (fine, coarse)):
                 with self.subTest(bench=bench.name, slot=slot), copy_run(bench, slot) as (tb, _, folder):
-                    log = f"{point}.log"
                     shutil.copyfile(bench / "corners" / donor / log, folder / log)
                     with self.assertRaisesRegex(ValueError, "published checksum"):
                         qualify.read_run(tb, slot)
+
+    def test_published_log_cannot_link_to_a_later_step_in_the_manifest(self):
+        for bench, log, coarse, fine in STEP_PAIRS:
+            with self.subTest(bench=bench.name), copy_run(bench, coarse) as (tb, _, folder):
+                # Both paths must be in the copied tree for their manifest keys to collide.
+                target = folder.parent / fine / log
+                target.parent.mkdir()
+                shutil.copyfile(bench / "corners" / fine / log, target)
+                (folder / log).unlink()
+                (folder / log).symlink_to(target)
+                with self.assertRaisesRegex(ValueError, "two published paths resolve to"):
+                    qualify.read_run(tb, coarse)
 
     def test_published_step_cannot_be_relabelled(self):
         for bench, slot in ((SIM / "reference-late-counter", qualify.REFERENCE_RECORDS[1]),
