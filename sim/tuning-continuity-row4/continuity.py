@@ -30,6 +30,7 @@ import itertools
 import math
 import sys
 from pathlib import Path
+from typing import NamedTuple
 
 HERE = Path(__file__).resolve().parent
 SIM = HERE.parent
@@ -170,12 +171,22 @@ def reading_reach(row, pending, retry):
     Row 5 locates a turn only between samples it compares. Otherwise it
     withholds the new change whatever its sign, which could then add all
     between the reading and the ``retry`` range. Between samples it does
-    compare, only a change inside the difference guard is withheld like that.
+    compare, a change inside the difference guard at either step is withheld
+    like that.
     """
-    here, (low, high) = (row["fine_Hz"], reading_guard(row)), retry
+    here = row["fine_Hz"], reading_guard(row)
+    low, high = retry.low, retry.high
     if comparable(row, pending):
-        low = max(low, (here[0] - 2 * here[1], here[1]))
-        high = min(high, (here[0] + 2 * here[1], here[1]))
+        coarse, guard = row["coarse_Hz"], 2 * here[1]
+        if retry.coarse_hz is None or abs(retry.coarse_hz - coarse) <= guard:
+            # The fine reading can be one convergence allowance beyond the
+            # coarse guard. This includes the entire fine guard because the
+            # neighbour's own two readings converged.
+            centre, radius = coarse, guard + LIMIT_HZ
+        else:
+            centre, radius = here[0], guard
+        low = max(low, (centre - radius, here[1]))
+        high = min(high, (centre + radius, here[1]))
         if low[0] > high[0]:
             return here, here
     return min(here, low, key=lower_bound), max(here, high, key=upper_bound)
@@ -196,7 +207,7 @@ def possible_stretches(spans, samples, guards=None):
     - Once one qualifies, row 5 could still withhold its change from a reading
       beside it without locating a turn. ``reading_reach`` bounds what that
       adds, kept where it goes past the above. It is ``slight`` if it stays
-      inside the difference guard.
+      inside the difference guard at the fine step.
 
     Quiet samples and rating excursions are decided and add nothing. Each
     stretch keeps as ``beside`` the qualifying samples, one of which any
@@ -254,7 +265,9 @@ def possible_stretches(spans, samples, guards=None):
             if not any(lower_bound(p["lo"]) <= lower_bound(low) and upper_bound(high) <= upper_bound(p["hi"])
                        for p in found[first:]):
                 add(low, high, reason, row)
-                found[-1]["slight"] = comparable(row, rows[index])
+                if comparable(row, rows[index]):
+                    fine, guard = row["fine_Hz"], 2 * reading_guard(row)
+                    found[-1]["slight"] = fine - guard <= low[0] and high[0] <= fine + guard
     return found
 
 
@@ -538,8 +551,16 @@ def pair_guards(samples):
             for row in samples if row.get("fine_ps") and row.get("coarse_ps")}
 
 
+class Retry(NamedTuple):
+    """Possible guarded fine readings and the coarse frequency if it survived."""
+
+    low: tuple[float, float] = ANYWHERE[0]
+    high: tuple[float, float] = ANYWHERE[1]
+    coarse_hz: float | None = None
+
+
 def retry_range(row, guards):
-    """The lowest and highest reading an undecided sample could qualify at, each with its guard.
+    """The readings an undecided sample could qualify at.
 
     Retrying a failed step keeps the other step at that window. A missing fine
     reading must converge to the coarse one, and a surviving fine reading is
@@ -551,24 +572,27 @@ def retry_range(row, guards):
         coarse, coarse_name = steps[0]
         fine, fine_name = coarse / 2, None
         if (row["window_ns"], coarse, fine) not in guards:
-            return ANYWHERE  # a screen alone cannot constrain a different pair
+            return Retry()  # a screen alone cannot constrain a different pair
     elif row["state"] == "failed measurement" and len(steps) >= 2:
         (fine, fine_name), (coarse, coarse_name) = steps[:2]
         if not math.isclose(coarse, 2 * fine):
-            return ANYWHERE
+            return Retry()
     else:
-        return ANYWHERE
+        return Retry()
     # The reference bias belongs to the window and step pair. Without a
     # completed pair use the largest bias DR-004 would allow.
     guard = guards.get((row["window_ns"], coarse, fine), 2 * LIMIT_HZ + PRINT_HZ)
-    found = ANYWHERE
-    for step, change in ((coarse_name, LIMIT_HZ), (fine_name, 0)):
+    found = Retry()
+    for step in (coarse_name, fine_name):
         if step is None or row[f"{step}_state"] == "failed measurement":
             continue
         if row[f"{step}_state"] != "sustained" or int(row[f"{step}_excursions"]):
             return None
         hz = float(row[f"{step}_Hz"])
-        found = (hz - change, guard), (hz + change, guard)
+        if step == coarse_name:
+            found = Retry((hz - LIMIT_HZ, guard), (hz + LIMIT_HZ, guard), hz)
+        else:
+            found = Retry((hz, guard), (hz, guard), found.coarse_hz)
     return found
 
 
@@ -580,7 +604,7 @@ def pending_tops(samples, end):
     guards = pair_guards(samples)
     waiting = [(row, retry_range(row, guards)) for row in samples if row["state"] not in DECIDED]
     return sorted(f"code {row['code']} at {sample_name(row)}" for row, retry in waiting
-                  if retry and compare(retry[1], end)[2] != APART)
+                  if retry and compare(retry.high, end)[2] != APART)
 
 
 def reach(samples):
@@ -916,8 +940,8 @@ def published_lock_tables():
     """The row 5 tables as committed: its published records alone, without the runs listed here."""
     spans = dict(code=int, samples=int, set_low_uA=float, set_high_uA=float, span_low_Hz=float, span_high_Hz=float,
                  difference_guard_Hz=float)
-    readings = dict(code=int, loop_set_uA=float, fine_Hz=float, reference_bias_Hz=float, next_coarse_diff_Hz=float,
-                    next_fine_diff_Hz=float)
+    readings = dict(code=int, loop_set_uA=float, coarse_Hz=float, fine_Hz=float, reference_bias_Hz=float,
+                    next_coarse_diff_Hz=float, next_fine_diff_Hz=float)
     return dict(codes=read_csv(ROW5 / "codes.csv", dict(code=int)), intervals=read_csv(ROW5 / "intervals.csv", spans),
                 samples=read_csv(ROW5 / "samples.csv", readings))
 

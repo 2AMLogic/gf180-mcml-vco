@@ -31,7 +31,7 @@ def interval(code, low, high, sign="falling", currents=(64.0, 128.0)):
 
 
 def sample(code, hz, ua=32.0, state="eligible"):
-    return dict(zip(continuity.KEY, HERE), code=code, state=state, fine_Hz=hz, reference_bias_Hz=0.3,
+    return dict(zip(continuity.KEY, HERE), code=code, state=state, coarse_Hz=hz, fine_Hz=hz, reference_bias_Hz=0.3,
                 loop_set_uA=ua, window_ns="16-40")
 
 
@@ -834,6 +834,38 @@ class BothReducersTests(unittest.TestCase):
                     _, pairs, _ = self.reduced({0: code0, 1: {**rest, 512.0: reading}})
                     self.assertEqual(pairs[0]["result"], result)
                     self.assertLess(pairs[0]["margin_Hz"], -pairs[0]["guard_Hz"])  # the measured gap is kept
+
+    def coarse_guard_case(self, steps, gap=600_000):
+        """Code 1 has a turn near 512 uA and a separate interval that keeps the measured gap fixed."""
+        code0 = dict(zip(FALL_UA, (3.30001e9, 3.00001e9, 2.54001e9 + gap)))
+        code1 = {362.0387: 2.54001e9, 406.3747: 2.52001e9, 456.1401: 2.51001e9, 512.0: steps,
+                 574.7006: 2.54001e9, 645.0796: 2.52901e9, 724.0773: 2.48001e9}
+        return self.reduced({0: code0, 1: code1})
+
+    def test_a_coarse_difference_inside_the_guard_keeps_a_gap_open_with_either_step_missing(self):
+        # Against 574.7006 uA the coarse change is 250 kHz, the fine change 360 kHz.
+        # Row 5 withholds that change even though the fine difference clears the guard.
+        complete = bench5.pair(2_540_250_000, change=120_000)
+        for gap, expected in ((600_000, ("unresolved",) * 3), (700_000, ("apart", "apart", "not met"))):
+            for missing in (bench5.FINE, bench5.COARSE, None):
+                with self.subTest(gap=gap, missing=missing):
+                    steps = {step: None if step == missing else value for step, value in complete.items()}
+                    components, pairs, corner = self.coarse_guard_case(steps, gap)
+                    self.assertEqual((pairs[0]["margin_Hz"], components[0]["gap_below_Hz"]), (-gap, gap))
+                    self.assertEqual((pairs[0]["result"], components[0]["below"], corner["result"]), expected)
+                    self.assertIn("code 1 at 512", components[1]["high_undecided"])
+
+    def test_a_retry_cannot_extend_the_coarse_guard_past_the_surviving_step(self):
+        # A fixed coarse reading must be within the difference guard itself.
+        # A fixed fine reading must be within one step allowance of that range.
+        centre = 2_540_000_000
+        for surviving, allowance in ((bench5.COARSE, 0), (bench5.FINE, continuity.LIMIT_HZ)):
+            for offset, result in ((-1, "unresolved"), (1, "apart")):
+                with self.subTest(surviving=surviving, offset=offset):
+                    steps = {bench5.COARSE: None, bench5.FINE: None}
+                    steps[surviving] = bench5.reading(centre + 2 * GUARD + allowance + offset)
+                    _, pairs, _ = self.coarse_guard_case(steps)
+                    self.assertEqual(pairs[0]["result"], result)
 
     def test_an_undecided_sample_adds_nothing_where_it_cannot_reach(self):
         # Between two qualifying readings: no further than either. Alone between quiet samples: nowhere.
