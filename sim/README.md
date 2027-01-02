@@ -224,15 +224,60 @@ device cards the same way.
 
 ## Device stress ratings and evidence (issue #9)
 
-Authoritative operating limits recorded in [`harness/stress.py`](harness/stress.py)
-against the GF180MCU PDK documentation (`google/gf180mcu-pdk`) and pinned
-model library (`open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`):
+### Electrical limits and operating temperatures
 
-| Device model | Operating rating | Primary PDK source |
+The [stress checks](harness/stress.py) use the [pinned gf180mcuD installation](toolchain.json)
+(open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`). Its `.config/nodeinfo.json`
+identifies [gf180mcu-pdk `a897aa30`][pdk-docs] and the [primitive models
+`b6866b82`][pdk-models] (`sm141064.ngspice`, YI-141-SM064 rev 9).
+The published revision histories end at [Design Manual (DRM) rev 13][drm-rev], [Electrical Parameters Specification (EP) rev 10][ep-rev]
+and [LV Model Reference Guide rev 9][lv-rev].
+
+| DR-001 device | Electrical limits applied over the full transient | Operating temperature rating and sources checked |
 |---|---|---|
-| `nfet_03v3` | `\|Vds\|`, `\|Vgs\|`, `\|Vgd\|`, `\|Vdb\|` ≤ 3.63 V; `Vdb_fwd` (`Vb − Vd`) ≤ 0 V | GF180MCU DRM §14.1.2, §14.1.4.1, §14.1.4.2 (`Vddmax = 1.1 × 3.3 V = 3.63 V`, thin-oxide gate-to-any-node DC = 3.63 V), §14.3 / §14.3.3 (no core forward-biased diffusions); Elec. Spec §1.0, §5.4, §5.5 |
-| `pfet_03v3` | `\|Vds\|`, `\|Vgs\|`, `\|Vgd\|`, `\|Vdb\|` ≤ 3.63 V; `Vdb_fwd` (`Vd − Vb`) ≤ 0 V | Same GF180MCU DRM §14.1.2, §14.1.4.1, §14.1.4.2, §14.3 / §14.3.3; Elec. Spec §1.0, §5.4, §5.5 |
-| `ppolyf_u_1k` | `\|Vres\|`, `\|Vsub\|` ≤ 3.63 V; `\|Ires\| / W` ≤ 1.0 mA/µm (1.0 mA at `W = 1 µm`) | `sm141064.ngspice` line 75 & LV Model Reference Guide §1.4.4 / §4.0 (3.3 V area) + DRM §14.1.2 (`3.63 V`); DRM §10.3 Rule `HRES.11*` (`1 mA/µm`); Elec. Spec §6.1A |
+| `nfet_03v3` | All six absolute terminal-pair voltages ≤ 3.63 V. Vb − Vd and Vb − Vs ≤ 0 V. [DRM §§14.1.2, 14.1.4.1–2][chip], [§14.3][latch] and [§14.3.3][latch-special]. | **Unresolved.** [DRM §14.1.1][chip] gives chip guidance. [EP §1.0, NCH][lv-ep] gives leakage at 25 °C. [LV §1.4.1][mos] and [§2.1][mos-temp] identify the NMOS and its model extraction temperatures. |
+| `pfet_03v3` | All six absolute terminal-pair voltages ≤ 3.63 V. Vd − Vb and Vs − Vb ≤ 0 V. [DRM §§14.1.2, 14.1.4.1–2][chip], [§14.3][latch] and [§14.3.3][latch-special]. | **Unresolved.** [DRM §14.1.1][chip] gives chip guidance. [EP §1.0, PCH][lv-ep] gives leakage at 25 °C. [LV §1.4.1][mos] and [§2.1][mos-temp] identify the PMOS and its model extraction temperatures. |
+| `ppolyf_u_1k` | Absolute drop (`Vres`) and peak absolute terminal-to-substrate voltage (`Vsub`) ≤ 3.63 V, applying [DRM §14.1.2][chip] to the 3.3 V area. Peak absolute current per drawn width ≤ 1.0 mA/µm ([DRM §10.3, HRES.11][hres]). | **Unresolved.** [DRM §14.1.1][chip] gives chip guidance. [EP §6.1A][poly-ep] gives a temperature coefficient. [LV §1.4.4][poly] identifies the resistor and [§§4.0–4.2][poly-model] describe its temperature dependence. |
+
+[DRM §14.1.1][chip] describes −40 °C to 125 °C as a typical circuit design
+range and flags hot-carrier degradation below 0 °C (R-QR-MI-008). The
+150 °C junction limit in §14.1.3 applies to burn-in. Neither section specifies
+operating endpoints for these devices. The [MOS models][mos-temp] use DC data
+at −40, 25 and 125 °C. The [resistor model data][poly-temp] span 11 discrete
+temperatures from −40 to 175 °C.
+
+**The intersection of the three rated operating ranges is unknown.** The
+[extracted ring simulations](top-frequency-row3/corners.csv) cover all three
+DR-003 test temperatures. Neither simulation nor model characterization
+qualifies the devices for operation over that envelope. See [DR-013](../spec/decision-records/DR-013-temperature-and-stress-evidence.md).
+
+The [row 3 bench](top-frequency-row3/testbench/tb.json) uses `all_terminal_pairs`
+to check Vds, Vgs, Vgd, Vgb, Vdb, Vsb and both signed junction biases. It
+applies the 3.3 V supply limit with 10 % tolerance and the thin-oxide DC
+gate limit throughout start-up and switching. The breakdown values in
+[EP §5.4][oxide] and [§5.5][junction] do not set operating limits. The earlier schematic runs below
+checked Vds, Vgs, Vgd, Vdb and drain-to-body forward bias on MOS devices.
+
+[pdk-docs]: https://github.com/google/gf180mcu-pdk/tree/a897aa30369d3bcec87d9d50ce9b01f320f854ef/docs
+[pdk-models]: https://github.com/fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_pr/blob/b6866b82e2bd560a29f3576c19106ff7b8b41b10/models/ngspice/sm141064.spice#L15-L78
+[drm-rev]: https://github.com/google/gf180mcu-pdk/blob/a897aa30369d3bcec87d9d50ce9b01f320f854ef/docs/physical_verification/design_manual/tables_clear/01_Document_rev2_3_4.csv
+[ep-rev]: https://github.com/google/gf180mcu-pdk/blob/a897aa30369d3bcec87d9d50ce9b01f320f854ef/docs/analog/spice/elec_specs/tables_clear/9_Appendix.csv
+[lv-rev]: https://github.com/google/gf180mcu-pdk/blob/a897aa30369d3bcec87d9d50ce9b01f320f854ef/docs/analog/model_parameters/LV/tables_clear/00_rev.csv
+[chip]: https://github.com/google/gf180mcu-pdk/blob/a897aa30369d3bcec87d9d50ce9b01f320f854ef/docs/physical_verification/design_manual/drm_14_1.rst
+[latch]: https://github.com/google/gf180mcu-pdk/blob/a897aa30369d3bcec87d9d50ce9b01f320f854ef/docs/physical_verification/design_manual/drm_14_3.rst
+[latch-special]: https://github.com/google/gf180mcu-pdk/blob/a897aa30369d3bcec87d9d50ce9b01f320f854ef/docs/physical_verification/design_manual/drm_14_3_3.rst
+[lv-ep]: https://github.com/google/gf180mcu-pdk/blob/a897aa30369d3bcec87d9d50ce9b01f320f854ef/docs/analog/spice/elec_specs/tables_clear/1_Low_Voltage_Devices.csv
+[mos]: https://github.com/google/gf180mcu-pdk/blob/a897aa30369d3bcec87d9d50ce9b01f320f854ef/docs/analog/model_parameters/LV/tables_clear/03_MOSFETs.csv
+[mos-temp]: https://github.com/google/gf180mcu-pdk/blob/a897aa30369d3bcec87d9d50ce9b01f320f854ef/docs/analog/model_parameters/LV/LV_2_1.rst
+[hres]: https://github.com/google/gf180mcu-pdk/blob/a897aa30369d3bcec87d9d50ce9b01f320f854ef/docs/physical_verification/design_manual/tables_clear/33_ANALOG_DEVICE3_84.csv
+[poly-ep]: https://github.com/google/gf180mcu-pdk/blob/a897aa30369d3bcec87d9d50ce9b01f320f854ef/docs/analog/spice/elec_specs/tables_clear/6_Passive_Elements1.csv
+[poly]: https://github.com/google/gf180mcu-pdk/blob/a897aa30369d3bcec87d9d50ce9b01f320f854ef/docs/analog/model_parameters/LV/tables_clear/06_Resistors.csv
+[poly-model]: https://github.com/google/gf180mcu-pdk/blob/a897aa30369d3bcec87d9d50ce9b01f320f854ef/docs/analog/model_parameters/LV/LV_4.rst
+[poly-temp]: https://github.com/fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_pr/blob/b6866b82e2bd560a29f3576c19106ff7b8b41b10/models/180MCU_SPICE_DATA_clean/gf180mcu_data/RES_r/ppolyf_u_1k_res_temp_meas.csv
+[oxide]: https://github.com/google/gf180mcu-pdk/blob/a897aa30369d3bcec87d9d50ce9b01f320f854ef/docs/analog/spice/elec_specs/elec_specs_5_4.rst
+[junction]: https://github.com/google/gf180mcu-pdk/blob/a897aa30369d3bcec87d9d50ce9b01f320f854ef/docs/analog/spice/elec_specs/elec_specs_5_5.rst
+
+### Schematic stress records
 
 Per-corner schematic stress records at `3.63 V` across `−40, 25, 125 °C`
 (all **PASS**, whole transient `0` to `30 ns` including start-up and kick):
@@ -270,12 +315,52 @@ At schematic level the top frequency of every corner is now recorded (issue #6:
 [`max-frequency-pfet-fingers`](max-frequency-pfet-fingers/README.md) and
 [`max-frequency-supply-load`](max-frequency-supply-load/README.md)). The worst corner reads
 2.5670 GHz on the supply-load netlist (−0.5 % against the 2.5794 GHz target)
-and 1.3183 GHz on the fingered netlist (−48.9 %). On an extracted netlist there
-is no frequency to claim: the upstream layout as extracted
+and 1.3183 GHz on the fingered netlist (−48.9 %). The original upstream extraction
 ([`max-frequency-extracted`](max-frequency-extracted/README.md), issue #8) does
 not sustain oscillation at any corner, because as drawn its loop loads and
 cross-coupled gates are cut off from the drain nodes. Each stress record above also
 records the sustained frequency and differential amplitude at its exact operating point.
+
+### Stress margins on the extracted fingered ring
+
+On the [row 3 extraction](../layout/row3-core/README.md), one [setting](top-frequency-row3/settings.txt)
+per corner passes all 788 checks at both accepted steps over 0–41 ns,
+including start-up and the kick. With the loop current set to 5160.637 µA,
+the bench uses code 0 at 96 corners, code 8 at 14 and code 12 at one. The
+other 24 use code 8 at 2048 µA, all at 3.63 V. Take-off set current is one tenth
+of loop set current. [DR-013](../spec/decision-records/DR-013-temperature-and-stress-evidence.md#extracted-row-3-settings)
+links the step pairs and per-device results. These points alone do not
+establish stress compliance across a tuning interval.
+
+Run `python3 sim/top-frequency-row3/qualify.py --check` from the root to
+rebuild and verify [corners.csv](top-frequency-row3/corners.csv).
+Group by `rail_V`, count `qualified` rows and take each margin column's
+minimum. Each row already takes the worst device over both accepted logs
+(`coarse_log` and `fine_log`), excluding rejected `prior_*` steps.
+
+| Check | 2.97 V | 3.30 V | 3.63 V |
+|---|---:|---:|---:|
+| Passing settings | 45/45 | 45/45 | 45/45 |
+| Vds margin (mV) | 981.145 | 674.151 | 494.117 |
+| Vgs margin (mV) | 1022.301 | 756.048 | 478.377 |
+| Vgd margin (mV) | 1022.943 | 756.814 | 479.055 |
+| Vgb margin (mV) | 677.585 | 344.257 | 32.322 |
+| Vdb margin (mV) | 896.121 | 613.622 | 368.674 |
+| Vsb margin (mV) | 1633.079 | 1472.540 | 1150.017 |
+| Drain forward-bias margin (µV) | 84.957 | 73.776 | 126.925 |
+| Source forward-bias margin (µV) | 0 | 0 | 0 |
+| Resistor drop margin (mV) | 1780.536 | 1555.943 | 1409.926 |
+| Terminal-to-substrate margin (mV) | 668.653 | 337.006 | 16.015 |
+| Current density margin (mA/µm) | 0.231440 | 0.131963 | 0.091488 |
+
+At 3.63 V, code 0 and 5160.637 µA set, slow MOS with maximum resistors
+gives the smallest terminal-to-substrate margin on the well feed
+[XM95 at −40 °C](top-frequency-row3/corners/20270101-002038-ed7cfe9/ss_res_max_-40c_3.63v_tail_current-5160.637u-code0.log)
+and the smallest gate-to-bulk margin on [XM92 at 25 °C](top-frequency-row3/corners/20270101-002038-ed7cfe9/ss_res_max_25c_3.63v_tail_current-5160.637u-code0.log).
+[XM100 at −40 °C with minimum resistors](top-frequency-row3/corners/20270101-001429-74b9ab3/ss_res_min_-40c_3.63v_tail_current-5160.637u-code0.log)
+sets the smallest current density margin. Forward-bias margins use the physical
+0 V limit. A tied source and body have zero margin. The harness's 1 µV
+solver tolerance adds no headroom.
 
 ## What an oscillator record states
 
