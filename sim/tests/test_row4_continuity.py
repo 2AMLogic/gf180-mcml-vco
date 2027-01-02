@@ -194,6 +194,28 @@ class UnionTests(unittest.TestCase):
         self.assertIn("does not hold 2,578,125,000 Hz", corner["misses"])
         self.assertNotIn("(not resolved)", corner["misses"])
 
+    def test_a_higher_reading_with_a_wider_guard_cannot_hide_a_resolved_miss(self):
+        # The 16-80 ns reading is 0.1 Hz higher than the witness but its
+        # guard is 0.3 Hz wider. Only the witness rules out the extension.
+        possible = sample(0, 3.4e9, 32.0)
+        witness = 3.4e9 + 2 * GUARD + 0.1
+        higher = dict(sample(0, witness + 0.1, 256.0), window_ns="16-80", reference_bias_Hz=0.6)
+        extra = [possible, sample(0, -1.0, 192.0, continuity.QUIET), higher]
+        _, _, corner = report([interval(0, 2e9, 3.3e9)], extra, top=witness)
+        self.assertEqual(corner["highest_qualifying_Hz"], higher["fine_Hz"])
+        self.assertEqual(corner["result"], "not met")
+
+    def test_possible_extensions_keep_the_outermost_guarded_end(self):
+        # The slightly shorter extension has the larger upper bound.
+        spans = [interval(0, 2e9, 3.3e9)]
+        short_window = sample(0, 3.4e9, 32.0)
+        long_window = dict(sample(0, 3.4e9 - 0.1, 256.0), window_ns="16-80", reference_bias_Hz=0.6)
+        witness = 3.4e9 + 2 * GUARD + 0.1
+        self.assertEqual(report(spans, [short_window], top=witness)[2]["result"], "not met")
+        # Both possible ends can come from separate changes or the same one.
+        for samples in ([long_window], [short_window, long_window], [short_window, dict(long_window, loop_set_uA=16.0)]):
+            self.assertEqual(report(spans, samples, top=witness)[2]["result"], "unresolved")
+
     def test_an_undecided_end_could_run_past_the_next_component(self):
         # Code 2 holds the lowest component. Its high end could pass the middle one and reach the top.
         rows = [interval(0, 2.5e9, 3.3e9), interval(4, 1.8e9, 2.2e9), interval(2, 1.0e9, 1.5e9)]
@@ -299,6 +321,24 @@ class PairTests(unittest.TestCase):
                 self.assertEqual((components[0]["below"], pairs[2]["result"], corner["result"]),
                                  (verdict, verdict, result))
                 self.assertEqual(components[1]["high_undecided"], "code 3 at 32-64 uA (different windows)")
+
+    def test_a_possible_new_interval_stops_at_its_qualifying_neighbours(self):
+        # Two undecided currents lie between isolated readings. The next
+        # change is a resolved turn, outside the possible interval.
+        pending = [sample(1, 2.8e9, 8.0), sample(1, -1.0, 16.0, "failed measurement"),
+                   sample(1, -1.0, 24.0, "unresolved persistence"), beyond_turn(1, 2.3e9, 32.0)]
+        lower = interval(1, 1.5e9, 2.0e9, "rising")
+        upper = interval(0, 2.7e9, 3.3e9)
+        components, pairs, corner = report([upper, lower], pending)
+        self.assertEqual((pairs[0]["result"], pairs[0]["margin_Hz"]), ("unresolved", -0.7e9))
+        self.assertIn("16 uA (failed measurement)", pairs[0]["reason"])
+        self.assertIn("24 uA (unresolved persistence)", pairs[0]["reason"])
+        # Neither the turn below 2.3 GHz nor anything above 2.8 GHz is available.
+        self.assertEqual((components[0]["below"], corner["result"]), ("apart", "not met"))
+        self.assertEqual(report([interval(0, 2.9e9, 3.3e9), lower], pending)[1][0]["result"], "apart")
+        for state in (continuity.QUIET, "stress excursion"):
+            blocked = [pending[0], dict(pending[1], state=state), *pending[2:]]
+            self.assertEqual(report([upper, lower], blocked)[1][0]["result"], "apart")
 
     def test_quiet_and_unrated_samples_block_an_undecided_current_farther_out(self):
         rows = [*LADDER, interval(3, 1.0e9, 1.9e9)]
@@ -462,6 +502,28 @@ class BothReducersTests(unittest.TestCase):
         self.assertEqual((row["row3_top_inside"], row["reaches_highest_qualifying"], row["result"]),
                          ("yes", "yes", "met"))
 
+    def test_a_possible_extension_keeps_the_witness_guard_before_and_after_grid_refinement(self):
+        for shortfall, result in ((200_000, "unresolved"), (350_000, "not met")):
+            for refined in (False, True):
+                with self.subTest(shortfall=shortfall, refined=refined):
+                    falling = {512.0: TOP_HZ - shortfall, 724.0773: 3.30001e9,
+                               812.7493: 3.00001e9, 912.2803: 2.57001e9}
+                    if refined:
+                        falling[645.0796] = 3.60001e9
+                    (only,), _, row = self.reduced({0: falling}, (5160.637, TOP_HZ))
+                    self.assertEqual(only["high_Hz"], falling[512.0 if refined else 724.0773])
+                    self.assertEqual(row["result"], result)
+                    if not refined and result == "unresolved":
+                        self.assertIn("awaiting code 0 at 512-724.0773 uA", row["misses"])
+
+    def test_a_possible_extension_compares_exact_targets_with_just_the_endpoint_guard(self):
+        for name, target in (("result", NOMINAL), ("stretch", continuity.STRETCH_HZ)):
+            for shortfall, expected in ((100_000, "unresolved"), (200_000, "not met")):
+                with self.subTest(name=name, shortfall=shortfall):
+                    falling = {512.0: 3.3e9, 574.7006: 3.0e9, 645.0796: target + 2e6,
+                               912.2803: target + shortfall}
+                    self.assertEqual(self.reduced({0: falling})[2][name], expected)
+
     def test_a_qualifying_sample_outside_the_intervals_just_under_the_top_is_unresolved(self):
         rising = {2048.0: 2.57e9, 2580.318: 2.9e9, 3250.997: 3.3e9, 4096.0: 3.6e9, 5160.637: TOP_HZ}
         for below, expected in ((20_000, "unresolved"), (1_000_000, "yes")):
@@ -590,6 +652,33 @@ class PublishedTests(unittest.TestCase):
 
     def test_the_published_tables_and_report_rebuild_from_the_recorded_runs(self):
         continuity.main(["--check"])
+
+    def test_a_failed_interior_reading_can_hide_a_whole_lock_interval(self):
+        point = "tt_25c_2.97v_load_code-16_tail_current-645.0796u"
+        read = row5.qualify.read_run
+
+        def missing_fine(tb, record, *args, **kwargs):
+            step, readings = read(tb, record, *args, **kwargs)
+            if record == "20270101-092516-6246908":
+                self.assertIsNotNone(readings[point])
+                readings[point] = None
+            return step, readings
+
+        with mock.patch.object(row5.qualify, "read_run", missing_fine):
+            failed = continuity.reduce(continuity.lock_tables(), continuity.read_row3())
+        # Compare with the unmodified archive, rebuilt by the report check.
+        for tables, expected, margin in ((failed, "unresolved", -66.283), (self.sampled, "shared", 74.903)):
+            with self.subTest(expected=expected):
+                pairs = {int(r["code"]): r for r in tables["pairs"] if r["rail_V"] == "2.97"}
+                (corner,) = [r for r in tables["corners"] if r["rail_V"] == "2.97" and r["result"] != "not measured"]
+                self.assertEqual(pairs[15]["result"], expected)
+                self.assertAlmostEqual(float(pairs[15]["margin_Hz"]) / 1e6, margin, places=3)
+                self.assertEqual((pairs[29]["result"], corner["result"]), ("apart", "not met"))
+                if expected == "unresolved":
+                    self.assertEqual(pairs[15]["reason"], "code 16 at 645.0796 uA (failed measurement)")
+                    self.assertEqual(pairs[15]["next_code_interval"], "2048-3250.997 uA rising")
+                else:
+                    self.assertEqual(pairs[15]["next_code_interval"], "512-812.7493 uA falling")
 
     def test_every_dr003_point_has_one_corner_row_at_each_rail(self):
         self.assertEqual(len(self.corners), 135)

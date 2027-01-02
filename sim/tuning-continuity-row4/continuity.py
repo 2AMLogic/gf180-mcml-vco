@@ -61,11 +61,19 @@ def compare(high, low):
     return margin, guard, SHARED if margin > guard else APART if margin < -guard else UNRESOLVED
 
 
+def lower_bound(value):
+    return value[0] - value[1]
+
+
+def upper_bound(value):
+    return value[0] + value[1]
+
+
 def contains(low, high, target):
     """Whether ``[low, high]`` holds ``target`` once both endpoints give up their guard."""
-    if low[0] + low[1] < target < high[0] - high[1]:
+    if upper_bound(low) < target < lower_bound(high):
         return "yes"
-    return "no" if target < low[0] - low[1] or target > high[0] + high[1] else UNRESOLVED
+    return "no" if target < lower_bound(low) or target > upper_bound(high) else UNRESOLVED
 
 
 def within(value, low, high):
@@ -129,24 +137,34 @@ def slope_beside(rows, index, step, spans):
 def possible_stretches(spans, samples):
     """Frequencies one code's lock intervals could still gain, each with the evidence it waits on.
 
-    A change withheld between two qualifying readings could add what lies
-    between them, and no more. An undecided sample has no known frequency, so
-    it could carry the slope beside it any distance, in that slope's direction
-    only. A resolved turn adds nothing, and neither does a quiet or unrated
-    sample.
+    Two qualifying readings can bound a withheld change or a whole new
+    interval if the samples between them are undecided. Separately, an
+    undecided neighbour could carry a known slope any distance in its
+    direction. A resolved turn, quiet sample or rating excursion adds nothing.
     """
     rows = sorted(samples, key=lambda row: row["loop_set_uA"])
+    pending = {i: f"code {row['code']} at {row['loop_set_uA']:.7g} uA ({row['state']})"
+               for i, row in enumerate(rows) if row["state"] not in DECIDED}
     found = []
-    for low, high in zip(rows, rows[1:]):
-        if low["state"] == high["state"] == ELIGIBLE:
-            _, why = change_between(low, high, spans)
-            if why and why != TURN:
-                ends = sorted((row["fine_Hz"], reading_guard(row)) for row in (low, high))
-                found.append(dict(lo=ends[0], hi=ends[1], reason=f"code {low['code']} at {low['loop_set_uA']:.7g}-"
-                                                                 f"{high['loop_set_uA']:.7g} uA ({why})"))
-    for index, row in enumerate(rows):
-        if row["state"] in DECIDED:
+    # A quiet or unrated point interrupts the search for a second qualifying
+    # reading. Only consecutive readings have a row 5 change to inspect.
+    decided = [i for i in range(len(rows)) if i not in pending]
+    for i, j in zip(decided, decided[1:]):
+        low, high = rows[i], rows[j]
+        if low["state"] != ELIGIBLE or high["state"] != ELIGIBLE:
             continue
+        if j == i + 1:
+            _, why = change_between(low, high, spans)
+            if not why or why == TURN:
+                continue
+            waiting = [f"code {low['code']} at {low['loop_set_uA']:.7g}-{high['loop_set_uA']:.7g} uA ({why})"]
+        else:
+            waiting = [pending[k] for k in range(i + 1, j)]
+        ends = [(row["fine_Hz"], reading_guard(row)) for row in (low, high)]
+        lo, hi = min(ends, key=lower_bound), max(ends, key=upper_bound)
+        found.extend(dict(lo=lo, hi=hi, reason=reason) for reason in waiting)
+
+    for index, reason in pending.items():
         for step in (-1, 1):
             sign = slope_beside(rows, index + step, step, spans) if 0 <= index + step < len(rows) else None
             if sign:
@@ -154,7 +172,7 @@ def possible_stretches(spans, samples):
                 end = (beside["fine_Hz"], reading_guard(beside))
                 rises = (sign == "falling") == (step == 1)  # a falling slope reads higher at a smaller current
                 found.append(dict(lo=end if rises else (-math.inf, 0.0), hi=(math.inf, 0.0) if rises else end,
-                                  reason=f"code {row['code']} at {row['loop_set_uA']:.7g} uA ({row['state']})"))
+                                  reason=reason))
     return found
 
 
@@ -168,11 +186,11 @@ def reasons(stretches):
 
 
 def groups_of(stretches):
-    """Stretches with no resolved gap between them, as ``(lo, hi)`` ends, lowest first."""
+    """Group stretches by their possible reach, keeping the outermost guarded ends."""
     groups = []
-    for stretch in sorted(stretches, key=lambda s: s["lo"]):
+    for stretch in sorted(stretches, key=lambda s: lower_bound(s["lo"])):
         if groups and compare(groups[-1][1], stretch["lo"])[2] != APART:
-            groups[-1] = groups[-1][0], max(groups[-1][1], stretch["hi"])
+            groups[-1] = groups[-1][0], max(groups[-1][1], stretch["hi"], key=upper_bound)
         else:
             groups.append((stretch["lo"], stretch["hi"]))
     return groups
@@ -193,17 +211,18 @@ def running_past(possible, component):
 
 
 def settle_miss(components, possible, target):
-    """Whether the top component's miss of ``target`` Hz is decided: ``no`` or ``unresolved``.
+    """Whether the top component's miss of ``target`` is decided: ``no`` or ``unresolved``.
 
+    The target is (Hz, guard), with zero guard for an exact specification.
     Undecided if the target lies on the same stretch as the top component
     once everything still possible is counted. Also returns what it waits on.
     """
     low, high = components[0]["bottom"]["lo"], components[0]["top"]["hi"]
     spans = [span for component in components for span in component["members"]]
-    (reach_low, reach_high), = (group for group in groups_of(spans + possible) if group[0] <= high <= group[1])
-    if contains(reach_low, reach_high, target) == "no":
+    (reach_low, reach_high), = (group for group in groups_of(spans + possible) if within(high, *group) != "no")
+    if within(target, reach_low, reach_high) == "no":
         return "no", ""
-    return UNRESOLVED, reasons(awaited(possible, components, min(target, high[0]), max(target, low[0])))
+    return UNRESOLVED, reasons(awaited(possible, components, min(target[0], high[0]), max(target[0], low[0])))
 
 
 def merge(spans, possible=()):
@@ -231,7 +250,7 @@ def merge(spans, possible=()):
     for upper, lower in zip(components, components[1:]):
         high, low = lower["top"]["hi"], upper["bottom"]["lo"]
         margin, guard, _ = compare(high, low)
-        closable = any(group[0] <= high and low <= group[1] for group in groups)
+        closable = any(within(high, *group) != "no" and within(low, *group) != "no" for group in groups)
         upper["below"] = dict(verdict=UNRESOLVED if closable else APART, gap_Hz=-margin, guard_Hz=guard,
                               reason=reasons(awaited(possible, components, high[0], low[0])) if closable else "")
     return components
@@ -433,14 +452,16 @@ def corner_report(key, codes, intervals, samples, row3):
         top = components[0]
         high, low = top["top"], top["bottom"]
         highest = max(readings, default=(*high["hi"], "lock interval end", True))
-        # One reading close under the top end could be the corner's true top, so each is compared, not the highest alone.
-        against_top = [(compare(reading, high["hi"])[2], where) for *reading, where, held in readings if not held]
-        beside_top = sorted(where for verdict, where in against_top if verdict == UNRESOLVED)
-        above_top = any(verdict == SHARED for verdict, _ in against_top)
+        independent = [((hz, guard), where) for hz, guard, where, held in readings if not held]
+        beside_top = sorted(where for value, where in independent if compare(value, high["hi"])[2] == UNRESOLVED)
+        # A miss is certain if any independent reading's lower bound exceeds
+        # the upper bound of the end, even after a possible extension.
+        required_top = max((value for value, _ in independent), key=lower_bound, default=high["hi"])
+        above_top = compare(required_top, high["hi"])[2] == SHARED
         top_reached = "no" if above_top else UNRESOLVED if beside_top else "yes"
-        targets = {"nominal": NOMINAL_HZ, "stretch": STRETCH_HZ, "top": highest[0]}
-        holds = {name: contains(low["lo"], high["hi"], targets[name]) for name in ("nominal", "stretch")}
-        holds["top"] = top_reached
+        targets = {"nominal": (NOMINAL_HZ, 0.0), "stretch": (STRETCH_HZ, 0.0), "top": required_top}
+        holds = dict(nominal=component_rows[0]["holds_nominal"], stretch=component_rows[0]["holds_stretch"],
+                     top=top_reached)
         corner.update(top_high_Hz=high["hi"][0], top_high_code=high["code"], top_high_set_uA=high["hi_uA"],
                       top_low_Hz=low["lo"][0], top_low_code=low["code"], top_low_set_uA=low["lo_uA"],
                       top_low_guard_Hz=low["lo"][1], highest_qualifying_Hz=highest[0], highest_qualifying_at=highest[2],
@@ -454,9 +475,9 @@ def corner_report(key, codes, intervals, samples, row3):
         notes = dict.fromkeys(targets, "")
         if holds["top"] == UNRESOLVED:
             notes["top"] = f", within the guard of {'; '.join(beside_top)}"
-        for name, hz in targets.items():
+        for name, target in targets.items():
             if holds[name] == "no":
-                holds[name], waits = settle_miss(components, every_possible, hz)
+                holds[name], waits = settle_miss(components, every_possible, target)
                 notes[name] = f", awaiting {waits}" if waits else ""
         # A code still open could bridge a break or move an end, so these stay open with it.
         verdicts = {"yes": None, "no": APART, UNRESOLVED: UNRESOLVED}
