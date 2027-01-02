@@ -13,14 +13,17 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import dataclasses
 import io
 import json
 import re
 import shutil
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # _fixtures, when run by path
 SIM_DIR = Path(__file__).resolve().parents[1]
@@ -581,6 +584,96 @@ class Row5BenchCompactTests(unittest.TestCase):
                 self.assertNotEqual(cut, body)
                 with self.assertRaisesRegex(ValueError, "points.txt: incomplete or nonfinite measurements at tt_25c"):
                     self.qualify.read_compact(self.tb, record, cut, tran_line)
+
+
+class Row5CompactScreenTests(unittest.TestCase):
+    """A row 5 screen kept in either evidence form selects the same deciding
+    points and names evidence that exists. The compact bundle and its record's
+    Raw evidence section are written by the harness's own writers from the
+    recorded raw logs."""
+
+    SCREEN = Row5BenchCompactTests.SCREEN
+    REFERENCES = ["20261231-235334-50f463b", "20261231-235333-50f463b"]
+    CODES = ("0", "29", "30", "31")  # eligible throughout; slow; slow and overstressed; quiet and overstressed
+    FAILED = "tt_25c_3.63v_load_code-0_tail_current-1024u"
+
+    @classmethod
+    def setUpClass(cls):
+        Row5BenchCompactTests.setUpClass.__func__(cls)
+        scratch = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(scratch.cleanup)
+        source = cls.tb.experiment_dir
+        text = (source / "records" / f"{cls.SCREEN}.md").read_text()
+        head, heading, rest = text.partition("\n## Raw evidence\n")
+        section, _, tail = rest.partition("\n## ")
+        kept = [line for line in section.splitlines()
+                if (m := re.match(r"- `\S+_load_code-(\d+)_", line)) and m.group(1) in cls.CODES]
+        kept = [line.replace("` ok: log", "` error: log") if f"`{cls.FAILED}`" in line else line for line in kept]
+        points = [re.match(r"- `([^`]+)` (\w+): ", line).groups() for line in kept]
+        cls.benches = {}
+        for form in ("full", "compact"):
+            bench = Path(scratch.name) / form / source.name
+            bundle = bench / "corners" / cls.SCREEN
+            bundle.mkdir(parents=True)
+            (bundle / "frozen").symlink_to(source / "corners" / cls.SCREEN / "frozen")
+            (bench / "testbench").symlink_to(source / "testbench")
+            (bench / "records").mkdir()
+            logs = {point: source / "corners" / cls.SCREEN / f"{point}.log" for point, _ in points}
+            if form == "full":
+                for path in logs.values():
+                    (bundle / path.name).symlink_to(path)
+                evidence = "\n".join(kept) + "\n"
+            else:
+                results = [types.SimpleNamespace(point=types.SimpleNamespace(corner_id=point), status=status,
+                                                 log_path=logs[point]) for point, status in points]
+                report.write_compact_points(bundle, cls.SCREEN, results, cls.groups)
+                evidence = "\n".join(report._compact_evidence_lines(dict(
+                    experiment=source.name, evidence_dir=f"corners/{cls.SCREEN}",
+                    points=[dict(corner_id=point, status=status) for point, status in points]))[2:]) + "\n"
+            (bench / "records" / f"{cls.SCREEN}.md").write_text(head + heading + evidence + "\n## " + tail)
+            cls.benches[form] = bench
+        cls.tables = {form: cls.build(bench) for form, bench in cls.benches.items()}
+
+    @classmethod
+    def build(cls, bench):
+        load = cli.load
+        here = dataclasses.replace(cls.tb, directory=bench / "testbench")
+        windows = ((bench, SIM_DIR / "reference-late-counter", [cls.SCREEN], cls.REFERENCES),)
+        with mock.patch.object(cls.intervals, "WINDOWS", windows), \
+                mock.patch.object(cls.intervals.cli, "load", lambda path: here if path == bench else load(path)):
+            return cls.intervals.build_tables()
+
+    def test_both_forms_place_the_same_deciding_points(self):
+        placed = {form: list(self.intervals.placement(tables)) for form, tables in self.tables.items()}
+        self.assertEqual(placed["compact"], placed["full"])
+        committed = set((self.tb.experiment_dir / "deciding-tt-25c-3.63v.txt").read_text().split())
+        here = {point for point in committed if re.search(r"load_code-(\d+)_", point).group(1) in self.CODES}
+        self.assertEqual(set(placed["compact"]), here - {self.FAILED})
+        self.assertIn(self.FAILED, here)
+
+    def test_both_forms_give_the_same_rows_but_for_where_the_evidence_is(self):
+        strip = lambda rows: [{k: v for k, v in row.items() if not k.endswith(("_log", "_excursions"))} for row in rows]
+        for name in self.intervals.TABLES:
+            self.assertEqual(strip(self.tables["compact"][name]), strip(self.tables["full"][name]), name)
+        # A compact summary stands for its whole group, so only the verdict of the count carries over.
+        for full, compact in zip(self.tables["full"]["samples"], self.tables["compact"]["samples"]):
+            self.assertEqual(bool(full["screen_excursions"]), bool(compact["screen_excursions"]))
+        failed, = (row for row in self.tables["compact"]["samples"] if row["state"] == "failed measurement")
+        self.assertEqual((failed["code"], failed["loop_set_uA"]), (0, 1024))
+
+    def test_every_sample_names_its_log_or_its_block_of_the_compact_file(self):
+        for form, tables in self.tables.items():
+            root = self.benches[form].parent
+            self.assertEqual(len(tables["samples"]), 29 * len(self.CODES))
+            for row in tables["samples"]:
+                path, _, point = row["screen_log"].partition("#")
+                expected = self.intervals.point_id(("tt", "25", "3.63"), row["code"], row["loop_set_uA"])
+                self.assertTrue((root / path).is_file(), row["screen_log"])
+                if form == "full":
+                    self.assertEqual((Path(path).name, point), (f"{expected}.log", ""))
+                else:
+                    self.assertEqual((Path(path).name, point), ("points.txt", expected))
+                    self.assertEqual((root / path).read_text().count(f"\n## {point}\n"), 1)
 
 
 class FlagTests(unittest.TestCase):

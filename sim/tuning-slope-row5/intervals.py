@@ -23,7 +23,7 @@ SIM = BENCH.parent
 sys.path.insert(0, str(SIM))
 sys.path.insert(0, str(SIM / "top-frequency-row3"))
 import qualify  # row 3's reader: pins, frozen inputs, transient echo, finite measurements
-from harness import cli, corners
+from harness import cli, corners, report as harness_report
 
 LIMIT_HZ = 129_000  # DR-004 step and reference limit
 FLOOR_V = 1e-3  # DR-004 late half peak-to-peak floor
@@ -91,7 +91,7 @@ def lowest_frequency(window, cycles):
 
 
 def judge(checks, references, readings, floor_hz=0.0):
-    """Classify one sample from its readings, ``{step: (log folder, values)}``."""
+    """Classify one sample from its readings, ``{step: (raw evidence, values)}``."""
     over = {step: excursions(checks, values) for step, (_, values) in readings.items() if values is not None}
     states = {step: FAILED if values is None else reading_state(values) for step, (_, values) in readings.items()}
     if FAILED in states.values():
@@ -270,11 +270,11 @@ def sample_row(pvt, code, s):
     if s["pair"]:
         steps.update(zip(("coarse", "fine"), s["pair"]))
     for name, step in steps.items():
-        folder, values = s["readings"][step]
+        source, values = s["readings"][step]
         row.update({f"{name}_ps": step * 1e12, f"{name}_Hz": s["freq"].get(step, ""),
                     f"{name}_state": s["states"][step],
                     f"{name}_excursions": len(s["over"][step]) if values is not None else "",
-                    f"{name}_log": f"{folder}/{point_id(pvt, code, s['set_uA'])}.log"})
+                    f"{name}_log": source})
     if "amp" in s:
         row.update(late_half_pp_V=s["amp"], loop_uA=s["loop_uA"], takeoff_uA=s["takeoff_uA"])
     if s["pair"]:
@@ -311,6 +311,13 @@ def point_id(pvt, code, set_ua):
     return f"{pvt[0]}_{pvt[1]}c_{pvt[2]}v_load_code-{code}_tail_current-{set_ua:.7g}u"
 
 
+def evidence_path(run, name):
+    """Where one point's raw evidence is: its own log, or its block of a compact bundle's one file."""
+    if run.get("compact"):
+        return f"{run['folder']}/{harness_report.COMPACT_FILENAME}#{name}"
+    return f"{run['folder']}/{name}.log"
+
+
 def all_pvt():
     grid = corners.build_grid(corners.resolve_corners(["mos_x_res"]), [-40, 25, 125], [2.97, 3.30, 3.63])
     return sorted(((p.corner.name, f"{p.temp_c:g}", f"{p.vdd:.2f}") for p in grid),
@@ -325,7 +332,8 @@ def reduce(tb, references, runs):
     """Returns the three tables.
 
     ``runs`` holds ``dict(folder, window, cycles, step, points)``, ``folder``
-    being the run's log folder under ``sim/``. ``references`` is
+    being the run's evidence folder under ``sim/``. A run recorded in the
+    compact evidence form also holds ``compact=True``. ``references`` is
     ``{window: {step: bias}}``.
     """
     axis, = (axis for axis in tb.sweep if axis.name == "tail_current")
@@ -345,7 +353,7 @@ def reduce(tb, references, runs):
             # A failed attempt holds no reading. A completed repeat of the same point at the same
             # step and window stands in its place; the failed log stays in its own record.
             if earlier is None or values is not None:
-                steps[run["step"]] = (run["folder"], values)
+                steps[run["step"]] = (evidence_path(run, name), values)
 
     tables = {name: [] for name in TABLES}
     for pvt in all_pvt():
@@ -403,7 +411,8 @@ def build_tables(dut_records=None, reference_records=None, window_bench=BENCH.na
         for record in duts:
             step, points = qualify.read_run(tb, record, tstop, include_failed=True)
             runs.append(dict(folder=f"{bench.name}/corners/{record}", window=window, cycles=block["cycles"],
-                             step=step, points=points))
+                             step=step, points=points,
+                             compact=(bench / "corners" / record / harness_report.COMPACT_FILENAME).is_file()))
     return reduce(cli.load(BENCH), references, runs)
 
 
@@ -432,6 +441,13 @@ def summary(tables):
     return lines
 
 
+def corner_name(row):
+    """The harness's name of a table row's process corner, as its point IDs spell it."""
+    name, = (c.name for c in corners.resolve_corners(["mos_x_res"])
+             if (c.section("mos"), c.section("resistor")) == (row["MOS"], row["resistor"]))
+    return name
+
+
 def placement(tables):
     """Point IDs for the deciding step pairs, from screen records.
 
@@ -445,7 +461,7 @@ def placement(tables):
         key = tuple(row[k] for k in ("rail_V", "MOS", "resistor", "temp_C", "code"))
         if "screen_log" in row and (row["state"] == SUSTAINED
                                     or key in quiet and row["loop_set_uA"] in (64.0, 512.0, 5160.637)):
-            yield Path(row["screen_log"]).stem
+            yield point_id((corner_name(row), row["temp_C"], row["rail_V"]), row["code"], row["loop_set_uA"])
 
 
 def main(argv=None):
