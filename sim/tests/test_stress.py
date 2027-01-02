@@ -395,6 +395,55 @@ class StressEvidenceAndRenderingTests(ExperimentFixture):
                 self.assertIn("\\|Vds\\|", line)
                 self.assertNotIn(" |Vds|", line)
 
+    def test_per_device_worst_at_skips_a_failed_point_and_keeps_the_first_tie(self):
+        tb = self.load(stress_manifest())
+        pts = [corners.PvtPoint(corners.CORNERS["ff_res_min"], temp, 3.63)
+               for temp in (-40.0, 25.0, 125.0)]
+        res = [
+            runner.PointResult(point=pts[0], status="failed",
+                               measurements=self._sample_measurements(vds_nmos=7.0)),
+            runner.PointResult(point=pts[1], status="ok",
+                               measurements=self._sample_measurements(vds_nmos=3.2)),
+            runner.PointResult(point=pts[2], status="ok",
+                               measurements=self._sample_measurements(vds_nmos=3.2)),
+        ]
+        rec = report.build_record(
+            tb, self.pdk, pts, res, "ngspice-47 : test", self.root,
+            RECORD_ID, "2026-01-01T00:00:00+00:00", 1.0,
+            subset_reason="single corner stress check",
+        )
+        md = report.render_markdown(rec)
+        row = next(line for line in md.splitlines() if line.startswith("| `x1_xm1` |"))
+        cells = [cell.strip() for cell in row.strip("|").split("|")]
+        self.assertEqual(cells[3], "3.2")
+        self.assertEqual(cells[-2:], ["`ff_res_min_25c_3.63v`", "PASS"])
+        self.assertEqual(rec["summary"]["x1_xm1_vds"]["max_at"], "ff_res_min_25c_3.63v")
+
+    def test_per_device_table_shows_na_and_error_with_no_successful_point(self):
+        tb = self.load(stress_manifest())
+        pts = [corners.PvtPoint(corners.CORNERS["ff_res_min"], temp, 3.63)
+               for temp in (-40.0, 25.0, 125.0)]
+        res = [
+            runner.PointResult(point=pt, status="failed",
+                               measurements=self._sample_measurements(vds_nmos=7.0))
+            for pt in pts
+        ]
+        rec = report.build_record(
+            tb, self.pdk, pts, res, "ngspice-47 : test", self.root,
+            RECORD_ID, "2026-01-01T00:00:00+00:00", 1.0,
+            subset_reason="single corner stress check",
+        )
+        self.assertEqual(rec["status"], "error")
+        md = report.render_markdown(rec)
+        mos = next(line for line in md.splitlines() if line.startswith("| `x1_xm1` |"))
+        cells = [cell.strip() for cell in mos.strip("|").split("|")]
+        self.assertEqual(cells[3:8], ["n/a"] * 5)
+        self.assertEqual(cells[-3:], ["n/a", "n/a", "ERROR"])
+        resistor = next(line for line in md.splitlines() if line.startswith("| `x1_xr1` |"))
+        cells = [cell.strip() for cell in resistor.strip("|").split("|")]
+        self.assertEqual(cells[3:6], ["n/a"] * 3)
+        self.assertEqual(cells[-3:], ["n/a", "n/a", "ERROR"])
+
     def test_corner_table_pins_its_header_and_worst_across_devices_rows(self):
         tb = self.load(stress_manifest())
         pts = [

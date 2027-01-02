@@ -1049,24 +1049,19 @@ def _stress_ratings_lines(devices: list[dict]) -> list[str]:
 
 
 def _stress_per_device_lines(record: dict, devices: list[dict]) -> list[str]:
-    """Per-device worst-case table across the record's completed points."""
-    ok_points = [p for p in record.get("points", []) if p.get("status") == "ok"]
+    """Per-device worst-case table across the record's completed points.
+
+    Each maximum and the corner it occurred at is read from the run's own
+    summary (``summarize`` over the ok points: a failed point never enters, a
+    tie keeps the first result and an empty sample is ``{"n": 0}``), so the
+    rule for excluding failed points and resolving ties is maintained once."""
     mos_devs = [d for d in devices if d["kind"] in ("nmos", "pmos")]
     res_devs = [d for d in devices if d["kind"] == "resistor"]
     lines = ["", "## Per-device worst-case stress"]
 
     def _worst(metric: str) -> tuple[float | None, str]:
-        best_val: float | None = None
-        best_at = ""
-        for p in ok_points:
-            m = p.get("measurements") or {}
-            if metric not in m:
-                continue
-            val = m[metric]
-            if best_val is None or val > best_val:
-                best_val = val
-                best_at = p["corner_id"]
-        return best_val, best_at
+        stats = record["summary"].get(metric, {})
+        return stats.get("max"), stats.get("max_at", "")
 
     if mos_devs:
         voltages = [m for m in _MOS_VOLTAGES if f"{mos_devs[0]['name']}_{m}" in record["measure"]]
