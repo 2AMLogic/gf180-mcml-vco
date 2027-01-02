@@ -77,29 +77,19 @@ INCOMPLETE_MARKER = "INCOMPLETE"
 #: total is always reported separately.
 COVERAGE_SAMPLE_LIMIT = 5
 
+# Varying field, then the two fixed fields in diagnostic order.
+_AXIS_FIELDS = {
+    "process": ("corner", "temp_c", "vdd"),
+    "temperature": ("temp_c", "corner", "vdd"),
+    "supply": ("vdd", "corner", "temp_c"),
+}
+
+
 def _sweep_coords(point: dict) -> tuple:
     """The swept-parameter coordinates of a serialized point, as a sorted
     ``((axis, label), ...)`` tuple; ``()`` for an unswept point or a record
     written before sweeps existed."""
     return tuple(sorted((point.get("sweep") or {}).items()))
-
-
-_AXIS_GROUP_KEY = {
-    "process": lambda p: (p["temp_c"], p["vdd"], _sweep_coords(p)),
-    "temperature": lambda p: (p["corner"], p["vdd"], _sweep_coords(p)),
-    "supply": lambda p: (p["corner"], p["temp_c"], _sweep_coords(p)),
-}
-#: Names of the fixed axes (in key order) for each swept axis's slices.
-_AXIS_FIXED = {
-    "process": ("temp_c", "vdd"),
-    "temperature": ("corner", "vdd"),
-    "supply": ("corner", "temp_c"),
-}
-_AXIS_LEVEL = {
-    "process": lambda p: p["corner"],
-    "temperature": lambda p: p["temp_c"],
-    "supply": lambda p: p["vdd"],
-}
 
 
 def _git(*args: str, cwd: Path) -> str:
@@ -313,18 +303,23 @@ def axis_sensitivity(results: list[PointResult], measure_names: list[str]) -> di
     Fewer than two distinct levels
     means the axis was never swept -- reported as unverifiable, not a pass.
     """
-    ok = [r for r in results if r.status == "ok"]
-    points = [(r.point.as_dict(), r.measurements) for r in ok]
+    points = []
+    for result in results:
+        if result.status == "ok":
+            point = result.point.as_dict()
+            points.append((point, _sweep_coords(point), result.measurements))
 
     out: dict[str, dict] = {}
     for name in measure_names:
         per_axis: dict[str, dict] = {}
-        rows = [(p, m[name]) for p, m in points if name in m]
+        rows = [(p, sweep, m[name]) for p, sweep, m in points if name in m]
         for axis in AXES:
-            levels = {_AXIS_LEVEL[axis](p) for p, _ in rows}
+            level, a, b = _AXIS_FIELDS[axis]
+            levels = set()
             groups: dict[tuple, list[float]] = defaultdict(list)
-            for point, value in rows:
-                groups[_AXIS_GROUP_KEY[axis](point)].append(value)
+            for point, sweep, value in rows:
+                levels.add(point[level])
+                groups[point[a], point[b], sweep].append(value)
             spreads: list[float] = []
             undefined: list[dict] = []
             for key, values in groups.items():
@@ -337,7 +332,7 @@ def axis_sensitivity(results: list[PointResult], measure_names: list[str]) -> di
                     # per-axis checks can fail on it by name.
                     undefined.append(
                         {
-                            "fixed": dict(zip(_AXIS_FIXED[axis], key)),
+                            "fixed": {a: key[0], b: key[1]},
                             "reason": "zero mean -- relative spread undefined",
                             "values": list(values),
                         }
