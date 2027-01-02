@@ -10,8 +10,6 @@ and completes; two completed readings of one point, step and window are
 refused.
 """
 import argparse
-import csv
-import io
 import json
 import math
 import re
@@ -22,7 +20,7 @@ BENCH = Path(__file__).resolve().parent
 SIM = BENCH.parent
 sys.path.insert(0, str(SIM))
 sys.path.insert(0, str(SIM / "top-frequency-row3"))
-import qualify  # row 3's reader: pins, frozen inputs, transient echo, finite measurements
+import qualify  # row 3's reader and CSV writer: pins, frozen inputs, transient echo, finite measurements
 from harness import cli, corners, oscillator, report as harness_report
 from harness.testbench import MANIFEST_NAME
 
@@ -426,15 +424,6 @@ def build_tables(dut_records=None, reference_records=None, window_bench=BENCH.na
     return reduce(cli.load(BENCH), references, runs)
 
 
-def render(rows):
-    stream = io.StringIO()
-    columns = dict.fromkeys(key for row in rows for key in row)
-    writer = csv.DictWriter(stream, fieldnames=columns, lineterminator="\n")
-    writer.writeheader()
-    writer.writerows(rows)
-    return stream.getvalue()
-
-
 def summary(tables):
     """Per rail: how each of the 45 x 32 corner codes stands, and whether the rail is qualified."""
     lines = []
@@ -530,7 +519,7 @@ def main(argv=None):
         for window, point in refinement(tables, [float(label.removesuffix("u")) for label in axis.labels]):
             print(window, point)
         return
-    rendered = {name: render(tables[name]) for name in TABLES}
+    rendered = {name: qualify.render(tables[name]) for name in TABLES}
     if args.check:
         stale = [name for name in TABLES if (BENCH / f"{name}.csv").read_text() != rendered[name]]
         if stale:
