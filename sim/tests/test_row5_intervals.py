@@ -337,6 +337,20 @@ class IntervalTests(unittest.TestCase):
         self.assertEqual((span["sign"], float(span["set_low_uA"]), float(span["set_high_uA"])),
                          ("falling", 50.79683, 101.5937))
 
+    def test_slow_cold_code_30_screen_excludes_junction_and_drain_body_excursions(self):
+        rows = [r for r in self.published("samples", ("ss", "res_ss", "-40")) if r["code"] == "30"]
+        for rail, source_uV, drain_uV in [("2.97", 352.282, 346.075), ("3.30", 54.749, 47.626)]:
+            screen = [r for r in rows if r["rail_V"] == rail]
+            for metric, peak in [("vsb_fwd_margin_V", source_uV), ("vdb_fwd_margin_V", drain_uV)]:
+                worst = min(screen, key=lambda r: float(r[metric]))
+                self.assertEqual((worst["state"], float(worst["loop_set_uA"])), ("stress excursion", 5160.637))
+                self.assertAlmostEqual(-1e6 * float(worst[metric]), peak, places=3)
+        for current, drain_mV, substrate_mV in [(128, 0.691, 0.685), (161.2699, 1.032, 1.025)]:
+            row, = (r for r in rows if r["rail_V"] == "3.63" and float(r["loop_set_uA"]) == current)
+            self.assertEqual(row["state"], "stress excursion")
+            self.assertAlmostEqual(-1e3 * float(row["vdb_margin_V"]), drain_mV, places=3)
+            self.assertAlmostEqual(-1e3 * float(row["vsub_margin_V"]), substrate_mV, places=3)
+
     def test_the_sharp_slope_at_3_30_V_code_18_is_measured_at_its_midpoints(self):
         rows = [r for r in self.published("samples") if r["rail_V"] == "3.30" and r["code"] == "18"
                 and 1290 < float(r["loop_set_uA"]) < 2049]

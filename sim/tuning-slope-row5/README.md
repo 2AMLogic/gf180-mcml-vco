@@ -80,9 +80,9 @@ Code 30 runs between 0.29 and 0.60 GHz. Three periods below 0.5 GHz do not fit i
 
 | VDD | Falling | Rising | Falling |
 |---:|---|---|---|
-| 2.97 V | 50.79683–101.5937 µA, 0.465368 to 0.300869 GHz, 4 samples | 161.2699–256 µA, 0.320446 to 0.415661 GHz, 3 samples | 322.5398–1024 µA, 0.416245 to 0.407648 GHz, 6 samples |
+| 2.97 V | 50.79683–101.5937 µA, 0.465368 to 0.300869 GHz, 4 samples | 161.2699–256 µA, 0.320446 to 0.415661 GHz, 4 samples | 322.5398–1024 µA, 0.416245 to 0.407648 GHz, 6 samples |
 | 3.30 V | 50.79683–101.5937 µA, 0.535258 to 0.373012 GHz, 4 samples | 161.2699–256 µA, 0.339146 to 0.439239 GHz, 3 samples | 406.3747–2048 µA, 0.488830 to 0.477955 GHz, 8 samples |
-| 3.63 V | 50.79683–128 µA, 0.598033 to 0.380282 GHz, 5 samples | 161.2699–322.5398 µA, 0.362868 to 0.520893 GHz, 4 samples | 512–2048 µA, 0.559918 to 0.548909 GHz, 7 samples |
+| 3.63 V | 50.79683–128 µA, 0.598033 to 0.380282 GHz, 5 samples | 161.2699–322.5398 µA, 0.362868 to 0.520893 GHz, 5 samples | 512–2048 µA, 0.559918 to 0.548909 GHz, 7 samples |
 
 At 3.30 V, the 322.5398–362.0387 µA change is only 45.959 kHz at the finer step.
 
@@ -129,12 +129,12 @@ Every completed transient of these samples passes all 788 rating checks. The amp
 
 The [schematic sweep of the upstream design](../coarse-code-continuity/README.md#how-a-corner-is-read) left code 30 without a rated interval at 29 corners, all at 3.63 V. That record stands as written. Four things differ here.
 
-- **Design.** In the upstream schematic the take-off loads tie to the supply, and its outputs reached 3.6367 to 3.6451 V against the 3.63 V rating. The [row 3 ring](../../layout/row3-core/README.md) feeds each stage's wells and take-off loads through a resistor, which holds them below the supply while current flows. At the sampled combination code 30 keeps 18 qualifying samples at 3.63 V, by the microvolt margins above, and exceeds the ratings at both steps from 2580.318 µA set upward.
+- **Design.** In the upstream schematic the take-off loads tie to the supply, and its outputs reached 3.6367 to 3.6451 V against the 3.63 V rating. The [row 3 ring](../../layout/row3-core/README.md) feeds each stage's wells and take-off loads through a resistor, which holds them below the supply while current flows. At typical MOS and resistors, 25 °C, code 30 has 19 qualifying samples at 3.63 V, by the microvolt margins above, and exceeds the ratings at both steps from 2580.318 µA set upward.
 - **Counter.** The historical counter accepted a ring-down. Every reading here uses the late-period rule of [DR-004](../../spec/decision-records/DR-004-top-oscillation-frequency.md) item 4 at `main` `bcb22d59`.
 - **Window.** Three periods of the slower code 30 settings do not fit the 6 ns final quarter of the 16–40 ns window. In that window 14 of code 30's 15 sustained samples at 3.30 V read below 0.5 GHz and six more showed no settled run. Over 16–80 ns those 21 settings and the added intermediate setting sustain and converge.
 - **Sign.** The historical reducer assigned a sign at 129 kHz from one step, where readings moved by up to 1.357 MHz. Here each reading is repeated at half the step and must move by less than 129 kHz, and a difference must clear twice the per-reading guard at both steps.
 
-This is evidence for one combination per rail. The slow and fast combinations, where row 3's witnesses sit at other codes and currents, are not sampled.
+The comparison above covers typical MOS and resistors at 25 °C. The slow, cold combination below has a shorter rated span for code 30 at 3.63 V. The fast combinations remain unmeasured.
 
 ## Second combination: slow MOS, maximum resistors, −40 °C
 
@@ -151,7 +151,17 @@ This is where row 3 found its lowest top frequency at every rail. It was sampled
 | 3.30 V | falling | 406.3747–812.7493 | 4 | 0.397344 to 0.391219 | 858.7 mV | 327.803 / 327.892 mV |
 | 3.63 V | falling | 50.79683–101.5937 | 4 | 0.554189 to 0.384053 | 78.8 mV | 1.230 / 0.501 mV |
 
-At 3.63 V the substrate rating is exceeded at 128 and 161.2699 µA set by up to 1.025 mV, and the gate-to-bulk and substrate ratings at 322.5398 and 406.3747 µA set and from 645.0796 µA set upward, by up to 2.145 mV, in the 3.125 ps screen. The settings that pass between those, 203.1873, 256 and 512 µA set, qualify at both steps but form no interval: the bench needs a midpoint between the first two, and the third stands alone. So code 30 is rated here on one falling interval, at low current. At 2.97 V from 2580.318 µA set and at 3.30 V at 5160.637 µA set, an NMOS junction reads up to 55 µV forward against the check's 1 µV allowance. Those settings are excluded. Row 7 is judged in #123.
+The [3.125 ps screen](../tuning-slope-row5-long/corners/20270102-044610-f9f6060/points.txt) excludes the following code 30 settings. At 2.97 and 3.30 V the table gives junction forward voltages against a 1 µV allowance. At 3.63 V it gives the excess over the 3.63 V rating. All peaks cover the full 81 ns transient.
+
+| VDD | Excluded loop settings (µA) | Stress peaks |
+|---:|---|---|
+| 2.97 V | 2580.318 through 5160.637 | At 5160.637 µA, NMOS source-to-body 352.282 µV (`xm37`) and drain-to-body 346.075 µV (`xm55`). |
+| 3.30 V | 5160.637 | NMOS source-to-body 54.749 µV (`xm19`) and drain-to-body 47.626 µV (`xm1`). |
+| 3.63 V | 128 | MOS drain-to-body 0.691 mV over and resistor-to-substrate 0.685 mV over. |
+| 3.63 V | 161.2699 | MOS drain-to-body 1.032 mV over and resistor-to-substrate 1.025 mV over. |
+| 3.63 V | 322.5398, 406.3747 and 645.0796 through 5160.637 | Gate-to-bulk up to 2.145 mV over and resistor-to-substrate up to 2.022 mV over. |
+
+At 3.63 V, 203.1873, 256 and 512 µA set qualify at both steps but form no interval. The bench needs a midpoint between the first two, and the third stands alone. Code 30 therefore has just the falling interval at low current on this rail. Row 7 is judged in #123.
 
 **Codes 0–29 at 3.63 V** (16–40 ns). 420 of 420 step pairs qualify and give 56 intervals, 20 rising and 36 falling, 1 to 2 per code, on all 30 codes. They span 0.730228 GHz to 3.177223 GHz. The largest step change is 40.443 kHz, the smallest late half peak-to-peak on an interval 50.168 mV and the smallest voltage margin of a qualifying sample 1.153 mV. Code 31 shows no oscillation at 29 screened currents and at the three step pairs.
 
@@ -198,7 +208,7 @@ The guard is numerical. It does not quantify manufacturing or extraction-model u
 
 ## Not measured
 
-- 4190 of 4320 combination codes: 44 whole combinations at 2.97 and 3.30 V but for code 30 of one, and 43 at 3.63 V.
+- 4,190 of 4,320 combination codes. At each rail 43 combinations are entirely unmeasured. At 2.97 and 3.30 V the slow, cold combination also lacks the 31 codes other than code 30.
 - The remaining intermediate currents, including unrefined parts of turn brackets. The bracket cuts keep those uncertain portions out of the rated spans.
 - Turns that the sharp-slope screen cannot see: ratios below six, and anything narrower than the bench grid of six currents per octave.
 - A second window for the samples of codes 0–29 inside rated intervals. Only code 30's samples are measured over two windows ([above](#onset-samples-repeated-over-longer-windows)).
@@ -206,7 +216,7 @@ The guard is numerical. It does not quantify manufacturing or extraction-model u
 
 ## Evidence form for the remaining corners
 
-The raw logs of the sampled combination average 62 kB each, 325 MB for 5,209 DUT logs. At that rate the remaining 132 PVT points need about 14 GB. The remaining corners are recorded in the harness's `compact` evidence form (`--evidence-form compact`, [harness README](../harness/README.md#evidence-forms)): one file per record, `corners/<record-id>/points.txt`, with a block per point.
+The three tables use both raw logs and [compact evidence](../harness/README.md#evidence-forms). At typical MOS and resistors, 25 °C, the screens, original step pairs, earlier refinements and onset runs have 5,258 raw DUT logs (329 MB, including failed attempts). The 70 sharp-slope midpoints at both steps and all runs at the slow, cold combination use `--evidence-form compact`. Each compact record has one `corners/<record-id>/points.txt` file with a block per point.
 
 The form used to refuse this bench. Its reduction keeps, per device model and metric, the largest value and the device that printed it, and refused any group whose devices had different limits: the twelve `ppolyf_u_1k` resistors share a model but carry three current limits, 12, 1.8 and 1 mA, each the HRES.11 rating scaled by the device's own drawn width ([`xm93`, `xm97`](../../layout/row3-core/vco_core_fingered.devices.json)). Such a group now stays out of the map, so each resistor's `ires` line is kept per device; every other stress line is reduced. A point's block holds 18 summary lines, 12 per-device currents and the 41 non-stress measurements, 6.6 kB against 62 kB.
 
@@ -215,15 +225,15 @@ The form used to refuse this bench. Its reduction keeps, per device model and me
 | 3.63 V screen, [`20270101-090651-3ad5937`](records/20270101-090651-3ad5937.md) | 928 | 33 (codes 30 and 31) | 54.4 MB | 6.10 MB | 6.6 kB |
 | 3.30 V deciding, 0.390625 ps, [`20270101-091747-835049c`](records/20270101-091747-835049c.md) | 361 | 0 | 24.7 MB | 2.38 MB | 6.6 kB |
 
-The shared row 3 reader ([`qualify.read_run`](../top-frequency-row3/qualify.py)) now reads either form, and [`test_evidence_form.py`](../tests/test_evidence_form.py) reduces those two records' raw logs to the compact form in memory and checks every point: the same 33 points fail as the record's own table marks FAIL, every other point passes, and every margin column of the sample table is identical. A summary line stands for every device of its group, so the `*_excursions` count of a compact record counts the devices of each failing group rather than the devices over the limit; the verdict and the margins, which the tables decide by, do not change. The three tables of this report are reproduced from raw logs, which stay the evidence of record for the sampled combination, including the runs added since.
+The shared row 3 reader ([`qualify.read_run`](../top-frequency-row3/qualify.py)) reads either form. [`Row5BenchCompactTests`](../tests/test_evidence_form.py) reduces the 3.63 V screen in memory and checks all 928 points. The same 33 fail as in the raw record, and every stress margin agrees. A compact summary line represents a whole group, so `*_excursions` counts every device in each failing group. This can change the count while preserving the verdict and margins.
 
-At 11 percent of the raw size, the remaining 132 PVT points come to about 1.5 GB of compact files, 12 MB per PVT point. Every DUT run recorded on 2027-01-02 except the two onset decks is a fleet run written in this form. The 899-point screen of the second combination takes 5.8 MB.
+The 899-point screen at the slow, cold combination takes 5.9 MB. At about 11 percent of the raw size, or 12 MB per PVT point, the 131 PVT points still missing one or more codes would need roughly 1.6 GB in compact form.
 
-**Evidence references and placement.** A sample's `*_log` columns name its raw log, or for a compact run its block as `corners/<record-id>/points.txt#<point id>`. They used to name a `.log` file for compact runs too, which does not exist. `--place` took its point IDs from those file names and now builds them from the table row. On the three archived raw screens the old and new code print the same 1,051 IDs. The 3.63 V screen, written in both forms by the harness's own writers, gives the same rows and the same 351 IDs over all 928 points. [`Row5CompactScreenTests`](../tests/test_evidence_form.py) repeats that on 116 of them, including failing and failed points, and checks that every reference resolves.
+**Evidence references and placement.** The `*_log` columns name the raw log or the compact block at `corners/<record-id>/points.txt#<point id>`. `--place` builds point IDs from the table rows. It selects 1,051 IDs across the three archived typical screens. On the complete 928-point 3.63 V screen, both forms give the same [352 deciding IDs](deciding-tt-25c-3.63v.txt) in order. [`Row5CompactScreenTests`](../tests/test_evidence_form.py) separately checks references on a 116-point subset and simulates a failed measurement at code 0, 1024 µA set. That test drops the failed point from both selections.
 
 ## Replay
 
-From the repository root, with the pinned toolchain. Each run appends its own record and prints `wrote .../records/<record-id>.md`. The original DUT runs used the batch fleet (`c6i.4xlarge`, 16 workers, ngspice 47). A deck took 16 s, 44–59 s and 86–114 s at the three steps. The refinements used local ngspice 47 with the same pinned models and frozen bench inputs.
+From the repository root, with the pinned toolchain. Each run appends its own record and prints `wrote .../records/<record-id>.md`. The original DUT runs used the batch fleet (`c6i.4xlarge`, 16 workers, ngspice 47). A deck took 16 s, 44–59 s and 86–114 s at the three steps. The first refinements used local ngspice 47 with the same pinned models and frozen bench inputs. The sharp-slope refinements ran on the fleet.
 
 ```sh
 bench=sim/tuning-slope-row5 long=sim/tuning-slope-row5-long
@@ -275,7 +285,8 @@ python3 -m sim.harness.cli run $settle --point-list $settle/onset-tt-25c.txt --t
 # The retry lists repeat those five at most two decks at a time.
 python3 -m sim.harness.cli run $settle --point-list $settle/onset-tt-25c.txt --tmax-scale 0.125 $small \
     --batch-workers 7 --timeout-s 3000 --subset-reason "seven onset samples, 16-640 ns"
-for part in a b c; do
+# The successful retry of part b is in the 2027-01-02 commands below.
+for part in a c; do
     python3 -m sim.harness.cli run $settle --point-list $settle/retry-$part-tt-25c.txt --tmax-scale 0.125 $small \
         --batch-workers 2 --timeout-s 3000 --subset-reason "16-640 ns repeat of decks the seven-deck job lost"
 done
@@ -301,7 +312,9 @@ Eight further submissions were refused or withdrawn before any point ran, and no
 
 **Historical short-window exception.** With the three archived screens, `--place` emits 1,051 IDs. The three committed `deciding-tt-25c-*.txt` lists contain 1,065. All 14 extra selections are code 30 at 3.30 V. They predate the check that three periods fit the last quarter of the window. Use the committed lists to reproduce those runs. The 16–80 ns results supersede those short-window settings. Use `--bench tuning-slope-row5-long` with `--place` for the long survey.
 
-**Runs added on 2027-01-02.** Set `GF180_PDK_PATH` to the pinned PDK if the host's default tree is another revision; the harness refuses a drifted one.
+**Runs added on 2027-01-02.** Set `GF180_PDK_PATH` to the pinned PDK if the host's default tree is another revision. For these batch commands put the `klt` client from [klayout-tools commit `e829a2975615`](https://github.com/2AMLogic/klayout-tools/commit/e829a29756159a51628a677b6f4a18de61ea3818) on `PATH`. This build supports [`batch.launch_timeout_s`](../harness/README.md). The harness checks support before submission because older clients such as `0.9.2.dev111+g978f7464fae1` silently ignore the override.
+
+The 423-point deciding list runs in two jobs of 400 and 23 points. The client warns that the sum of the per-deck timeouts exceeds the one-hour job ceiling. The decks run in parallel on 16 workers. Raising the launch timeout leaves that job ceiling unchanged.
 
 ```sh
 fleet="--backend batch --wait-for-capacity 1800 --launch-timeout 3600 --num-threads 1"
@@ -314,7 +327,7 @@ for scale in 0.25 0.125; do
     for list in $bench/refine-drop-tt-25c.txt $bench/refine-drop2-tt-25c.txt $long/refine-drop-tt-25c.txt \
             $bench/deciding-ss_res_max-m40c-3.63v.txt $long/deciding-ss_res_max-m40c-code30.txt; do
         python3 -m sim.harness.cli run "${list%/*}" --point-list "$list" --tmax-scale $scale $compact \
-            --subset-reason "step pair"
+            --units-per-job 400 --subset-reason "step pair"
     done
 done
 ```
@@ -337,6 +350,6 @@ The `deciding-ss_res_max-*` lists are the `--place` output of the two screens, a
 | 16–40 ns, slow cold corner pair, 3.63 V, 0.78125 ps | [`20270102-054800-4f55f13`](records/20270102-054800-4f55f13.md) | `klt-sim-154480af6858`, `klt-sim-32b0f5bc8527` | `m6i.4xlarge` | 400 + 23 | 1526 s, 109 s |
 | 16–40 ns, slow cold corner pair, 3.63 V, 0.390625 ps | [`20270102-054801-4f55f13`](records/20270102-054801-4f55f13.md) | `klt-sim-f262dd8f3a1c`, `klt-sim-dfc3e3fd133c` | `m6i.4xlarge`, `c7i.4xlarge` | 400 + 23 | 2905 s, 154 s |
 
-The fleet was again at its shared vCPU bound. Eleven jobs ended as `batch_launch_unknown` because one launch call outlasted klt's 900 s default, which the capacity wait does not lengthen: `klt-sim-cc01aa4ea78e`, `klt-sim-081e3f6e862f`, `klt-sim-c909450033bd`, `klt-sim-bd1a4bb3bde8`, `klt-sim-40154e61169a`, `klt-sim-addff8700845`, `klt-sim-4936a0aeadd9`, `klt-sim-062361581b7d`, `klt-sim-55a5d57ac17d`, `klt-sim-03562f71c263` and `klt-sim-30821a4b7752`. Each was cancelled before the same points were submitted again. None ran a point, and their empty records are not kept. The harness's new `--launch-timeout` raises that limit, and no later run was lost to it.
+The fleet was again at its shared vCPU bound. Eleven jobs ended as `batch_launch_unknown` because one launch call outlasted klt's 900 s default. The affected jobs were `klt-sim-cc01aa4ea78e`, `klt-sim-081e3f6e862f`, `klt-sim-c909450033bd`, `klt-sim-bd1a4bb3bde8`, `klt-sim-40154e61169a`, `klt-sim-addff8700845`, `klt-sim-4936a0aeadd9`, `klt-sim-062361581b7d`, `klt-sim-55a5d57ac17d`, `klt-sim-03562f71c263` and `klt-sim-30821a4b7752`. Each was cancelled before the same points were submitted again. None ran a point, and their empty records are not kept. The later runs completed, but their records do not identify the submitting client or its effective launch timeout.
 
 `--check` rebuilds the three tables from the records listed in `intervals.py` and fails if a committed table differs. `--write` rewrites them, `--refine` lists midpoints to add, and `--dut` with `--reference` judges other records. The shared row 3 reader checks each record's PDK and simulator pins, the frozen inputs against the bench and the transient command echoed in every completed log. The refinements ran alongside other evidence and reducer work, so some records report a dirty working tree. The frozen bench, DUT and device table match the original runs, as do the model and simulator pins.

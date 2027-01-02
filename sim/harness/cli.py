@@ -947,9 +947,9 @@ def _add_run_flags(parser: argparse.ArgumentParser) -> None:
                         help="with --units-per-job: how many of the run's jobs sit on the "
                              "fleet at once (default 4)")
     parser.add_argument("--launch-timeout", type=_int_at_least(1), default=None,
-                        help="--backend batch: seconds one launch call may take before klt gives "
-                             "the job up as batch_launch_unknown (default: klt's own, 900); "
-                             "--wait-for-capacity does not lengthen it")
+                        help="--backend batch: seconds per launch call (1 to 86400, klt default 900). "
+                             "Requires a klt client that supports batch.launch_timeout_s. "
+                             "--wait-for-capacity does not lengthen a call")
     parser.add_argument("--capacity-retries", type=_int_at_least(0), default=0,
                         help="with --units-per-job: re-submit a job the fleet refused for "
                              "capacity up to this many more times, with doubling backoff "

@@ -542,7 +542,7 @@ class Row5BenchCompactTests(unittest.TestCase):
     def test_the_compact_reader_reproduces_every_verdict_and_margin_of_the_raw_logs(self):
         record = (self.tb.experiment_dir / "records" / f"{self.SCREEN}.md").read_text()
         tran_line, = re.findall(r"^  - `(tran [^`]+)`$", record, re.M)
-        _, raw = self.qualify.read_run(self.tb, self.SCREEN, 41e-9, include_failed=True)
+        step, raw = self.qualify.read_run(self.tb, self.SCREEN, 41e-9, include_failed=True)
         body, _ = self.compact_body(self.SCREEN, raw)
         compact = self.qualify.read_compact(self.tb, record, body, tran_line, include_failed=True)
         self.assertEqual(set(compact), set(raw))
@@ -562,6 +562,16 @@ class Row5BenchCompactTests(unittest.TestCase):
         self.assertEqual(failing, table)
         self.assertEqual(len(failing), 33)
         self.assertEqual({re.search(r"load_code-(\d+)", point).group(1) for point in failing}, {"30", "31"})
+        # Place the complete screen before injecting a failed measurement.
+        expected = (self.tb.experiment_dir / "deciding-tt-25c-3.63v.txt").read_text().splitlines()
+        self.assertEqual(len(expected), 352)
+        window = (16e-9, 40e-9)
+        for is_compact, points in ((False, raw), (True, compact)):
+            run = dict(folder=self.SCREEN, window=window, cycles=10, step=step,
+                       points=points, compact=is_compact)
+            tables = self.intervals.reduce(self.tb, {window: {}}, [run])
+            self.assertEqual(len(tables["samples"]), 928)
+            self.assertEqual(list(self.intervals.placement(tables)), expected)
         # A block of a point the record lists as failed is a gap, never a reading.
         # This record is in the full form; give it the section a compact one has.
         head, sep, rest = record.partition("\n## Raw evidence\n")
