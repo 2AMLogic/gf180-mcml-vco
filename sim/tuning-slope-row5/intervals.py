@@ -53,6 +53,7 @@ WINDOWS = (
         "20270101-181132-eebb564",  # 0.390625 ps: two completed, five ended with ngspice exit -9
         "20270101-183657-14bcf9f",  # 0.390625 ps repeat: codes 10 and 30 at 2.97 V
         "20270101-183708-14bcf9f",  # 0.390625 ps repeat: code 18 at 2.97 V
+        "20270102-042005-b05c99a",  # 0.390625 ps repeat: codes 13 and 28 at 3.63 V
     ], ["20270101-175410-eebb564", "20270101-175526-eebb564"]),
 )
 TABLES = ("samples", "intervals", "codes")

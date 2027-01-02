@@ -54,8 +54,6 @@ def report(samples, code=5, extra=()):
     return {name: [row for row in rows if mine(row)] for name, rows in tables.items()}
 
 
-ONSET_PENDING = "failed measurement"  # the 0.390625 ps transient of the pair did not complete
-
 
 class IntervalTests(unittest.TestCase):
     def test_two_converged_samples_with_a_resolved_difference_make_an_interval(self):
@@ -383,14 +381,14 @@ class IntervalTests(unittest.TestCase):
         self.assertEqual(max(float(r["set_high_uA"]) for r in rated), 2048)
 
     def test_each_onset_sample_is_decided_by_its_longest_window_and_joins_no_interval(self):
-        # (rail, code, set uA) -> (deciding window, verdict); ONSET_PENDING marks the unfinished step pairs.
+        # (rail, code, set uA) -> (deciding window, verdict)
         onset = {
             ("2.97", 10, 512): ("16-640", "eligible"), ("2.97", 18, 406.3747): ("16-640", "no observed oscillation"),
             ("2.97", 25, 256): ("16-80", "eligible"), ("2.97", 30, 40.31747): ("16-640", "eligible"),
             ("3.30", 12, 512): ("16-640", "eligible"), ("3.30", 19, 406.3747): ("16-80", "no observed oscillation"),
             ("3.30", 23, 322.5398): ("16-80", "no observed oscillation"), ("3.30", 29, 101.5937): ("16-80", "eligible"),
-            ("3.63", 13, 512): ("16-640", ONSET_PENDING), ("3.63", 20, 406.3747): ("16-640", "no observed oscillation"),
-            ("3.63", 28, 161.2699): ("16-640", ONSET_PENDING),
+            ("3.63", 13, 512): ("16-640", "no observed oscillation"), ("3.63", 20, 406.3747): ("16-640", "no observed oscillation"),
+            ("3.63", 28, 161.2699): ("16-640", "eligible"),
         }
         samples = self.published("samples")
         spans = self.published("intervals")
