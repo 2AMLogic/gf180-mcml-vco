@@ -1,6 +1,9 @@
 """Row 5 lock intervals need connected, converged samples with one resolved sign."""
 import csv
+import json
+import shutil
 import sys
+import tempfile
 import types
 import unittest
 from pathlib import Path
@@ -173,6 +176,39 @@ class IntervalTests(unittest.TestCase):
             self.assertTrue(row["screen_log"].endswith(".log"))
             self.assertNotIn("late_half_pp_V", row)
         self.assertEqual({r["result"] for r in tables["codes"] if r["samples"]}, {"unresolved, failed measurement"})
+
+    def test_the_measurement_window_accepts_every_time_spelling_the_harness_accepts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bench = Path(tmp) / intervals.BENCH.name
+            shutil.copytree(intervals.BENCH / "testbench", bench / "testbench")
+            manifest_path = bench / "testbench" / "tb.json"
+            manifest = json.loads(manifest_path.read_text())
+            self.assertEqual((manifest["oscillator"]["t_start"], manifest["oscillator"]["t_stop"]), ("16n", "40n"))
+            manifest["oscillator"].update(t_start="16ns", t_stop="40N")
+            manifest_path.write_text(json.dumps(manifest))
+            reference, stress_tstop = intervals.WINDOWS[0][1], []
+            published = intervals.cli.load(intervals.BENCH)
+            axis, = (axis for axis in published.sweep if axis.name == "tail_current")
+            at = axis.labels.index("64u")
+            low, high = (float(label.removesuffix("u")) for label in axis.labels[at:at + 2])
+            samples = {low: pair(1.0e9), high: pair(1.01e9)}
+            quiet = dict.fromkeys(published.checks, 0.0)
+
+            def read_run(tb, record, tstop, **_):
+                stress_tstop.append(tstop)
+                step = {"coarse": COARSE, "fine": FINE}[record]
+                if tb.directory.parent == reference:
+                    return step, {"tt_25c_3.30v": {"osc_sustained": 1, "osc_freq": intervals.REFERENCE_HZ}}
+                return step, {f"tt_25c_3.30v_load_code-5_tail_current-{ua:.7g}u": {**quiet, **values[step]}
+                              for ua, values in samples.items()}
+
+            with mock.patch.object(intervals.qualify, "read_run", side_effect=read_run):
+                tables = intervals.build_tables(windows=[(bench, reference, ["coarse", "fine"], ["coarse", "fine"])])
+            self.assertEqual(stress_tstop, [41e-9] * 4)
+            self.assertEqual([(r["code"], float(r["loop_set_uA"]), r["window_ns"], r["state"]) for r in tables["samples"]],
+                             [(5, low, "16-40", "eligible"), (5, high, "16-40", "eligible")])
+            (interval,) = tables["intervals"]
+            self.assertEqual((interval["sign"], interval["set_low_uA"], interval["set_high_uA"]), ("rising", low, high))
 
     def test_unmeasured_grid_gap_cannot_join_two_runs(self):
         out = report({32: pair(1e9), 64: pair(1.01e9), 512: pair(1.02e9), 1024: pair(1.03e9)})
