@@ -156,7 +156,32 @@ def bounds(low, between, high):
             and max(grid_steps(low, between), grid_steps(between, high)) <= 2)
 
 
-def possible_stretches(spans, samples):
+def comparable(row, pending):
+    """Whether row 5 would compare a reading with ``pending`` once it qualifies at the steps it has."""
+    steps = [step for step, _ in sample_steps(pending)[:2]]
+    return (row["window_ns"] == pending["window_ns"]
+            and grid_steps(*sorted((row, pending), key=lambda r: r["loop_set_uA"])) <= 2
+            and (len(steps) < 2 or steps == [float(row["fine_ps"]), float(row["coarse_ps"])]))
+
+
+def reading_reach(row, pending, retry):
+    """What row 5 could still withhold beside a reading, without a turn, once ``pending`` qualifies.
+
+    Row 5 locates a turn only between samples it compares. Otherwise it
+    withholds the new change whatever its sign, which could then add all
+    between the reading and the ``retry`` range. Between samples it does
+    compare, only a change inside the difference guard is withheld like that.
+    """
+    here, (low, high) = (row["fine_Hz"], reading_guard(row)), retry
+    if comparable(row, pending):
+        low = max(low, (here[0] - 2 * here[1], here[1]))
+        high = min(high, (here[0] + 2 * here[1], here[1]))
+        if low[0] > high[0]:
+            return here, here
+    return min(here, low, key=lower_bound), max(here, high, key=upper_bound)
+
+
+def possible_stretches(spans, samples, guards=None):
     """Frequencies one code's lock intervals could still gain, each with the evidence it waits on.
 
     A withheld change can add the range between its two readings, unless it
@@ -168,12 +193,17 @@ def possible_stretches(spans, samples):
       continues the change on that reading's other side, which may be a turn
       bracket since the turn is farther on. Without a resolved sign there, it
       could go either way.
+    - Once one qualifies, row 5 could still withhold its change from a reading
+      beside it without locating a turn. ``reading_reach`` bounds what that
+      adds, kept where it goes past the above. It is ``slight`` if it stays
+      inside the difference guard.
 
     Quiet samples and rating excursions are decided and add nothing. Each
     stretch keeps as ``beside`` the qualifying samples, one of which any
     interval it forms must include. It is empty for a run of two or more.
     """
     rows = sorted(samples, key=lambda row: row["loop_set_uA"])
+    guards = pair_guards(samples) if guards is None else guards
     found = []
 
     def add(lo, hi, reason, *beside):
@@ -182,6 +212,18 @@ def possible_stretches(spans, samples):
     def between(low, high, reason):
         ends = [(row["fine_Hz"], reading_guard(row)) for row in (low, high)]
         add(min(ends, key=lower_bound), max(ends, key=upper_bound), reason, low, high)
+
+    def extend(index, beside, reason):
+        for step, row in beside.items():
+            sign, end, farther = None, (row["fine_Hz"], reading_guard(row)), index + 2 * step
+            if 0 <= farther < len(rows) and rows[farther]["state"] == ELIGIBLE:
+                sign, _ = change_between(*(rows[i] for i in sorted((index + step, farther))), spans)
+            if sign is None:
+                add(*ANYWHERE, reason, row)
+            elif (sign == "falling") == (step == 1):  # a falling slope reads higher at a smaller current
+                add(end, ANYWHERE[1], reason, row)
+            else:
+                add(ANYWHERE[0], end, reason, row)
 
     for low, high in zip(rows, rows[1:]):
         if low["state"] == high["state"] == ELIGIBLE:
@@ -201,19 +243,18 @@ def possible_stretches(spans, samples):
         (index,), (reason,) = run, waiting
         beside = {step: rows[index + step] for step in (-1, 1)
                   if 0 <= index + step < len(rows) and rows[index + step]["state"] == ELIGIBLE}
+        first = len(found)
         if len(beside) == 2 and bounds(beside[-1], rows[index], beside[1]):
             between(beside[-1], beside[1], reason)
-            continue
-        for step, row in beside.items():
-            sign, end, farther = None, (row["fine_Hz"], reading_guard(row)), index + 2 * step
-            if 0 <= farther < len(rows) and rows[farther]["state"] == ELIGIBLE:
-                sign, _ = change_between(*(rows[i] for i in sorted((index + step, farther))), spans)
-            if sign is None:
-                add(*ANYWHERE, reason, row)
-            elif (sign == "falling") == (step == 1):  # a falling slope reads higher at a smaller current
-                add(end, ANYWHERE[1], reason, row)
-            else:
-                add(ANYWHERE[0], end, reason, row)
+        else:
+            extend(index, beside, reason)
+        retry = retry_range(rows[index], guards)
+        for row in beside.values() if retry else ():
+            low, high = reading_reach(row, rows[index], retry)
+            if not any(lower_bound(p["lo"]) <= lower_bound(low) and upper_bound(high) <= upper_bound(p["hi"])
+                       for p in found[first:]):
+                add(low, high, reason, row)
+                found[-1]["slight"] = comparable(row, rows[index])
     return found
 
 
@@ -343,8 +384,10 @@ def awaited(possible, components, low_hz, high_hz):
 def running_past(possible, component):
     """The possible stretches that could carry a component past its high end, and past its low end.
 
-    Each starts on the component or has no limit either way.
+    Each starts on the component or has no limit either way. One that could only
+    move an end inside the difference guard is left out.
     """
+    possible = [p for p in possible if not p.get("slight")]
     low, high = component["bottom"]["lo"][0], component["top"]["hi"][0]
     free = [p for p in possible if (p["lo"], p["hi"]) == ANYWHERE]
     return (free + [p for p in possible if low <= p["lo"][0] <= high < p["hi"][0]],
@@ -489,47 +532,55 @@ def sample_steps(row):
                   if key.endswith("_ps") and value != "")
 
 
+def pair_guards(samples):
+    """What a qualifying reading reserves, by window and step pair, where the samples have that pair."""
+    return {(row["window_ns"], float(row["coarse_ps"]), float(row["fine_ps"])): reading_guard(row)
+            for row in samples if row.get("fine_ps") and row.get("coarse_ps")}
+
+
+def retry_range(row, guards):
+    """The lowest and highest reading an undecided sample could qualify at, each with its guard.
+
+    Retrying a failed step keeps the other step at that window. A missing fine
+    reading must converge to the coarse one, and a surviving fine reading is
+    fixed. A new window or two missing readings give no such bound. None if a
+    surviving step already rules the sample out.
+    """
+    steps = sample_steps(row)
+    if row["state"] == "incomplete step pair" and steps:
+        coarse, coarse_name = steps[0]
+        fine, fine_name = coarse / 2, None
+        if (row["window_ns"], coarse, fine) not in guards:
+            return ANYWHERE  # a screen alone cannot constrain a different pair
+    elif row["state"] == "failed measurement" and len(steps) >= 2:
+        (fine, fine_name), (coarse, coarse_name) = steps[:2]
+        if not math.isclose(coarse, 2 * fine):
+            return ANYWHERE
+    else:
+        return ANYWHERE
+    # The reference bias belongs to the window and step pair. Without a
+    # completed pair use the largest bias DR-004 would allow.
+    guard = guards.get((row["window_ns"], coarse, fine), 2 * LIMIT_HZ + PRINT_HZ)
+    found = ANYWHERE
+    for step, change in ((coarse_name, LIMIT_HZ), (fine_name, 0)):
+        if step is None or row[f"{step}_state"] == "failed measurement":
+            continue
+        if row[f"{step}_state"] != "sustained" or int(row[f"{step}_excursions"]):
+            return None
+        hz = float(row[f"{step}_Hz"])
+        found = (hz - change, guard), (hz + change, guard)
+    return found
+
+
 def pending_tops(samples, end):
     """Undecided samples that could qualify within the upper end's guard or above it.
 
     DR-004 counts a reading even if a turn keeps it out of every lock interval.
-    Retrying a failed step keeps the other step at that window. A missing fine
-    reading must converge to the coarse one, and a surviving fine reading is
-    fixed. A new window or two missing readings give no such bound.
     """
-    guards = {(row["window_ns"], float(row["coarse_ps"]), float(row["fine_ps"])): reading_guard(row)
-              for row in samples if row.get("fine_ps") and row.get("coarse_ps")}
-
-    def could_reach(row):
-        steps = sample_steps(row)
-        if row["state"] == "incomplete step pair" and steps:
-            coarse, coarse_name = steps[0]
-            fine, fine_name = coarse / 2, None
-            if (row["window_ns"], coarse, fine) not in guards:
-                return True  # a screen alone cannot constrain a different pair
-        elif row["state"] == "failed measurement" and len(steps) >= 2:
-            (fine, fine_name), (coarse, coarse_name) = steps[:2]
-            if not math.isclose(coarse, 2 * fine):
-                return True
-        else:
-            return True
-        # The reference bias belongs to the window and step pair. Without a
-        # completed pair use the largest bias DR-004 would allow.
-        guard = guards.get((row["window_ns"], coarse, fine), 2 * LIMIT_HZ + PRINT_HZ)
-        for step in (coarse_name, fine_name):
-            if step is None or row[f"{step}_state"] == "failed measurement":
-                continue
-            if row[f"{step}_state"] != "sustained" or int(row[f"{step}_excursions"]):
-                return False
-            hz = float(row[f"{step}_Hz"])
-            if step == fine_name:
-                return compare((hz, guard), end)[2] != APART
-            if hz + LIMIT_HZ + guard <= lower_bound(end):  # convergence is strictly below LIMIT_HZ
-                return False
-        return True
-
-    return sorted(f"code {row['code']} at {sample_name(row)}" for row in samples
-                  if row["state"] not in DECIDED and could_reach(row))
+    guards = pair_guards(samples)
+    waiting = [(row, retry_range(row, guards)) for row in samples if row["state"] not in DECIDED]
+    return sorted(f"code {row['code']} at {sample_name(row)}" for row, retry in waiting
+                  if retry and compare(retry[1], end)[2] != APART)
 
 
 def reach(samples):
@@ -575,10 +626,10 @@ def corner_report(key, codes, intervals, samples, row3):
         by_code.setdefault(span["code"], []).append(span)
     open_codes = sorted(code for code, result in results.items() if result not in (RATED, QUIET))
     # A code can have no interval and still gain one. Without any sample, it could be anywhere.
-    possible = {}
+    possible, guards = {}, pair_guards(samples)
     for code in results:
         mine = [row for row in samples if row["code"] == code]
-        possible[code] = possible_stretches(by_code.get(code, []), mine)
+        possible[code] = possible_stretches(by_code.get(code, []), mine, guards)
         if not mine and code in open_codes:
             possible[code] = [dict(zip(("lo", "hi"), ANYWHERE), reason=f"code {code} ({results[code]})", beside=())]
         secure(by_code.get(code, []), mine)
