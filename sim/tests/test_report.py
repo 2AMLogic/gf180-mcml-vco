@@ -11,6 +11,7 @@ import copy
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # _fixtures, when run by path
 SIM_DIR = Path(__file__).resolve().parents[1]
@@ -31,8 +32,8 @@ OSC_MANIFEST = {
 }
 
 
-def result(corner, temp, vdd, status="ok", measurements=None, message=""):
-    point = corners.PvtPoint(corners.CORNERS[corner], temp, vdd)
+def result(corner, temp, vdd, status="ok", measurements=None, message="", sweep=()):
+    point = corners.PvtPoint(corners.CORNERS[corner], temp, vdd, sweep=sweep)
     if measurements is None:
         measurements = {"osc_freq": 2578124919.4, "osc_vdiff_amp": 0.3999968,
                         "osc_t_first": 1.008485e-08, "osc_t_last": 2.947879e-08}
@@ -249,6 +250,40 @@ class SweptRecordTests(ExperimentFixture):
         self.assertEqual(process["groups"], 4)
         self.assertEqual(process["levels"], 2)
         self.assertIsNone(sensitivity["osc_freq"]["supply"]["min_pct"])  # never swept
+
+    def test_sweep_coordinates_are_sorted_once_per_successful_point(self):
+        results = self.results + [result("ss", -40, 2.97, status="failed")]
+        with mock.patch.object(report, "_sweep_coords", wraps=report._sweep_coords) as coords:
+            report.axis_sensitivity(results, ["osc_freq", "osc_vdiff_amp"])
+        self.assertEqual(coords.call_count, len(self.results))
+
+    def test_zero_mean_slices_hold_sweep_labels_fixed_in_any_order(self):
+        sweep = self.results[0].point.sweep
+        other_sweep = self.results[1].point.sweep
+        temp, vdd = 25.0000001, 3.3000001
+        for axis, second, fixed in (
+            ("process", ("ff", temp, vdd), [("temp_c", temp), ("vdd", vdd)]),
+            ("temperature", ("tt", 25.0, vdd), [("corner", "tt"), ("vdd", vdd)]),
+            ("supply", ("tt", temp, 3.3), [("corner", "tt"), ("temp_c", temp)]),
+        ):
+            with self.subTest(axis=axis):
+                results = [
+                    result("tt", temp, vdd, measurements={"x": 1.0}, sweep=sweep),
+                    result(*second, measurements={"x": -1.0}, sweep=sweep[::-1]),
+                    result("tt", temp, vdd, measurements={"x": 3.0}, sweep=other_sweep),
+                    result("ss", -40, 2.97, status="failed", measurements={"x": 4.0}),
+                    result("fs", 125, 3.63, measurements={"y": 5.0}),
+                ]
+                sensitivity = report.axis_sensitivity(results, ["x", "y"])
+                stats = sensitivity["x"][axis]
+                self.assertEqual(stats["levels"], 2)
+                self.assertEqual(stats["groups"], 2)
+                self.assertIsNone(stats["min_pct"])
+                self.assertIsNone(stats["max_pct"])
+                (undefined,) = stats["undefined_slices"]
+                self.assertEqual(list(undefined["fixed"].items()), fixed)
+                self.assertEqual(undefined["values"], [1.0, -1.0])
+                self.assertEqual(sensitivity["y"][axis]["levels"], 1)
 
     def test_an_unswept_record_reads_as_before(self):
         record, text = self.record_and_text(results=[result("tt", 25, 3.3)], data=OSC_MANIFEST)
