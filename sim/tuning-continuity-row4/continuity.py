@@ -12,9 +12,12 @@ through the row 5 reducer, with any refinement runs listed here, and the row 3
 corner table. A span endpoint is the unrounded finer-step reading of an
 interval's end sample and reserves that reading's numerical guard. Two
 endpoints compare as resolved only when they differ by more than the sum of
-their guards. An undecided current, or a change row 5 withheld without
-locating a turn, can also leave a gap or a target unresolved where it could
-still add to a span. Neither kind of uncertainty joins spans.
+their guards, and two spans share a frequency only if each end of one clears
+the opposite end of the other that way. Guards differ between windows, so the
+outermost reading is not always the end that decides. An undecided current, or
+a change row 5 withheld without locating a turn, can also leave a gap or a
+target unresolved where it could still add to a span. Neither kind of
+uncertainty joins spans.
 """
 import argparse
 import csv
@@ -72,18 +75,25 @@ def upper_bound(value):
     return value[0] + value[1]
 
 
-def contains(low, high, target):
-    """Whether ``[low, high]`` holds ``target`` once both endpoints give up their guard."""
-    if upper_bound(low) < target < lower_bound(high):
-        return "yes"
-    return "no" if target < lower_bound(low) or target > upper_bound(high) else UNRESOLVED
+def overlap(a, b):
+    """Whether two stretches share a frequency, by the comparison of their ends that decides it.
+
+    ``shared`` needs every high end above every low end by more than both
+    guards, and one resolved the other way makes them ``apart``. The outermost
+    readings alone do not show this where guards differ. Returns the deciding
+    margin, its guard and the verdict, then the low and high ends compared.
+    """
+    found = [(*compare(high, low), low, high) for high in (a["hi"], b["hi"]) for low in (a["lo"], b["lo"])]
+    farthest = min(found, key=lambda c: c[0] + c[1])
+    return farthest if farthest[2] == APART else min(found, key=lambda c: c[0] - c[1])
 
 
 def within(value, low, high):
-    """Whether the reading ``value`` lies on ``[low, high]``, both ends guarded.
+    """Whether ``value`` lies on ``[low, high]``, both ends guarded.
 
-    For a reading of its own. The one that sets an end is on the span by
-    definition, which its frequency alone cannot show.
+    ``value`` is a reading of its own, or an exact target with a zero guard.
+    The reading that sets an end is on the span by definition, which its
+    frequency alone cannot show.
     """
     above = compare(value, high)[2]
     if above != APART:
@@ -199,7 +209,7 @@ def possible_stretches(spans, samples):
 
 def could_share(a, b):
     """Whether two stretches meet, or come too close to call."""
-    return compare(min(a["hi"], b["hi"]), max(a["lo"], b["lo"]))[2] != APART
+    return overlap(a, b)[2] != APART
 
 
 def reasons(stretches):
@@ -210,10 +220,10 @@ def groups_of(stretches):
     """Group stretches by their possible reach, keeping the outermost guarded ends."""
     groups = []
     for stretch in sorted(stretches, key=lambda s: lower_bound(s["lo"])):
-        if groups and compare(groups[-1][1], stretch["lo"])[2] != APART:
-            groups[-1] = groups[-1][0], max(groups[-1][1], stretch["hi"], key=upper_bound)
+        if groups and compare(groups[-1]["hi"], stretch["lo"])[2] != APART:
+            groups[-1]["hi"] = max(groups[-1]["hi"], stretch["hi"], key=upper_bound)
         else:
-            groups.append((stretch["lo"], stretch["hi"]))
+            groups.append(dict(lo=stretch["lo"], hi=stretch["hi"]))
     return groups
 
 
@@ -244,8 +254,8 @@ def settle_miss(components, possible, target):
     """
     low, high = components[0]["bottom"]["lo"], components[0]["top"]["hi"]
     spans = [span for component in components for span in component["members"]]
-    (reach_low, reach_high), = (group for group in groups_of(spans + possible) if within(high, *group) != "no")
-    if within(target, reach_low, reach_high) == "no":
+    reach = next(group for group in groups_of(spans + possible) if could_share(components[0]["top"], group))
+    if within(target, reach["lo"], reach["hi"]) == "no":
         return "no", ""
     return UNRESOLVED, reasons(awaited(possible, components, min(target[0], high[0]), max(target[0], low[0])))
 
@@ -253,32 +263,44 @@ def settle_miss(components, possible, target):
 def merge(spans, possible=()):
     """Components of the merged spans, highest first.
 
-    A span joins the component below it only on a resolved shared frequency
-    with the member that reaches highest. Each component but the lowest
-    records how it is separated from the next one down: ``apart``, or
-    ``unresolved`` inside the guards or where the ``possible`` stretches could
-    close the gap.
+    Spans join only where they share a frequency by ``overlap``. Every lock
+    interval is wider than its own two guards, so each surely covers what lies
+    between its ends less their guards, and sweeping those stretches upwards
+    finds every join. ``top`` and ``bottom`` are the members with the
+    outermost readings, for reporting. ``sure`` holds the ends the component
+    certainly reaches and ``most`` the farthest it could. Each component but
+    the lowest records how it is separated from the next one down: ``apart``,
+    or ``unresolved`` inside the guards or where the ``possible`` stretches
+    could close the gap.
     """
+    runs = []
+    for span in sorted(spans, key=lambda s: (upper_bound(s["lo"]), s["hi"][0], s["code"])):
+        if runs and compare(max((s["hi"] for s in runs[-1]), key=lower_bound), span["lo"])[2] == SHARED:
+            runs[-1].append(span)
+        else:
+            runs.append([span])
     components = []
-    for span in sorted(spans, key=lambda s: (s["lo"][0], s["hi"][0], s["code"])):
-        if components:
-            current = components[-1]
-            _, _, verdict = compare(current["top"]["hi"], span["lo"])
-            if verdict == SHARED:
-                current["members"].append(span)
-                if span["hi"][0] > current["top"]["hi"][0]:
-                    current["top"] = span
-                continue
-        components.append(dict(members=[span], top=span, bottom=span))
-    components.reverse()
+    for members in reversed(runs):
+        lows, highs = [s["lo"] for s in members], [s["hi"] for s in members]
+        components.append(dict(members=members, top=max(members, key=lambda s: s["hi"][0]),
+                               bottom=min(members, key=lambda s: s["lo"][0]),
+                               sure=(min(lows, key=upper_bound), max(highs, key=lower_bound)),
+                               most=(min(lows, key=lower_bound), max(highs, key=upper_bound))))
     groups = groups_of([*spans, *possible])
     for upper, lower in zip(components, components[1:]):
         high, low = lower["top"]["hi"], upper["bottom"]["lo"]
         margin, guard, _ = compare(high, low)
-        closable = any(within(high, *group) != "no" and within(low, *group) != "no" for group in groups)
+        closable = any(could_share(lower["top"], group) and could_share(upper["bottom"], group) for group in groups)
         upper["below"] = dict(verdict=UNRESOLVED if closable else APART, gap_Hz=-margin, guard_Hz=guard,
                               reason=reasons(awaited(possible, components, high[0], low[0])) if closable else "")
     return components
+
+
+def holds_value(component, value):
+    """Whether a component holds a reading, or an exact target with a zero guard."""
+    if within(value, *component["sure"]) == "yes":
+        return "yes"
+    return "no" if within(value, *component["most"]) == "no" else UNRESOLVED
 
 
 def pair_result(first, second, first_possible=(), second_possible=()):
@@ -292,9 +314,7 @@ def pair_result(first, second, first_possible=(), second_possible=()):
     best = None
     for a in first:
         for b in second:
-            low = max(a["lo"], b["lo"])
-            high = min(a["hi"], b["hi"])
-            margin, guard, verdict = compare(high, low)
+            margin, guard, verdict, low, high = overlap(a, b)
             upper, lower = (a, b) if a["hi"][0] >= b["hi"][0] else (b, a)
             rank = (verdict == SHARED, verdict == UNRESOLVED, margin)
             if best is None or rank > best["rank"]:
@@ -318,15 +338,13 @@ def reading_guard(row):
 
 
 def reach(samples):
-    """Per code, the lowest and highest qualifying reading, inside an interval or not."""
+    """Per code, its qualifying readings from the lowest up, inside an interval or not."""
     found = {}
     for row in samples:
-        if row["state"] != ELIGIBLE:
-            continue
-        entry = (row["fine_Hz"], reading_guard(row), row["loop_set_uA"], row["window_ns"])
-        low, high = found.get(row["code"], (entry, entry))
-        found[row["code"]] = (min(low, entry), max(high, entry))
-    return found
+        if row["state"] == ELIGIBLE:
+            found.setdefault(row["code"], []).append(
+                (row["fine_Hz"], reading_guard(row), row["loop_set_uA"], row["window_ns"]))
+    return {code: sorted(readings) for code, readings in found.items()}
 
 
 def inside(samples, low, high):
@@ -360,10 +378,15 @@ def corner_report(key, codes, intervals, samples, row3):
     by_code = {}
     for span in spans:
         by_code.setdefault(span["code"], []).append(span)
-    possible = {code: possible_stretches(mine, [row for row in samples if row["code"] == code])
-                for code, mine in by_code.items()}
-    every_possible = [stretch for stretches in possible.values() for stretch in stretches]
     open_codes = sorted(code for code, result in results.items() if result not in (RATED, QUIET))
+    # A code can have no interval and still gain one. Without any sample, it could be anywhere.
+    possible = {}
+    for code in results:
+        mine = [row for row in samples if row["code"] == code]
+        possible[code] = possible_stretches(by_code.get(code, []), mine)
+        if not mine and code in open_codes:
+            possible[code] = [dict(zip(("lo", "hi"), ANYWHERE), reason=f"code {code} ({results[code]})")]
+    every_possible = [stretch for stretches in possible.values() for stretch in stretches]
     reached = reach(samples)
     components = merge(spans, every_possible)
     member_of = {id(span): index for index, component in enumerate(components) for span in component["members"]}
@@ -376,8 +399,8 @@ def corner_report(key, codes, intervals, samples, row3):
                    low_Hz=bottom["lo"][0], low_code=bottom["code"], low_set_uA=bottom["lo_uA"],
                    codes=codes_text({span["code"] for span in component["members"]}),
                    intervals=len(component["members"]),
-                   holds_nominal=contains(bottom["lo"], top["hi"], NOMINAL_HZ),
-                   holds_stretch=contains(bottom["lo"], top["hi"], STRETCH_HZ),
+                   holds_nominal=holds_value(component, (NOMINAL_HZ, 0.0)),
+                   holds_stretch=holds_value(component, (STRETCH_HZ, 0.0)),
                    high_undecided=reasons(past_high), low_undecided=reasons(past_low))
         below = component.get("below")
         if below:
@@ -395,7 +418,7 @@ def corner_report(key, codes, intervals, samples, row3):
                    spans="; ".join(f"{describe(span)} {span['lo'][0]:.1f}-{span['hi'][0]:.1f} Hz" for span in mine),
                    components=codes_text({member_of[id(span)] + 1 for span in mine}))
         if code in reached:
-            low, high = reached[code]
+            low, high = reached[code][0], reached[code][-1]
             row.update(lowest_qualifying_Hz=low[0], lowest_set_uA=low[2], highest_qualifying_Hz=high[0],
                        highest_set_uA=high[2], highest_over_lowest=high[0] / low[0])
         code_rows.append(row)
@@ -427,18 +450,17 @@ def corner_report(key, codes, intervals, samples, row3):
             # A single span of another code that holds the whole gap, both ends resolved.
             bridge = {span["code"] for span in components[member_of[id(upper)]]["members"]
                       if span["code"] not in (code, code + 1)
-                      and compare(lower["hi"], span["lo"])[2] == SHARED
-                      and compare(span["hi"], upper["lo"])[2] == SHARED} if same else set()
+                      and overlap(span, lower)[2] == overlap(span, upper)[2] == SHARED} if same else set()
             row.update(bridged="yes" if same else "no", bridging_codes=codes_text(bridge))
             # Every qualifying reading of each code, inside an interval or withheld from one.
             if upper["code"] in reached and lower["code"] in reached:
-                floor, ceiling = reached[upper["code"]][0], reached[lower["code"]][1]
-                margin, _, verdict = compare(ceiling[:2], floor[:2])
+                floor, ceiling = reached[upper["code"]][0], reached[lower["code"]][-1]
+                found = {compare(high, low)[2] for high in reached[lower["code"]] for low in reached[upper["code"]]}
                 row.update(upper_code_lowest_qualifying_Hz=floor[0], upper_code_lowest_set_uA=floor[2],
                            lower_code_highest_qualifying_Hz=ceiling[0], lower_code_highest_set_uA=ceiling[2],
-                           qualifying_readings_gap_Hz=-margin,
-                           qualifying_readings={SHARED: "overlap outside the lock intervals",
-                                                APART: "apart"}.get(verdict, UNRESOLVED))
+                           qualifying_readings_gap_Hz=floor[0] - ceiling[0],
+                           qualifying_readings="overlap outside the lock intervals" if SHARED in found
+                           else APART if found == {APART} else UNRESOLVED)
             if "reason" in best:
                 row["reason"] = best["reason"]
             (apart if best["verdict"] == APART else unresolved).append(f"{code}-{code + 1}")
@@ -476,13 +498,15 @@ def corner_report(key, codes, intervals, samples, row3):
     if components:
         top = components[0]
         high, low = top["top"], top["bottom"]
+        sure_end, farthest_end = top["sure"][1], top["most"][1]
         highest = max(readings, default=(*high["hi"], "lock interval end", True))
         independent = [((hz, guard), where) for hz, guard, where, held in readings if not held]
-        beside_top = sorted(where for value, where in independent if compare(value, high["hi"])[2] == UNRESOLVED)
+        beside_top = sorted(where for value, where in independent
+                            if compare(value, sure_end)[2] != APART and compare(value, farthest_end)[2] != SHARED)
         # A miss is certain if any independent reading's lower bound exceeds
         # the upper bound of the end, even after a possible extension.
         required_top = max((value for value, _ in independent), key=lower_bound, default=high["hi"])
-        above_top = compare(required_top, high["hi"])[2] == SHARED
+        above_top = compare(required_top, farthest_end)[2] == SHARED
         top_reached = "no" if above_top else UNRESOLVED if beside_top else "yes"
         targets = {"nominal": (NOMINAL_HZ, 0.0), "stretch": (STRETCH_HZ, 0.0), "top": required_top}
         holds = dict(nominal=component_rows[0]["holds_nominal"], stretch=component_rows[0]["holds_stretch"],
@@ -493,7 +517,7 @@ def corner_report(key, codes, intervals, samples, row3):
                       reaches_highest_qualifying=top_reached)
         if row3_ok:
             corner.update(row3_top_Hz=row3["fine_Hz"], row3_code=row3["code"], row3_set_uA=row3["loop_set_uA"],
-                          row3_top_inside="yes" if row3_held else within(witness, low["lo"], high["hi"]))
+                          row3_top_inside="yes" if row3_held else holds_value(top, witness))
         corner.update(holds_nominal=holds["nominal"], holds_stretch=holds["stretch"])
         # The columns above report the measured top component. A target it misses is a failure only
         # once nothing still undecided, and no unresolved break, could bring that target into it.

@@ -73,12 +73,55 @@ class EndpointTests(unittest.TestCase):
         self.assertEqual(continuity.compare(at(1e9 - 201), at(1e9)), (-201.0, 200.0, "apart"))
 
     def test_a_target_within_an_endpoint_guard_is_not_decided(self):
-        low, high = (2.0e9, GUARD), (3.0e9, GUARD)
-        self.assertEqual(continuity.contains(low, high, 2.5e9), "yes")
-        self.assertEqual(continuity.contains(low, high, 2.0e9 + GUARD / 2), "unresolved")
-        self.assertEqual(continuity.contains(low, high, 2.0e9 - GUARD / 2), "unresolved")
-        self.assertEqual(continuity.contains(low, high, 2.0e9 - GUARD - 1), "no")
-        self.assertEqual(continuity.contains(low, high, 3.0e9 + GUARD + 1), "no")
+        holds = lambda target: continuity.within((target, 0.0), (2.0e9, GUARD), (3.0e9, GUARD))
+        self.assertEqual(holds(2.5e9), "yes")
+        self.assertEqual(holds(2.0e9 + GUARD / 2), "unresolved")
+        self.assertEqual(holds(2.0e9 - GUARD / 2), "unresolved")
+        self.assertEqual(holds(2.0e9 - GUARD - 1), "no")
+        self.assertEqual(holds(3.0e9 + GUARD + 1), "no")
+
+    def test_overlaps_joins_and_breaks_follow_the_guards_whatever_mix_of_windows_sets_them(self):
+        rng = random.Random(141)
+        seen = {}
+        for _ in range(3000):
+            # Exactly representable ends and guards, with many ends within half a unit of a decision.
+            spans = []
+            for code in range(rng.choice((2, 3, 4, 6))):
+                guard, low = rng.choice((100.0, 100.5)), 1000.0 * rng.randrange(4) + rng.randrange(-3, 4) / 4
+                width = rng.choice((2 * guard, 2 * guard, 1000, 1000 - 2 * guard, 1000 + 2 * guard))
+                spans.append(dict(code=code, lo=(low, guard), hi=(low + width + rng.randrange(1, 4) / 4, guard)))
+            sure = lambda s: (s["lo"][0] + s["lo"][1], s["hi"][0] - s["hi"][1])
+            most = lambda s: (s["lo"][0] - s["lo"][1], s["hi"][0] + s["hi"][1])
+
+            def joined(meets):
+                """Codes grouped by chains of spans that meet."""
+                groups = []
+                for span in spans:
+                    touching = [g for g in groups if any(meets(span, other) for other in g)]
+                    groups = [g for g in groups if g not in touching] + [[span, *(s for g in touching for s in g)]]
+                return {frozenset(s["code"] for s in g) for g in groups}
+
+            def surely(a, b):
+                return max(sure(a)[0], sure(b)[0]) < min(sure(a)[1], sure(b)[1])
+
+            def possibly(a, b):
+                return max(most(a)[0], most(b)[0]) <= min(most(a)[1], most(b)[1])
+
+            for a in spans:
+                for b in spans:
+                    verdict = continuity.overlap(a, b)[2]
+                    self.assertEqual(verdict, "shared" if surely(a, b) else "unresolved" if possibly(a, b) else "apart")
+                    seen[verdict] = seen.get(verdict, 0) + 1
+            components = continuity.merge(spans)
+            codes = [frozenset(s["code"] for s in c["members"]) for c in components]
+            self.assertEqual(set(codes), joined(surely))
+            reachable = joined(possibly)
+            for upper, lower, component in zip(codes, codes[1:], components):
+                together = any(upper | lower <= group for group in reachable)
+                self.assertEqual(component["below"]["verdict"], "unresolved" if together else "apart")
+                seen[component["below"]["verdict"], "break"] = seen.get((component["below"]["verdict"], "break"), 0) + 1
+        self.assertGreater(min(seen.values()), 300)
+        self.assertEqual(len(seen), 5)
 
     def test_an_interval_keeps_the_current_at_each_end_of_its_span(self):
         falling = continuity.span_of(interval(3, 1.0e9, 1.2e9, "falling", (64.0, 128.0)))
@@ -349,8 +392,11 @@ class PairTests(unittest.TestCase):
 
     def test_a_break_is_not_a_resolved_failure_while_a_code_that_could_bridge_it_is_open(self):
         rows = [*LADDER, interval(4, 1.0e9, 1.9e9)]
-        _, _, corner = report(rows, results={3: "not measured"})
+        components, _, corner = report(rows, results={3: "not measured"})
         self.assertEqual((corner["components"], corner["result"]), (2, "unresolved"))
+        self.assertEqual((corner["resolved_breaks"], corner["unresolved_breaks"]), (0, 1))
+        self.assertEqual((components[0]["below"], components[0]["gap_below_Hz"], components[0]["below_reason"]),
+                         ("unresolved", 0.1e9, "code 3 (not measured)"))
         self.assertIn("(not resolved)", corner["misses"])
         # Adjacent codes that are both measured and apart fail whatever else is open.
         _, _, corner = report([*rows, interval(5, 0.5e9, 0.9e9)], results={3: "not measured"})
@@ -452,12 +498,15 @@ class BothReducersTests(unittest.TestCase):
     def setUpClass(cls):
         cls.bench = types.SimpleNamespace(**dict(vars(bench5.BENCH), sweep=row5.cli.load(row5.BENCH).sweep))
 
-    def reduced(self, codes, witness=None):
-        """One point from ``{code: {uA: step pair, or the finer reading in Hz}}``. Other codes are quiet."""
+    def reduced(self, codes, witness=None, windows={}):
+        """One point from ``{code: {uA: step pair, or the finer reading in Hz}}``. Other codes are quiet.
+
+        ``windows`` names the codes not measured over the short window.
+        """
         quiet = {512.0: {step: bench5.reading(None, amp=0.0) for step in (bench5.COARSE, bench5.FINE)}}
         as_pair = lambda hz: hz if isinstance(hz, dict) else bench5.pair(hz - 10_000)
         runs = [run for code in range(32) for run in bench5.runs_of(
-            {ua: as_pair(hz) for ua, hz in codes.get(code, quiet).items()}, code)]
+            {ua: as_pair(hz) for ua, hz in codes.get(code, quiet).items()}, code, windows.get(code, bench5.SHORT))]
         ua, hz = witness or next(iter(codes[0].items()))
         row3 = dict(zip(continuity.KEY, HERE), code=0, loop_set_uA=ua, result="qualified", fine_Hz=hz,
                     uncertainty_Hz=GUARD)
@@ -485,6 +534,26 @@ class BothReducersTests(unittest.TestCase):
         row = corner(0, witness_ua=512.0)
         self.assertEqual((row["row3_top_inside"], row["reaches_highest_qualifying"], row["result"]),
                          ("yes", "yes", "met"))
+
+    def test_spans_that_miss_by_less_than_the_difference_of_their_guards_are_not_joined(self):
+        # Code 1's own ends clear their guard. Its high end against code 0's low end does not.
+        def point(shift):
+            return self.reduced({0: dict(zip(FALL_UA, (3.9e9, 3.0e9, 2.57e9))),
+                                 1: dict(zip(FALL_UA, (2_570_258_000.9 + shift, 2_570_000_000.1 + shift)))},
+                                (5160.637, TOP_HZ), {0: bench5.LONG})
+        components, pairs, corner = point(0)
+        self.assertEqual((pairs[0]["result"], corner["result"]), ("unresolved", "unresolved"))
+        self.assertAlmostEqual(pairs[0]["margin_Hz"], 258_000.9, places=3)
+        self.assertAlmostEqual(pairs[0]["guard_Hz"], 258_001.0, places=3)
+        self.assertEqual((corner["components"], corner["resolved_breaks"], corner["unresolved_breaks"]), (2, 0, 1))
+        # The measured ends are reported, with the component that reaches highest on top.
+        self.assertEqual([(c["high_Hz"], c["low_Hz"], c.get("below")) for c in components],
+                         [(3.9e9, 2.57e9, "unresolved"), (2_570_258_000.9, 2_570_000_000.1, None)])
+        components, pairs, corner = point(0.4)
+        self.assertEqual((pairs[0]["result"], len(components), corner["result"]), ("shared", 1, "met"))
+        # Code 1's own ends are now the closer comparison.
+        self.assertAlmostEqual(pairs[0]["margin_Hz"], 258_000.8, places=3)
+        self.assertAlmostEqual(pairs[0]["guard_Hz"], 258_000.7, places=3)
 
     def test_a_possible_extension_keeps_the_witness_guard_before_and_after_grid_refinement(self):
         for shortfall, result in ((200_000, "unresolved"), (350_000, "not met")):
@@ -785,26 +854,45 @@ class PublishedTests(unittest.TestCase):
     def test_the_published_tables_and_report_rebuild_from_the_recorded_runs(self):
         continuity.main(["--check"])
 
-    def test_failed_interior_readings_can_hide_a_whole_lock_interval(self):
+    def without(self, fine_run, rail, code, currents):
+        """The archive reduced with some of one code's finer readings failed."""
         read = row5.qualify.read_run
 
-        def without(currents):
-            def missing_fine(tb, record, *args, **kwargs):
-                step, readings = read(tb, record, *args, **kwargs)
-                if record == "20270101-092516-6246908":
-                    for ua in currents:
-                        point = f"tt_25c_2.97v_load_code-16_tail_current-{ua}u"
-                        self.assertIsNotNone(readings[point])
-                        readings[point] = None
-                return step, readings
-            with mock.patch.object(row5.qualify, "read_run", missing_fine):
-                return continuity.reduce(continuity.lock_tables(), continuity.read_row3())
+        def missing_fine(tb, record, *args, **kwargs):
+            step, readings = read(tb, record, *args, **kwargs)
+            if record == fine_run:
+                for ua in currents:
+                    point = f"tt_25c_{rail}v_load_code-{code}_tail_current-{ua}u"
+                    self.assertIsNotNone(readings[point])
+                    readings[point] = None
+            return step, readings
+        with mock.patch.object(row5.qualify, "read_run", missing_fine):
+            return continuity.reduce(continuity.lock_tables(), continuity.read_row3())
 
+    def test_a_code_that_loses_every_interval_keeps_the_break_it_could_bridge_unresolved(self):
+        for failed, intervals, broken in ((("645.0796", "2048", "4096"), 0, (2, 1)), (("2048", "4096"), 1, (2, 0))):
+            with self.subTest(failed=failed):
+                tables = self.without("20270101-091747-835049c", "3.30", 17, failed)
+                here = lambda name: [r for r in tables[name] if r["rail_V"] == "3.30" and r.get("result") != "not measured"]
+                (corner,), pairs = here("corners"), {r["code"]: r for r in here("pairs")}
+                self.assertEqual({r["code"]: r["intervals"] for r in here("codes")}[17], intervals)
+                self.assertEqual((corner["resolved_breaks"], corner["unresolved_breaks"]), broken)
+                self.assertEqual((corner["result"], corner["pairs_apart_list"]), ("not met", "28-29 29-30"))
+                unresolved = [r for r in here("components") if r.get("below") == "unresolved"]
+                if intervals:
+                    self.assertEqual((pairs[16]["result"], pairs[17]["result"], unresolved), ("shared", "shared", []))
+                    continue
+                self.assertEqual((pairs[16]["result"], pairs[17]["result"]), ("open", "open"))
+                (gap,) = unresolved
+                self.assertEqual((gap["low_code"], f"{gap['gap_below_Hz'] / 1e6:.3f}"), (16, "10.021"))
+                self.assertIn("code 17 at 645.0796 uA (failed measurement)", gap["below_reason"])
+
+    def test_failed_interior_readings_can_hide_a_whole_lock_interval(self):
         # Compare with the unmodified archive, rebuilt by the report check.
         for failed, expected, margin in ((("645.0796",), "unresolved", -66.283),
                                          (("512", "645.0796"), "unresolved", -66.283), ((), "shared", 74.903)):
             with self.subTest(failed=failed):
-                tables = without(failed) if failed else self.sampled
+                tables = self.without("20270101-092516-6246908", "2.97", 16, failed) if failed else self.sampled
                 pairs = {int(r["code"]): r for r in tables["pairs"] if r["rail_V"] == "2.97"}
                 (corner,) = [r for r in tables["corners"] if r["rail_V"] == "2.97" and r["result"] != "not measured"]
                 self.assertEqual(pairs[15]["result"], expected)
