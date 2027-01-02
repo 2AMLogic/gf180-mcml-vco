@@ -13,11 +13,13 @@ corner table. A span endpoint is the unrounded finer-step reading of an
 interval's end sample and reserves that reading's numerical guard. Two
 endpoints compare as resolved only when they differ by more than the sum of
 their guards. An undecided current just outside a span can also leave a
-gap unresolved. Neither kind of uncertainty joins spans.
+gap, or a target beyond that end, unresolved. Neither kind of uncertainty
+joins spans.
 """
 import argparse
 import csv
 import io
+import math
 import sys
 from pathlib import Path
 
@@ -100,10 +102,39 @@ def mark_undecided_ends(spans, samples):
                 span[end] = f"code {span['code']} at {ua:.7g} uA ({states[ua]})"
 
 
+def undecided(spans, end):
+    """The undecided samples that could extend one end, ``lo_pending`` or ``hi_pending``, of these spans."""
+    return {span[end] for span in spans if end in span}
+
+
 def pending_at_gap(upper, lower):
     """Undecided samples facing the gap between two groups of spans."""
-    return {span[end] for spans, end in ((upper, "lo_pending"), (lower, "hi_pending"))
-            for span in spans if end in span}
+    return undecided(upper, "lo_pending") | undecided(lower, "hi_pending")
+
+
+def members_of(components):
+    return [span for component in components for span in component["members"]]
+
+
+def settle_miss(components, target):
+    """Whether the top component's miss of ``target`` Hz is decided: ``no`` or ``unresolved``.
+
+    Unresolved breaks are followed down from the top, and a resolved one ends
+    the search. An undecided sample has no known frequency, so it could carry
+    the end it faces past any target on that side. Also returns the undecided
+    samples the answer waits on.
+    """
+    reachable = []
+    for component in components:
+        reachable.append(component)
+        if component.get("below", {}).get("verdict") != UNRESOLVED:
+            break
+    high = components[0]["top"]["hi"]
+    if contains(reachable[-1]["bottom"]["lo"], high, target) != "no":
+        # Closing the breaks above the target is enough. One inside its guards names no sample.
+        return UNRESOLVED, {component["below"]["reason"] for component in reachable[:-1]} - {""}
+    samples = undecided(members_of(reachable), "hi_pending" if target > high[0] else "lo_pending")
+    return UNRESOLVED if samples else "no", samples
 
 
 def merge(spans):
@@ -126,9 +157,10 @@ def merge(spans):
                 continue
         components.append(dict(members=[span], top=span, bottom=span))
     components.reverse()
-    for upper, lower in zip(components, components[1:]):
+    for index, (upper, lower) in enumerate(zip(components, components[1:])):
         margin, guard, verdict = compare(lower["top"]["hi"], upper["bottom"]["lo"])
-        pending = pending_at_gap(upper["members"], lower["members"])
+        # An undecided end could run past the next component too, so look beyond the two beside the gap.
+        pending = pending_at_gap(members_of(components[:index + 1]), members_of(components[index + 1:]))
         upper["below"] = dict(verdict=UNRESOLVED if pending else verdict, gap_Hz=-margin, guard_Hz=guard,
                               reason="; ".join(sorted(pending)))
     return components
@@ -227,7 +259,9 @@ def corner_report(key, codes, intervals, samples, row3):
                    codes=codes_text({span["code"] for span in component["members"]}),
                    intervals=len(component["members"]),
                    holds_nominal=contains(bottom["lo"], top["hi"], NOMINAL_HZ),
-                   holds_stretch=contains(bottom["lo"], top["hi"], STRETCH_HZ))
+                   holds_stretch=contains(bottom["lo"], top["hi"], STRETCH_HZ),
+                   high_undecided="; ".join(sorted(undecided(component["members"], "hi_pending"))),
+                   low_undecided="; ".join(sorted(undecided(component["members"], "lo_pending"))))
         below = component.get("below")
         if below:
             lower = components[index + 1]["top"]
@@ -311,14 +345,15 @@ def corner_report(key, codes, intervals, samples, row3):
         opens.append(f"codes without a row 5 verdict or rated interval: {codes_text(open_codes)}")
     if not row3_ok:
         opens.append("no qualified row 3 top")
-    holds = {"nominal": UNRESOLVED, "stretch": UNRESOLVED}
+    holds = {"stretch": UNRESOLVED}
     if components:
         top = components[0]
         high, low = top["top"], top["bottom"]
         highest = max(top_candidates, default=(*high["hi"], "lock interval end"))
         top_reached = within(highest[:2], low["lo"], high["hi"])
-        targets = {"nominal": NOMINAL_HZ, "stretch": STRETCH_HZ}
-        holds = {name: contains(low["lo"], high["hi"], hz) for name, hz in targets.items()}
+        targets = {"nominal": NOMINAL_HZ, "stretch": STRETCH_HZ, "top": highest[0]}
+        holds = {name: contains(low["lo"], high["hi"], targets[name]) for name in ("nominal", "stretch")}
+        holds["top"] = top_reached
         corner.update(top_high_Hz=high["hi"][0], top_high_code=high["code"], top_high_set_uA=high["hi_uA"],
                       top_low_Hz=low["lo"][0], top_low_code=low["code"], top_low_set_uA=low["lo_uA"],
                       top_low_guard_Hz=low["lo"][1], highest_qualifying_Hz=highest[0], highest_qualifying_at=highest[2],
@@ -327,25 +362,23 @@ def corner_report(key, codes, intervals, samples, row3):
             corner.update(row3_top_Hz=row3["fine_Hz"], row3_code=row3["code"], row3_set_uA=row3["loop_set_uA"],
                           row3_top_inside=within((row3["fine_Hz"], row3["uncertainty_Hz"]), low["lo"], high["hi"]))
         corner.update(holds_nominal=holds["nominal"], holds_stretch=holds["stretch"])
-        # Report the measured top component above. If only unresolved breaks
-        # separate it from a target, missing that target is not a second failure.
-        if corner["unresolved_breaks"] and not corner["resolved_breaks"]:
-            floor = components[-1]["bottom"]["lo"]
-            for name, hz in targets.items():
-                if holds[name] == "no" and contains(floor, high["hi"], hz) != "no":
-                    holds[name] = UNRESOLVED
+        # The columns above report the measured top component. A target it misses is a failure only
+        # once no undecided sample or unresolved break could still bring that target into it.
+        waits = dict.fromkeys(targets, ())
+        for name, hz in targets.items():
+            if holds[name] == "no":
+                holds[name], waits[name] = settle_miss(components, hz)
         # A code still open could bridge a break or move an end, so these stay open with it.
+        verdicts = {"yes": None, "no": APART, UNRESOLVED: UNRESOLVED}
         union = [(f"the merged spans break into {len(components)} components",
-                  APART if corner["resolved_breaks"] else UNRESOLVED if corner["unresolved_breaks"] else None),
-                 ("the top component stops below the highest qualifying reading",
-                  {"yes": None, "no": APART}.get(top_reached, UNRESOLVED)),
-                 ("the top component does not hold 2,578,125,000 Hz",
-                  {"yes": None, "no": APART}.get(holds["nominal"], UNRESOLVED))]
-        for text, verdict in union:
+                  APART if corner["resolved_breaks"] else UNRESOLVED if corner["unresolved_breaks"] else None, ()),
+                 ("the top component stops below the highest qualifying reading", verdicts[holds["top"]], waits["top"]),
+                 ("the top component does not hold 2,578,125,000 Hz", verdicts[holds["nominal"]], waits["nominal"])]
+        for text, verdict, awaited in union:
             if verdict == APART and not open_codes:
                 fails.append(text)
             elif verdict:
-                opens.append(f"{text} (not resolved)")
+                opens.append(f"{text} (not resolved)" + (f", awaiting {', '.join(sorted(awaited))}" if awaited else ""))
     elif not open_codes:
         fails.append("no code has a lock interval")
     if apart:
@@ -399,7 +432,7 @@ def reduce(lock, row3_rows, published=(), refinement_records=()):
             tables["intervals"].append(dict({name: row[name] for name in INTERVAL_COLUMNS},
                                             source="row 5 interval table" if same else "row 4 refinement"))
         for row in samples.get(key, []):
-            logs = [str(row.get(name, "")) for name in ("coarse_log", "fine_log", "screen_log")]
+            logs = [str(log) for name, log in row.items() if name.endswith("_log")]
             if any(f"/corners/{record}/" in log for record in refinement_records for log in logs):
                 tables["refinements"].append(dict(row))
     return tables
@@ -500,6 +533,25 @@ MOS_NAMES = {"typical": "typical", "ff": "fast", "ss": "slow", "fs": "fast-N slo
 RES_NAMES = {"res_typical": "typical", "res_ff": "minimum", "res_ss": "maximum"}
 
 
+def step_reading(row, step_ps):
+    """One sample's frequency and count of checks over a rating at a maximum step, as report cells.
+
+    Row 5 names a step ``coarse`` or ``fine`` only inside a deciding pair. A
+    step that failed or was never run is ``unavailable``. One that ran
+    without a sustained late half has no frequency to show.
+    """
+    for name in [name.removesuffix("_ps") for name in row if name.endswith("_ps")]:
+        if row[f"{name}_ps"] != "" and math.isclose(float(row[f"{name}_ps"]), step_ps):
+            hz = row.get(f"{name}_Hz", "")
+            if hz != "":
+                return f"{hz:,.1f}" if row[f"{name}_state"] == "sustained" else "—", str(row[f"{name}_excursions"])
+    return MISSING, MISSING
+
+
+def optional(row, name, show):
+    return MISSING if row.get(name, "") == "" else show(row[name])
+
+
 def where(row):
     return f"| {row['rail_V']} V | {MOS_NAMES[row['MOS']]} | {RES_NAMES[row['resistor']]} | {row['temp_C']} |"
 
@@ -508,6 +560,7 @@ def table(header, rows):
     return "\n".join([header, "|" + "---|" * (header.count("|") - 1), *rows])
 
 
+MISSING = "unavailable"
 PLACE = "| VDD | MOS | Resistors | Temperature (°C) |"
 
 
@@ -622,12 +675,13 @@ def blocks(tables, baseline):
                                      "highest qualifying reading (GHz), and their ratio | 3.30 V | 3.63 V |", rows)
 
     # What the runs listed in this reducer changed, against the row 5 tables as committed.
+    # A point without a lock interval has no top component, and one not measured has no counts.
     before = {key_of(row): row for row in baseline["corners"]}
     rows = []
     for row in measured:
-        old = before[key_of(row)]
-        change = lambda name, show=str: (show(row[name]) if old.get(name) == row.get(name)
-                                         else f"{show(old[name])} → {show(row[name])}")
+        def change(name, show=str):
+            old, new = (show(side[name]) if name in side else "—" for side in (before[key_of(row)], row))
+            return new if old == new else f"{old} → {new}"
         rows.append(f"{where(row)} {change('components')} | {change('top_low_Hz', ghz)} | {change('holds_stretch')} | "
                     f"{change('pairs_apart')} | {change('pairs_apart_list', lambda t: t.replace('-', '–') or '—')} | "
                     f"{change('pairs_unresolved')} |")
@@ -636,15 +690,15 @@ def blocks(tables, baseline):
 
     rows = []
     for row in tables["refinements"]:
-        readings = "— | — | — |"
-        if row["state"] == "eligible":
-            readings = f"{row['coarse_Hz']:,.1f} | {row['fine_Hz']:,.1f} | {row['change_Hz'] / 1e3:.3f} |"
+        (coarse, coarse_over), (fine, fine_over) = (step_reading(row, step) for step in (0.78125, 0.390625))
+        moved = "—" if row.get("change_Hz", "") == "" else f"{row['change_Hz'] / 1e3:.3f}"
         onward = row.get("next_sign") or "—"
         if row.get("next_withheld"):
             onward += f", withheld: {row['next_withheld']}"
-        rows.append(f"| {row['rail_V']} V | {row['code']} | {row['loop_set_uA']:.7g} | {row['loop_uA']:.2f} | "
-                    f"{row['state']} | {readings} {row['late_half_pp_V'] * 1e3:.3f} | "
-                    f"{row['coarse_excursions']} and {row['fine_excursions']} | {onward} |")
+        rows.append(f"| {row['rail_V']} V | {row['code']} | {row['loop_set_uA']:.7g} | "
+                    f"{optional(row, 'loop_uA', '{:.2f}'.format)} | {row['state']} | {coarse} | {fine} | {moved} | "
+                    f"{optional(row, 'late_half_pp_V', lambda volts: f'{volts * 1e3:.3f}')} | "
+                    f"{coarse_over} and {fine_over} | {onward} |")
     out["refinement-samples"] = table(
         "| VDD | Code | Loop set (µA) | Loop delivered (µA) | Verdict by the row 5 rules | 0.78125 ps (Hz) | "
         "0.390625 ps (Hz) | Change (kHz) | Late half peak-to-peak (mV) | Checks over a rating, each step | "

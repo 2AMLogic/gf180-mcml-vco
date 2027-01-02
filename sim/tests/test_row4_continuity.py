@@ -5,8 +5,9 @@ import unittest
 from pathlib import Path
 
 SIM = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(SIM / "tuning-continuity-row4"))
+sys.path[:0] = [str(SIM / "tuning-continuity-row4"), str(SIM / "tuning-slope-row5")]
 import continuity
+import intervals as row5
 
 GUARD = 129_000 + 0.3 + 0.05  # one reading, as the row 5 difference guard reserves it twice
 HERE = ("3.30", "typical", "res_typical", "25")
@@ -135,6 +136,59 @@ class UnionTests(unittest.TestCase):
         _, _, corner = report(LADDER, top=3.5e9)
         self.assertEqual((corner["row3_top_inside"], corner["result"]), ("no", "not met"))
         self.assertTrue(corner["highest_qualifying_at"].startswith("row 3 table"))
+
+    def test_an_undecided_end_of_the_only_component_keeps_a_missed_target_unresolved(self):
+        failed, quiet = "failed measurement", continuity.QUIET
+        for name, target in (("result", NOMINAL), ("stretch", continuity.STRETCH_HZ)):
+            for sign, outward, inward in (("falling", 256.0, 32.0), ("rising", 32.0, 256.0)):
+                with self.subTest(target=name, sign=sign):
+                    rows = [interval(0, target + 2e6, 3.3e9, sign)]
+                    (only,), _, corner = report(rows, [sample(0, -1.0, outward, failed)])
+                    self.assertEqual((corner[name], corner["components"]), ("unresolved", 1))
+                    # The measured end and what it holds are reported as they stand.
+                    self.assertEqual((only["low_Hz"], corner["top_low_Hz"]), (target + 2e6, target + 2e6))
+                    self.assertEqual(corner["holds_nominal" if name == "result" else "holds_stretch"], "no")
+                    self.assertEqual((only["low_undecided"], only["high_undecided"]),
+                                     (f"code 0 at {outward:g} uA (failed measurement)", ""))
+                    # A quiet neighbour there, or an undecided one at the other end, decides the miss.
+                    for other in (sample(0, -1.0, outward, quiet), sample(0, -1.0, inward, failed)):
+                        self.assertEqual(report(rows, [other])[2][name], "not met")
+        _, _, corner = report([interval(0, NOMINAL + 2e6, 3.3e9)], [sample(0, -1.0, 256.0, failed)])
+        self.assertEqual(corner["misses"], "the top component does not hold 2,578,125,000 Hz (not resolved), "
+                                           "awaiting code 0 at 256 uA (failed measurement)")
+
+    def test_an_undecided_top_end_keeps_a_higher_target_or_witness_unresolved(self):
+        failed = sample(0, -1.0, 32.0, "failed measurement")
+        quiet = sample(0, -1.0, 32.0, continuity.QUIET)
+        below = [interval(0, 2.0e9, 2.5e9)]  # the nominal frequency lies above the whole component
+        self.assertEqual(report(below, [failed])[2]["result"], "unresolved")
+        self.assertEqual(report(below, [quiet])[2]["result"], "not met")
+        _, _, corner = report(LADDER, [failed], top=3.5e9)
+        self.assertEqual((corner["reaches_highest_qualifying"], corner["row3_top_inside"]), ("no", "no"))
+        self.assertEqual((corner["top_high_Hz"], corner["result"]), (3.3e9, "unresolved"))
+        self.assertIn("below the highest qualifying reading (not resolved), awaiting code 0 at 32 uA", corner["misses"])
+        self.assertEqual(report(LADDER, [quiet], top=3.5e9)[2]["result"], "not met")
+
+    def test_an_undecided_end_does_not_excuse_an_independent_miss(self):
+        # The low end could still reach the nominal frequency, but adjacent codes 1 and 2 are apart.
+        rows = [interval(0, 2.9e9, 3.3e9), interval(1, 2.6e9, 3.0e9), interval(2, 1.0e9, 2.0e9)]
+        failed = sample(0, -1.0, 256.0, "failed measurement")
+        _, pairs, corner = report(rows, [failed])
+        self.assertEqual((pairs[1]["result"], corner["result"], corner["stretch"]), ("apart", "not met", "not met"))
+        # Nor does one below a resolved break, which the top component cannot reach.
+        rows = [interval(0, 2.6e9, 3.3e9), interval(1, 1.0e9, 2.0e9)]
+        _, _, corner = report(rows, [sample(1, -1.0, 256.0, "failed measurement")])
+        self.assertEqual(corner["result"], "not met")
+        self.assertIn("does not hold 2,578,125,000 Hz", corner["misses"])
+        self.assertNotIn("(not resolved)", corner["misses"])
+
+    def test_an_undecided_end_could_run_past_the_next_component(self):
+        # Code 2 holds the lowest component. Its high end could pass the middle one and reach the top.
+        rows = [interval(0, 2.5e9, 3.3e9), interval(4, 1.8e9, 2.2e9), interval(2, 1.0e9, 1.5e9)]
+        components, _, corner = report(rows, [sample(2, -1.0, 32.0, "failed measurement")])
+        self.assertEqual([row.get("below") for row in components], ["unresolved", "unresolved", None])
+        self.assertEqual(corner["result"], "unresolved")
+        self.assertEqual(report(rows)[2]["result"], "not met")
 
     def test_samples_outside_the_ratings_do_not_count_as_the_top(self):
         _, _, corner = report(LADDER, extra_samples=[sample(0, 3.4e9, 16.0, state="stress excursion")])
@@ -329,6 +383,67 @@ class TableTests(unittest.TestCase):
         (listed,) = tables["refinements"]
         self.assertEqual((listed["code"], listed["state"], listed["late_half_pp_V"]), (3, "unresolved persistence", 0.028))
         self.assertEqual(continuity.reduce(lock, [], LADDER)["refinements"], [])
+
+    def test_the_refinement_table_shows_a_point_without_a_top_component_as_absent(self):
+        none, some = self.tables([], published=[]), self.tables(LADDER, published=LADDER)
+        line = lambda after, before: continuity.blocks(after, before)["refinement"].splitlines()[-1]
+        self.assertIn("| 0 | — | — | 0 | — | 0 |", line(none, none))
+        self.assertIn("| 0 → 1 | — → 2.000000 | — → no |", line(some, none))
+        self.assertIn("| 1 → 0 | 2.000000 → — | no → — |", line(none, some))
+        unmeasured = dict(some, corners=[dict(row, result="not measured") if row["rail_V"] == "2.97" else
+                                         dict(zip(continuity.KEY, HERE), result="not measured", stretch="not measured")
+                                         for row in some["corners"]])
+        self.assertIn("| — → 1 | — → 2.000000 | — → no | — → 0 | — | — → 0 |", line(some, unmeasured))
+
+
+class PartialEvidenceTests(unittest.TestCase):
+    """Archived row 5 runs that on their own leave samples or whole points incomplete."""
+    SETTLE = "tuning-slope-row5-settle"
+    COARSE_RUN, FINE_RUN = "20270101-181157-eebb564", "20270101-181132-eebb564"
+
+    def reduced(self, bench, records, listed=()):
+        references = {window[0].name: window[3] for window in row5.WINDOWS}[bench]
+        lock = row5.build_tables(records, references, bench)
+        return continuity.reduce(lock, continuity.read_row3(), refinement_records=listed)
+
+    def rendered(self, tables, baseline):
+        """The whole report through ``fill``, and its refinement sample rows by rail and code."""
+        text = continuity.fill((continuity.HERE / "README.md").read_text(), tables, baseline)
+        body = text.split("<!-- row4:refinement-samples -->")[1].split("<!-- /row4:refinement-samples -->")[0]
+        cells = [[cell.strip() for cell in line.strip("|").split("|")] for line in body.strip().splitlines()[2:]]
+        return text, {(row[0], row[1]): row[2:] for row in cells}
+
+    def test_a_screen_without_any_interval_renders_on_either_side(self):
+        screen = self.reduced("tuning-slope-row5", ["20270101-090646-3ad5937"])
+        (corner,) = [row for row in screen["corners"] if row["result"] != "not measured"]
+        self.assertEqual((corner["result"], screen["intervals"]), ("unresolved", []))
+        published = continuity.published_lock_tables()
+        full = continuity.reduce(published, continuity.read_row3(), published["intervals"])
+        for tables, baseline in ((screen, screen), (full, screen), (screen, full)):
+            self.assertIn("<!-- row4:refinement -->", self.rendered(tables, baseline)[0])
+
+    def test_every_step_log_lists_a_sample_even_outside_a_deciding_pair(self):
+        tables = self.reduced(self.SETTLE, [self.COARSE_RUN, self.FINE_RUN], [self.FINE_RUN])
+        listed = {(row["rail_V"], row["code"]): row for row in tables["refinements"]}
+        for code in (13, 28):
+            row = listed["3.63", code]
+            self.assertEqual(row["state"], "failed measurement")
+            self.assertIn(self.FINE_RUN, row["unpaired_1_log"])
+
+    def test_an_incomplete_pair_renders_its_missing_step_as_unavailable(self):
+        both = [self.COARSE_RUN, self.FINE_RUN]
+        tables = self.reduced(self.SETTLE, both, both)
+        _, rows = self.rendered(tables, tables)
+        self.assertEqual(len(rows), 7)
+        self.assertEqual(rows["3.63 V", "28"], ["161.2699", "165.59", "failed measurement", "1,585,481,199.8",
+                                                "unavailable", "—", "34.148", "0 and unavailable", "—"])
+        # The finer run alone: one failed transient and one that completed.
+        tables = self.reduced(self.SETTLE, [self.FINE_RUN], [self.FINE_RUN])
+        _, rows = self.rendered(tables, tables)
+        self.assertEqual(rows["3.63 V", "28"], ["161.2699", "unavailable", "failed measurement", "unavailable",
+                                                "unavailable", "—", "unavailable", "unavailable and unavailable", "—"])
+        self.assertEqual(rows["3.30 V", "12"][3:5], ["unavailable", "3,470,785,497.3"])
+        self.assertEqual(rows["3.30 V", "12"][7], "unavailable and 0")
 
 
 class PublishedTests(unittest.TestCase):
