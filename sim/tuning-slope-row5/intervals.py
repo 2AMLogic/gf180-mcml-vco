@@ -21,7 +21,8 @@ SIM = BENCH.parent
 sys.path.insert(0, str(SIM))
 sys.path.insert(0, str(SIM / "top-frequency-row3"))
 import qualify  # row 3's reader and CSV writer: pins, frozen inputs, transient echo, finite measurements
-from harness import cli, corners, report as harness_report
+from harness import cli, corners, oscillator, report as harness_report
+from harness.testbench import MANIFEST_NAME
 
 LIMIT_HZ = 129_000  # DR-004 step and reference limit
 SHARP_RATIO = 6  # size ratio of neighbouring same-sign changes whose midpoints --refine lists
@@ -392,10 +393,6 @@ def reduce(tb, references, runs):
     return tables
 
 
-def seconds(text):
-    return float(text[:-1]) * 1e-9 if text.endswith("n") else float(text)
-
-
 def build_tables(dut_records=None, reference_records=None, window_bench=BENCH.name, windows=None):
     """Read every window's published records, or the given ones for one window's bench.
 
@@ -409,7 +406,8 @@ def build_tables(dut_records=None, reference_records=None, window_bench=BENCH.na
             duts, refs = dut_records, reference_records
         tb = cli.load(bench)
         block = json.loads(tb.manifest_bytes)["oscillator"]
-        window = (seconds(block["t_start"]), seconds(block["t_stop"]))
+        window = tuple(oscillator.parse_time(block[key], f"'{oscillator.MANIFEST_KEY}.{key}'",
+                                             tb.directory / MANIFEST_NAME) for key in ("t_start", "t_stop"))
         tstop = window[1] + 1e-9
         reference, biases = cli.load(reference_bench), references.setdefault(window, {})
         for record in refs:

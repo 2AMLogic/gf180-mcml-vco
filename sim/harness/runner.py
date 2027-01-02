@@ -349,7 +349,6 @@ def compact_block(
     lines = [f"{COMPACT_POINT_PREFIX}{corner_id}"]
     summary_at: int | None = None
     worst: dict[tuple[str, str], tuple[float, str, str]] = {}
-    order: dict[tuple[str, str], int] = {}
     in_table = False
     for raw in output.splitlines():
         if raw.strip() == _TABLE_HEADER:
@@ -367,7 +366,6 @@ def compact_block(
             model, metric = stress_groups[match.group(1)]
             key = (model, metric)
             value = float(match.group(2))
-            order.setdefault(key, len(order))
             if key not in worst or value > worst[key][0]:
                 device = match.group(1)[: -len(metric) - 1]
                 worst[key] = (value, match.group(2), device)
@@ -376,9 +374,10 @@ def compact_block(
             continue
         lines.append(raw)
     if summary_at is not None:
+        # Stable sort: models alphabetically, metrics in first-seen order.
         lines[summary_at:summary_at] = [
             f"s_{model}_{metric} = {worst[(model, metric)][1]} {worst[(model, metric)][2]}"
-            for model, metric in sorted(worst, key=lambda key: (key[0], order[key]))
+            for model, metric in sorted(worst, key=lambda pair: pair[0])
         ]
     return "\n".join(lines) + "\n"
 
