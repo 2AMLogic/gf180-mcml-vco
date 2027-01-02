@@ -167,6 +167,7 @@ import stat
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from . import evidence as evidence_mod
 from .corners import (
@@ -179,6 +180,9 @@ from .corners import (
 )
 from .pdk import REPO_ROOT
 from .strict_json import load_strict
+
+if TYPE_CHECKING:  # stress imports this module
+    from .stress import StressSpec
 
 MANIFEST_NAME = "tb.json"
 
@@ -609,6 +613,11 @@ class Testbench:
     #: Frozen copies of :attr:`inputs`, in its order; empty until
     #: :func:`freeze` runs.
     frozen_inputs: tuple[Path, ...] = field(default=(), repr=False, compare=False)
+    #: BLOCK ADDITION (issue #137): the ``stress`` declaration as the block's
+    #: loader (``cli.load``) validated it, from the bytes in
+    #: :attr:`manifest_bytes` and :attr:`inputs`; ``None`` for a bench without
+    #: one. Later readers group by these devices, never by a second parse.
+    stress: StressSpec | None = field(default=None, repr=False, compare=False)
 
     @property
     def experiment(self) -> str:

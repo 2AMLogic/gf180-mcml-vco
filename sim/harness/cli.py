@@ -161,8 +161,7 @@ from .runner import (
     run_grid,
     run_grid_batch,
 )
-from .strict_json import load_strict
-from .testbench import MANIFEST_NAME, InputFile, Testbench, discover, freeze
+from .testbench import InputFile, Testbench, discover, freeze
 from .testbench import load as load_testbench
 
 SIM_DIR = Path(__file__).resolve().parent.parent
@@ -170,13 +169,12 @@ SIM_DIR = Path(__file__).resolve().parent.parent
 
 def _derive_block(
     manifest: dict, path: Path, tmax_scale: float | None = None
-) -> tuple[InputFile, ...]:
+) -> stress.StressSpec | None:
     """Block-specific manifest derivation hooks (oscillator, start-up and
     device stress), in the order their vectors depend on: the start-up lines
     read the oscillator's. ``tmax_scale`` is the oscillator's: the time-step
-    check (``oscillator.derive``). Returns the committed files a hook read
-    (the stress block's device table, when it names one) for the loader to
-    freeze and hash."""
+    check (``oscillator.derive``). Returns the stress declaration as
+    validated (``stress.derive``), or ``None`` for a bench without one."""
     oscillator.derive(manifest, path, tmax_scale=tmax_scale)
     startup.derive(manifest, path)
     phase.derive(manifest, path)
@@ -189,19 +187,30 @@ def load(experiment: str, tmax_scale: float | None = None) -> Testbench:
     measurements, checks and evidence fields are generated. Everything else is
     the generic loader's validation. A ``stress.devices`` that names a
     committed table file puts it on ``tb.inputs``, frozen with the run and
-    named in the record's provenance.
+    named in the record's provenance. The validated declaration itself is
+    kept as ``tb.stress``, which the compact form groups by
+    (``stress.bench_groups``).
 
     ``tmax_scale`` (``--tmax-scale``) is handed to the oscillator hook, which
     scales the ``tran`` line's maximum time step before anything is derived
     from it (the time-step check; ``oscillator.derive``).
     """
-    return load_testbench(
+    spec = None
+
+    def derive(manifest: dict, path: Path) -> tuple[InputFile, ...]:
+        nonlocal spec
+        spec = _derive_block(manifest, path, tmax_scale)
+        return () if spec is None else spec.inputs
+
+    tb = load_testbench(
         experiment,
         extra_keys=(
             *oscillator.EXTRA_KEYS, *startup.EXTRA_KEYS, *phase.EXTRA_KEYS, *stress.EXTRA_KEYS,
         ),
-        derive=lambda manifest, path: _derive_block(manifest, path, tmax_scale),
+        derive=derive,
     )
+    tb.stress = spec
+    return tb
 
 
 def _grid(
@@ -571,22 +580,6 @@ def cmd_run(args: argparse.Namespace) -> int:
     return rc
 
 
-def _stress_groups(tb: Testbench) -> dict[str, tuple[str, str]]:
-    """``{stress measurement: (device model, metric)}`` the compact evidence
-    form reduces a point's stress block by, from the bench's own ``stress``
-    declaration: the spec :func:`stress.derive` parsed at load, read again
-    from the manifest bytes the loader froze, with the checks it generated
-    (``stress.compact_groups``). ``{}`` for a bench without a stress block,
-    whose compact records then keep every line."""
-    if tb.manifest_bytes is None or tb.directory is None:
-        return {}
-    manifest = load_strict(tb.manifest_bytes.decode("utf-8"))
-    if stress.MANIFEST_KEY not in manifest:
-        return {}
-    spec = stress.parse_stress(manifest, tb.directory / MANIFEST_NAME)
-    return stress.compact_groups(spec.devices, tb.checks)
-
-
 def _simulate_and_record(
     args, tb, pdk, points, workdir, log_dir, started, git, ngspice, tc_summary, record_id
 ) -> int | None:
@@ -604,7 +597,7 @@ def _simulate_and_record(
     # Resolved before the grid, so a stress block the form cannot reduce stops
     # the run with a clean error instead of after the whole grid.
     try:
-        compact_groups = _stress_groups(tb) if compact else {}
+        compact_groups = stress.bench_groups(tb) if compact else {}
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

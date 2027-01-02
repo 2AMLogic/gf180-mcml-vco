@@ -10,20 +10,23 @@ carries a stress block. No PDK and no ngspice required.
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import hashlib
+import io
 import json
 import re
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # _fixtures, when run by path
 SIM_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SIM_DIR))
 
 from _fixtures import ExperimentFixture, fake_pdk
-from harness import corners, evidence, report, runner, stress, testbench
+from harness import cli, corners, evidence, report, runner, stress, testbench
 
 RECORD_ID = "20260101-000000-abcdef0"
 
@@ -333,6 +336,148 @@ class StressDeviceTableTests(ExperimentFixture):
         message = str(caught.exception)
         self.assertIn(f"{self.root / self.TABLE}: 'stress.devices[0]'.model", message)
         self.assertNotIn(str(self.tb_dir / "tb.json"), message)
+
+
+class LoadedDeviceGroupingTests(ExperimentFixture):
+    """Compact grouping reads the devices the load validated (issue #137): a
+    live file edited after the freeze cannot make a compact reading disagree
+    with the frozen table and the provenance hash beside it."""
+
+    TABLE = "design/netlist/dut.devices.json"
+    POINT = "ff_res_min_25c_3.63v"
+    FORMS = ("inline", "file")
+
+    def bench(self, form):
+        """Load the bench with its devices in the manifest or in the table file."""
+        data = stress_manifest(temperatures_c=[25])
+        if form == "file":
+            self.write(self.TABLE, json.dumps(data["stress"]["devices"], indent=1), under_testbench=False)
+            data["stress"]["devices"] = self.TABLE
+        return self.load(data)
+
+    def source(self, form):
+        return self.root / self.TABLE if form == "file" else self.tb_dir / "tb.json"
+
+    def turn_xm1_into_a_pmos(self, form):
+        path = self.source(form)
+        document = json.loads(path.read_text())
+        devices = document if form == "file" else document["stress"]["devices"]
+        self.assertEqual((devices[0]["name"], devices[0]["model"]), ("x1_xm1", "nfet_03v3"))
+        devices[0]["model"] = "pfet_03v3"
+        path.write_text(json.dumps(document))
+
+    def log(self, tb):
+        values = {name: 0.0 for name in tb.measure} | {"x1_xm1_vds": 2.1, "x1_xm9_vds": 0.5}
+        return (f"Circuit: * {tb.name} @ {self.POINT} --\n{runner.TRAN_ECHO}{tb.analyses[0]}\n"
+                + "".join(f"m_{name} = {value}\n" for name, value in values.items()))
+
+    def assert_original_grouping(self, text):
+        self.assertIn("s_nfet_03v3_vds = 2.1 x1_xm1\n", text)
+        self.assertIn("s_pfet_03v3_vds = 0.5 x1_xm9\n", text)
+
+    def test_an_edit_after_the_freeze_does_not_change_the_groups_of_the_loaded_bench(self):
+        for form in self.FORMS:
+            with self.subTest(form=form):
+                tb = self.bench(form)
+                source, original = self.source(form), self.source(form).read_bytes()
+                frozen = testbench.freeze(tb, tb.experiment_dir / f"frozen-{form}")
+                self.turn_xm1_into_a_pmos(form)
+                self.assertNotEqual(source.read_bytes(), original)
+
+                groups = stress.bench_groups(tb)
+                self.assertEqual(groups["x1_xm1_vds"], ("nfet_03v3", "vds"))
+                self.assert_original_grouping(runner.compact_block(self.POINT, self.log(tb), groups))
+
+                self.assertEqual((frozen / source.name).read_bytes(), original)
+                prov = tb.provenance()
+                digest = prov["inputs"][0]["sha256"] if form == "file" else prov["manifest_sha256"]
+                self.assertEqual(digest, hashlib.sha256(original).hexdigest())
+
+                fresh = stress.bench_groups(cli.load(self.tb_dir))
+                self.assertEqual(fresh["x1_xm1_vds"], ("pfet_03v3", "vds"))
+
+    def test_grouping_a_loaded_bench_neither_parses_nor_reads_again(self):
+        for form in self.FORMS:
+            with self.subTest(form=form):
+                tb = self.bench(form)
+                self.source(form).unlink()
+                with mock.patch.object(stress, "parse_stress", side_effect=AssertionError("parsed again")), \
+                        mock.patch.object(Path, "read_bytes", side_effect=AssertionError("read again")), \
+                        mock.patch.object(Path, "read_text", side_effect=AssertionError("read again")):
+                    groups = stress.bench_groups(tb)
+                self.assertEqual(set(groups), set(tb.measure))
+
+    def test_the_row_3_compact_reader_expands_by_the_loaded_devices(self):
+        sys.path.insert(0, str(SIM_DIR / "top-frequency-row3"))
+        import qualify  # noqa: PLC0415
+        record = ("# r\n\n## Raw evidence\n\nEvery one of the 1 points has status `ok`; "
+                  "none is listed here.\n")
+        for form in self.FORMS:
+            with self.subTest(form=form):
+                tb = self.bench(form)
+                body = runner.compact_block(self.POINT, self.log(tb), stress.bench_groups(tb))
+                self.turn_xm1_into_a_pmos(form)
+                values = qualify.read_compact(tb, record, body, tb.analyses[0])[self.POINT]
+                self.assertEqual((values["x1_xm1_vds"], values["xm_tail_vds"]), (2.1, 2.1))
+                self.assertEqual(values["x1_xm9_vds"], 0.5)
+
+    def record_compact(self, backend, results, *, between=lambda tb: None):
+        """``run --evidence-form compact`` on a stubbed toolchain, ``between``
+        called once the inputs are frozen. Returns the exit code, stderr and
+        the two worker backends' mocks."""
+        freeze = cli._freeze_inputs
+
+        def freeze_then(tb, destination):
+            frozen = freeze(tb, destination)
+            between(tb)
+            return frozen
+
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(cli, "_resolve_pdk", return_value=fake_pdk(self.root / "pdk")), \
+                mock.patch.object(cli, "_sections_ok", return_value=True), \
+                mock.patch.object(cli, "_toolchain_preflight", return_value=("ngspice-47", {})), \
+                mock.patch.object(cli, "_freeze_inputs", freeze_then), \
+                mock.patch.object(cli, "run_grid", side_effect=results) as local, \
+                mock.patch.object(cli, "run_grid_batch", side_effect=results) as batch, \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cli.main(["run", str(self.tb_dir), "--subset-reason", "unit test", "--backend", backend,
+                             "--evidence-form", "compact", "--workdir", str(self.root / "scratch")])
+        return code, err.getvalue(), local, batch
+
+    def test_a_recorded_compact_run_groups_by_the_frozen_devices_on_either_backend(self):
+        def results(tb, pdk, points, workdir, **_):
+            point, = points
+            self.assertEqual(point.corner_id, self.POINT)
+            log = Path(workdir) / f"{self.POINT}.log"
+            log.write_text(self.log(tb))
+            return [runner.PointResult(point=point, status="ok", log=log.name, log_path=log,
+                                       measurements=runner.parse_measurements(log.read_text()))]
+
+        for form in self.FORMS:
+            for backend in ("local", "batch"):
+                with self.subTest(form=form, backend=backend):
+                    self.bench(form)
+                    original = self.source(form).read_bytes()
+                    before = set(self.root.glob("sim/*/corners/*"))
+                    code, err, _, _ = self.record_compact(
+                        backend, results, between=lambda tb: self.turn_xm1_into_a_pmos(form))
+                    self.assertEqual(code, 0, err)
+                    bundle, = set(self.root.glob("sim/*/corners/*")) - before
+                    self.assert_original_grouping((bundle / report.COMPACT_FILENAME).read_text())
+                    self.assertEqual((bundle / "frozen" / self.source(form).name).read_bytes(), original)
+
+    def test_a_check_the_form_cannot_reduce_stops_the_run_before_either_backend(self):
+        def unsupported(tb):
+            tb.checks["x1_xm1_vds"] = {"min": 0.1, "description": "x"}
+
+        for backend in ("local", "batch"):
+            with self.subTest(backend=backend):
+                self.bench("inline")
+                code, err, local, batch = self.record_compact(backend, None, between=unsupported)
+                self.assertEqual(code, 2)
+                self.assertIn("check on x1_xm1_vds is a min check", err)
+                local.assert_not_called()
+                batch.assert_not_called()
 
 
 class StressEvidenceAndRenderingTests(ExperimentFixture):
