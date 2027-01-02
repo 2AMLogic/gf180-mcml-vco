@@ -20,8 +20,8 @@ target unresolved where it could still add to a span. Neither kind of
 uncertainty joins spans.
 
 Completing an undecided sample can also make row 5 withhold a change beside
-it. A pass or a gap that rests on such a change is unresolved too, with the
-measured endpoints kept.
+it, or reveal a new highest reading even outside a lock interval. A pass or
+a gap that depends on the outcome is unresolved, with the measured endpoints kept.
 """
 import argparse
 import csv
@@ -483,6 +483,55 @@ def reading_guard(row):
     return LIMIT_HZ + row["reference_bias_Hz"] + PRINT_HZ
 
 
+def sample_steps(row):
+    """Step sizes and row 5 column prefixes, finest first, including screens and unpaired steps."""
+    return sorted((float(value), key.removesuffix("_ps")) for key, value in row.items()
+                  if key.endswith("_ps") and value != "")
+
+
+def pending_tops(samples, end):
+    """Undecided samples that could qualify within the upper end's guard or above it.
+
+    DR-004 counts a reading even if a turn keeps it out of every lock interval.
+    Retrying a failed step keeps the other step at that window. A missing fine
+    reading must converge to the coarse one, and a surviving fine reading is
+    fixed. A new window or two missing readings give no such bound.
+    """
+    guards = {(row["window_ns"], float(row["coarse_ps"]), float(row["fine_ps"])): reading_guard(row)
+              for row in samples if row.get("fine_ps") and row.get("coarse_ps")}
+
+    def could_reach(row):
+        steps = sample_steps(row)
+        if row["state"] == "incomplete step pair" and steps:
+            coarse, coarse_name = steps[0]
+            fine, fine_name = coarse / 2, None
+            if (row["window_ns"], coarse, fine) not in guards:
+                return True  # a screen alone cannot constrain a different pair
+        elif row["state"] == "failed measurement" and len(steps) >= 2:
+            (fine, fine_name), (coarse, coarse_name) = steps[:2]
+            if not math.isclose(coarse, 2 * fine):
+                return True
+        else:
+            return True
+        # The reference bias belongs to the window and step pair. Without a
+        # completed pair use the largest bias DR-004 would allow.
+        guard = guards.get((row["window_ns"], coarse, fine), 2 * LIMIT_HZ + PRINT_HZ)
+        for step in (coarse_name, fine_name):
+            if step is None or row[f"{step}_state"] == "failed measurement":
+                continue
+            if row[f"{step}_state"] != "sustained" or int(row[f"{step}_excursions"]):
+                return False
+            hz = float(row[f"{step}_Hz"])
+            if step == fine_name:
+                return compare((hz, guard), end)[2] != APART
+            if hz + LIMIT_HZ + guard <= lower_bound(end):  # convergence is strictly below LIMIT_HZ
+                return False
+        return True
+
+    return sorted(f"code {row['code']} at {sample_name(row)}" for row in samples
+                  if row["state"] not in DECIDED and could_reach(row))
+
+
 def reach(samples):
     """Per code, its qualifying readings from the lowest up, inside an interval or not."""
     found = {}
@@ -690,13 +739,22 @@ def corner_report(key, codes, intervals, samples, row3):
         for name in targets:
             if holds[name] == "yes" and not lasting[name]:
                 holds[name], notes[name] = UNRESOLVED, f", could be lost on completing {reasons(loose)}"
+        top_issue = "the top component stops below the highest qualifying reading"
+        if holds["top"] == "yes":
+            pending = pending_tops(samples, left[0]["sure"][1])
+            if pending:
+                holds["top"] = UNRESOLVED
+                notes["top"] = ", possible new highest reading for " + "; ".join(pending)
+        if top_reached == "yes" and holds["top"] == UNRESOLVED:
+            corner["reaches_highest_qualifying"] = UNRESOLVED
+            top_issue = "the top component reaches the highest qualifying reading"
         # A code open now, or once an undecided sample completes, could bridge a break or move an end.
         verdicts = {"yes": None, "no": APART, UNRESOLVED: UNRESOLVED}
         union = [(f"the merged spans break into {len(components)} components" if len(components) > 1 else
                   "the merged spans form one component",
                   APART if corner["resolved_breaks"] else
                   UNRESOLVED if corner["unresolved_breaks"] or notes["union"] else None, notes["union"]),
-                 ("the top component stops below the highest qualifying reading", verdicts[holds["top"]], notes["top"]),
+                 (top_issue, verdicts[holds["top"]], notes["top"]),
                  ("the top component does not hold 2,578,125,000 Hz", verdicts[holds["nominal"]], notes["nominal"])]
         for text, verdict, note in union:
             if verdict == APART and not open_codes and not could_open:
@@ -866,8 +924,8 @@ def step_reading(row, step_ps):
     step that failed or was never run is ``unavailable``. One that ran
     without a sustained late half has no frequency to show.
     """
-    for name in [name.removesuffix("_ps") for name in row if name.endswith("_ps")]:
-        if row[f"{name}_ps"] != "" and math.isclose(float(row[f"{name}_ps"]), step_ps):
+    for step, name in sample_steps(row):
+        if math.isclose(step, step_ps):
             hz = row.get(f"{name}_Hz", "")
             if hz != "":
                 return f"{hz:,.1f}" if row[f"{name}_state"] == "sustained" else "—", str(row[f"{name}_excursions"])

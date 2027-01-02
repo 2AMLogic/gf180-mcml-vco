@@ -42,7 +42,7 @@ rail_V,MOS,resistor,temp_C,result,stretch,codes_with_intervals,codes_without_osc
 2.97,typical,res_ss,25,not measured,not measured,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
 2.97,typical,res_ss,125,not measured,not measured,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
 2.97,typical,res_typical,-40,not measured,not measured,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
-2.97,typical,res_typical,25,not met,not met,31,1,,58,3,1,1,3688977756.6011047,0,645.0796,951812766.8490419,28,5160.637,129000.35000019074,3688977756.6011047,"row 5 sample, code 0, 645.0796 uA",yes,3644465423.1114717,0,5160.637,yes,yes,yes,28,1,1,0,1,29-30,the merged spans break into 3 components; adjacent codes share no frequency: 29-30; adjacent pairs unresolved: 28-29
+2.97,typical,res_typical,25,not met,not met,31,1,,58,3,1,1,3688977756.6011047,0,645.0796,951812766.8490419,28,5160.637,129000.35000019074,3688977756.6011047,"row 5 sample, code 0, 645.0796 uA",unresolved,3644465423.1114717,0,5160.637,yes,yes,yes,28,1,1,0,1,29-30,"the merged spans break into 3 components; adjacent codes share no frequency: 29-30; the top component reaches the highest qualifying reading (not resolved), possible new highest reading for code 29 at 90.50967 uA (unresolved persistence); adjacent pairs unresolved: 28-29"
 2.97,typical,res_typical,125,not measured,not measured,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
 3.30,ff,res_ff,-40,not measured,not measured,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
 3.30,ff,res_ff,25,not measured,not measured,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,

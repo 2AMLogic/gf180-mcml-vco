@@ -34,6 +34,12 @@ def sample(code, hz, ua=32.0, state="eligible"):
                 loop_set_uA=ua, window_ns="16-40")
 
 
+def failed_fine(code, hz, ua):
+    """A failed half-step with a known coarse reading, in row 5's unpaired columns."""
+    (row,) = bench5.report({ua: {bench5.COARSE: bench5.reading(hz), bench5.FINE: None}}, code)["samples"]
+    return row
+
+
 def beyond_turn(code, hz, ua):
     """A qualifying sample that a resolved turn separates from the next one up."""
     return dict(sample(code, hz, ua), next_sign="falling", next_withheld="turn bracket")
@@ -210,7 +216,7 @@ class UnionTests(unittest.TestCase):
                     # A quiet neighbour there, or an undecided one at the other end, decides the miss.
                     for other in (sample(0, -1.0, outward, quiet), sample(0, -1.0, inward, failed)):
                         self.assertEqual(report(rows, [other])[2][name], "not met")
-        _, _, corner = report([interval(0, NOMINAL + 2e6, 3.3e9)], [sample(0, -1.0, 256.0, failed)])
+        _, _, corner = report([interval(0, NOMINAL + 2e6, 3.3e9)], [failed_fine(0, NOMINAL - 2e6, 256.0)])
         self.assertEqual(corner["misses"], "the top component does not hold 2,578,125,000 Hz (not resolved), "
                                            "awaiting code 0 at 256 uA (failed measurement)")
 
@@ -234,7 +240,7 @@ class UnionTests(unittest.TestCase):
         self.assertEqual((pairs[1]["result"], corner["result"], corner["stretch"]), ("apart", "not met", "not met"))
         # Nor does one below a resolved break, which the top component cannot reach.
         rows = [interval(0, 2.6e9, 3.3e9), interval(1, 1.0e9, 2.0e9)]
-        _, _, corner = report(rows, [sample(1, -1.0, 256.0, "failed measurement")])
+        _, _, corner = report(rows, [failed_fine(1, 0.9e9, 256.0)])
         self.assertEqual(corner["result"], "not met")
         self.assertIn("does not hold 2,578,125,000 Hz", corner["misses"])
         self.assertNotIn("(not resolved)", corner["misses"])
@@ -350,7 +356,7 @@ class PairTests(unittest.TestCase):
         for sign, ua in (("rising", 32.0), ("falling", 256.0)):
             with self.subTest(sign=sign):
                 rows = [interval(0, 2.5e9, 3.3e9, sign), interval(1, 1.8e9, 2.4e9)]
-                failed = sample(0, -1.0, ua, "failed measurement")
+                failed = failed_fine(0, 2.3e9, ua)
                 components, pairs, corner = report(rows, [failed])
                 self.assertEqual((components[0]["below"], pairs[0]["result"], corner["result"]),
                                  ("unresolved", "unresolved", "unresolved"))
@@ -632,6 +638,50 @@ class BothReducersTests(unittest.TestCase):
     def pending(self, coarse, fine, **kwargs):
         return self.falling({bench5.COARSE: bench5.reading(coarse), bench5.FINE: fine and bench5.reading(fine)}, **kwargs)
 
+    def test_a_pending_reading_can_set_the_top_even_when_a_turn_keeps_it_out_of_the_intervals(self):
+        independent = (2.59001e9, 2.30001e9, 2.20001e9)
+        for coarse, reached, result in ((3_301_000_000, "no", "not met"), (3_300_020_000, "unresolved", "unresolved")):
+            with self.subTest(coarse=coarse):
+                (only,), pairs, corner = self.pending(coarse, None, code1=independent)
+                self.assertEqual((pairs[0]["result"], corner["holds_nominal"]), ("shared", "yes"))
+                self.assertEqual((only["high_Hz"], corner["highest_qualifying_Hz"]), (3.30001e9, 3.30001e9))
+                self.assertEqual((corner["reaches_highest_qualifying"], corner["result"]), ("unresolved", "unresolved"))
+                self.assertIn("code 0 at 812.7493 uA (failed measurement)", corner["misses"])
+                (only,), pairs, corner = self.pending(coarse, coarse + 10_000, code1=independent)
+                self.assertEqual((pairs[0]["result"], only["high_Hz"]), ("shared", 3.30001e9))
+                self.assertEqual(corner["highest_qualifying_Hz"], coarse + 10_000)
+                self.assertEqual((corner["reaches_highest_qualifying"], corner["result"]), (reached, result))
+
+    def test_the_pending_top_reserves_the_step_change_and_both_reading_guards(self):
+        # The 3.125 ps screen is unrelated to the two finest steps.
+        limit = 3.30001e9 - 2 * GUARD - continuity.LIMIT_HZ
+        for coarse, screen, result in ((limit + 1, 2e9, "unresolved"), (limit - 1, 4e9, "met")):
+            with self.subTest(coarse=coarse):
+                last = {bench5.SCREEN: bench5.reading(screen), bench5.COARSE: bench5.reading(coarse), bench5.FINE: None}
+                _, pairs, corner = self.falling(last, code1=(2.59001e9, 2.30001e9, 2.20001e9))
+                self.assertEqual((pairs[0]["result"], corner["result"]), ("shared", result))
+
+    def test_only_a_qualifying_retry_can_challenge_the_top(self):
+        # With the coarse step missing, a surviving fine reading cannot move.
+        limit = 3.30001e9 - 2 * GUARD
+        for fine, result in ((bench5.reading(limit + 1), "unresolved"), (bench5.reading(limit - 1), "met"),
+                             (bench5.reading(3.4e9, vds=9.0), "met"), (bench5.reading(None, amp=0.0), "met")):
+            with self.subTest(fine=fine["clk_freq"]):
+                last = {bench5.COARSE: None, bench5.FINE: fine}
+                _, _, corner = self.falling(last, code1=(2.59001e9, 2.30001e9, 2.20001e9))
+                self.assertEqual(corner["result"], result)
+
+    def test_an_unbounded_isolated_reading_can_challenge_the_top_without_changing_a_pair(self):
+        # No neighbour can form a lock interval with this sample.
+        quiet = {step: bench5.reading(None, amp=0.0) for step in (bench5.COARSE, bench5.FINE)}
+        code0 = dict(zip(FALL_UA, (3.30001e9, 3.00001e9, 2.50001e9, quiet, {bench5.FINE: None})))
+        (only,), _, corner = self.reduced({0: code0})
+        self.assertEqual((only["high_undecided"], only["low_undecided"]), ("", ""))
+        self.assertEqual((corner["reaches_highest_qualifying"], corner["result"]), ("unresolved", "unresolved"))
+        # A separate, definite pair gap still fails the corner.
+        _, pairs, corner = self.reduced({0: code0, 1: dict(zip(FALL_UA, (2.4e9, 2.2e9, 2.1e9)))})
+        self.assertEqual((pairs[0]["result"], corner["result"]), ("apart", "not met"))
+
     def test_a_pass_that_a_failed_finer_step_could_undo_is_unresolved(self):
         why = "code 0 at 812.7493 uA (failed measurement)"
         for coarse, pair, result in ((2.5698e9, "unresolved", "unresolved"), (2.571e9, "apart", "not met")):
@@ -858,11 +908,17 @@ class CompletionTests(unittest.TestCase):
                 for _ in range(6):
                     done = {code: dict(points) for code, points in codes.items()}
                     for code, index in waiting:
-                        window = rng.choice([w for w in windows if w[1] >= codes[code][index][0][1]])
+                        original, readings = codes[code][index]
+                        coarse = readings[bench5.COARSE]
+                        if coarse["clk_sustained"]:
+                            # Retry the missing half-step without replacing the coarse reading.
+                            fine = bench5.reading(coarse["clk_freq"] + rng.uniform(-1e5, 1e5))
+                            done[code][index] = original, {bench5.COARSE: coarse, bench5.FINE: fine}
+                            continue
+                        window = rng.choice([w for w in windows if w[1] >= original[1]])
                         near = [values[bench5.FINE]["clk_freq"] for _, values in codes[code].values()
                                 if values.get(bench5.FINE) and values[bench5.FINE]["clk_freq"] > 0] or [2.5e9]
-                        # Row 3 has already settled the corner's top, so nothing here reads above it.
-                        hz = min(rng.choice(near) + rng.choice((-1, 1)) * rng.choice((1e5, 4e5, 5e6, 1e8, 6e8)), 3.2e9)
+                        hz = rng.choice(near) + rng.choice((-1, 1)) * rng.choice((1e5, 4e5, 5e6, 1e8, 6e8))
                         done[code][index] = window, self.decided(rng, hz)
                     _, after, later = self.verdicts(done)
                     found = [(result, after[code]["result"]) for code, result in definite]
@@ -1055,7 +1111,9 @@ class PublishedTests(unittest.TestCase):
                          [(rail, "not met", "not met") for rail in continuity.RAILS])
         self.assertEqual([(row["components"], row["holds_nominal"], row["holds_stretch"]) for row in rows],
                          [("3", "yes", "yes"), ("3", "yes", "yes"), ("4", "yes", "no")])
-        self.assertEqual({row["reaches_highest_qualifying"] for row in rows}, {"yes"})
+        self.assertEqual([row["reaches_highest_qualifying"] for row in rows], ["unresolved", "yes", "yes"])
+        self.assertIn("code 29 at 90.50967 uA (unresolved persistence)", rows[0]["misses"])
+        self.assertEqual([row["highest_qualifying_Hz"] for row in rows], [row["top_high_Hz"] for row in rows])
         self.assertEqual({row["row3_top_inside"] for row in rows}, {"yes"})
         self.assertEqual([row["pairs_apart_list"] for row in rows], ["29-30", "28-29 29-30", "28-29 29-30"])
         self.assertEqual([f"{float(row['top_low_Hz']) / 1e9:.6f}" for row in rows], ["0.951813", "1.103672", "1.566643"])
