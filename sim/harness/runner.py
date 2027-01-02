@@ -957,22 +957,14 @@ def run_grid(
     # Resolve once, up front, so every worker agrees on the same directories.
     workdir = absolute_path(workdir)
     log_dir = None if log_dir is None else absolute_path(log_dir)
-    results: list[PointResult | None] = [None] * len(points)
 
-    def _one(index_point):
-        index, point = index_point
-        result = run_point(
+    def run_one(point: PvtPoint) -> PointResult:
+        return run_point(
             tb, pdk, point, workdir, timeout_s=timeout_s, log_dir=log_dir,
             num_threads=num_threads,
         )
-        results[index] = result
-        return result
 
     if jobs <= 1:
-        for item in enumerate(points):
-            _one(item)
-    else:
-        with ThreadPoolExecutor(max_workers=jobs) as pool:
-            list(pool.map(_one, enumerate(points)))
-
-    return [r for r in results if r is not None]
+        return [run_one(point) for point in points]
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        return list(pool.map(run_one, points))
