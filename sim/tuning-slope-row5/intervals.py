@@ -26,6 +26,7 @@ import qualify  # row 3's reader: pins, frozen inputs, transient echo, finite me
 from harness import cli, corners, report as harness_report
 
 LIMIT_HZ = 129_000  # DR-004 step and reference limit
+SHARP_RATIO = 6  # size ratio of neighbouring same-sign changes whose midpoints --refine lists
 FLOOR_V = 1e-3  # DR-004 late half peak-to-peak floor
 REFERENCE_HZ = 2_578_125_000
 # Each window: DUT bench, its counter reference, and their published records.
@@ -465,12 +466,44 @@ def placement(tables):
             yield point_id((corner_name(row), row["temp_C"], row["rail_V"]), row["code"], row["loop_set_uA"])
 
 
+def refinement(tables, grid, ratio=SHARP_RATIO):
+    """Point IDs of the untested midpoints beside a sharp change of slope.
+
+    Two consecutive resolved changes of one sign whose sizes per grid spacing
+    differ by ``ratio`` or more can hide a pair of turns that the
+    local-flattening rule, which needs a dip on both sides, does not see. The
+    midpoint of either change is listed if the bench grid has one and no
+    sample is there. Pairs with both changes already withheld are left out.
+    """
+    index = {ua: i for i, ua in enumerate(grid)}
+    codes = {}
+    for row in tables["samples"]:
+        if row["state"] != "superseded by the longer window":
+            codes.setdefault(tuple(row[k] for k in ("rail_V", "MOS", "resistor", "temp_C", "code")), []).append(row)
+    for rows in codes.values():
+        joins = [dict(at=index[low["loop_set_uA"]], width=index[high["loop_set_uA"]] - index[low["loop_set_uA"]],
+                      change=low["next_fine_diff_Hz"], held=low["next_withheld"], row=low)
+                 if low.get("next_sign") in ("rising", "falling") else None for low, high in zip(rows, rows[1:])]
+        listed = {}
+        for a, b in zip(joins, joins[1:]):
+            if not a or not b or a["change"] * b["change"] < 0 or a["held"] and b["held"]:
+                continue
+            slopes = sorted(abs(j["change"]) / j["width"] for j in (a, b))
+            if slopes[1] >= ratio * slopes[0]:
+                listed.update({j["at"] + 1: j["row"] for j in (a, b) if j["width"] == 2})
+        for at, row in sorted(listed.items()):
+            pvt = (corner_name(row), row["temp_C"], row["rail_V"])
+            yield row["window_ns"], point_id(pvt, row["code"], grid[at])
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="verify the committed tables against the records")
     parser.add_argument("--write", action="store_true", help="rewrite the committed tables")
     parser.add_argument("--place", action="store_true",
                         help="print the point IDs the deciding step pairs take, from the screen records in --dut")
+    parser.add_argument("--refine", action="store_true",
+                        help="print the window and point ID of each untested midpoint beside a sharp change of slope")
     parser.add_argument("--dut", nargs="+", metavar="RECORD", help="judge these DUT record IDs instead")
     parser.add_argument("--reference", nargs="+", metavar="RECORD", help="reference record IDs for --dut")
     parser.add_argument("--bench", default=BENCH.name, choices=[bench.name for bench, *_ in WINDOWS],
@@ -481,6 +514,11 @@ def main(argv=None):
     tables = build_tables(args.dut, args.reference, args.bench)
     if args.place:
         print("\n".join(placement(tables)))
+        return
+    if args.refine:
+        axis, = (axis for axis in cli.load(BENCH).sweep if axis.name == "tail_current")
+        for window, point in refinement(tables, [float(label.removesuffix("u")) for label in axis.labels]):
+            print(window, point)
         return
     rendered = {name: render(tables[name]) for name in TABLES}
     if args.check:

@@ -206,6 +206,19 @@ class IntervalTests(unittest.TestCase):
         refined = report({**survey, 256: pair(1.022e9)})
         self.assertEqual(refined["intervals"][0]["samples"], 5)
 
+    def test_a_sharp_change_of_slope_lists_its_untested_midpoints(self):
+        grid = [32, 64, 128, 256, 512, 1024, 2048]
+        listed = lambda samples: [point for _, point in intervals.refinement(
+            intervals.reduce(BENCH, REFERENCES, runs_of(samples)), grid)]
+        at = lambda ua: f"tt_25c_3.30v_load_code-5_tail_current-{ua}u"
+        drop = {32: pair(1e9), 128: pair(1.06e9), 512: pair(1.07e9), 2048: pair(1.079e9)}
+        self.assertEqual(listed(drop), [at(64), at(256)])
+        self.assertEqual(listed({**drop, 128: pair(1.04e9), 512: pair(1.05e9)}), [])  # fourfold
+        # A measured midpoint is not listed again; the other stays listed while the ratio holds.
+        self.assertEqual(listed({**drop, 64: pair(1.03e9)}), [at(256)])
+        # A turn is already bracketed and cut.
+        self.assertEqual(listed({32: pair(1e9), 128: pair(1.06e9), 512: pair(1.05e9)}), [])
+
     def test_a_barely_resolved_half_beside_an_unresolved_half_is_withheld(self):
         out = report({64: pair(1e9), 128: pair(1e9 + 260670), 256: pair(1e9 + 464100)})
         self.assertEqual(out["intervals"], [])
