@@ -455,7 +455,7 @@ class TableTests(unittest.TestCase):
         self.assertEqual(len(tables["pairs"]), 31)
         self.assertEqual({row["rail_V"] for row in tables["pairs"]}, {"3.30"})
         summary = continuity.summary(tables)
-        self.assertIn("3.30 V: 1/45 combinations measured; target met 1", summary[1])
+        self.assertIn("3.30 V: 1/45 combinations measured at every code, 0 at some codes; target met 1", summary[1])
         self.assertTrue(all(line.endswith("qualification OPEN") for line in summary))
 
     def test_the_report_tables_are_replaced_between_their_markers(self):
@@ -468,6 +468,19 @@ class TableTests(unittest.TestCase):
         self.assertEqual(continuity.fill(filled, tables, tables), filled)
         with self.assertRaises(ValueError):
             continuity.fill("no markers", tables, tables)
+
+    def test_partial_coverage_is_separate_from_full_and_unmeasured_corners(self):
+        codes = [dict(zip(continuity.KEY, HERE), code=code,
+                      result=continuity.RATED if code == 30 else continuity.UNMEASURED) for code in range(32)]
+        lock = dict(codes=codes, intervals=[interval(30, 0.3e9, 0.5e9)], samples=[])
+        tables = continuity.reduce(lock, [])
+        self.assertEqual(continuity.coverage(tables, "2.97"), (0, 0))
+        self.assertEqual(continuity.coverage(tables, "3.30"), (0, 1))
+        self.assertIn("3.30 V: 0/45 combinations measured at every code, 1 at some codes", continuity.summary(tables)[1])
+        blocks = continuity.blocks(tables, tables)
+        self.assertIn("| 3.30 V | 0 / 45 | 1 |", blocks["summary"])
+        self.assertIn("| 0 / 0 / 0 / 31 |", blocks["corners"])
+        self.assertNotIn("| open |", blocks["misses"])
 
     def test_the_report_shows_what_the_refinement_runs_changed(self):
         before = self.tables([*LADDER, interval(3, 1.0e9, 1.9e9)], published=LADDER)
@@ -1089,8 +1102,10 @@ class PartialEvidenceTests(unittest.TestCase):
 
     def test_a_refinement_run_is_told_apart_from_another_benchs_run_of_the_same_id(self):
         shared_id = "20270101-115337-2b14725"  # 19 points on the short bench, 3 of code 30 on the long one
+        windows = [(bench, ref, [shared_id], refs) for bench, ref, records, refs in row5.WINDOWS if shared_id in records]
         for bench, count in (("tuning-slope-row5", 19), ("tuning-slope-row5-long", 3)):
-            with self.subTest(bench=bench), mock.patch.object(continuity, "REFINEMENTS", {bench: [shared_id]}):
+            with self.subTest(bench=bench), mock.patch.object(row5, "WINDOWS", windows), \
+                    mock.patch.object(continuity, "REFINEMENTS", {bench: [shared_id]}):
                 listed = continuity.build()[0]["refinements"]
                 self.assertEqual(len(listed), count)
                 for row in listed:
@@ -1125,35 +1140,48 @@ class PublishedTests(unittest.TestCase):
         cls.sampled = {name: [row for row in rows if sampled(row)]
                        for name, rows in (("corners", cls.corners), ("pairs", cls.pairs),
                                           ("intervals", cls.intervals), ("components", cls.components))}
+        # Share the parsed archive across failure scenarios. Each scenario edits a copy.
+        cls.archive = {}
+        cls.addClassCleanup(cls.archive.clear)
 
     def test_the_published_tables_and_report_rebuild_from_the_recorded_runs(self):
         continuity.main(["--check"])
 
-    def without(self, fine_run, rail, code, currents):
-        """The archive reduced with some of one code's finer readings failed."""
+    def without(self, rail, code, currents):
+        """Reduce only the affected typical corner, failing fine steps in raw or compact runs."""
         read = row5.qualify.read_run
+        missing = {f"tt_25c_{rail}v_load_code-{code}_tail_current-{ua}u" for ua in currents}
 
         def missing_fine(tb, record, *args, **kwargs):
-            step, readings = read(tb, record, *args, **kwargs)
-            if record == fine_run:
-                for ua in currents:
-                    point = f"tt_25c_{rail}v_load_code-{code}_tail_current-{ua}u"
+            key = tb.experiment_dir, record
+            if key not in self.archive:
+                self.archive[key] = read(tb, record, *args, **kwargs)
+            step, readings = self.archive[key]
+            if tb.experiment_dir == row5.BENCH and math.isclose(step, bench5.FINE):
+                readings = readings.copy()
+                for point in missing.intersection(readings):
                     self.assertIsNotNone(readings[point])
                     readings[point] = None
+                    missing.remove(point)
             return step, readings
-        with mock.patch.object(row5.qualify, "read_run", missing_fine):
-            return continuity.reduce(continuity.lock_tables(), continuity.read_row3())
+        with mock.patch.object(row5.qualify, "read_run", missing_fine), \
+                mock.patch.object(row5, "all_pvt", return_value=[("tt", "25", rail)]):
+            lock = continuity.lock_tables()
+        self.assertFalse(missing)
+        return continuity.reduce(lock, continuity.read_row3())
 
     def test_a_code_that_loses_every_interval_keeps_the_break_it_could_bridge_unresolved(self):
-        for failed, intervals, broken in ((("645.0796", "2048", "4096"), 0, (2, 1)), (("2048", "4096"), 1, (2, 0))):
+        # Remove alternate readings, including the new compact midpoints. Two
+        # consecutive failures could hide an interval anywhere in frequency.
+        rising = ("1448.155", "1824.561", "2580.318", "4096")
+        for failed, intervals, broken in ((("645.0796", *rising), 0, (2, 1)), (rising, 1, (2, 0))):
             with self.subTest(failed=failed):
-                tables = self.without("20270101-091747-835049c", "3.30", 17, failed)
-                here = lambda name: [r for r in tables[name] if r["rail_V"] == "3.30" and r.get("result") != "not measured"]
-                (corner,), pairs = here("corners"), {r["code"]: r for r in here("pairs")}
-                self.assertEqual({r["code"]: r["intervals"] for r in here("codes")}[17], intervals)
+                tables = self.without("3.30", 17, failed)
+                (corner,), pairs = tables["corners"], {r["code"]: r for r in tables["pairs"]}
+                self.assertEqual({r["code"]: r["intervals"] for r in tables["codes"]}[17], intervals)
                 self.assertEqual((corner["resolved_breaks"], corner["unresolved_breaks"]), broken)
                 self.assertEqual((corner["result"], corner["pairs_apart_list"]), ("not met", "28-29 29-30"))
-                unresolved = [r for r in here("components") if r.get("below") == "unresolved"]
+                unresolved = [r for r in tables["components"] if r.get("below") == "unresolved"]
                 if intervals:
                     self.assertEqual((pairs[16]["result"], pairs[17]["result"], unresolved), ("shared", "shared", []))
                     continue
@@ -1167,7 +1195,7 @@ class PublishedTests(unittest.TestCase):
         for failed, expected, margin in ((("645.0796",), "unresolved", -66.283),
                                          (("512", "645.0796"), "unresolved", -66.283), ((), "shared", 74.903)):
             with self.subTest(failed=failed):
-                tables = self.without("20270101-092516-6246908", "2.97", 16, failed) if failed else self.sampled
+                tables = self.without("2.97", 16, failed) if failed else self.sampled
                 pairs = {int(r["code"]): r for r in tables["pairs"] if r["rail_V"] == "2.97"}
                 (corner,) = [r for r in tables["corners"] if r["rail_V"] == "2.97" and r["result"] != "not measured"]
                 self.assertEqual(pairs[15]["result"], expected)
@@ -1184,7 +1212,7 @@ class PublishedTests(unittest.TestCase):
     def test_an_archive_overlap_that_a_failed_reading_could_remove_is_unresolved(self):
         for failed, expected, margin in ((("1290.159", "2048"), "unresolved", 105.518), ((), "shared", 36.289)):
             with self.subTest(failed=failed):
-                tables = self.without("20270101-091747-835049c", "3.30", 7, failed) if failed else self.sampled
+                tables = self.without("3.30", 7, failed) if failed else self.sampled
                 (pair,) = [r for r in tables["pairs"] if (r["rail_V"], str(r["code"])) == ("3.30", "7")
                            and r["result"] != "not measured"]
                 self.assertEqual(pair["result"], expected)
@@ -1218,14 +1246,16 @@ class PublishedTests(unittest.TestCase):
         self.assertEqual([row["pairs_apart_list"] for row in rows], ["29-30", "28-29 29-30", "28-29 29-30"])
         self.assertEqual([f"{float(row['top_low_Hz']) / 1e9:.6f}" for row in rows], ["0.951813", "1.103672", "1.566643"])
 
-    def test_only_the_two_undecided_onsets_leave_a_pair_and_its_break_unresolved(self):
-        expected = {("2.97", "28"): "90.50967", ("3.63", "27"): "161.2699"}
+    def test_unsettled_and_different_window_onsets_leave_their_pairs_and_breaks_unresolved(self):
+        expected = {("2.97", "28"): "code 29 at 90.50967 uA (unresolved persistence)",
+                    ("3.63", "27"): "code 28 at 161.2699-203.1873 uA (different windows)"}
         pairs = {(r["rail_V"], r["code"]): r for r in self.sampled["pairs"] if r["result"] == "unresolved"}
         breaks = {(r["rail_V"], r["low_code"]): r for r in self.sampled["components"] if r["below"] == "unresolved"}
         self.assertEqual(pairs.keys(), expected.keys())
         self.assertEqual(breaks.keys(), expected.keys())
-        for key, ua in expected.items():
-            self.assertIn(ua, pairs[key]["reason"])
+        self.assertEqual(pairs["3.63", "27"]["qualifying_readings"], "overlap outside the lock intervals")
+        for key, reason in expected.items():
+            self.assertEqual(pairs[key]["reason"], reason)
             self.assertEqual(breaks[key]["below_reason"], pairs[key]["reason"])
             self.assertEqual(float(breaks[key]["gap_below_Hz"]), -float(pairs[key]["margin_Hz"]))
         for row, counts in zip(self.sampled["corners"], [("1", "1"), ("2", "0"), ("2", "1")]):
@@ -1240,7 +1270,12 @@ class PublishedTests(unittest.TestCase):
                     self.assertGreater(float(row["margin_Hz"]), float(row["guard_Hz"]))
                 if row["result"] == "apart":
                     self.assertEqual((row["bridged"], row["qualifying_readings"]), ("no", "apart"))
-                    self.assertGreater(float(row["qualifying_readings_gap_Hz"]), 38e6)
+                    self.assertGreater(float(row["qualifying_readings_gap_Hz"]), float(row["guard_Hz"]))
+        closest = min((r for r in self.sampled["pairs"] if r["result"] == "apart"),
+                      key=lambda r: float(r["qualifying_readings_gap_Hz"]))
+        self.assertEqual((closest["rail_V"], closest["code"], closest["upper_code_lowest_set_uA"]),
+                         ("3.30", "28", "456.1401"))
+        self.assertAlmostEqual(float(closest["qualifying_readings_gap_Hz"]) / 1e6, 29.734, places=3)
         self.assertEqual({row["reason"] for row in self.sampled["pairs"] if row["result"] == "no span"},
                          {"code 31: no observed oscillation"})
 
@@ -1257,6 +1292,22 @@ class PublishedTests(unittest.TestCase):
                               ("3.30", "27", "203.1873", "574.7006"), ("3.63", "27", "228.0701", "574.7006")}, spans)
         listed = (continuity.HERE / "refine-tt-25c.txt").read_text().split()
         self.assertEqual(len(listed), len(self.refinements))
+
+    def test_slow_cold_unmeasured_codes_and_unsettled_onset_keep_row_4_open(self):
+        slow = lambda r: (r["MOS"], r["resistor"], r["temp_C"]) == ("ss", "res_ss", "-40")
+        corners = {r["rail_V"]: r for r in self.corners if slow(r)}
+        for rail in ("2.97", "3.30"):
+            row = corners[rail]
+            self.assertEqual((row["result"], row["codes_with_intervals"], row["pairs_open"]),
+                             ("unresolved", "1", "31"))
+            self.assertEqual({int(c) for c in row["codes_open"].split()}, set(range(32)) - {30})
+        row = corners["3.63"]
+        self.assertEqual((row["result"], row["codes_with_intervals"], row["pairs_shared"], row["pairs_unresolved"]),
+                         ("unresolved", "31", "26", "4"))
+        pairs = {r["code"]: r for r in self.pairs if slow(r) and r["rail_V"] == "3.63" and r["result"] == "unresolved"}
+        self.assertEqual(set(pairs), {"26", "27", "28", "29"})
+        self.assertEqual(pairs["29"]["qualifying_readings"], "apart")
+        self.assertIn("code 30 at 40.31747 uA (unresolved persistence)", pairs["29"]["reason"])
 
     def test_every_measured_point_has_its_thirty_one_adjacent_pairs(self):
         measured = [row for row in self.corners if row["result"] != "not measured"]

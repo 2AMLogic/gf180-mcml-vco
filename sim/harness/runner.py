@@ -17,6 +17,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -585,6 +586,37 @@ class BatchRunError(RuntimeError):
     """The ``klt sim --backend batch`` submission could not complete."""
 
 
+def _check_launch_timeout(klt_exe: str, seconds: int, workdir: Path) -> None:
+    """Older clients silently ignore launch_timeout_s, even on a valid dry run.
+
+    Probe with zero instead. Since klayout-tools #12051 a batch dry run
+    rejects it by name even without fleet configuration.
+    """
+    if not 1 <= seconds <= 86400:
+        raise BatchRunError("--launch-timeout must be between 1 and 86400 seconds")
+    with tempfile.TemporaryDirectory(dir=workdir) as scratch:
+        request = Path(scratch) / "probe.json"
+        request.with_suffix(".spice").write_text("V1 a 0 1\nR1 a 0 1k\n")
+        request.write_text(json.dumps({
+            "netlist": "probe.spice", "analysis": {"kind": "tran", "args": "1n 2n"},
+            "batch": {"launch_timeout_s": 0},
+        }))
+        try:
+            probe = subprocess.run(
+                [klt_exe, "sim", str(request), "--backend", "batch", "--dry-run", "--format", "text"],
+                env={**os.environ, "KLT_BATCH_PROVISION_SCRIPT": ""},
+                capture_output=True, text=True, timeout=60, check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise BatchRunError(f"could not check --launch-timeout support in {klt_exe}: {exc}") from exc
+    if probe.returncode != 1 or "request.batch.launch_timeout_s must be a positive" not in probe.stderr:
+        detail = probe.stderr.strip() or "the dry run did not reject a zero launch timeout"
+        raise BatchRunError(
+            f"--launch-timeout requires klt with batch.launch_timeout_s support (klayout-tools #12051). "
+            f"No jobs submitted. {klt_exe}: {detail}"
+        )
+
+
 def _stage_batch_decks(
     tb: Testbench,
     pdk: Pdk,
@@ -643,9 +675,14 @@ def _batch_request(
     max_workers: int,
     capacity_wait_s: int,
     runner_version_check: str,
+    launch_timeout_s: int | None = None,
 ) -> dict:
-    """One ``klt sim`` deck-list request for the batch backend."""
-    return {
+    """One ``klt sim`` deck-list request for the batch backend.
+
+    ``launch_timeout_s`` bounds one launch call, which on a busy fleet can
+    outlast klt's default of 900 s and end the run as ``batch_launch_unknown``.
+    The capacity wait does not lengthen it."""
+    request = {
         "backend": "batch",
         "models": {"pdk": pdk.variant},
         "decks": deck_entries,
@@ -655,6 +692,9 @@ def _batch_request(
             "runner_version_check": runner_version_check,
         },
     }
+    if launch_timeout_s is not None:
+        request["batch"]["launch_timeout_s"] = launch_timeout_s
+    return request
 
 
 def _check_worker_pdk(rep: dict, pdk: Pdk, job: str = "") -> None:
@@ -763,6 +803,7 @@ def run_grid_batch(
     max_in_flight: int = 4,
     capacity_retries: int = 0,
     retry_interrupted: int = 0,
+    launch_timeout_s: int | None = None,
 ) -> list[PointResult]:
     """Run every PVT point off-host via ``klt sim`` ``decks`` mode on the Spot
     batch fleet, writing each unit's raw log into ``log_dir`` and parsing the
@@ -797,6 +838,8 @@ def run_grid_batch(
     workdir = absolute_path(workdir)
     log_dir = workdir if log_dir is None else absolute_path(log_dir)
     workdir.mkdir(parents=True, exist_ok=True)
+    if launch_timeout_s is not None:
+        _check_launch_timeout(klt_exe, launch_timeout_s, workdir)
     log_dir.mkdir(parents=True, exist_ok=True)
 
     slices: list[list[PvtPoint]] = [points]
@@ -812,7 +855,7 @@ def run_grid_batch(
     collected: list[tuple[str, dict, Path, list[PvtPoint]]] = []   # (job, report, its unit dir, its points)
     if len(slices) == 1:
         request = _batch_request(stage(points), pdk, timeout_s, max_workers, capacity_wait_s,
-                                 runner_version_check)
+                                 runner_version_check, launch_timeout_s)
         req_path = workdir / "klt_batch_request.json"
         req_path.write_text(json.dumps(request, indent=2) + "\n")
         outdir = workdir / "klt_batch_out"
@@ -844,7 +887,7 @@ def run_grid_batch(
         for index, part in enumerate(slices):
             job = f"{BATCH_JOB_PREFIX}{index:03d}"
             request = _batch_request(stage(part), pdk, timeout_s, max_workers, capacity_wait_s,
-                                     runner_version_check)
+                                     runner_version_check, launch_timeout_s)
             req_path = workdir / f"{job}.request.json"
             req_path.write_text(json.dumps(request, indent=2) + "\n")
             requests.append((job, req_path, part))

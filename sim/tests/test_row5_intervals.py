@@ -54,8 +54,6 @@ def report(samples, code=5, extra=()):
     return {name: [row for row in rows if mine(row)] for name, rows in tables.items()}
 
 
-ONSET_PENDING = "failed measurement"  # the 0.390625 ps transient of the pair did not complete
-
 
 class IntervalTests(unittest.TestCase):
     def test_two_converged_samples_with_a_resolved_difference_make_an_interval(self):
@@ -208,6 +206,19 @@ class IntervalTests(unittest.TestCase):
         refined = report({**survey, 256: pair(1.022e9)})
         self.assertEqual(refined["intervals"][0]["samples"], 5)
 
+    def test_a_sharp_change_of_slope_lists_its_untested_midpoints(self):
+        grid = [32, 64, 128, 256, 512, 1024, 2048]
+        listed = lambda samples: [point for _, point in intervals.refinement(
+            intervals.reduce(BENCH, REFERENCES, runs_of(samples)), grid)]
+        at = lambda ua: f"tt_25c_3.30v_load_code-5_tail_current-{ua}u"
+        drop = {32: pair(1e9), 128: pair(1.06e9), 512: pair(1.07e9), 2048: pair(1.079e9)}
+        self.assertEqual(listed(drop), [at(64), at(256)])
+        self.assertEqual(listed({**drop, 128: pair(1.04e9), 512: pair(1.05e9)}), [])  # fourfold
+        # A measured midpoint is not listed again; the other stays listed while the ratio holds.
+        self.assertEqual(listed({**drop, 64: pair(1.03e9)}), [at(256)])
+        # A turn is already bracketed and cut.
+        self.assertEqual(listed({32: pair(1e9), 128: pair(1.06e9), 512: pair(1.05e9)}), [])
+
     def test_a_barely_resolved_half_beside_an_unresolved_half_is_withheld(self):
         out = report({64: pair(1e9), 128: pair(1e9 + 260670), 256: pair(1e9 + 464100)})
         self.assertEqual(out["intervals"], [])
@@ -272,10 +283,7 @@ class IntervalTests(unittest.TestCase):
         intervals.main(["--check"])
 
     def test_measured_turns_and_flat_differences_do_not_reach_row_4(self):
-        with (intervals.BENCH / "samples.csv").open(newline="") as stream:
-            samples = list(csv.DictReader(stream))
-        with (intervals.BENCH / "intervals.csv").open(newline="") as stream:
-            spans = list(csv.DictReader(stream))
+        samples, spans = self.published("samples"), self.published("intervals")
         for rail, code, low, middle, high, signs in [
             ("2.97", "21", 1024, 1149.401, 1290.159, ["rising", "falling"]),
             ("2.97", "22", 812.7493, 912.2803, 1024, ["falling", "rising"]),
@@ -308,11 +316,46 @@ class IntervalTests(unittest.TestCase):
             if key in mine and mine[key]["fine_ps"] == row3["fine_ps"]:
                 shared += 1
                 self.assertEqual((mine[key]["coarse_Hz"], mine[key]["fine_Hz"]), (row3["coarse_Hz"], row3["fine_Hz"]))
-        self.assertEqual(shared, 3)
+        self.assertEqual(shared, 4)
 
-    def published(self, name):
+    def published(self, name, corner=("typical", "res_typical", "25")):
+        """The committed table's rows at one combination, by default the one every rail is sampled at."""
         with (intervals.BENCH / f"{name}.csv").open(newline="") as stream:
-            return list(csv.DictReader(stream))
+            return [r for r in csv.DictReader(stream) if (r["MOS"], r["resistor"], r["temp_C"]) == corner]
+
+    def test_every_oscillating_code_is_rated_at_the_slow_cold_corner_at_3_63_V(self):
+        slow = ("ss", "res_ss", "-40")
+        codes = [r for r in self.published("codes", slow) if r["rail_V"] == "3.63"]
+        self.assertEqual([r["result"] for r in codes],
+                         ["sustained oscillation, rated interval"] * 31 + ["no observed oscillation"])
+        rows = [r for r in self.published("samples", slow) if r["rail_V"] == "3.63" and r["state"] == "eligible"]
+        for row in rows:
+            self.assertEqual((int(row["coarse_excursions"]), int(row["fine_excursions"])), (0, 0))
+            self.assertRegex(row["fine_log"], r"/points\.txt#ss_res_max_-40c_3\.63v_load_code-\d+_tail_current-[\d.]+u$")
+        # Code 30 exceeds the ratings over most of its range; its one interval lies below that.
+        span, = (r for r in self.published("intervals", slow) if r["rail_V"] == "3.63" and r["code"] == "30")
+        self.assertEqual((span["sign"], float(span["set_low_uA"]), float(span["set_high_uA"])),
+                         ("falling", 50.79683, 101.5937))
+
+    def test_slow_cold_code_30_screen_excludes_junction_and_drain_body_excursions(self):
+        rows = [r for r in self.published("samples", ("ss", "res_ss", "-40")) if r["code"] == "30"]
+        for rail, source_uV, drain_uV in [("2.97", 352.282, 346.075), ("3.30", 54.749, 47.626)]:
+            screen = [r for r in rows if r["rail_V"] == rail]
+            for metric, peak in [("vsb_fwd_margin_V", source_uV), ("vdb_fwd_margin_V", drain_uV)]:
+                worst = min(screen, key=lambda r: float(r[metric]))
+                self.assertEqual((worst["state"], float(worst["loop_set_uA"])), ("stress excursion", 5160.637))
+                self.assertAlmostEqual(-1e6 * float(worst[metric]), peak, places=3)
+        for current, drain_mV, substrate_mV in [(128, 0.691, 0.685), (161.2699, 1.032, 1.025)]:
+            row, = (r for r in rows if r["rail_V"] == "3.63" and float(r["loop_set_uA"]) == current)
+            self.assertEqual(row["state"], "stress excursion")
+            self.assertAlmostEqual(-1e3 * float(row["vdb_margin_V"]), drain_mV, places=3)
+            self.assertAlmostEqual(-1e3 * float(row["vsub_margin_V"]), substrate_mV, places=3)
+
+    def test_the_sharp_slope_at_3_30_V_code_18_is_measured_at_its_midpoints(self):
+        rows = [r for r in self.published("samples") if r["rail_V"] == "3.30" and r["code"] == "18"
+                and 1290 < float(r["loop_set_uA"]) < 2049]
+        self.assertEqual([float(r["loop_set_uA"]) for r in rows], [1290.159, 1448.155, 1625.499, 1824.561, 2048])
+        self.assertEqual({(r["state"], r["next_sign"], r["next_withheld"]) for r in rows}, {("eligible", "rising", "")})
 
     def test_the_longest_of_three_windows_decides_a_current_and_the_others_stay_recorded(self):
         xlong, settle = (16e-9, 160e-9), (16e-9, 640e-9)
@@ -383,14 +426,14 @@ class IntervalTests(unittest.TestCase):
         self.assertEqual(max(float(r["set_high_uA"]) for r in rated), 2048)
 
     def test_each_onset_sample_is_decided_by_its_longest_window_and_joins_no_interval(self):
-        # (rail, code, set uA) -> (deciding window, verdict); ONSET_PENDING marks the unfinished step pairs.
+        # (rail, code, set uA) -> (deciding window, verdict)
         onset = {
             ("2.97", 10, 512): ("16-640", "eligible"), ("2.97", 18, 406.3747): ("16-640", "no observed oscillation"),
             ("2.97", 25, 256): ("16-80", "eligible"), ("2.97", 30, 40.31747): ("16-640", "eligible"),
             ("3.30", 12, 512): ("16-640", "eligible"), ("3.30", 19, 406.3747): ("16-80", "no observed oscillation"),
             ("3.30", 23, 322.5398): ("16-80", "no observed oscillation"), ("3.30", 29, 101.5937): ("16-80", "eligible"),
-            ("3.63", 13, 512): ("16-640", ONSET_PENDING), ("3.63", 20, 406.3747): ("16-640", "no observed oscillation"),
-            ("3.63", 28, 161.2699): ("16-640", ONSET_PENDING),
+            ("3.63", 13, 512): ("16-640", "no observed oscillation"), ("3.63", 20, 406.3747): ("16-640", "no observed oscillation"),
+            ("3.63", 28, 161.2699): ("16-640", "eligible"),
         }
         samples = self.published("samples")
         spans = self.published("intervals")

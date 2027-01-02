@@ -269,6 +269,19 @@ reclaimed mid-run (`klt sim --batch-set --retry-interrupted`: only that job
 is re-run, from its own directory). A slice that returns no report fails the
 run, naming the slice and the cause.
 
+`--launch-timeout S` sets the limit for each launch call to 1–86400 seconds
+(`batch.launch_timeout_s`). Use a `klt` client with
+[klayout-tools #12051](https://github.com/2AMLogic/klayout-tools/pull/12051).
+Older clients can silently ignore this field. Before submitting any jobs,
+the harness checks that the client on `PATH` rejects a zero timeout by name
+in a batch dry run. Omitting the option skips this check and leaves the
+field unset for klt's default of 900 s.
+
+`--wait-for-capacity` bounds the retry loop and does not lengthen a launch.
+If a launch times out with `batch_launch_unknown`, check the job with
+`klt sim <request> --job-status <job>` and cancel any pending job before
+submitting again.
+
 The `klt sim` client's own output — the job's id first of all, then each
 refusal of a launch while it waits for capacity — is kept in
 `<workdir>/klt_batch_client.log` as the client writes it, and a batch run

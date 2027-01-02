@@ -966,14 +966,23 @@ def render(rows):
     return stream.getvalue()
 
 
+def coverage(tables, rail):
+    """Count corners with all or only some codes measured. Unsampled corners have no code rows."""
+    codes = [row for row in tables["codes"] if row["rail_V"] == rail]
+    sampled = {key_of(row) for row in codes}
+    partial = {key_of(row) for row in codes if row["row5_result"] == UNMEASURED}
+    return len(sampled - partial), len(partial)
+
+
 def summary(tables):
     """Per rail: how the 45 combinations stand against the target and the stretch."""
     lines = []
     for rail in RAILS:
         rows = [row for row in tables["corners"] if row["rail_V"] == rail]
         count = lambda name, value: sum(row[name] == value for row in rows)
-        measured = len(rows) - count("result", UNMEASURED)
-        lines.append(f"{rail} V: {measured}/45 combinations measured; target met {count('result', 'met')}, "
+        full, partial = coverage(tables, rail)
+        lines.append(f"{rail} V: {full}/45 combinations measured at every code, {partial} at some codes; "
+                     f"target met {count('result', 'met')}, "
                      f"not met {count('result', 'not met')}, unresolved {count('result', UNRESOLVED)}; "
                      f"stretch met {count('stretch', 'met')}; "
                      f"qualification {'met' if count('result', 'met') == 45 else 'OPEN'}")
@@ -1034,27 +1043,30 @@ def blocks(tables, baseline):
     for rail in RAILS:
         here = [row for row in tables["corners"] if row["rail_V"] == rail]
         count = lambda name, value: sum(row[name] == value for row in here)
-        rows.append(f"| {rail} V | {len(here) - count('result', UNMEASURED)} / 45 | {count('result', 'met')} | "
+        full, partial = coverage(tables, rail)
+        rows.append(f"| {rail} V | {full} / 45 | {partial} | {count('result', 'met')} | "
                     f"{count('result', 'not met')} | {count('result', UNRESOLVED)} | {count('result', UNMEASURED)} | "
                     f"{count('stretch', 'met')} | {'met' if count('result', 'met') == 45 else '**open**'} |")
-    out["summary"] = table("| VDD | Combinations measured / required | Target met | Target not met | Unresolved | "
+    out["summary"] = table("| VDD | All codes measured / required combinations | Some codes measured | "
+                           "Target met | Target not met | Unresolved | "
                            "Not measured | Stretch met | Row 4 at this rail |", rows)
 
     measured = [row for row in tables["corners"] if row["result"] != UNMEASURED]
     rows = []
     for row in measured:
+        pairs = f"{row['pairs_shared']} / {row['pairs_apart']} / {row['pairs_unresolved']} / {row['pairs_open']}"
         if "top_high_Hz" not in row:
-            rows.append(f"{where(row)} {row['result']} | 0 | — | — | — | — | — | — | {row['misses']} |")
+            rows.append(f"{where(row)} {row['result']} | 0 | — | — | — | — | — | {pairs} | — |")
             continue
         rows.append(
             f"{where(row)} **{row['result']}** | {row['components']} | {ghz(row['top_low_Hz'])} to "
             f"{ghz(row['top_high_Hz'])} | {row['reaches_highest_qualifying']} | {row['holds_nominal']} | "
             f"code {row['top_low_code']} at {row['top_low_set_uA']:.7g} µA | {row['holds_stretch']} | "
-            f"{row['pairs_shared']} / {row['pairs_apart']} / {row['pairs_unresolved']} | "
+            f"{pairs} | "
             f"{row['pairs_apart_list'].replace(' ', ', ').replace('-', '–') or '—'} |")
     out["corners"] = table(f"{PLACE} Target | Components | Top component (GHz) | Starts at the highest qualifying "
                            "reading | Holds 2.578125 GHz | Lower end set by | Holds 1.25 GHz | Adjacent pairs shared / "
-                           "apart / unresolved | Pairs apart |", rows)
+                           "apart / unresolved / open | Pairs apart |", rows)
 
     rows = []
     for row in tables["components"]:
@@ -1072,10 +1084,8 @@ def blocks(tables, baseline):
 
     rows = []
     for row in tables["pairs"]:
-        if row["result"] in (SHARED, "no span"):
-            continue
-        if row["result"] == "open":
-            rows.append(f"{where(row)} {row['code']}–{row['next_code']} | open | — | — | — | {row['reason']} |")
+        # Open pairs have no span to compare. Their counts are above and the reasons are in pairs.csv.
+        if row["result"] not in (APART, UNRESOLVED):
             continue
         result = row["result"]
         if row.get("reason"):

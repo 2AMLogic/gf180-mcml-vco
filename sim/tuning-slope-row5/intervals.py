@@ -23,9 +23,10 @@ SIM = BENCH.parent
 sys.path.insert(0, str(SIM))
 sys.path.insert(0, str(SIM / "top-frequency-row3"))
 import qualify  # row 3's reader: pins, frozen inputs, transient echo, finite measurements
-from harness import cli, corners
+from harness import cli, corners, report as harness_report
 
 LIMIT_HZ = 129_000  # DR-004 step and reference limit
+SHARP_RATIO = 6  # size ratio of neighbouring same-sign changes whose midpoints --refine lists
 FLOOR_V = 1e-3  # DR-004 late half peak-to-peak floor
 REFERENCE_HZ = 2_578_125_000
 # Each window: DUT bench, its counter reference, and their published records.
@@ -36,6 +37,10 @@ WINDOWS = (
         "20270101-092516-6246908", "20270101-091747-835049c", "20270101-092521-6246908",  # 0.390625 ps
         "20270101-115337-2b14725", "20270101-115645-c833594",  # turns and two-sample spans
         "20270101-115639-c833594", "20270101-120437-c833594",  # local flattening
+        "20270102-044600-f9f6060", "20270102-044604-f9f6060",  # midpoints beside sharp slope changes
+        "20270102-055535-ab909bf", "20270102-055537-ab909bf",  # second round of the same
+        "20270102-050512-2f58b89",  # slow MOS, maximum resistors, -40 C, 3.63 V: 3.125 ps screen
+        "20270102-054800-4f55f13", "20270102-054801-4f55f13",  # and its step pair
     ], qualify.REFERENCE_RECORDS[:2]),
     (SIM / "tuning-slope-row5-long", SIM / "reference-late-counter-long", [
         "20270101-091955-ef3471f",  # 3.125 ps screen
@@ -44,6 +49,9 @@ WINDOWS = (
         "20270101-115337-2b14725", "20270101-115624-c833594",  # code 30 turns
         "20270101-175042-ffcf1ac", "20270101-175047-ffcf1ac",  # code 30 above 2048 uA set at 3.63 V
         "20270101-182308-14bcf9f", "20270101-181733-eebb564",  # ten onset samples of codes 10-29
+        "20270102-044605-f9f6060", "20270102-044608-f9f6060",  # code 30 midpoints beside sharp slope changes
+        "20270102-044610-f9f6060",  # slow MOS, maximum resistors, -40 C: code 30 screen
+        "20270102-051508-4f55f13", "20270102-051510-4f55f13",  # and its step pair
     ], ["20270101-091956-ef3471f", "20270101-092000-ef3471f"]),
     (SIM / "tuning-slope-row5-xlong", SIM / "reference-late-counter-xlong", [
         "20270101-181547-eebb564", "20270101-182149-14bcf9f",  # code 30 onset at 2.97 V, step pair
@@ -53,6 +61,7 @@ WINDOWS = (
         "20270101-181132-eebb564",  # 0.390625 ps: two completed, five ended with ngspice exit -9
         "20270101-183657-14bcf9f",  # 0.390625 ps repeat: codes 10 and 30 at 2.97 V
         "20270101-183708-14bcf9f",  # 0.390625 ps repeat: code 18 at 2.97 V
+        "20270102-042005-b05c99a",  # 0.390625 ps repeat: codes 13 and 28 at 3.63 V
     ], ["20270101-175410-eebb564", "20270101-175526-eebb564"]),
 )
 TABLES = ("samples", "intervals", "codes")
@@ -91,7 +100,7 @@ def lowest_frequency(window, cycles):
 
 
 def judge(checks, references, readings, floor_hz=0.0):
-    """Classify one sample from its readings, ``{step: (log folder, values)}``."""
+    """Classify one sample from its readings, ``{step: (raw evidence, values)}``."""
     over = {step: excursions(checks, values) for step, (_, values) in readings.items() if values is not None}
     states = {step: FAILED if values is None else reading_state(values) for step, (_, values) in readings.items()}
     if FAILED in states.values():
@@ -270,11 +279,11 @@ def sample_row(pvt, code, s):
     if s["pair"]:
         steps.update(zip(("coarse", "fine"), s["pair"]))
     for name, step in steps.items():
-        folder, values = s["readings"][step]
+        source, values = s["readings"][step]
         row.update({f"{name}_ps": step * 1e12, f"{name}_Hz": s["freq"].get(step, ""),
                     f"{name}_state": s["states"][step],
                     f"{name}_excursions": len(s["over"][step]) if values is not None else "",
-                    f"{name}_log": f"{folder}/{point_id(pvt, code, s['set_uA'])}.log"})
+                    f"{name}_log": source})
     if "amp" in s:
         row.update(late_half_pp_V=s["amp"], loop_uA=s["loop_uA"], takeoff_uA=s["takeoff_uA"])
     if s["pair"]:
@@ -311,6 +320,13 @@ def point_id(pvt, code, set_ua):
     return f"{pvt[0]}_{pvt[1]}c_{pvt[2]}v_load_code-{code}_tail_current-{set_ua:.7g}u"
 
 
+def evidence_path(run, name):
+    """Where one point's raw evidence is: its own log, or its block of a compact bundle's one file."""
+    if run.get("compact"):
+        return f"{run['folder']}/{harness_report.COMPACT_FILENAME}#{name}"
+    return f"{run['folder']}/{name}.log"
+
+
 def all_pvt():
     grid = corners.build_grid(corners.resolve_corners(["mos_x_res"]), [-40, 25, 125], [2.97, 3.30, 3.63])
     return sorted(((p.corner.name, f"{p.temp_c:g}", f"{p.vdd:.2f}") for p in grid),
@@ -325,7 +341,8 @@ def reduce(tb, references, runs):
     """Returns the three tables.
 
     ``runs`` holds ``dict(folder, window, cycles, step, points)``, ``folder``
-    being the run's log folder under ``sim/``. ``references`` is
+    being the run's evidence folder under ``sim/``. A run recorded in the
+    compact evidence form also holds ``compact=True``. ``references`` is
     ``{window: {step: bias}}``.
     """
     axis, = (axis for axis in tb.sweep if axis.name == "tail_current")
@@ -345,7 +362,7 @@ def reduce(tb, references, runs):
             # A failed attempt holds no reading. A completed repeat of the same point at the same
             # step and window stands in its place; the failed log stays in its own record.
             if earlier is None or values is not None:
-                steps[run["step"]] = (run["folder"], values)
+                steps[run["step"]] = (evidence_path(run, name), values)
 
     tables = {name: [] for name in TABLES}
     for pvt in all_pvt():
@@ -406,7 +423,8 @@ def build_tables(dut_records=None, reference_records=None, window_bench=BENCH.na
         for record in duts:
             step, points = qualify.read_run(tb, record, tstop, include_failed=True)
             runs.append(dict(folder=f"{bench.name}/corners/{record}", window=window, cycles=block["cycles"],
-                             step=step, points=points))
+                             step=step, points=points,
+                             compact=(bench / "corners" / record / harness_report.COMPACT_FILENAME).is_file()))
     return reduce(cli.load(BENCH), references, runs)
 
 
@@ -427,12 +445,21 @@ def summary(tables):
         counts = {}
         for row in rows:
             counts[row["result"]] = counts.get(row["result"], 0) + 1
-        measured = {(r["MOS"], r["resistor"], r["temp_C"]) for r in rows if r["result"] != "not measured"}
+        combination = lambda r: (r["MOS"], r["resistor"], r["temp_C"])
+        measured = {combination(r) for r in rows if r["result"] != "not measured"}
+        whole = measured - {combination(r) for r in rows if r["result"] == "not measured"}
         closed = all(r["result"] in ("sustained oscillation, rated interval", NONE) for r in rows)
-        lines.append(f"{rail} V: {len(measured)}/45 combinations measured; "
+        lines.append(f"{rail} V: {len(whole)}/45 combinations measured at every code, {len(measured - whole)} at some codes; "
                      + "; ".join(f"{n} {kind}" for kind, n in sorted(counts.items()))
                      + f"; qualification {'met on these samples' if closed else 'OPEN'}")
     return lines
+
+
+def corner_name(row):
+    """The harness's name of a table row's process corner, as its point IDs spell it."""
+    name, = (c.name for c in corners.resolve_corners(["mos_x_res"])
+             if (c.section("mos"), c.section("resistor")) == (row["MOS"], row["resistor"]))
+    return name
 
 
 def placement(tables):
@@ -448,7 +475,37 @@ def placement(tables):
         key = tuple(row[k] for k in ("rail_V", "MOS", "resistor", "temp_C", "code"))
         if "screen_log" in row and (row["state"] == SUSTAINED
                                     or key in quiet and row["loop_set_uA"] in (64.0, 512.0, 5160.637)):
-            yield Path(row["screen_log"]).stem
+            yield point_id((corner_name(row), row["temp_C"], row["rail_V"]), row["code"], row["loop_set_uA"])
+
+
+def refinement(tables, grid, ratio=SHARP_RATIO):
+    """Point IDs of the untested midpoints beside a sharp change of slope.
+
+    Two consecutive resolved changes of one sign whose sizes per grid spacing
+    differ by ``ratio`` or more can hide a pair of turns that the
+    local-flattening rule, which needs a dip on both sides, does not see. The
+    midpoint of either change is listed if the bench grid has one and no
+    sample is there. Pairs with both changes already withheld are left out.
+    """
+    index = {ua: i for i, ua in enumerate(grid)}
+    codes = {}
+    for row in tables["samples"]:
+        if row["state"] != "superseded by the longer window":
+            codes.setdefault(tuple(row[k] for k in ("rail_V", "MOS", "resistor", "temp_C", "code")), []).append(row)
+    for rows in codes.values():
+        joins = [dict(at=index[low["loop_set_uA"]], width=index[high["loop_set_uA"]] - index[low["loop_set_uA"]],
+                      change=low["next_fine_diff_Hz"], held=low["next_withheld"], row=low)
+                 if low.get("next_sign") in ("rising", "falling") else None for low, high in zip(rows, rows[1:])]
+        listed = {}
+        for a, b in zip(joins, joins[1:]):
+            if not a or not b or a["change"] * b["change"] < 0 or a["held"] and b["held"]:
+                continue
+            slopes = sorted(abs(j["change"]) / j["width"] for j in (a, b))
+            if slopes[1] >= ratio * slopes[0]:
+                listed.update({j["at"] + 1: j["row"] for j in (a, b) if j["width"] == 2})
+        for at, row in sorted(listed.items()):
+            pvt = (corner_name(row), row["temp_C"], row["rail_V"])
+            yield row["window_ns"], point_id(pvt, row["code"], grid[at])
 
 
 def main(argv=None):
@@ -457,6 +514,8 @@ def main(argv=None):
     parser.add_argument("--write", action="store_true", help="rewrite the committed tables")
     parser.add_argument("--place", action="store_true",
                         help="print the point IDs the deciding step pairs take, from the screen records in --dut")
+    parser.add_argument("--refine", action="store_true",
+                        help="print the window and point ID of each untested midpoint beside a sharp change of slope")
     parser.add_argument("--dut", nargs="+", metavar="RECORD", help="judge these DUT record IDs instead")
     parser.add_argument("--reference", nargs="+", metavar="RECORD", help="reference record IDs for --dut")
     parser.add_argument("--bench", default=BENCH.name, choices=[bench.name for bench, *_ in WINDOWS],
@@ -467,6 +526,11 @@ def main(argv=None):
     tables = build_tables(args.dut, args.reference, args.bench)
     if args.place:
         print("\n".join(placement(tables)))
+        return
+    if args.refine:
+        axis, = (axis for axis in cli.load(BENCH).sweep if axis.name == "tail_current")
+        for window, point in refinement(tables, [float(label.removesuffix("u")) for label in axis.labels]):
+            print(window, point)
         return
     rendered = {name: render(tables[name]) for name in TABLES}
     if args.check:

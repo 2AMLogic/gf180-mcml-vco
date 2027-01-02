@@ -1,0 +1,478 @@
+{
+  "name": "tuning-slope-row5-long",
+  "description": "The tuning-slope-row5 bench with its measurement window extended to 16-80 ns (issue #122, DR-004 item 4): for load codes whose late periods do not fit three to the final quarter of the 16-40 ns window.",
+  "claim": "Sampled row 5 operating points. A lock interval requires connected, sustained, stress-qualified samples whose adjacent frequency differences keep one resolved sign at a maximum step and at half of it, with the reference check at both.",
+  "netlist_provenance": "extracted",
+  "dut": [
+    "layout/row3-core/vco_core_fingered.extracted.spice",
+    "design/netlist/vco_bias_mirrors.spice"
+  ],
+  "netlist": "tb_tuning_slope.spice",
+  "nominal_supply_v": 3.3,
+  "supply_tolerance": 0.1,
+  "temperatures_c": [
+    -40,
+    25,
+    125
+  ],
+  "corners": [
+    "mos_x_res"
+  ],
+  "options": [
+    "savecurrents"
+  ],
+  "sweep": [
+    {
+      "name": "load_code",
+      "values": [
+        {
+          "label": "0",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "1",
+          "params": {
+            "vco_load_pfet_bit_0": 1,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "2",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 1,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "3",
+          "params": {
+            "vco_load_pfet_bit_0": 1,
+            "vco_load_pfet_bit_1": 1,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "4",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "5",
+          "params": {
+            "vco_load_pfet_bit_0": 1,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "6",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 1,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "7",
+          "params": {
+            "vco_load_pfet_bit_0": 1,
+            "vco_load_pfet_bit_1": 1,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "8",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "9",
+          "params": {
+            "vco_load_pfet_bit_0": 1,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "10",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 1,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "11",
+          "params": {
+            "vco_load_pfet_bit_0": 1,
+            "vco_load_pfet_bit_1": 1,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "12",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "13",
+          "params": {
+            "vco_load_pfet_bit_0": 1,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "14",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 1,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "15",
+          "params": {
+            "vco_load_pfet_bit_0": 1,
+            "vco_load_pfet_bit_1": 1,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 0
+          }
+        },
+        {
+          "label": "16",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 1
+          }
+        },
+        {
+          "label": "17",
+          "params": {
+            "vco_load_pfet_bit_0": 1,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 1
+          }
+        },
+        {
+          "label": "18",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 1,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 1
+          }
+        },
+        {
+          "label": "19",
+          "params": {
+            "vco_load_pfet_bit_0": 1,
+            "vco_load_pfet_bit_1": 1,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 1
+          }
+        },
+        {
+          "label": "20",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 1
+          }
+        },
+        {
+          "label": "21",
+          "params": {
+            "vco_load_pfet_bit_0": 1,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 1
+          }
+        },
+        {
+          "label": "22",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 1,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 1
+          }
+        },
+        {
+          "label": "23",
+          "params": {
+            "vco_load_pfet_bit_0": 1,
+            "vco_load_pfet_bit_1": 1,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 0,
+            "vco_load_pfet_bit_4": 1
+          }
+        },
+        {
+          "label": "24",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 1
+          }
+        },
+        {
+          "label": "25",
+          "params": {
+            "vco_load_pfet_bit_0": 1,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 1
+          }
+        },
+        {
+          "label": "26",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 1,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 1
+          }
+        },
+        {
+          "label": "27",
+          "params": {
+            "vco_load_pfet_bit_0": 1,
+            "vco_load_pfet_bit_1": 1,
+            "vco_load_pfet_bit_2": 0,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 1
+          }
+        },
+        {
+          "label": "28",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 1
+          }
+        },
+        {
+          "label": "29",
+          "params": {
+            "vco_load_pfet_bit_0": 1,
+            "vco_load_pfet_bit_1": 0,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 1
+          }
+        },
+        {
+          "label": "30",
+          "params": {
+            "vco_load_pfet_bit_0": 0,
+            "vco_load_pfet_bit_1": 1,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 1
+          }
+        },
+        {
+          "label": "31",
+          "params": {
+            "vco_load_pfet_bit_0": 1,
+            "vco_load_pfet_bit_1": 1,
+            "vco_load_pfet_bit_2": 1,
+            "vco_load_pfet_bit_3": 1,
+            "vco_load_pfet_bit_4": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "tail_current",
+      "values": [
+        "8u",
+        "8.979696u",
+        "10.07937u",
+        "11.31371u",
+        "12.69921u",
+        "14.25438u",
+        "16u",
+        "17.95939u",
+        "20.15874u",
+        "22.62742u",
+        "25.39842u",
+        "28.50876u",
+        "32u",
+        "35.91879u",
+        "40.31747u",
+        "45.25483u",
+        "50.79683u",
+        "57.01752u",
+        "64u",
+        "71.83757u",
+        "80.63495u",
+        "90.50967u",
+        "101.5937u",
+        "114.035u",
+        "128u",
+        "143.6751u",
+        "161.2699u",
+        "181.0193u",
+        "203.1873u",
+        "228.0701u",
+        "256u",
+        "287.3503u",
+        "322.5398u",
+        "362.0387u",
+        "406.3747u",
+        "456.1401u",
+        "512u",
+        "574.7006u",
+        "645.0796u",
+        "724.0773u",
+        "812.7493u",
+        "912.2803u",
+        "1024u",
+        "1149.401u",
+        "1290.159u",
+        "1448.155u",
+        "1625.499u",
+        "1824.561u",
+        "2048u",
+        "2298.802u",
+        "2580.318u",
+        "2896.309u",
+        "3250.997u",
+        "3649.121u",
+        "4096u",
+        "4597.605u",
+        "5160.637u"
+      ]
+    }
+  ],
+  "analyses": [
+    "set numdgt=17",
+    "tran 3.125p 81n 0 3.125p"
+  ],
+  "oscillator": {
+    "t_start": "16n",
+    "t_stop": "80n",
+    "cycles": 10,
+    "outputs": {
+      "clk": [
+        "clk_0",
+        "clk_2"
+      ]
+    },
+    "sustained": {
+      "min_amplitude": "1m",
+      "require_late_cycle": true
+    },
+    "window": {
+      "loop_tail_1_finger_1": "avg @m.xvco.xm3.m0[id]",
+      "loop_tail_1_finger_2": "avg @m.xvco.xm4.m0[id]",
+      "loop_tail_1_finger_3": "avg @m.xvco.xm5.m0[id]",
+      "loop_tail_1_finger_4": "avg @m.xvco.xm6.m0[id]",
+      "loop_tail_1_finger_5": "avg @m.xvco.xm7.m0[id]",
+      "loop_tail_1_finger_6": "avg @m.xvco.xm8.m0[id]",
+      "loop_tail_1_finger_7": "avg @m.xvco.xm9.m0[id]",
+      "loop_tail_1_finger_8": "avg @m.xvco.xm10.m0[id]",
+      "loop_tail_1_finger_9": "avg @m.xvco.xm11.m0[id]",
+      "loop_tail_1_finger_10": "avg @m.xvco.xm12.m0[id]",
+      "loop_tail_1_finger_11": "avg @m.xvco.xm13.m0[id]",
+      "loop_tail_1_finger_12": "avg @m.xvco.xm14.m0[id]",
+      "loop_tail_1_finger_13": "avg @m.xvco.xm15.m0[id]",
+      "loop_tail_1_finger_14": "avg @m.xvco.xm16.m0[id]",
+      "loop_tail_1_finger_15": "avg @m.xvco.xm17.m0[id]",
+      "loop_tail_1_finger_16": "avg @m.xvco.xm18.m0[id]",
+      "loop_tail_2_finger_1": "avg @m.xvco.xm39.m0[id]",
+      "loop_tail_2_finger_2": "avg @m.xvco.xm40.m0[id]",
+      "loop_tail_2_finger_3": "avg @m.xvco.xm41.m0[id]",
+      "loop_tail_2_finger_4": "avg @m.xvco.xm42.m0[id]",
+      "loop_tail_2_finger_5": "avg @m.xvco.xm43.m0[id]",
+      "loop_tail_2_finger_6": "avg @m.xvco.xm44.m0[id]",
+      "loop_tail_2_finger_7": "avg @m.xvco.xm45.m0[id]",
+      "loop_tail_2_finger_8": "avg @m.xvco.xm46.m0[id]",
+      "loop_tail_2_finger_9": "avg @m.xvco.xm47.m0[id]",
+      "loop_tail_2_finger_10": "avg @m.xvco.xm48.m0[id]",
+      "loop_tail_2_finger_11": "avg @m.xvco.xm49.m0[id]",
+      "loop_tail_2_finger_12": "avg @m.xvco.xm50.m0[id]",
+      "loop_tail_2_finger_13": "avg @m.xvco.xm51.m0[id]",
+      "loop_tail_2_finger_14": "avg @m.xvco.xm52.m0[id]",
+      "loop_tail_2_finger_15": "avg @m.xvco.xm53.m0[id]",
+      "loop_tail_2_finger_16": "avg @m.xvco.xm54.m0[id]",
+      "takeoff_tail_1_finger_1": "avg @m.xvco.xm1.m0[id]",
+      "takeoff_tail_1_finger_2": "avg @m.xvco.xm2.m0[id]",
+      "takeoff_tail_2_finger_1": "avg @m.xvco.xm55.m0[id]",
+      "takeoff_tail_2_finger_2": "avg @m.xvco.xm56.m0[id]"
+    }
+  },
+  "stress": {
+    "mos_coverage": "all_terminal_pairs",
+    "devices": "layout/row3-core/vco_core_fingered.devices.json"
+  },
+  "evidence": {
+    "record_kind": "characterization",
+    "data_provenance": "ngspice transient of layout/row3-core extracted with parasitics at the pinned klt revision"
+  }
+}

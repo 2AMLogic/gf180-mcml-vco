@@ -43,10 +43,17 @@ class FakeKlt:
         self.value = value
         self.members: dict[str, dict] = {}
         self.calls: list[list[str]] = []
+        self.dry_run = mock.Mock(returncode=1, stdout="", stderr=(
+            "klt sim: request.batch.launch_timeout_s must be a positive number of seconds, "
+            "at most 86400 (got 0)\n"))
 
     def __call__(self, argv, **_):
         self.calls.append(list(argv))
         assert argv[:2] == [KLT, "sim"], argv
+        if "--dry-run" in argv:
+            assert argv[argv.index("--backend") + 1] == "batch"
+            assert json.loads(Path(argv[2]).read_text())["batch"]["launch_timeout_s"] == 0
+            return self.dry_run
         outdir = Path(argv[argv.index("-o") + 1])
         envelope_path = Path(argv[argv.index("--report-out") + 1])
         if "--batch-set" in argv:
@@ -258,6 +265,41 @@ class BatchSetTests(ExperimentFixture):
         self.run_batch(grid(4), units_per_job=1, capacity_retries=3)
         self.assertEqual(self.fake.calls[1][self.fake.calls[1].index("--capacity-retries") + 1], "3")
 
+    def test_a_launch_timeout_enters_every_request_only_when_set(self):
+        self.run_batch(grid(2))
+        request = json.loads((self.work / "klt_batch_request.json").read_text())
+        self.assertNotIn("launch_timeout_s", request["batch"])
+        self.assertEqual(len(self.fake.calls), 1)
+        self.run_batch(grid(2), launch_timeout_s=3000)
+        request = json.loads((self.work / "klt_batch_request.json").read_text())
+        self.assertEqual(request["batch"]["launch_timeout_s"], 3000)
+        self.run_batch(grid(4), units_per_job=2, launch_timeout_s=3000)
+        for index in range(2):
+            request = json.loads((self.work / f"job-{index:03d}.request.json").read_text())
+            self.assertEqual(request["batch"]["launch_timeout_s"], 3000)
+        self.assertEqual(["--dry-run" in call for call in self.fake.calls], [False, True, False, True, False])
+
+    def test_a_client_that_ignores_the_launch_timeout_never_submits(self):
+        self.fake.dry_run = mock.Mock(returncode=0, stdout="klt sim --dry-run: valid", stderr="")
+        for units in (None, 1):
+            with self.subTest(units=units), self.assertRaisesRegex(runner.BatchRunError, "--launch-timeout.*klt"):
+                self.run_batch(grid(2), units_per_job=units, launch_timeout_s=3600)
+        self.assertEqual(len(self.fake.calls), 2)
+        self.assertTrue(all("--dry-run" in call for call in self.fake.calls))
+
+    def test_an_unrelated_dry_run_error_does_not_prove_timeout_support(self):
+        self.fake.dry_run = mock.Mock(returncode=1, stdout="", stderr="unknown field: request.batch.launch_timeout_s")
+        with self.assertRaisesRegex(runner.BatchRunError, "unknown field"):
+            self.run_batch(grid(2), launch_timeout_s=10)
+        self.assertEqual(len(self.fake.calls), 1)
+        self.assertIn("--dry-run", self.fake.calls[0])
+
+    def test_launch_timeout_outside_the_client_range_is_refused(self):
+        for value in (0, 86401):
+            with self.subTest(value=value), self.assertRaisesRegex(runner.BatchRunError, "--launch-timeout"):
+                self.run_batch(grid(2), launch_timeout_s=value)
+        self.assertEqual(self.fake.calls, [])
+
     def test_interrupted_retries_are_asked_for_only_when_set(self):
         self.run_batch(grid(2))
         self.assertNotIn("--retry-interrupted", self.fake.calls[0])
@@ -287,7 +329,7 @@ class BatchSetTests(ExperimentFixture):
 
 
 class FlagTests(unittest.TestCase):
-    def test_run_corner_and_point_take_the_four_batch_job_flags(self):
+    def test_run_corner_and_point_take_the_batch_job_flags(self):
         import argparse
 
         from harness import cli
@@ -298,6 +340,7 @@ class FlagTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(options["--units-per-job"].default, None)
                 self.assertEqual(options["--max-in-flight"].default, 4)
+                self.assertIsNone(options["--launch-timeout"].default)
                 self.assertEqual(options["--capacity-retries"].default, 0)
                 self.assertEqual(options["--retry-interrupted"].default, 0)
         for text in ("0", "-1", "abc", "2.5"):
@@ -331,12 +374,13 @@ class PassThroughTests(ExperimentFixture):
                 code = cli.main([
                     "run", str(self.tb_dir), "--corners", "tt", "--no-write", "--backend", "batch",
                     "--units-per-job", "800", "--max-in-flight", "3", "--capacity-retries", "2",
-                    "--timeout-s", "900",
+                    "--timeout-s", "900", "--launch-timeout", "3600",
                     "--retry-interrupted", "1",
                     "--workdir", str(self.root / "scratch"),
                 ])
         self.assertEqual(code, 0)
         self.assertEqual(batch.call_args.kwargs["timeout_s"], 900)
+        self.assertEqual(batch.call_args.kwargs["launch_timeout_s"], 3600)
         self.assertEqual(batch.call_args.kwargs["units_per_job"], 800)
         self.assertEqual(batch.call_args.kwargs["max_in_flight"], 3)
         self.assertEqual(batch.call_args.kwargs["capacity_retries"], 2)
