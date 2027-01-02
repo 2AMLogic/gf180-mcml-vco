@@ -1,0 +1,7 @@
+tt_25c_3.30v_load_code-3_tail_current-1448.155u
+tt_25c_3.30v_load_code-4_tail_current-1448.155u
+tt_25c_3.63v_load_code-5_tail_current-1448.155u
+tt_25c_3.63v_load_code-6_tail_current-1448.155u
+tt_25c_3.63v_load_code-7_tail_current-1448.155u
+tt_25c_3.63v_load_code-13_tail_current-912.2803u
+tt_25c_3.63v_load_code-14_tail_current-912.2803u

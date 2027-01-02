@@ -37,6 +37,8 @@ WINDOWS = (
         "20270101-092516-6246908", "20270101-091747-835049c", "20270101-092521-6246908",  # 0.390625 ps
         "20270101-115337-2b14725", "20270101-115645-c833594",  # turns and two-sample spans
         "20270101-115639-c833594", "20270101-120437-c833594",  # local flattening
+        "20270102-044600-f9f6060", "20270102-044604-f9f6060",  # midpoints beside sharp slope changes
+        "20270102-050512-2f58b89",  # slow MOS, maximum resistors, -40 C, 3.63 V: 3.125 ps screen
     ], qualify.REFERENCE_RECORDS[:2]),
     (SIM / "tuning-slope-row5-long", SIM / "reference-late-counter-long", [
         "20270101-091955-ef3471f",  # 3.125 ps screen
@@ -45,6 +47,9 @@ WINDOWS = (
         "20270101-115337-2b14725", "20270101-115624-c833594",  # code 30 turns
         "20270101-175042-ffcf1ac", "20270101-175047-ffcf1ac",  # code 30 above 2048 uA set at 3.63 V
         "20270101-182308-14bcf9f", "20270101-181733-eebb564",  # ten onset samples of codes 10-29
+        "20270102-044605-f9f6060", "20270102-044608-f9f6060",  # code 30 midpoints beside sharp slope changes
+        "20270102-044610-f9f6060",  # slow MOS, maximum resistors, -40 C: code 30 screen
+        "20270102-051508-4f55f13", "20270102-051510-4f55f13",  # and its step pair
     ], ["20270101-091956-ef3471f", "20270101-092000-ef3471f"]),
     (SIM / "tuning-slope-row5-xlong", SIM / "reference-late-counter-xlong", [
         "20270101-181547-eebb564", "20270101-182149-14bcf9f",  # code 30 onset at 2.97 V, step pair
@@ -435,9 +440,11 @@ def summary(tables):
         counts = {}
         for row in rows:
             counts[row["result"]] = counts.get(row["result"], 0) + 1
-        measured = {(r["MOS"], r["resistor"], r["temp_C"]) for r in rows if r["result"] != "not measured"}
+        combination = lambda r: (r["MOS"], r["resistor"], r["temp_C"])
+        measured = {combination(r) for r in rows if r["result"] != "not measured"}
+        whole = measured - {combination(r) for r in rows if r["result"] == "not measured"}
         closed = all(r["result"] in ("sustained oscillation, rated interval", NONE) for r in rows)
-        lines.append(f"{rail} V: {len(measured)}/45 combinations measured; "
+        lines.append(f"{rail} V: {len(whole)}/45 combinations measured at every code, {len(measured - whole)} at some codes; "
                      + "; ".join(f"{n} {kind}" for kind, n in sorted(counts.items()))
                      + f"; qualification {'met on these samples' if closed else 'OPEN'}")
     return lines
