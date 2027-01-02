@@ -2,7 +2,7 @@
 
 **Row 5 qualification stays open at all three rails.** Of the 45 DR-003 combinations at each rail, one is measured at every code: typical MOS, typical resistors, 25 °C. There every oscillating load code has a rated lock interval. A second, slow MOS with maximum resistors at −40 °C, is measured at every code at 3.63 V, with a rated interval for each of its 31 oscillating codes, and at code 30 only at 2.97 and 3.30 V. Nothing here is a result for another corner. [DR-006](../../spec/decision-records/DR-006-tuning-slope.md) · [Drawn layout, GDS, LVS, DRC and extraction](../../layout/row3-core/)
 
-The [code table](codes.csv) holds one row for each of the 135 × 32 combination codes, 4190 of them `not measured`. The [interval table](intervals.csv) gives each lock interval for #121. The [sample table](samples.csv) gives every recorded setting with its stress margins for #123.
+The [code table](codes.csv) holds one row for each of the 135 × 32 combination codes, 4190 of them `not measured`. The [interval table](intervals.csv) gives the 245 lock intervals used as the baseline for [row 4](../tuning-continuity-row4/). That report adds seven samples from this bench to refine four intervals. The [sample table](samples.csv) gives the settings from the row 5 runs with their stress margins for #123.
 
 ## Result by rail
 
@@ -165,7 +165,7 @@ At 3.63 V, 203.1873, 256 and 512 µA set qualify at both steps but form no inter
 
 **Codes 0–29 at 3.63 V** (16–40 ns). 420 of 420 step pairs qualify and give 56 intervals, 20 rising and 36 falling, 1 to 2 per code, on all 30 codes. They span 0.730228 GHz to 3.177223 GHz. The largest step change is 40.443 kHz, the smallest late half peak-to-peak on an interval 50.168 mV and the smallest voltage margin of a qualifying sample 1.153 mV. Code 31 shows no oscillation at 29 screened currents and at the three step pairs.
 
-Codes 29 and 30 share no qualifying frequency here: the lowest qualifying reading of code 29 is 0.662108 GHz and the highest of code 30's rated interval is 0.554189 GHz, both at 0.390625 ps. That is the pair that fails to meet at typical MOS, typical resistors, 25 °C too. Row 4 is decided in #121.
+At 3.63 V the lowest qualifying reading of code 29 is 0.662108 GHz and the highest of code 30's rated interval is 0.554189 GHz, both at 0.390625 ps. The [row 4 comparison](../tuning-continuity-row4/) remains unresolved here. Code 30 has an unsettled screen at 40.31747 µA set and code 29 still needs intermediate samples. At typical MOS, typical resistors and 25 °C, the same pair has a resolved gap.
 
 These readings have not been through the refinement rounds above: `--refine` and the withheld joins of `samples.csv` show where midpoints are still wanted.
 
@@ -201,7 +201,7 @@ The bench reproduces row 3's published readings at the four settings the two sha
 - **A turn excludes both sides of its bracket.** When the sign changes at a sample, the bracket runs from the preceding current to the following one. An unresolved difference also excludes its immediate neighbors. These cuts apply after inserting any measured midpoints. The screen has its own unconfirmed brackets in `largest_step_sign_change_brackets`.
 - **A local flattening can hide two turns.** For three equal survey spacings with the same sign, if the middle change is smaller in magnitude than both neighbors at either step, withhold all three until the spacing is refined.
 - **An untested midpoint limits the claim.** Across a gap of two grid spacings, withhold a change no larger than twice the difference guard at either step. Even an equal split could not give two resolved changes at that step. After these cuts, a run of just two samples needs consecutive points of the full six-per-octave grid.
-- **An interval** consists of the remaining connected samples with one resolved sign. The sample table keeps the measured `next_sign` and gives the reason for withholding a resolved join in `next_withheld`. Only `intervals.csv` supplies spans to #121.
+- **An interval** consists of the remaining connected samples with one resolved sign. The sample table keeps the measured `next_sign` and gives the reason for withholding a resolved join in `next_withheld`. Row 4 applies the same rules to its additional samples and merges only the resulting lock intervals.
 - **A code** is classed as oscillating when at least one setting sustains at both steps in an adequate window, even if it has no rated interval. It has `no observed oscillation` only when every active reading is quiet. Other measured cases remain unresolved.
 
 The guard is numerical. It does not quantify manufacturing or extraction-model uncertainty, and a turn narrower than the sample spacing between two adjacent samples is not excluded.

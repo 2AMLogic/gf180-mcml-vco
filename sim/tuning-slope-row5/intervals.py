@@ -398,10 +398,13 @@ def seconds(text):
     return float(text[:-1]) * 1e-9 if text.endswith("n") else float(text)
 
 
-def build_tables(dut_records=None, reference_records=None, window_bench=BENCH.name):
-    """Read every window's published records, or the given ones for one window's bench."""
+def build_tables(dut_records=None, reference_records=None, window_bench=BENCH.name, windows=None):
+    """Read every window's published records, or the given ones for one window's bench.
+
+    ``windows`` replaces the published record lists, for a reducer that adds runs of its own (row 4).
+    """
     references, runs = {}, []
-    for bench, reference_bench, duts, refs in WINDOWS:
+    for bench, reference_bench, duts, refs in WINDOWS if windows is None else windows:
         if dut_records is not None:
             if bench.name != window_bench:
                 continue

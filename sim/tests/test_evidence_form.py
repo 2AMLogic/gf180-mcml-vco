@@ -649,9 +649,8 @@ class Row5CompactScreenTests(unittest.TestCase):
         load = cli.load
         here = dataclasses.replace(cls.tb, directory=bench / "testbench")
         windows = ((bench, SIM_DIR / "reference-late-counter", [cls.SCREEN], cls.REFERENCES),)
-        with mock.patch.object(cls.intervals, "WINDOWS", windows), \
-                mock.patch.object(cls.intervals.cli, "load", lambda path: here if path == bench else load(path)):
-            return cls.intervals.build_tables()
+        with mock.patch.object(cls.intervals.cli, "load", lambda path: here if path == bench else load(path)):
+            return cls.intervals.build_tables(windows=windows)
 
     def test_both_forms_place_the_same_deciding_points(self):
         placed = {form: list(self.intervals.placement(tables)) for form, tables in self.tables.items()}
