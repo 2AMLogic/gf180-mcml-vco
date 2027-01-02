@@ -19,6 +19,7 @@ still add to a span. Neither kind of uncertainty joins spans.
 import argparse
 import csv
 import io
+import itertools
 import math
 import sys
 from pathlib import Path
@@ -38,6 +39,8 @@ RATED, QUIET, UNMEASURED = "sustained oscillation, rated interval", "no observed
 ELIGIBLE = "eligible"
 DECIDED = (ELIGIBLE, QUIET, "stress excursion")
 TURN = "turn bracket"
+GRID_PER_OCTAVE = 6  # the row 5 bench's tail_current axis
+ANYWHERE = (-math.inf, 0.0), (math.inf, 0.0)  # a stretch without a limit either way
 SHARED, APART, UNRESOLVED = "shared", "apart", "unresolved"
 TABLES = ("corners", "components", "pairs", "codes", "intervals", "refinements")
 # Row 5 bench runs taken for a row 4 comparison, by the bench that recorded
@@ -117,62 +120,80 @@ def change_between(low, high, spans):
     return None, sign or ("different windows" if low["window_ns"] != high["window_ns"] else "no comparison")
 
 
-def slope_beside(rows, index, step, spans):
-    """The slope an undecided sample next to ``rows[index]`` would continue, or None.
+def grid_steps(low, high):
+    """How many steps of the bench's six-per-octave current grid separate two samples."""
+    return round(GRID_PER_OCTAVE * math.log2(high["loop_set_uA"] / low["loop_set_uA"]))
 
-    Looks away from that sample, past changes of unresolved slope. A turn, a
-    decided sample or the end of the grid stops the search.
+
+def bounds(low, between, high):
+    """Whether two qualifying readings bound what the one undecided sample between them could add.
+
+    They do if row 5 would compare it with both. An interval from one reading
+    then either runs on to the other or turns at the sample, and row 5
+    withholds a turn. Row 5 does not compare samples across windows or step
+    pairs, or more than two grid steps apart. Where it would compare only one
+    side, the sample can end an interval at any frequency.
     """
-    while 0 <= index + step < len(rows) and rows[index]["state"] == rows[index + step]["state"] == ELIGIBLE:
-        low, high = sorted((index, index + step))
-        sign, why = change_between(rows[low], rows[high], spans)
-        if why == TURN:
-            return None
-        if sign:
-            return sign
-        index += step
-    return None
+    return (all(low.get(name) == high.get(name) for name in ("window_ns", "coarse_ps", "fine_ps"))
+            and max(grid_steps(low, between), grid_steps(between, high)) <= 2)
 
 
 def possible_stretches(spans, samples):
     """Frequencies one code's lock intervals could still gain, each with the evidence it waits on.
 
-    Two qualifying readings can bound a withheld change or a whole new
-    interval if the samples between them are undecided. Separately, an
-    undecided neighbour could carry a known slope any distance in its
-    direction. A resolved turn, quiet sample or rating excursion adds nothing.
+    A withheld change can add the range between its two readings, unless it
+    brackets a resolved turn. Undecided samples are taken by runs of neighbours:
+
+    - Two or more could hold an interval of their own, at any frequency.
+    - One between two readings that bound it can add only the range between them.
+    - Any other one can only extend from a qualifying reading beside it. It
+      continues the change on that reading's other side, which may be a turn
+      bracket since the turn is farther on. Without a resolved sign there, it
+      could go either way.
+
+    Quiet samples and rating excursions are decided and add nothing.
     """
     rows = sorted(samples, key=lambda row: row["loop_set_uA"])
-    pending = {i: f"code {row['code']} at {row['loop_set_uA']:.7g} uA ({row['state']})"
-               for i, row in enumerate(rows) if row["state"] not in DECIDED}
     found = []
-    # A quiet or unrated point interrupts the search for a second qualifying
-    # reading. Only consecutive readings have a row 5 change to inspect.
-    decided = [i for i in range(len(rows)) if i not in pending]
-    for i, j in zip(decided, decided[1:]):
-        low, high = rows[i], rows[j]
-        if low["state"] != ELIGIBLE or high["state"] != ELIGIBLE:
-            continue
-        if j == i + 1:
-            _, why = change_between(low, high, spans)
-            if not why or why == TURN:
-                continue
-            waiting = [f"code {low['code']} at {low['loop_set_uA']:.7g}-{high['loop_set_uA']:.7g} uA ({why})"]
-        else:
-            waiting = [pending[k] for k in range(i + 1, j)]
-        ends = [(row["fine_Hz"], reading_guard(row)) for row in (low, high)]
-        lo, hi = min(ends, key=lower_bound), max(ends, key=upper_bound)
-        found.extend(dict(lo=lo, hi=hi, reason=reason) for reason in waiting)
 
-    for index, reason in pending.items():
-        for step in (-1, 1):
-            sign = slope_beside(rows, index + step, step, spans) if 0 <= index + step < len(rows) else None
-            if sign:
-                beside = rows[index + step]
-                end = (beside["fine_Hz"], reading_guard(beside))
-                rises = (sign == "falling") == (step == 1)  # a falling slope reads higher at a smaller current
-                found.append(dict(lo=end if rises else (-math.inf, 0.0), hi=(math.inf, 0.0) if rises else end,
-                                  reason=reason))
+    def add(lo, hi, reason):
+        found.append(dict(lo=lo, hi=hi, reason=f"code {rows[0]['code']} at {reason}"))
+
+    def between(low, high, reason):
+        ends = [(row["fine_Hz"], reading_guard(row)) for row in (low, high)]
+        add(min(ends, key=lower_bound), max(ends, key=upper_bound), reason)
+
+    for low, high in zip(rows, rows[1:]):
+        if low["state"] == high["state"] == ELIGIBLE:
+            _, why = change_between(low, high, spans)
+            if why and why != TURN:
+                between(low, high, f"{low['loop_set_uA']:.7g}-{high['loop_set_uA']:.7g} uA ({why})")
+
+    for undecided, run in itertools.groupby(range(len(rows)), key=lambda i: rows[i]["state"] not in DECIDED):
+        if not undecided:
+            continue
+        run = list(run)
+        waiting = [f"{rows[i]['loop_set_uA']:.7g} uA ({rows[i]['state']})" for i in run]
+        if len(run) > 1:
+            for reason in waiting:
+                add(*ANYWHERE, reason)
+            continue
+        (index,), (reason,) = run, waiting
+        beside = {step: rows[index + step] for step in (-1, 1)
+                  if 0 <= index + step < len(rows) and rows[index + step]["state"] == ELIGIBLE}
+        if len(beside) == 2 and bounds(beside[-1], rows[index], beside[1]):
+            between(beside[-1], beside[1], reason)
+            continue
+        for step, row in beside.items():
+            sign, end, farther = None, (row["fine_Hz"], reading_guard(row)), index + 2 * step
+            if 0 <= farther < len(rows) and rows[farther]["state"] == ELIGIBLE:
+                sign, _ = change_between(*(rows[i] for i in sorted((index + step, farther))), spans)
+            if sign is None:
+                add(*ANYWHERE, reason)
+            elif (sign == "falling") == (step == 1):  # a falling slope reads higher at a smaller current
+                add(end, ANYWHERE[1], reason)
+            else:
+                add(ANYWHERE[0], end, reason)
     return found
 
 
@@ -204,10 +225,14 @@ def awaited(possible, components, low_hz, high_hz):
 
 
 def running_past(possible, component):
-    """The possible stretches that start on a component and pass its high end, and its low end."""
+    """The possible stretches that could carry a component past its high end, and past its low end.
+
+    Each starts on the component or has no limit either way.
+    """
     low, high = component["bottom"]["lo"][0], component["top"]["hi"][0]
-    return ([p for p in possible if low <= p["lo"][0] <= high < p["hi"][0]],
-            [p for p in possible if p["lo"][0] < low <= p["hi"][0] <= high])
+    free = [p for p in possible if (p["lo"], p["hi"]) == ANYWHERE]
+    return (free + [p for p in possible if low <= p["lo"][0] <= high < p["hi"][0]],
+            free + [p for p in possible if p["lo"][0] < low <= p["hi"][0] <= high])
 
 
 def settle_miss(components, possible, target):
