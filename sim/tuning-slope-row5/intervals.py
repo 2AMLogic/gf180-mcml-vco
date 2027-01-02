@@ -40,6 +40,7 @@ WINDOWS = (
         "20270102-044600-f9f6060", "20270102-044604-f9f6060",  # midpoints beside sharp slope changes
         "20270102-055535-ab909bf", "20270102-055537-ab909bf",  # second round of the same
         "20270102-050512-2f58b89",  # slow MOS, maximum resistors, -40 C, 3.63 V: 3.125 ps screen
+        "20270102-054800-4f55f13", "20270102-054801-4f55f13",  # and its step pair
     ], qualify.REFERENCE_RECORDS[:2]),
     (SIM / "tuning-slope-row5-long", SIM / "reference-late-counter-long", [
         "20270101-091955-ef3471f",  # 3.125 ps screen

@@ -283,10 +283,7 @@ class IntervalTests(unittest.TestCase):
         intervals.main(["--check"])
 
     def test_measured_turns_and_flat_differences_do_not_reach_row_4(self):
-        with (intervals.BENCH / "samples.csv").open(newline="") as stream:
-            samples = list(csv.DictReader(stream))
-        with (intervals.BENCH / "intervals.csv").open(newline="") as stream:
-            spans = list(csv.DictReader(stream))
+        samples, spans = self.published("samples"), self.published("intervals")
         for rail, code, low, middle, high, signs in [
             ("2.97", "21", 1024, 1149.401, 1290.159, ["rising", "falling"]),
             ("2.97", "22", 812.7493, 912.2803, 1024, ["falling", "rising"]),
@@ -319,11 +316,32 @@ class IntervalTests(unittest.TestCase):
             if key in mine and mine[key]["fine_ps"] == row3["fine_ps"]:
                 shared += 1
                 self.assertEqual((mine[key]["coarse_Hz"], mine[key]["fine_Hz"]), (row3["coarse_Hz"], row3["fine_Hz"]))
-        self.assertEqual(shared, 3)
+        self.assertEqual(shared, 4)
 
-    def published(self, name):
+    def published(self, name, corner=("typical", "res_typical", "25")):
+        """The committed table's rows at one combination, by default the one every rail is sampled at."""
         with (intervals.BENCH / f"{name}.csv").open(newline="") as stream:
-            return list(csv.DictReader(stream))
+            return [r for r in csv.DictReader(stream) if (r["MOS"], r["resistor"], r["temp_C"]) == corner]
+
+    def test_every_oscillating_code_is_rated_at_the_slow_cold_corner_at_3_63_V(self):
+        slow = ("ss", "res_ss", "-40")
+        codes = [r for r in self.published("codes", slow) if r["rail_V"] == "3.63"]
+        self.assertEqual([r["result"] for r in codes],
+                         ["sustained oscillation, rated interval"] * 31 + ["no observed oscillation"])
+        rows = [r for r in self.published("samples", slow) if r["rail_V"] == "3.63" and r["state"] == "eligible"]
+        for row in rows:
+            self.assertEqual((int(row["coarse_excursions"]), int(row["fine_excursions"])), (0, 0))
+            self.assertRegex(row["fine_log"], r"/points\.txt#ss_res_max_-40c_3\.63v_load_code-\d+_tail_current-[\d.]+u$")
+        # Code 30 exceeds the ratings over most of its range; its one interval lies below that.
+        span, = (r for r in self.published("intervals", slow) if r["rail_V"] == "3.63" and r["code"] == "30")
+        self.assertEqual((span["sign"], float(span["set_low_uA"]), float(span["set_high_uA"])),
+                         ("falling", 50.79683, 101.5937))
+
+    def test_the_sharp_slope_at_3_30_V_code_18_is_measured_at_its_midpoints(self):
+        rows = [r for r in self.published("samples") if r["rail_V"] == "3.30" and r["code"] == "18"
+                and 1290 < float(r["loop_set_uA"]) < 2049]
+        self.assertEqual([float(r["loop_set_uA"]) for r in rows], [1290.159, 1448.155, 1625.499, 1824.561, 2048])
+        self.assertEqual({(r["state"], r["next_sign"], r["next_withheld"]) for r in rows}, {("eligible", "rising", "")})
 
     def test_the_longest_of_three_windows_decides_a_current_and_the_others_stay_recorded(self):
         xlong, settle = (16e-9, 160e-9), (16e-9, 640e-9)
