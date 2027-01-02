@@ -269,6 +269,13 @@ reclaimed mid-run (`klt sim --batch-set --retry-interrupted`: only that job
 is re-run, from its own directory). A slice that returns no report fails the
 run, naming the slice and the cause.
 
+`--launch-timeout S` bounds one launch call (`batch.launch_timeout_s`; klt's
+default is 900 s). On a busy fleet a launch can take longer than that, and klt
+then ends the run as `batch_launch_unknown` with the job still `pending`:
+check it with `klt sim <request> --job-status <job>` and cancel it before
+submitting again. `--wait-for-capacity` bounds the loop around the launches and
+does not lengthen one.
+
 The `klt sim` client's own output — the job's id first of all, then each
 refusal of a launch while it waits for capacity — is kept in
 `<workdir>/klt_batch_client.log` as the client writes it, and a batch run

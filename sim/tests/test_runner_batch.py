@@ -258,6 +258,18 @@ class BatchSetTests(ExperimentFixture):
         self.run_batch(grid(4), units_per_job=1, capacity_retries=3)
         self.assertEqual(self.fake.calls[1][self.fake.calls[1].index("--capacity-retries") + 1], "3")
 
+    def test_a_launch_timeout_enters_every_request_only_when_set(self):
+        self.run_batch(grid(2))
+        request = json.loads((self.work / "klt_batch_request.json").read_text())
+        self.assertNotIn("launch_timeout_s", request["batch"])
+        self.run_batch(grid(2), launch_timeout_s=3000)
+        request = json.loads((self.work / "klt_batch_request.json").read_text())
+        self.assertEqual(request["batch"]["launch_timeout_s"], 3000)
+        self.run_batch(grid(4), units_per_job=2, launch_timeout_s=3000)
+        for index in range(2):
+            request = json.loads((self.work / f"job-{index:03d}.request.json").read_text())
+            self.assertEqual(request["batch"]["launch_timeout_s"], 3000)
+
     def test_interrupted_retries_are_asked_for_only_when_set(self):
         self.run_batch(grid(2))
         self.assertNotIn("--retry-interrupted", self.fake.calls[0])

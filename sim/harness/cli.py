@@ -620,6 +620,7 @@ def _simulate_and_record(
                 max_in_flight=getattr(args, "max_in_flight", 4),
                 capacity_retries=getattr(args, "capacity_retries", 0),
                 retry_interrupted=getattr(args, "retry_interrupted", 0),
+                launch_timeout_s=getattr(args, "launch_timeout", None),
             )
         except BatchRunError as exc:
             print(f"error: {exc}", file=sys.stderr)
@@ -945,6 +946,10 @@ def _add_run_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--max-in-flight", type=_int_at_least(1), default=4,
                         help="with --units-per-job: how many of the run's jobs sit on the "
                              "fleet at once (default 4)")
+    parser.add_argument("--launch-timeout", type=_int_at_least(1), default=None,
+                        help="--backend batch: seconds one launch call may take before klt gives "
+                             "the job up as batch_launch_unknown (default: klt's own, 900); "
+                             "--wait-for-capacity does not lengthen it")
     parser.add_argument("--capacity-retries", type=_int_at_least(0), default=0,
                         help="with --units-per-job: re-submit a job the fleet refused for "
                              "capacity up to this many more times, with doubling backoff "

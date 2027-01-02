@@ -643,9 +643,14 @@ def _batch_request(
     max_workers: int,
     capacity_wait_s: int,
     runner_version_check: str,
+    launch_timeout_s: int | None = None,
 ) -> dict:
-    """One ``klt sim`` deck-list request for the batch backend."""
-    return {
+    """One ``klt sim`` deck-list request for the batch backend.
+
+    ``launch_timeout_s`` bounds one launch call, which on a busy fleet can
+    outlast klt's default of 900 s and end the run as ``batch_launch_unknown``.
+    The capacity wait does not lengthen it."""
+    request = {
         "backend": "batch",
         "models": {"pdk": pdk.variant},
         "decks": deck_entries,
@@ -655,6 +660,9 @@ def _batch_request(
             "runner_version_check": runner_version_check,
         },
     }
+    if launch_timeout_s is not None:
+        request["batch"]["launch_timeout_s"] = launch_timeout_s
+    return request
 
 
 def _check_worker_pdk(rep: dict, pdk: Pdk, job: str = "") -> None:
@@ -763,6 +771,7 @@ def run_grid_batch(
     max_in_flight: int = 4,
     capacity_retries: int = 0,
     retry_interrupted: int = 0,
+    launch_timeout_s: int | None = None,
 ) -> list[PointResult]:
     """Run every PVT point off-host via ``klt sim`` ``decks`` mode on the Spot
     batch fleet, writing each unit's raw log into ``log_dir`` and parsing the
@@ -812,7 +821,7 @@ def run_grid_batch(
     collected: list[tuple[str, dict, Path, list[PvtPoint]]] = []   # (job, report, its unit dir, its points)
     if len(slices) == 1:
         request = _batch_request(stage(points), pdk, timeout_s, max_workers, capacity_wait_s,
-                                 runner_version_check)
+                                 runner_version_check, launch_timeout_s)
         req_path = workdir / "klt_batch_request.json"
         req_path.write_text(json.dumps(request, indent=2) + "\n")
         outdir = workdir / "klt_batch_out"
@@ -844,7 +853,7 @@ def run_grid_batch(
         for index, part in enumerate(slices):
             job = f"{BATCH_JOB_PREFIX}{index:03d}"
             request = _batch_request(stage(part), pdk, timeout_s, max_workers, capacity_wait_s,
-                                     runner_version_check)
+                                     runner_version_check, launch_timeout_s)
             req_path = workdir / f"{job}.request.json"
             req_path.write_text(json.dumps(request, indent=2) + "\n")
             requests.append((job, req_path, part))
