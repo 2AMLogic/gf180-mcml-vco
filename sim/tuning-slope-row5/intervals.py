@@ -38,6 +38,7 @@ WINDOWS = (
         "20270101-115337-2b14725", "20270101-115645-c833594",  # turns and two-sample spans
         "20270101-115639-c833594", "20270101-120437-c833594",  # local flattening
         "20270102-044600-f9f6060", "20270102-044604-f9f6060",  # midpoints beside sharp slope changes
+        "20270102-055535-ab909bf", "20270102-055537-ab909bf",  # second round of the same
         "20270102-050512-2f58b89",  # slow MOS, maximum resistors, -40 C, 3.63 V: 3.125 ps screen
     ], qualify.REFERENCE_RECORDS[:2]),
     (SIM / "tuning-slope-row5-long", SIM / "reference-late-counter-long", [
