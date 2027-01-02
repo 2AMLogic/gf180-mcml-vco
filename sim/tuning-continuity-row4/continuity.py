@@ -25,7 +25,6 @@ a gap that depends on the outcome is unresolved, with the measured endpoints kep
 """
 import argparse
 import csv
-import io
 import itertools
 import math
 import sys
@@ -36,6 +35,8 @@ HERE = Path(__file__).resolve().parent
 SIM = HERE.parent
 ROW5 = SIM / "tuning-slope-row5"
 ROW3 = SIM / "top-frequency-row3"
+sys.path.insert(0, str(ROW3))
+import qualify  # row 3's CSV writer, shared with the row 5 reducer
 
 NOMINAL_HZ = 2_578_125_000.0  # DR-005 item 3
 STRETCH_HZ = 1_250_000_000.0  # DR-005 item 4
@@ -957,15 +958,6 @@ def build():
             reduce(baseline, row3, baseline["intervals"]))
 
 
-def render(rows):
-    stream = io.StringIO()
-    columns = dict.fromkeys(key for row in rows for key in row)
-    writer = csv.DictWriter(stream, fieldnames=columns, lineterminator="\n")
-    writer.writeheader()
-    writer.writerows(rows)
-    return stream.getvalue()
-
-
 def coverage(tables, rail):
     """Count corners with all or only some codes measured. Unsampled corners have no code rows."""
     codes = [row for row in tables["codes"] if row["rail_V"] == rail]
@@ -1199,7 +1191,7 @@ def main(argv=None):
     parser.add_argument("--write", action="store_true", help="rewrite the committed tables and the report's tables")
     args = parser.parse_args(argv)
     tables, baseline = build()
-    rendered = {f"{name}.csv": render(tables[name]) for name in TABLES}
+    rendered = {f"{name}.csv": qualify.render(tables[name]) for name in TABLES}
     rendered["README.md"] = fill((HERE / "README.md").read_text(), tables, baseline)
     if args.write:
         for name, text in rendered.items():
