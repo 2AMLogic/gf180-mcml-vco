@@ -28,6 +28,7 @@ from functools import cache
 from itertools import product
 from hashlib import sha256
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # _fixtures, when run by path
 SIM_DIR = Path(__file__).resolve().parents[1]
@@ -338,6 +339,30 @@ class ReaderTests(unittest.TestCase):
         cls.work = Path(tempfile.mkdtemp(prefix="test-tuning-", dir=cls.scratch))
         (cls.work / "records").mkdir()
         cls.addClassCleanup(shutil.rmtree, cls.work, ignore_errors=True)
+
+    def test_the_compact_checks_use_the_loaded_benchs_devices(self):
+        """The groups come from the load's own devices and checks (issue #137):
+        one parse, the load's, and a bench without the declaration is refused."""
+        load, loaded = cli.load, []
+        measurements = self.tuning.bench_measurements.__wrapped__  # uncached
+
+        def counted(path):
+            loaded.append(load(path))
+            return loaded[-1]
+
+        with mock.patch.object(self.tuning.cli, "load", counted), \
+                mock.patch.object(stress, "parse_stress", wraps=stress.parse_stress) as parse:
+            plain, groups, checks = measurements()
+        tb, = loaded
+        self.assertEqual(parse.call_count, 1)
+        self.assertIs(checks, tb.checks)
+        self.assertEqual(groups, stress.compact_groups(tb.stress.devices, tb.checks))
+        self.assertEqual(set(plain) | set(groups), set(tb.measure))
+
+        bare = load(str(SIM_DIR / "corner-probe"))
+        with mock.patch.object(self.tuning.cli, "load", return_value=bare), \
+                self.assertRaisesRegex(stress.StressManifestError, "no 'stress' declaration"):
+            measurements()
 
     def read(self, rows, name="record", **options):
         return self.tuning.read_corner(self.tuning.parse_record(self.write(name, rows)), **options)

@@ -12,7 +12,7 @@ from pathlib import Path
 BENCH = Path(__file__).resolve().parent
 SIM = BENCH.parent
 sys.path.insert(0, str(SIM))
-from harness import cli, corners, oscillator, report, runner
+from harness import cli, corners, oscillator, report, runner, stress
 
 # The published logs predate the transient echo. Pin each record that names
 # the transient and its point logs together with those logs.
@@ -137,7 +137,7 @@ def read_compact(tb, text, body, tran_line, include_failed=False, *, where="poin
     if "has status `ok`; none is listed here." not in section:
         status = dict(re.findall(r"^- `([^\s`]+)` (\w+)", section, re.M))
     members = {}
-    for name, (model, metric) in cli._stress_groups(tb).items():
+    for name, (model, metric) in stress.bench_groups(tb).items():
         members.setdefault(f"s_{model}_{metric}", []).append(name)
     lines = body.splitlines()
     starts = [i for i, line in enumerate(lines) if runner._COMPACT_POINT_RE.match(line)]

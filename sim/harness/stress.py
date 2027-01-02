@@ -45,11 +45,11 @@ One table per DUT netlist, which every bench of that DUT names rather than
 copies, the way the ``dut`` key names the netlist. The file is resolved by
 the ``dut`` key's rules (:func:`testbench.resolve_repo_file`: repository-
 relative, existing, inside the repository), decoded strictly, and validated
-entry for entry as the inline form is. :func:`derive` returns what it read
-as a :class:`testbench.InputFile`, so the loader freezes it with the run and
-names it with its sha256 in the record's provenance; the manifest's own hash
-stays that of the file as written. Each entry's error names the table file it
-is in, not the manifest that named it.
+entry for entry as the inline form is. The spec :func:`derive` returns holds
+what it read as a :class:`testbench.InputFile`, so the loader freezes it with
+the run and names it with its sha256 in the record's provenance; the
+manifest's own hash stays that of the file as written. Each entry's error
+names the table file it is in, not the manifest that named it.
 
 Start-up discipline: ``analyses`` must carry one four-operand ``tran`` line
 with ``tstart == 0`` (``tran <tstep> <tstop> 0 <tmax>``), so no stress bench
@@ -70,7 +70,7 @@ from .oscillator import (
     parse_tran,
 )
 from .strict_json import load_strict
-from .testbench import InputFile, merge_generated, resolve_repo_file
+from .testbench import InputFile, Testbench, merge_generated, resolve_repo_file
 
 #: The manifest key this module reads (pass to ``testbench.load`` as ``extra_keys``).
 MANIFEST_KEY = "stress"
@@ -464,6 +464,15 @@ def compact_groups(
     return {name: group for name, group in names.items() if len(limits.get(group, ())) <= 1}
 
 
+def bench_groups(tb: Testbench) -> dict[str, tuple[str, str]]:
+    """:func:`compact_groups` of a loaded bench: the devices its load
+    validated (``tb.stress``) against the checks that load produced, so the
+    grouping always describes the bytes the loader froze and hashed. Nothing
+    is read or parsed again. ``{}`` for a bench without a stress block, whose
+    compact records then keep every line."""
+    return {} if tb.stress is None else compact_groups(tb.stress.devices, tb.checks)
+
+
 def _has_savecurrents(options) -> bool:
     if not isinstance(options, (list, tuple)):
         return False
@@ -642,14 +651,15 @@ def _read_device_table(entry: str, path: Path) -> tuple[InputFile, list]:
     return source, table
 
 
-def derive(manifest: dict, path: Path) -> tuple[InputFile, ...]:
+def derive(manifest: dict, path: Path) -> StressSpec | None:
     """The core's ``derive`` hook for a device-stress bench: add whole-transient
     per-device measurements, PDK rating checks, and evidence fields.
 
-    Returns the committed device-table file it read, when ``stress.devices``
-    named one, for the loader to freeze and hash; ``()`` otherwise."""
+    Returns the validated declaration, whose ``inputs`` is the committed
+    device-table file it read, when ``stress.devices`` named one, for the
+    loader to freeze and hash; ``None`` for a bench without the key."""
     if MANIFEST_KEY not in manifest:
-        return ()
+        return None
     spec = parse_stress(manifest, path)
     entries_clash = (
         "redefines generated stress entr(y/ies) {clash}; they are derived from the 'stress' "
@@ -665,4 +675,4 @@ def derive(manifest: dict, path: Path) -> tuple[InputFile, ...]:
         StressManifestError,
         "restates generated stress field(s) {clash}",
     )
-    return spec.inputs
+    return spec

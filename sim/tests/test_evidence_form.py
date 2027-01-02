@@ -268,7 +268,7 @@ class CommittedBenchTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tb = cli.load(BENCH)
-        cls.groups = cli._stress_groups(cls.tb)
+        cls.groups = stress.bench_groups(cls.tb)
         cls.limits = {name: cls.tb.checks[name]["max"] for name in cls.groups}
         cls.by_group = {}
         for name, key in cls.groups.items():
@@ -330,7 +330,7 @@ class CommittedBenchTests(unittest.TestCase):
         self.assertGreater(failing[self.FASTEST], 46 + 8)
 
     def test_a_bench_without_a_stress_block_has_no_groups(self):
-        self.assertEqual(cli._stress_groups(cli.load(str(SIM_DIR / "corner-probe"))), {})
+        self.assertEqual(stress.bench_groups(cli.load(str(SIM_DIR / "corner-probe"))), {})
 
 
 class BundleTests(unittest.TestCase):
@@ -500,7 +500,7 @@ class Row5BenchCompactTests(unittest.TestCase):
         import intervals  # noqa: PLC0415
         cls.qualify, cls.intervals = qualify, intervals
         cls.tb = cli.load(str(SIM_DIR / "tuning-slope-row5"))
-        cls.groups = cli._stress_groups(cls.tb)
+        cls.groups = stress.bench_groups(cls.tb)
 
     def compact_body(self, record_id, raw):
         folder = self.tb.experiment_dir / "corners" / record_id
@@ -787,7 +787,7 @@ class CompactRunIntegrationTests(unittest.TestCase):
                 same_step, from_compact = qualify.read_run(tb, compact_id, 40e-9)
                 self.assertEqual(same_step, step)
                 self.assertEqual(set(from_compact), set(from_logs))
-                groups = cli._stress_groups(tb)
+                groups = stress.bench_groups(tb)
                 for point, values in from_logs.items():
                     other = from_compact[point]
                     self.assertEqual({k: v for k, v in values.items() if k not in groups},
