@@ -1,13 +1,16 @@
 """Row 4 merges the row 5 lock-interval spans and compares adjacent codes, with every endpoint's guard."""
 import csv
 import sys
+import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SIM = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(SIM / "tuning-continuity-row4"), str(SIM / "tuning-slope-row5")]
+sys.path[:0] = [str(SIM / "tuning-continuity-row4"), str(SIM / "tuning-slope-row5"), str(SIM / "tests")]
 import continuity
 import intervals as row5
+import test_row5_intervals as bench5
 
 GUARD = 129_000 + 0.3 + 0.05  # one reading, as the row 5 difference guard reserves it twice
 HERE = ("3.30", "typical", "res_typical", "25")
@@ -29,8 +32,16 @@ def sample(code, hz, ua=32.0, state="eligible"):
                 loop_set_uA=ua, window_ns="16-40")
 
 
+def beyond_turn(code, hz, ua):
+    """A qualifying sample that a resolved turn separates from the next one up."""
+    return dict(sample(code, hz, ua), next_sign="falling", next_withheld="turn bracket")
+
+
 def report(intervals, extra_samples=(), results=None, top=None):
-    """Reduce one PVT point. Codes without an interval are quiet unless ``results`` says otherwise."""
+    """Reduce one PVT point. Codes without an interval are quiet unless ``results`` says otherwise.
+
+    Row 3's witness is the sample at the highest interval end, or a reading of its own at ``top``.
+    """
     results = results or {}
     rated = {row["code"] for row in intervals}
     codes = [dict(zip(continuity.KEY, HERE), code=code,
@@ -38,9 +49,10 @@ def report(intervals, extra_samples=(), results=None, top=None):
              for code in range(32)]
     samples = [sample(row["code"], hz, ua) for row in intervals
                for hz, ua in ((row["f_at_low_Hz"], row["set_low_uA"]), (row["f_at_high_Hz"], row["set_high_uA"]))]
-    highest = max((row["span_high_Hz"] for row in intervals), default=3e9)
-    row3 = dict(zip(continuity.KEY, HERE), code=0, loop_set_uA=5160.637, result="qualified",
-                fine_Hz=highest if top is None else top, uncertainty_Hz=GUARD)
+    highest = max((row for row in samples), key=lambda row: row["fine_Hz"])
+    witness = (highest["code"], highest["loop_set_uA"], highest["fine_Hz"]) if top is None else (0, 5160.637, top)
+    row3 = dict(zip(continuity.KEY, HERE), result="qualified", uncertainty_Hz=GUARD,
+                **dict(zip(("code", "loop_set_uA", "fine_Hz"), witness)))
     components, pairs, _, corner = continuity.corner_report(HERE, codes, intervals, samples + list(extra_samples),
                                                             row3)
     return components, {row["code"]: row for row in pairs}, corner
@@ -129,7 +141,7 @@ class UnionTests(unittest.TestCase):
 
     def test_a_qualifying_reading_above_the_union_means_it_does_not_start_at_the_top(self):
         # A sustained, rated sample outside every interval, above the top component.
-        _, _, corner = report(LADDER, extra_samples=[sample(0, 3.4e9, 16.0)])
+        _, _, corner = report(LADDER, extra_samples=[beyond_turn(0, 3.4e9, 16.0)])
         self.assertEqual((corner["reaches_highest_qualifying"], corner["result"]), ("no", "not met"))
         self.assertEqual(corner["highest_qualifying_at"], "row 5 sample, code 0, 16 uA")
         # So does a row 3 top the union never reaches.
@@ -236,7 +248,7 @@ class PairTests(unittest.TestCase):
         self.assertEqual((pairs[2]["bridged"], pairs[2]["qualifying_readings"]), ("no", "apart"))
         self.assertEqual(pairs[2]["qualifying_readings_gap_Hz"], 0.1e9)
         # Code 3 has a sustained, rated sample at 2.05 GHz that no interval holds.
-        _, pairs, corner = report(rows, extra_samples=[sample(3, 2.05e9, 16.0)])
+        _, pairs, corner = report(rows, extra_samples=[beyond_turn(3, 2.05e9, 16.0)])
         self.assertEqual(pairs[2]["result"], "apart")
         self.assertEqual(pairs[2]["qualifying_readings"], "overlap outside the lock intervals")
         self.assertEqual((pairs[2]["lower_code_highest_qualifying_Hz"], pairs[2]["lower_code_highest_set_uA"]),
@@ -279,6 +291,15 @@ class PairTests(unittest.TestCase):
                 _, pairs, corner = report([rows[0], interval(1, 1.8e9, 2.6e9)], [failed])
                 self.assertEqual((pairs[0]["result"], corner["result"]), ("shared", "met"))
 
+    def test_a_reading_over_another_window_leaves_open_only_what_it_reaches(self):
+        rows = [*LADDER, interval(3, 1.0e9, 1.9e9)]
+        for hz, verdict, result in ((2.05e9, "unresolved", "unresolved"), (1.95e9, "apart", "not met")):
+            with self.subTest(hz=hz):
+                components, pairs, corner = report(rows, [dict(sample(3, hz, 32.0), window_ns="16-80")])
+                self.assertEqual((components[0]["below"], pairs[2]["result"], corner["result"]),
+                                 (verdict, verdict, result))
+                self.assertEqual(components[1]["high_undecided"], "code 3 at 32-64 uA (different windows)")
+
     def test_quiet_and_unrated_samples_block_an_undecided_current_farther_out(self):
         rows = [*LADDER, interval(3, 1.0e9, 1.9e9)]
         for state in (continuity.QUIET, "stress excursion"):
@@ -319,7 +340,8 @@ class TableTests(unittest.TestCase):
                       result=continuity.RATED if code in rated else continuity.QUIET) for code in range(32)]
         codes += [dict(zip(continuity.KEY, ("2.97", *HERE[1:])), code=code, result="not measured")
                   for code in range(32)]
-        samples = [sample(row["code"], hz) for row in intervals for hz in (row["span_low_Hz"], row["span_high_Hz"])]
+        samples = [sample(row["code"], row[f"f_at_{end}_Hz"], row[f"set_{end}_uA"])
+                   for row in intervals for end in ("low", "high")]
         row3 = [dict(zip(continuity.KEY, HERE), code=0, loop_set_uA=64.0, result="qualified", fine_Hz=3.3e9,
                      uncertainty_Hz=GUARD)]
         return continuity.reduce(dict(codes=codes, intervals=intervals, samples=samples), row3, published)
@@ -379,7 +401,7 @@ class TableTests(unittest.TestCase):
         samples.append(dict(sample(3, -1.0, 90.5, state="unresolved persistence"), late_half_pp_V=0.028,
                             fine_log="tuning-slope-row5/corners/refined/point.log"))
         lock = dict(codes=codes, intervals=LADDER, samples=samples)
-        tables = continuity.reduce(lock, [], LADDER, refinement_records=["refined"])
+        tables = continuity.reduce(lock, [], LADDER, refinement_records=[("tuning-slope-row5", "refined")])
         (listed,) = tables["refinements"]
         self.assertEqual((listed["code"], listed["state"], listed["late_half_pp_V"]), (3, "unresolved persistence", 0.028))
         self.assertEqual(continuity.reduce(lock, [], LADDER)["refinements"], [])
@@ -396,6 +418,103 @@ class TableTests(unittest.TestCase):
         self.assertIn("| — → 1 | — → 2.000000 | — → no | — → 0 | — | — → 0 |", line(some, unmeasured))
 
 
+TOP_HZ = 3_835_918_786.641233  # the published row 3 witness at 3.30 V: code 0, 5160.637 uA
+FALL_UA = (512.0, 574.7006, 645.0796, 724.0773, 812.7493)
+
+
+class BothReducersTests(unittest.TestCase):
+    """Synthetic step pairs taken through the row 5 reducer and then this one."""
+    @classmethod
+    def setUpClass(cls):
+        cls.bench = types.SimpleNamespace(**dict(vars(bench5.BENCH), sweep=row5.cli.load(row5.BENCH).sweep))
+
+    def reduced(self, codes, witness=None):
+        """One point from ``{code: {uA: step pair, or the finer reading in Hz}}``. Other codes are quiet."""
+        quiet = {512.0: {step: bench5.reading(None, amp=0.0) for step in (bench5.COARSE, bench5.FINE)}}
+        as_pair = lambda hz: hz if isinstance(hz, dict) else bench5.pair(hz - 10_000)
+        runs = [run for code in range(32) for run in bench5.runs_of(
+            {ua: as_pair(hz) for ua, hz in codes.get(code, quiet).items()}, code)]
+        ua, hz = witness or next(iter(codes[0].items()))
+        row3 = dict(zip(continuity.KEY, HERE), code=0, loop_set_uA=ua, result="qualified", fine_Hz=hz,
+                    uncertainty_Hz=GUARD)
+        tables = continuity.reduce(row5.reduce(self.bench, bench5.REFERENCES, runs), [row3])
+        (corner,) = [row for row in tables["corners"] if row["result"] != "not measured"]
+        return tables["components"], {row["code"]: row for row in tables["pairs"]}, corner
+
+    def test_an_independent_witness_inside_the_top_guard_is_unresolved_on_either_side(self):
+        def corner(margin, witness_ua=5160.637):
+            falling = dict(zip(FALL_UA, (TOP_HZ + margin, 3.30001e9, 3.00001e9, 2.57001e9)))
+            return self.reduced({0: falling}, (witness_ua, TOP_HZ))[2]
+        for margin, inside, result in ((20_000, "unresolved", "unresolved"), (-20_000, "unresolved", "unresolved"),
+                                       (2 * GUARD + 1, "yes", "met"), (-2 * GUARD - 1, "no", "not met")):
+            with self.subTest(margin=margin):
+                row = corner(margin)
+                self.assertEqual((row["row3_top_inside"], row["reaches_highest_qualifying"], row["result"]),
+                                 (inside, inside, result))
+        self.assertIn("within the guard of row 3 table, code 0, 5160.637 uA", corner(20_000)["misses"])
+        # The steps can reverse the order of two such readings, as here.
+        reversed_steps = {bench5.COARSE: bench5.reading(3_835_838_786.64), bench5.FINE: bench5.reading(TOP_HZ + 20_000)}
+        _, _, row = self.reduced({0: {512.0: reversed_steps, 574.7006: 3.30001e9, 645.0796: 3.00001e9,
+                                      724.0773: 2.57001e9}}, (5160.637, TOP_HZ))
+        self.assertEqual((row["row3_top_inside"], row["result"]), ("unresolved", "unresolved"))
+        # A witness at the interval's own end sample is that end.
+        row = corner(0, witness_ua=512.0)
+        self.assertEqual((row["row3_top_inside"], row["reaches_highest_qualifying"], row["result"]),
+                         ("yes", "yes", "met"))
+
+    def test_a_qualifying_sample_outside_the_intervals_just_under_the_top_is_unresolved(self):
+        rising = {2048.0: 2.57e9, 2580.318: 2.9e9, 3250.997: 3.3e9, 4096.0: 3.6e9, 5160.637: TOP_HZ}
+        for below, expected in ((20_000, "unresolved"), (1_000_000, "yes")):
+            with self.subTest(below=below):
+                # The frequency falls from this sample to a turn at 1625.499 uA, so no interval holds it.
+                withheld = {1024.0: TOP_HZ - below, 1290.159: 3.0e9, 1625.499: 2.5e9}
+                _, _, row = self.reduced({0: {**withheld, **rising}}, (5160.637, TOP_HZ))
+                self.assertEqual((row["intervals"], row["top_high_set_uA"]), (1, 5160.637))
+                self.assertEqual((row["highest_qualifying_Hz"], row["row3_top_inside"]), (TOP_HZ, "yes"))
+                self.assertEqual((row["reaches_highest_qualifying"], row["result"]),
+                                 (expected, "met" if expected == "yes" else "unresolved"))
+        _, _, row = self.reduced({0: {**withheld, 1024.0: TOP_HZ - 20_000, **rising}}, (5160.637, TOP_HZ))
+        self.assertIn("within the guard of row 5 sample, code 0, 1024 uA", row["misses"])
+
+    def falling(self, last, code1=(2.57501e9, 2.30001e9, 2.20001e9), **more):
+        code0 = dict(zip(FALL_UA, (3.30001e9, 3.00001e9, 2.58001e9, 2.57001e9, last)))
+        codes = {0: code0, **{int(name[4:]): dict(zip(FALL_UA, hz)) for name, hz in more.items()}}
+        if code1:
+            codes[1] = dict(zip(FALL_UA, code1))
+        return self.reduced(codes)
+
+    def test_an_unresolved_slope_leaves_the_pair_break_and_target_it_could_close_unresolved(self):
+        components, pairs, corner = self.falling(2.56981e9)
+        why = "code 0 at 645.0796-724.0773 uA (beside unresolved difference)"
+        self.assertEqual((pairs[0]["result"], pairs[0]["margin_Hz"]), ("unresolved", -5e6))
+        self.assertIn(why, pairs[0]["reason"])
+        self.assertIn("code 0 at 724.0773-812.7493 uA (unresolved difference)", pairs[0]["reason"])
+        self.assertEqual((components[0]["below"], components[0]["below_reason"]), ("unresolved", why))
+        self.assertEqual((components[0]["low_undecided"], corner["top_low_Hz"]), (why, 2.58001e9))
+        self.assertEqual((corner["holds_nominal"], corner["result"], corner["resolved_breaks"]), ("no", "unresolved", 0))
+        # Resolving the slope closes all three, and a resolved turn there leaves all three missed.
+        _, pairs, corner = self.falling(2.56971e9)
+        self.assertEqual((pairs[0]["result"], pairs[0]["margin_Hz"], corner["result"]), ("shared", 5.3e6, "met"))
+        components, pairs, corner = self.falling(2.57101e9)
+        self.assertEqual((components[0]["below"], pairs[0]["result"], corner["result"]), ("apart", "apart", "not met"))
+        self.assertNotIn("(not resolved)", corner["misses"])
+
+    def test_an_unresolved_slope_does_not_excuse_an_independent_miss(self):
+        _, pairs, corner = self.falling(2.56981e9, code2=(2.25e9, 2.1e9, 2.0e9), code3=(1.5e9, 1.4e9, 1.3e9))
+        self.assertEqual((pairs[0]["result"], pairs[2]["result"]), ("unresolved", "apart"))
+        self.assertEqual((corner["result"], corner["pairs_apart_list"]), ("not met", "2-3"))
+
+    def test_an_unresolved_slope_of_the_only_component_reaches_no_further_than_its_readings(self):
+        for last, result in ((2.56981e9, "unresolved"), (2.56971e9, "met"), (2.57101e9, "not met")):
+            with self.subTest(last=last):
+                self.assertEqual(self.falling(last, code1=None)[2]["result"], result)
+        self.assertIn("awaiting code 0 at 645.0796-724.0773 uA (beside unresolved difference)",
+                      self.falling(2.56981e9, code1=None)[2]["misses"])
+        # The withheld readings stop above 2.578125 GHz, so no slope there could bring it in.
+        short = dict(zip(FALL_UA, (3.3e9, 3.0e9, 2.6e9, 2.59e9, 2.5898e9)))
+        self.assertEqual(self.reduced({0: short})[2]["result"], "not met")
+
+
 class PartialEvidenceTests(unittest.TestCase):
     """Archived row 5 runs that on their own leave samples or whole points incomplete."""
     SETTLE = "tuning-slope-row5-settle"
@@ -404,7 +523,7 @@ class PartialEvidenceTests(unittest.TestCase):
     def reduced(self, bench, records, listed=()):
         references = {window[0].name: window[3] for window in row5.WINDOWS}[bench]
         lock = row5.build_tables(records, references, bench)
-        return continuity.reduce(lock, continuity.read_row3(), refinement_records=listed)
+        return continuity.reduce(lock, continuity.read_row3(), refinement_records=[(bench, run) for run in listed])
 
     def rendered(self, tables, baseline):
         """The whole report through ``fill``, and its refinement sample rows by rail and code."""
@@ -429,6 +548,16 @@ class PartialEvidenceTests(unittest.TestCase):
             row = listed["3.63", code]
             self.assertEqual(row["state"], "failed measurement")
             self.assertIn(self.FINE_RUN, row["unpaired_1_log"])
+
+    def test_a_refinement_run_is_told_apart_from_another_benchs_run_of_the_same_id(self):
+        shared_id = "20270101-115337-2b14725"  # 19 points on the short bench, 3 of code 30 on the long one
+        for bench, count in (("tuning-slope-row5", 19), ("tuning-slope-row5-long", 3)):
+            with self.subTest(bench=bench), mock.patch.object(continuity, "REFINEMENTS", {bench: [shared_id]}):
+                listed = continuity.build()[0]["refinements"]
+                self.assertEqual(len(listed), count)
+                for row in listed:
+                    self.assertTrue(any(str(log).startswith(f"{bench}/corners/{shared_id}/")
+                                        for name, log in row.items() if name.endswith("_log")))
 
     def test_an_incomplete_pair_renders_its_missing_step_as_unavailable(self):
         both = [self.COARSE_RUN, self.FINE_RUN]

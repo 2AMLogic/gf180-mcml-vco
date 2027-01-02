@@ -12,9 +12,9 @@ through the row 5 reducer, with any refinement runs listed here, and the row 3
 corner table. A span endpoint is the unrounded finer-step reading of an
 interval's end sample and reserves that reading's numerical guard. Two
 endpoints compare as resolved only when they differ by more than the sum of
-their guards. An undecided current just outside a span can also leave a
-gap, or a target beyond that end, unresolved. Neither kind of uncertainty
-joins spans.
+their guards. An undecided current, or a change row 5 withheld without
+locating a turn, can also leave a gap or a target unresolved where it could
+still add to a span. Neither kind of uncertainty joins spans.
 """
 import argparse
 import csv
@@ -35,6 +35,9 @@ PRINT_HZ = 0.05  # half the last printed digit of the reference reading
 RAILS = ("2.97", "3.30", "3.63")
 KEY = ("rail_V", "MOS", "resistor", "temp_C")
 RATED, QUIET, UNMEASURED = "sustained oscillation, rated interval", "no observed oscillation", "not measured"
+ELIGIBLE = "eligible"
+DECIDED = (ELIGIBLE, QUIET, "stress excursion")
+TURN = "turn bracket"
 SHARED, APART, UNRESOLVED = "shared", "apart", "unresolved"
 TABLES = ("corners", "components", "pairs", "codes", "intervals", "refinements")
 # Row 5 bench runs taken for a row 4 comparison, by the bench that recorded
@@ -66,9 +69,14 @@ def contains(low, high, target):
 
 
 def within(value, low, high):
-    """Whether the reading ``value`` lies on ``[low, high]``. The top end itself counts."""
-    if value[0] > high[0]:
-        return "no" if compare(value, high)[2] == SHARED else UNRESOLVED
+    """Whether the reading ``value`` lies on ``[low, high]``, both ends guarded.
+
+    For a reading of its own. The one that sets an end is on the span by
+    definition, which its frequency alone cannot show.
+    """
+    above = compare(value, high)[2]
+    if above != APART:
+        return "no" if above == SHARED else UNRESOLVED
     return {SHARED: "yes", APART: "no"}.get(compare(value, low)[2], UNRESOLVED)
 
 
@@ -82,68 +90,130 @@ def span_of(row):
                 lo=(row["span_low_Hz"], guard), hi=(row["span_high_Hz"], guard), lo_uA=low_ua, hi_uA=high_ua)
 
 
-def mark_undecided_ends(spans, samples):
-    """Flag only the frequency end an undecided neighbouring current could extend.
+def holds_current(span, ua):
+    return span["set_low_uA"] <= ua <= span["set_high_uA"]
 
-    Use the active row 5 sample at each set current. A quiet, unrated or
-    eligible neighbour is already decided, even if it belongs to no interval.
-    A missing frequency or a lone screen never supplies a new endpoint.
+
+def change_between(low, high, spans):
+    """What row 5 made of the change between two neighbouring samples of one code.
+
+    Returns its slope, ``None`` where unresolved, and why row 5 left it out of
+    the lock intervals, empty inside one.
     """
-    by_code = {}
-    for row in samples:
-        by_code.setdefault(row["code"], {})[row["loop_set_uA"]] = row["state"]
     for span in spans:
-        states = by_code.get(span["code"], {})
-        before = max((ua for ua in states if ua < span["set_low_uA"]), default=None)
-        after = min((ua for ua in states if ua > span["set_high_uA"]), default=None)
-        low, high = (after, before) if span["sign"] == "falling" else (before, after)
-        for end, ua in (("lo_pending", low), ("hi_pending", high)):
-            if ua is not None and states[ua] not in ("eligible", QUIET, "stress excursion"):
-                span[end] = f"code {span['code']} at {ua:.7g} uA ({states[ua]})"
+        if holds_current(span, low["loop_set_uA"]) and holds_current(span, high["loop_set_uA"]):
+            return span["sign"], ""
+    sign = low.get("next_sign")
+    if sign in ("rising", "falling"):
+        return sign, low.get("next_withheld") or "withheld"
+    return None, sign or ("different windows" if low["window_ns"] != high["window_ns"] else "no comparison")
 
 
-def undecided(spans, end):
-    """The undecided samples that could extend one end, ``lo_pending`` or ``hi_pending``, of these spans."""
-    return {span[end] for span in spans if end in span}
+def slope_beside(rows, index, step, spans):
+    """The slope an undecided sample next to ``rows[index]`` would continue, or None.
+
+    Looks away from that sample, past changes of unresolved slope. A turn, a
+    decided sample or the end of the grid stops the search.
+    """
+    while 0 <= index + step < len(rows) and rows[index]["state"] == rows[index + step]["state"] == ELIGIBLE:
+        low, high = sorted((index, index + step))
+        sign, why = change_between(rows[low], rows[high], spans)
+        if why == TURN:
+            return None
+        if sign:
+            return sign
+        index += step
+    return None
 
 
-def pending_at_gap(upper, lower):
-    """Undecided samples facing the gap between two groups of spans."""
-    return undecided(upper, "lo_pending") | undecided(lower, "hi_pending")
+def possible_stretches(spans, samples):
+    """Frequencies one code's lock intervals could still gain, each with the evidence it waits on.
+
+    A change withheld between two qualifying readings could add what lies
+    between them, and no more. An undecided sample has no known frequency, so
+    it could carry the slope beside it any distance, in that slope's direction
+    only. A resolved turn adds nothing, and neither does a quiet or unrated
+    sample.
+    """
+    rows = sorted(samples, key=lambda row: row["loop_set_uA"])
+    found = []
+    for low, high in zip(rows, rows[1:]):
+        if low["state"] == high["state"] == ELIGIBLE:
+            _, why = change_between(low, high, spans)
+            if why and why != TURN:
+                ends = sorted((row["fine_Hz"], reading_guard(row)) for row in (low, high))
+                found.append(dict(lo=ends[0], hi=ends[1], reason=f"code {low['code']} at {low['loop_set_uA']:.7g}-"
+                                                                 f"{high['loop_set_uA']:.7g} uA ({why})"))
+    for index, row in enumerate(rows):
+        if row["state"] in DECIDED:
+            continue
+        for step in (-1, 1):
+            sign = slope_beside(rows, index + step, step, spans) if 0 <= index + step < len(rows) else None
+            if sign:
+                beside = rows[index + step]
+                end = (beside["fine_Hz"], reading_guard(beside))
+                rises = (sign == "falling") == (step == 1)  # a falling slope reads higher at a smaller current
+                found.append(dict(lo=end if rises else (-math.inf, 0.0), hi=(math.inf, 0.0) if rises else end,
+                                  reason=f"code {row['code']} at {row['loop_set_uA']:.7g} uA ({row['state']})"))
+    return found
 
 
-def members_of(components):
-    return [span for component in components for span in component["members"]]
+def could_share(a, b):
+    """Whether two stretches meet, or come too close to call."""
+    return compare(min(a["hi"], b["hi"]), max(a["lo"], b["lo"]))[2] != APART
 
 
-def settle_miss(components, target):
+def reasons(stretches):
+    return "; ".join(sorted({stretch["reason"] for stretch in stretches}))
+
+
+def groups_of(stretches):
+    """Stretches with no resolved gap between them, as ``(lo, hi)`` ends, lowest first."""
+    groups = []
+    for stretch in sorted(stretches, key=lambda s: s["lo"]):
+        if groups and compare(groups[-1][1], stretch["lo"])[2] != APART:
+            groups[-1] = groups[-1][0], max(groups[-1][1], stretch["hi"])
+        else:
+            groups.append((stretch["lo"], stretch["hi"]))
+    return groups
+
+
+def awaited(possible, components, low_hz, high_hz):
+    """The possible stretches that reach between two frequencies, where no measured component lies."""
+    ends = [math.inf, *(hz for c in components for hz in (c["top"]["hi"][0], c["bottom"]["lo"][0])), -math.inf]
+    holes = [(max(low, low_hz), min(high, high_hz)) for high, low in zip(ends[::2], ends[1::2])]
+    return [p for p in possible if any(max(p["lo"][0], low) < min(p["hi"][0], high) for low, high in holes)]
+
+
+def running_past(possible, component):
+    """The possible stretches that start on a component and pass its high end, and its low end."""
+    low, high = component["bottom"]["lo"][0], component["top"]["hi"][0]
+    return ([p for p in possible if low <= p["lo"][0] <= high < p["hi"][0]],
+            [p for p in possible if p["lo"][0] < low <= p["hi"][0] <= high])
+
+
+def settle_miss(components, possible, target):
     """Whether the top component's miss of ``target`` Hz is decided: ``no`` or ``unresolved``.
 
-    Unresolved breaks are followed down from the top, and a resolved one ends
-    the search. An undecided sample has no known frequency, so it could carry
-    the end it faces past any target on that side. Also returns the undecided
-    samples the answer waits on.
+    Undecided if the target lies on the same stretch as the top component
+    once everything still possible is counted. Also returns what it waits on.
     """
-    reachable = []
-    for component in components:
-        reachable.append(component)
-        if component.get("below", {}).get("verdict") != UNRESOLVED:
-            break
-    high = components[0]["top"]["hi"]
-    if contains(reachable[-1]["bottom"]["lo"], high, target) != "no":
-        # Closing the breaks above the target is enough. One inside its guards names no sample.
-        return UNRESOLVED, {component["below"]["reason"] for component in reachable[:-1]} - {""}
-    samples = undecided(members_of(reachable), "hi_pending" if target > high[0] else "lo_pending")
-    return UNRESOLVED if samples else "no", samples
+    low, high = components[0]["bottom"]["lo"], components[0]["top"]["hi"]
+    spans = [span for component in components for span in component["members"]]
+    (reach_low, reach_high), = (group for group in groups_of(spans + possible) if group[0] <= high <= group[1])
+    if contains(reach_low, reach_high, target) == "no":
+        return "no", ""
+    return UNRESOLVED, reasons(awaited(possible, components, min(target, high[0]), max(target, low[0])))
 
 
-def merge(spans):
+def merge(spans, possible=()):
     """Components of the merged spans, highest first.
 
     A span joins the component below it only on a resolved shared frequency
     with the member that reaches highest. Each component but the lowest
-    records how it is separated from the next one down: ``apart`` or
-    ``unresolved``.
+    records how it is separated from the next one down: ``apart``, or
+    ``unresolved`` inside the guards or where the ``possible`` stretches could
+    close the gap.
     """
     components = []
     for span in sorted(spans, key=lambda s: (s["lo"][0], s["hi"][0], s["code"])):
@@ -157,39 +227,40 @@ def merge(spans):
                 continue
         components.append(dict(members=[span], top=span, bottom=span))
     components.reverse()
-    for index, (upper, lower) in enumerate(zip(components, components[1:])):
-        margin, guard, verdict = compare(lower["top"]["hi"], upper["bottom"]["lo"])
-        # An undecided end could run past the next component too, so look beyond the two beside the gap.
-        pending = pending_at_gap(members_of(components[:index + 1]), members_of(components[index + 1:]))
-        upper["below"] = dict(verdict=UNRESOLVED if pending else verdict, gap_Hz=-margin, guard_Hz=guard,
-                              reason="; ".join(sorted(pending)))
+    groups = groups_of([*spans, *possible])
+    for upper, lower in zip(components, components[1:]):
+        high, low = lower["top"]["hi"], upper["bottom"]["lo"]
+        margin, guard, _ = compare(high, low)
+        closable = any(group[0] <= high and low <= group[1] for group in groups)
+        upper["below"] = dict(verdict=UNRESOLVED if closable else APART, gap_Hz=-margin, guard_Hz=guard,
+                              reason=reasons(awaited(possible, components, high[0], low[0])) if closable else "")
     return components
 
 
-def pair_result(first, second):
+def pair_result(first, second, first_possible=(), second_possible=()):
     """The shared frequencies of two codes' spans, or how far apart they lie.
 
     Every span of one code is compared with every span of the other. The
     widest resolved shared stretch is reported. Failing that, the closest
-    approach, unresolved if any comparison is inside its guard or an
-    undecided neighbour could extend a span towards the other code.
+    approach, unresolved if any comparison is inside its guard or if what
+    either code could still gain would meet the other.
     """
     best = None
-    pending = set()
     for a in first:
         for b in second:
             low = max(a["lo"], b["lo"])
             high = min(a["hi"], b["hi"])
             margin, guard, verdict = compare(high, low)
             upper, lower = (a, b) if a["hi"][0] >= b["hi"][0] else (b, a)
-            if verdict == APART:
-                pending.update(pending_at_gap([upper], [lower]))
             rank = (verdict == SHARED, verdict == UNRESOLVED, margin)
             if best is None or rank > best["rank"]:
                 best = dict(rank=rank, verdict=verdict, margin=margin, guard=guard, low=low, high=high,
                             a=a, b=b, upper=upper, lower=lower)
-    if pending and best["verdict"] != SHARED:
-        best.update(verdict=UNRESOLVED, reason="; ".join(sorted(pending)))
+    if best["verdict"] != SHARED:
+        waiting = [stretch for a in [*first, *first_possible] for b in [*second, *second_possible]
+                   if could_share(a, b) for stretch in (a, b) if "reason" in stretch]
+        if waiting:
+            best.update(verdict=UNRESOLVED, reason=reasons(waiting))
     return best
 
 
@@ -206,7 +277,7 @@ def reach(samples):
     """Per code, the lowest and highest qualifying reading, inside an interval or not."""
     found = {}
     for row in samples:
-        if row["state"] != "eligible":
+        if row["state"] != ELIGIBLE:
             continue
         entry = (row["fine_Hz"], reading_guard(row), row["loop_set_uA"], row["window_ns"])
         low, high = found.get(row["code"], (entry, entry))
@@ -218,7 +289,7 @@ def inside(samples, low, high):
     """Qualifying samples strictly between two endpoints, as ``{code: count}``."""
     counts = {}
     for row in samples:
-        if row["state"] == "eligible":
+        if row["state"] == ELIGIBLE:
             guard = reading_guard(row)
             if low[0] + low[1] + guard < row["fine_Hz"] < high[0] - high[1] - guard:
                 counts[row["code"]] = counts.get(row["code"], 0) + 1
@@ -242,26 +313,28 @@ def corner_report(key, codes, intervals, samples, row3):
         return [], [], [], dict(identity, result=UNMEASURED, stretch=UNMEASURED)
     samples = [row for row in samples if row["state"] != "superseded by the longer window"]
     spans = [span_of(row) for row in intervals]
-    mark_undecided_ends(spans, samples)
     by_code = {}
     for span in spans:
         by_code.setdefault(span["code"], []).append(span)
+    possible = {code: possible_stretches(mine, [row for row in samples if row["code"] == code])
+                for code, mine in by_code.items()}
+    every_possible = [stretch for stretches in possible.values() for stretch in stretches]
     open_codes = sorted(code for code, result in results.items() if result not in (RATED, QUIET))
     reached = reach(samples)
-    components = merge(spans)
+    components = merge(spans, every_possible)
     member_of = {id(span): index for index, component in enumerate(components) for span in component["members"]}
 
     component_rows = []
     for index, component in enumerate(components):
         top, bottom = component["top"], component["bottom"]
+        past_high, past_low = running_past(every_possible, component)
         row = dict(identity, component=index + 1, high_Hz=top["hi"][0], high_code=top["code"], high_set_uA=top["hi_uA"],
                    low_Hz=bottom["lo"][0], low_code=bottom["code"], low_set_uA=bottom["lo_uA"],
                    codes=codes_text({span["code"] for span in component["members"]}),
                    intervals=len(component["members"]),
                    holds_nominal=contains(bottom["lo"], top["hi"], NOMINAL_HZ),
                    holds_stretch=contains(bottom["lo"], top["hi"], STRETCH_HZ),
-                   high_undecided="; ".join(sorted(undecided(component["members"], "hi_pending"))),
-                   low_undecided="; ".join(sorted(undecided(component["members"], "lo_pending"))))
+                   high_undecided=reasons(past_high), low_undecided=reasons(past_low))
         below = component.get("below")
         if below:
             lower = components[index + 1]["top"]
@@ -296,7 +369,7 @@ def corner_report(key, codes, intervals, samples, row3):
             tally[row["result"]] += 1
             pair_rows.append(row)
             continue
-        best = pair_result(first, second)
+        best = pair_result(first, second, possible[code], possible[code + 1])
         row.update(result=best["verdict"], margin_Hz=best["margin"], guard_Hz=best["guard"],
                    code_interval=describe(best["a"]), next_code_interval=describe(best["b"]))
         if best["verdict"] == SHARED:
@@ -328,13 +401,23 @@ def corner_report(key, codes, intervals, samples, row3):
         tally[best["verdict"]] += 1
         pair_rows.append(row)
 
-    # The corner's highest qualifying reading: row 3's witness or a row 5 sample.
-    top_candidates = [(high[0], high[1], f"row 5 sample, code {code}, {high[2]:.7g} uA")
-                      for code, (_, high) in reached.items()]
+    # The corner's top is its highest qualifying reading, row 3's witness or a row 5 sample. Each is kept
+    # with whether the top component holds its operating point. The two reports may have sampled the same one.
+    top_spans = components[0]["members"] if components else []
+    readings, on_top = [], {}
+    for row in samples:
+        if row["state"] == ELIGIBLE:
+            held = any(span["code"] == row["code"] and holds_current(span, row["loop_set_uA"]) for span in top_spans)
+            value = row["fine_Hz"], reading_guard(row)
+            readings.append((*value, f"row 5 sample, code {row['code']}, {row['loop_set_uA']:.7g} uA", held))
+            if held:
+                on_top[row["code"], row["loop_set_uA"]] = value
     row3_ok = bool(row3) and row3["result"] == "qualified"
     if row3_ok:
-        top_candidates.append((row3["fine_Hz"], row3["uncertainty_Hz"],
-                               f"row 3 table, code {row3['code']}, {row3['loop_set_uA']:.7g} uA"))
+        witness = row3["fine_Hz"], row3["uncertainty_Hz"]
+        same = on_top.get((row3["code"], row3["loop_set_uA"]))
+        row3_held = same is not None and compare(witness, same)[2] == UNRESOLVED
+        readings.append((*witness, f"row 3 table, code {row3['code']}, {row3['loop_set_uA']:.7g} uA", row3_held))
     corner = dict(identity, codes_with_intervals=len(by_code),
                   codes_without_oscillation=sum(result == QUIET for result in results.values()),
                   codes_open=codes_text(open_codes), intervals=len(spans), components=len(components),
@@ -349,8 +432,12 @@ def corner_report(key, codes, intervals, samples, row3):
     if components:
         top = components[0]
         high, low = top["top"], top["bottom"]
-        highest = max(top_candidates, default=(*high["hi"], "lock interval end"))
-        top_reached = within(highest[:2], low["lo"], high["hi"])
+        highest = max(readings, default=(*high["hi"], "lock interval end", True))
+        # One reading close under the top end could be the corner's true top, so each is compared, not the highest alone.
+        against_top = [(compare(reading, high["hi"])[2], where) for *reading, where, held in readings if not held]
+        beside_top = sorted(where for verdict, where in against_top if verdict == UNRESOLVED)
+        above_top = any(verdict == SHARED for verdict, _ in against_top)
+        top_reached = "no" if above_top else UNRESOLVED if beside_top else "yes"
         targets = {"nominal": NOMINAL_HZ, "stretch": STRETCH_HZ, "top": highest[0]}
         holds = {name: contains(low["lo"], high["hi"], targets[name]) for name in ("nominal", "stretch")}
         holds["top"] = top_reached
@@ -360,25 +447,28 @@ def corner_report(key, codes, intervals, samples, row3):
                       reaches_highest_qualifying=top_reached)
         if row3_ok:
             corner.update(row3_top_Hz=row3["fine_Hz"], row3_code=row3["code"], row3_set_uA=row3["loop_set_uA"],
-                          row3_top_inside=within((row3["fine_Hz"], row3["uncertainty_Hz"]), low["lo"], high["hi"]))
+                          row3_top_inside="yes" if row3_held else within(witness, low["lo"], high["hi"]))
         corner.update(holds_nominal=holds["nominal"], holds_stretch=holds["stretch"])
         # The columns above report the measured top component. A target it misses is a failure only
-        # once no undecided sample or unresolved break could still bring that target into it.
-        waits = dict.fromkeys(targets, ())
+        # once nothing still undecided, and no unresolved break, could bring that target into it.
+        notes = dict.fromkeys(targets, "")
+        if holds["top"] == UNRESOLVED:
+            notes["top"] = f", within the guard of {'; '.join(beside_top)}"
         for name, hz in targets.items():
             if holds[name] == "no":
-                holds[name], waits[name] = settle_miss(components, hz)
+                holds[name], waits = settle_miss(components, every_possible, hz)
+                notes[name] = f", awaiting {waits}" if waits else ""
         # A code still open could bridge a break or move an end, so these stay open with it.
         verdicts = {"yes": None, "no": APART, UNRESOLVED: UNRESOLVED}
         union = [(f"the merged spans break into {len(components)} components",
-                  APART if corner["resolved_breaks"] else UNRESOLVED if corner["unresolved_breaks"] else None, ()),
-                 ("the top component stops below the highest qualifying reading", verdicts[holds["top"]], waits["top"]),
-                 ("the top component does not hold 2,578,125,000 Hz", verdicts[holds["nominal"]], waits["nominal"])]
-        for text, verdict, awaited in union:
+                  APART if corner["resolved_breaks"] else UNRESOLVED if corner["unresolved_breaks"] else None, ""),
+                 ("the top component stops below the highest qualifying reading", verdicts[holds["top"]], notes["top"]),
+                 ("the top component does not hold 2,578,125,000 Hz", verdicts[holds["nominal"]], notes["nominal"])]
+        for text, verdict, note in union:
             if verdict == APART and not open_codes:
                 fails.append(text)
             elif verdict:
-                opens.append(f"{text} (not resolved)" + (f", awaiting {', '.join(sorted(awaited))}" if awaited else ""))
+                opens.append(f"{text} (not resolved){note}")
     elif not open_codes:
         fails.append("no code has a lock interval")
     if apart:
@@ -408,7 +498,8 @@ def reduce(lock, row3_rows, published=(), refinement_records=()):
     ``published`` are the rows of the row 5 interval table as committed. An
     interval found there unchanged is marked as such; any other comes from a
     refinement run listed in this reducer. A sample with a log in one of
-    ``refinement_records`` is listed whole in the refinement table.
+    ``refinement_records`` is listed whole in the refinement table. Each is
+    ``(bench, record)``, since two benches can hold runs of one record ID.
     """
     def group(rows):
         found = {}
@@ -419,6 +510,7 @@ def reduce(lock, row3_rows, published=(), refinement_records=()):
     known = {tuple(render_cell(row[name]) for name in INTERVAL_IDENTITY) for row in published}
     codes, intervals, samples = group(lock["codes"]), group(lock["intervals"]), group(lock["samples"])
     row3 = {key_of(row): row for row in row3_rows}
+    folders = tuple(f"{bench}/corners/{record}/" for bench, record in refinement_records)
     tables = {name: [] for name in TABLES}
     for key in sorted(codes, key=lambda k: (k[0], k[1], k[2], float(k[3]))):
         components, pairs, code_rows, corner = corner_report(key, codes[key], intervals.get(key, []),
@@ -432,8 +524,7 @@ def reduce(lock, row3_rows, published=(), refinement_records=()):
             tables["intervals"].append(dict({name: row[name] for name in INTERVAL_COLUMNS},
                                             source="row 5 interval table" if same else "row 4 refinement"))
         for row in samples.get(key, []):
-            logs = [str(log) for name, log in row.items() if name.endswith("_log")]
-            if any(f"/corners/{record}/" in log for record in refinement_records for log in logs):
+            if any(str(log).startswith(folders) for name, log in row.items() if name.endswith("_log")):
                 tables["refinements"].append(dict(row))
     return tables
 
@@ -488,7 +579,7 @@ def published_lock_tables():
 
 
 def refinement_records():
-    return [record for records in REFINEMENTS.values() for record in records]
+    return [(bench, record) for bench, records in REFINEMENTS.items() for record in records]
 
 
 def build():
