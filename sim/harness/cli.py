@@ -731,52 +731,42 @@ def _grid_incomplete(results, points, measure_names) -> str | None:
     return None
 
 
-def cmd_corner(args: argparse.Namespace) -> int:
-    """Run one named process corner at every temperature and supply of its
-    manifest, and append the evidence record (``run`` underneath)."""
+def cmd_single_corner(args: argparse.Namespace) -> int:
+    """Run one named process corner of a testbench and append the evidence
+    record (``run`` underneath). Which scope is run is the subcommand's,
+    read from ``args.command``: ``corner`` runs it at every temperature and
+    supply of the manifest, ``point`` at one temperature and one supply of
+    it -- one PVT point. The one-corner rule (a corner set, then a comma
+    list, are refused before anything runs) is checked here once for both;
+    each scope keeps its own diagnostic spelling -- ``point`` is quoted where
+    the bare word would read as the noun -- and its own subset reason."""
     name = args.corner.strip()
+    is_point = args.command == "point"
+    command = "'point'" if is_point else "corner"
     if name in CORNER_SETS and name not in CORNERS:
         names = CORNER_SETS[name]
         print(f"error: {name!r} is a corner set ({len(names)} corners: {', '.join(names)}); "
-              "the corner command runs one corner -- name one of them, or use "
+              f"the {command} command runs one corner -- name one of them, or use "
               f"'run --corners {name}'", file=sys.stderr)
         return 2
     if "," in name:
-        print(f"error: {name!r} is a list of corners; the corner command runs one corner "
+        print(f"error: {name!r} is a list of corners; the {command} command runs one corner "
               f"-- name one, or use 'run --corners {name}'", file=sys.stderr)
         return 2
     args.corners = name
     args.sabotage = False
-    args.subset_reason = (
-        f"single named process corner {name!r}: one transistor x resistor corner at every "
-        "temperature and supply of the manifest, run by 'harness.cli corner'; not a "
-        "process-corner matrix"
-    )
-    return cmd_run(args)
-
-
-def cmd_point(args: argparse.Namespace) -> int:
-    """Run one named process corner at one temperature and one supply of its
-    manifest -- one PVT point -- and append the evidence record (``run``
-    underneath; ``corner`` with the environment fixed too)."""
-    name = args.corner.strip()
-    if name in CORNER_SETS and name not in CORNERS:
-        names = CORNER_SETS[name]
-        print(f"error: {name!r} is a corner set ({len(names)} corners: {', '.join(names)}); "
-              "the 'point' command runs one corner -- name one of them, or use "
-              f"'run --corners {name}'", file=sys.stderr)
-        return 2
-    if "," in name:
-        print(f"error: {name!r} is a list of corners; the 'point' command runs one corner "
-              f"-- name one, or use 'run --corners {name}'", file=sys.stderr)
-        return 2
-    args.corners = name
-    args.sabotage = False
-    args.subset_reason = (
-        f"single PVT point {name!r} at {args.temperature:g} C and {args.supply:g} V: one "
-        "transistor x resistor corner at one temperature and one supply of the manifest, run "
-        "by 'harness.cli point'; not a process-corner matrix"
-    )
+    if is_point:
+        args.subset_reason = (
+            f"single PVT point {name!r} at {args.temperature:g} C and {args.supply:g} V: one "
+            "transistor x resistor corner at one temperature and one supply of the manifest, run "
+            "by 'harness.cli point'; not a process-corner matrix"
+        )
+    else:
+        args.subset_reason = (
+            f"single named process corner {name!r}: one transistor x resistor corner at every "
+            "temperature and supply of the manifest, run by 'harness.cli corner'; not a "
+            "process-corner matrix"
+        )
     return cmd_run(args)
 
 
@@ -1032,7 +1022,7 @@ def build_parser() -> argparse.ArgumentParser:
                                "(not a corner set); every temperature and supply of the "
                                "manifest is run at it")
     _add_run_flags(p_corner)
-    p_corner.set_defaults(func=cmd_corner, subset_reason="", sabotage=False)
+    p_corner.set_defaults(func=cmd_single_corner, subset_reason="", sabotage=False)
 
     p_point = sub.add_parser(
         "point",
@@ -1046,7 +1036,7 @@ def build_parser() -> argparse.ArgumentParser:
                          help="one temperature of the manifest, in C, e.g. 25")
     p_point.add_argument("supply", type=float, help="one supply of the manifest, in V, e.g. 3.3")
     _add_run_flags(p_point)
-    p_point.set_defaults(func=cmd_point, subset_reason="", sabotage=False)
+    p_point.set_defaults(func=cmd_single_corner, subset_reason="", sabotage=False)
 
     p_selftest = sub.add_parser("selftest", help="negative-control corner-switching self-test")
     p_selftest.add_argument("experiment")

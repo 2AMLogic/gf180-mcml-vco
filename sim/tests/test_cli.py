@@ -109,6 +109,13 @@ class ParserTests(unittest.TestCase):
         self.assertEqual([a.dest for a in compare._actions if not a.option_strings][-3:],
                          ["experiment", "first", "second"])
 
+    def test_corner_and_point_share_one_handler(self):
+        """The one-corner rule is checked in one handler for both single-corner
+        commands; the subcommand name selects the scope (issue #128)."""
+        handlers = {name: self.subcommand(name).get_default("func") for name in ("corner", "point")}
+        self.assertIs(handlers["corner"], handlers["point"])
+        self.assertIs(handlers["corner"], cli.cmd_single_corner)
+
 
 class GridTests(unittest.TestCase):
     def test_the_grid_crosses_the_sweep_with_the_pvt_points(self):
@@ -175,6 +182,7 @@ class CornerCommandTests(unittest.TestCase):
         self.assertEqual(code, 2)
         run.assert_not_called()
         self.assertIn("is a corner set", err)
+        self.assertIn("the corner command runs one corner", err)
         self.assertIn("'run --corners mos'", err)
 
     def test_tt_is_a_single_corner_and_is_accepted(self):
@@ -190,6 +198,8 @@ class CornerCommandTests(unittest.TestCase):
                 self.assertEqual(code, 2)
                 run.assert_not_called()
                 self.assertIn("list of corners", err)
+                self.assertIn("the corner command runs one corner", err)
+                self.assertNotIn("'point'", err)
 
     def test_an_unknown_corner_is_reported_by_the_run_path(self):
         code, out, err = run_cli("corner", "no-such-experiment", "no_such_corner")
@@ -251,12 +261,14 @@ class PointCommandTests(unittest.TestCase):
             run.assert_not_called()
 
     def test_a_corner_set_or_a_comma_list_is_refused_before_anything_runs(self):
-        for text in ("mos", "ff,ss"):
+        for text, complaint in (("mos", "is a corner set"), ("ff,ss", "is a list of corners")):
             with self.subTest(text=text), mock.patch.object(cli, "cmd_run") as run:
                 code, out, err = run_cli("point", "reference-oscillator", text, "25", "3.3")
             self.assertEqual(code, 2)
             run.assert_not_called()
-            self.assertIn("'point'", err)
+            self.assertIn(complaint, err)
+            self.assertIn("the 'point' command runs one corner", err)
+            self.assertIn(f"'run --corners {text}'", err)
 
 
 class SectionPreflightTests(unittest.TestCase):
